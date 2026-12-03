@@ -1,0 +1,47 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;background:#000}
+#view{position:relative;width:min(100vw,133.333dvh);aspect-ratio:4/3;flex:none;background:#000}
+#cv{display:block;width:100%!important;height:100%!important;image-rendering:pixelated;background:#000}
+#pad{display:none}
+body.touch #pad{display:block;position:absolute;inset:0;pointer-events:none}
+@media (orientation:portrait){
+ #view{width:100vw}
+ body.touch #pad{position:relative;inset:auto;flex:1;width:100%;pointer-events:none}
+}
+#joy,#btns{position:absolute;pointer-events:auto;touch-action:none}
+#joy{left:calc(18px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.10);border:2px solid rgba(255,255,255,.35)}
+#knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,255,255,.45);border:2px solid rgba(255,255,255,.8);pointer-events:none}
+#btns{right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:236px;height:236px}
+.vb{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.14);color:#fff;font:700 16px/1 system-ui,"Noto Sans TC",sans-serif;display:flex;align-items:center;justify-content:center;padding:0;touch-action:none}
+.vb.on{background:rgba(255,200,60,.55)}
+.vb.xl{width:98px;height:98px;right:0;bottom:0;font-size:20px;background:rgba(220,60,40,.25)}
+.vb.lg{width:80px;height:80px;right:108px;bottom:6px;font-size:20px}
+.vb.md{width:60px;height:60px;right:6px;bottom:108px}
+.vb.sm{width:46px;height:46px;font-size:14px;bottom:176px}
+#btns .sm:nth-of-type(1){right:174px}#btns .sm:nth-of-type(2){right:120px}#btns .sm:nth-of-type(3){right:66px}#btns .sm:nth-of-type(4){right:12px;bottom:176px}
+@media (orientation:landscape) and (max-height:480px){
+ #joy{transform:scale(.82);transform-origin:left bottom}
+ #btns{transform:scale(.8);transform-origin:right bottom}
+}
+#gear{position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.55);color:#fff;font-size:24px;line-height:1;padding:0;touch-action:manipulation}
+#settings{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;touch-action:manipulation}
+#settings[hidden],#loader[hidden]{display:none}
+#settings .box{width:min(92vw,380px);max-height:92dvh;overflow:auto;background:#1b2230;border:1px solid #4a5670;border-radius:12px;padding:16px 18px}
+#settings h2{margin:0 0 10px;font-size:18px}
+.row{display:flex;align-items:center;gap:10px;margin:12px 0;font-size:16px}
+.row.col{flex-direction:column;align-items:stretch;gap:6px}
+.row input[type=checkbox]{width:22px;height:22px}
+.row input[type=range]{width:100%;height:28px}
+#setClose,#toMenu,#startBtn{display:block;width:100%;margin-top:8px;padding:12px;font-size:17px;border-radius:8px;border:0;background:#2f6fed;color:#fff}
+#startBtn:disabled{background:#444;color:#aaa}
+.hint{font-size:12px;color:#9aa5bd;margin:12px 0 0;line-height:1.5}
+#loader{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+#loader .lt{font-size:26px;font-weight:700;letter-spacing:2px}
+#loader .lb{width:min(80vw,320px);height:8px;background:#333;border-radius:4px;overflow:hidden}
+#lbar{display:block;height:100%;width:0;background:#fc3}
+#ltxt{font-size:13px;color:#aaa}
+#startBtn{width:min(80vw,320px)}
+
+#padMode{font-size:16px;padding:8px;border-radius:8px;background:#0f1420;color:#fff;border:1px solid #4a5670}
+#toMenu{background:#555}
