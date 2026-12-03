@@ -1,1 +1,51 @@
-
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>史瓦特大進擊</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23123'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%23fc3' font-family='sans-serif' font-weight='bold'%3ES%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head><body>
+<div id="app">
+ <div id="view"><canvas id="cv" width="640" height="480"></canvas></div>
+ <div id="pad">
+  <div id="joy"><div id="knob"></div></div>
+  <div id="btns">
+   <button class="vb sm" data-k="Enter" id="bOk">決定</button>
+   <button class="vb sm" data-k="Digit1">1</button>
+   <button class="vb sm" data-k="Digit2">2</button>
+   <button class="vb sm" data-k="Digit3">3</button>
+   <button class="vb md" data-k="KeyX" id="bPistol">手槍</button>
+   <button class="vb lg" data-k="ShiftLeft" id="bJump">跳</button>
+   <button class="vb xl" data-k="KeyZ" id="bFire">射擊</button>
+  </div>
+ </div>
+</div>
+<button id="gear" aria-label="設定">⚙</button>
+<div id="settings" hidden>
+ <div class="box">
+  <h2>設定</h2>
+  <label class="row"><input type="checkbox" id="godmode"> <span>無敵模式（不會扣血）</span></label>
+  <label class="row"><input type="checkbox" id="unlockall"> <span>解鎖所有武器（選武器畫面可選全部）</span></label>
+  <label class="row"><input type="checkbox" id="infammo"> <span>無限子彈（不消耗彈藥）</span></label>
+  <label class="row col"><span>背景音樂音量 <b id="vBgmT">70</b></span><input type="range" id="vBgm" min="0" max="100" value="70"></label>
+  <label class="row col"><span>音效音量 <b id="vSfxT">80</b></span><input type="range" id="vSfx" min="0" max="100" value="80"></label>
+  <label class="row col"><span>虛擬搖桿與按鍵</span><select id="padMode"><option value="auto">自動（窄螢幕或觸控時顯示）</option><option value="on">一律顯示</option><option value="off">隱藏</option></select></label>
+  <button id="toMenu">回主選單</button>
+  <button id="setClose">關閉並繼續</button>
+  <p class="hint">電腦：← → 移動、Shift 跳、Z 射擊、↑ 向上瞄準、X 換手槍、1／2／3 選武器、Enter／空白 確認</p>
+ </div>
+</div>
+<div id="loader"><div class="lt">史瓦特大進擊</div><div class="lb"><i id="lbar"></i></div><div id="ltxt">載入圖片…</div><button id="startBtn" disabled>請稍候</button></div>
+<div id="legacy" hidden>
+ <input type="file" id="file"><button id="stage"></button><button id="stage9"></button><button id="tpboss"></button><button id="zoom"></button>
+ <span id="status"></span><pre id="hud"></pre><table id="rules"></table><ul id="gaps"></ul><div id="ledger"></div><ul id="conf"></ul>
+ <input type="checkbox" id="bossonce" checked><input type="checkbox" id="follow" checked><input type="checkbox" id="fine" checked><input type="checkbox" id="dbg"><input type="range" id="cam" min="0" max="0" value="0">
+</div>
+<script src="js/gamedata.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/soundmap.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+</body></html>
