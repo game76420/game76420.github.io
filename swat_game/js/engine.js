@@ -1166,7 +1166,7 @@ function hiscDialog(score,done){const cv=$('#cv'),r=cv.getBoundingClientRect(),k
  const ok=()=>{const nm=hiscBytes(inp.value,40);d.remove();HS_DLG=null;for(const q in press)delete press[q];for(const q in keys)keys[q]=0;done(nm)};
  d.querySelector('#hsOk').onclick=ok;inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok()}else if(e.key==='Escape')e.preventDefault()});setTimeout(()=>inp.focus(),0)}
 function boot(){MODE='flow';ST=null;const objs=S.objs=objectBank(S.cs);objs.forEach(o=>o.g=gfxOf(o));RUN={objs,Fs:frames(S.cs),t:0,acc:0,log:[],gaps:new Set()};enterFrame(0)}
-function enterFrame(fi){const R=RUN,F=R.Fs[fi];R.ar={};R.fi=fi;R.F=F;R.first=true;R.t=0;R.next=null;R.prog=FLOWPROG[fi]||null;R.tm={};R.cv={};R.av={};R.fl={};R.snd=[];R.al={};R.sn=0;R.fo=0;R.ftin=0;R.ftout=0;if(fi===4){const T=F.tr||{};R.ftin=(T["進場"]||{}).ms||0;R.ftout=(T["離場"]||{}).ms||0}   /* 影格 4 GAME OVER：進場／離場轉場各 2000 ms（STDTFADE，exe 影格資料 0x333b／0x333c） */
+function enterFrame(fi){const R=RUN,F=R.Fs[fi];R.ar={};R.fi=fi;R.F=F;R.first=true;R.t=0;R.next=null;R.prog=FLOWPROG[fi]||null;R.tm={};R.cv={};R.av={};R.fl={};R.snd=[];R.al={};R.sn=0;R.fo=0;R.ftin=0;R.ftout=0;R.ulOv=0;if(fi===4){const T=F.tr||{};R.ftin=(T["進場"]||{}).ms||0;R.ftout=(T["離場"]||{}).ms||0}   /* 影格 4 GAME OVER：進場／離場轉場各 2000 ms（STDTFADE，exe 影格資料 0x333b／0x333c） */
  
  R.inst=F.objs.filter(o=>!o.extra).map(o=>mkInst(R.objs,o.obj,o.x,o.y));      // 初始實例＝非 extra 的放置物件（畫面外者即「樣板」）
  for(const i of R.inst){const g=R.objs[i.obj]&&R.objs[i.obj].g;if(g&&g.k==='cnt')R.cv[i.obj]=g.init}
@@ -1221,7 +1221,10 @@ function fact(R,a){const[t,x,y,z,w]=a,g=R.objs[x]&&R.objs[x].g;
  else R.gaps.add('未解碼動作 '+t+'：'+(y||'')+'（影格 '+R.fi+'）')}
 function fstep(){const R=RUN;if(!R)return;
   if(R.fi===4&&R.ftin&&R.t<R.ftin){R.t+=20;return}   /* 影格 4：進場淡入期間不跑事件（推定，沿用進場期間不前進動畫的慣例） */
- if(R.fi===2&&UNLOCK_ALL()&&R.ar&&R.ar[22])R.ar[22][1]=6;
+ if(R.fi===2&&R.cv){   /* 「解鎖所有武器」即時生效：影格 2 行 25 只在計數器 21＝0 時讀一次存檔陣列，所以勾選後直接改計數器 21（解鎖上限）；不再改寫陣列 22，避免 6 被 fsave 寫進存檔；取消勾選則還原成存檔值並把游標夾回上限 */
+  const real=(R.ar&&R.ar[22]&&R.ar[22][1])||0;
+  if(UNLOCK_ALL()){R.cv[21]=6;R.ulOv=1}
+  else if(R.ulOv){R.ulOv=0;R.cv[21]=real;if((R.cv[17]??1)>real)R.cv[17]=Math.max(1,real)}}
  if(R.fi===5&&R.hs&&R.sn===1&&!R.hsDone){R.hsDone=1;hiscAuto(R)}
  if(R.prog){for(const[ei,ev]of R.prog.entries()){let ok=true;for(const c of ev.c)if(!fcond(R,ev,ei,c)){ok=false;break}if(!ok)continue;
    if(ev.c.some(c=>c[0]==='always')){const last=R.al[ei];R.al[ei]=R.sn;if(last===R.sn||last===R.sn-1)continue}   /* exe 0x439BF4：行旗標位元 2（Always）→ cx＝步數計數 [0x445346]、dx＝行上次成立的步數 [line+6]（初值 −2，0x43C878）；先把 [line+6] 更新成 cx，cx＝dx（同一步）或 cx−1＝dx（上一步也成立）就跳過動作（0x439D0C）。所以 Always 只在「由不成立變成立」的那一步做一次 */
