@@ -8,23 +8,23 @@
 </head>
 <body>
 <div id="app">
-  <header id="topbar">
+  <nav id="railLeft">
     <div id="apptitle">連連看2</div>
-    <div id="topbtns">
-      <button id="tNew" class="pill primary">新局</button>
-      <button id="tCancel" class="pill">取消</button>
-      <button id="tQuit" class="pill">放棄</button>
-      <button id="tFull" class="pill">全螢幕</button>
-      <button id="mMusic" class="pill on" aria-label="音樂開關">音樂</button>
-      <button id="mSound" class="pill on" aria-label="音效開關">音效</button>
-      <button id="mRecord" class="pill">記錄</button>
-      <button id="mExplain" class="pill">說明</button>
-      <button id="mAuthor" class="pill">作者</button>
-    </div>
-  </header>
+    <button id="tNew" class="pill primary">新局</button>
+    <button id="tCancel" class="pill">取消</button>
+    <button id="tQuit" class="pill">放棄</button>
+    <button id="tFull" class="pill">全螢幕</button>
+  </nav>
   <main id="stage">
     <canvas id="game" width="768" height="550"></canvas>
   </main>
+  <nav id="railRight">
+    <button id="mMusic" class="pill on" aria-label="音樂開關">音樂</button>
+    <button id="mSound" class="pill on" aria-label="音效開關">音效</button>
+    <button id="mRecord" class="pill">記錄</button>
+    <button id="mExplain" class="pill">說明</button>
+    <button id="mAuthor" class="pill">作者</button>
+  </nav>
 </div>
 
 <div id="modalBack" hidden>
