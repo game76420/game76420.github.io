@@ -1,1 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#245edb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="image/picture/pic01.png">
+<title>Desktop Games 破壞螢幕 – Step 16 全面 UI 擬真</title>
+<meta name="description" content="Desktop Games (Ing. Miroslav Nemecek, Freeware) 網頁重製 Step 16：全面 UI 盤查擬真（檔案總管工作窗格/工具列/Bliss）、熊貓燒香全症狀、手機觸控版、鐵鎚閃屏減弱護眼、全面鎖定原生右鍵只顯示 XP 選單；XP 桌面、工作列按鈕、原版圖示圖片音效與九種工具，桌機手機皆可玩。">
+<link rel="icon" href="desktop_games.ico" sizes="32x32">
+<link rel="alternate icon" href="image/picture/pic01.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="desk">
+  <!-- Bliss 風格桌布：CSS/SVG 自繪近似（非原圖、無外連素材） -->
+  <svg id="bliss" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1450b8"/><stop offset=".38" stop-color="#3a86e4"/>
+        <stop offset=".68" stop-color="#79b6f2"/><stop offset=".86" stop-color="#c9e4fb"/>
+        <stop offset="1" stop-color="#eef7ff"/>
+      </linearGradient>
+      <linearGradient id="hillA" x1="0" y1="0" x2=".55" y2="1">
+        <stop offset="0" stop-color="#8fd11f"/><stop offset=".45" stop-color="#5da90c"/>
+        <stop offset="1" stop-color="#2f6d04"/>
+      </linearGradient>
+      <linearGradient id="hillB" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#a8e02e"/><stop offset=".5" stop-color="#69b80e"/>
+        <stop offset="1" stop-color="#357a05"/>
+      </linearGradient>
+      <radialGradient id="cloudG" cx=".5" cy=".45" r=".65">
+        <stop offset="0" stop-color="#fff" stop-opacity=".95"/>
+        <stop offset=".5" stop-color="#fff" stop-opacity=".55"/>
+        <stop offset=".82" stop-color="#fff" stop-opacity=".16"/>
+        <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="1600" height="1000" fill="url(#sky)"/>
+    <g fill="url(#cloudG)">
+      <!-- Step11: 蓬鬆雲團 (多層橢圓疊加, 無 blur 濾鏡不拖效能) -->
+      <g opacity=".95"><ellipse cx="1150" cy="150" rx="210" ry="34"/><ellipse cx="1080" cy="128" rx="120" ry="40"/><ellipse cx="1230" cy="118" rx="140" ry="48"/><ellipse cx="1330" cy="140" rx="110" ry="34"/><ellipse cx="1190" cy="100" rx="90" ry="36"/></g>
+      <g opacity=".7"><ellipse cx="430" cy="225" rx="165" ry="26"/><ellipse cx="375" cy="208" rx="90" ry="30"/><ellipse cx="490" cy="200" rx="95" ry="32"/></g>
+      <g opacity=".55"><ellipse cx="1460" cy="315" rx="145" ry="22"/><ellipse cx="1410" cy="300" rx="80" ry="24"/><ellipse cx="1510" cy="298" rx="75" ry="22"/></g>
+      <g opacity=".45"><ellipse cx="195" cy="372" rx="120" ry="18"/><ellipse cx="155" cy="360" rx="65" ry="20"/><ellipse cx="240" cy="358" rx="60" ry="18"/></g>
+      <g opacity=".5"><ellipse cx="820" cy="120" rx="110" ry="18"/><ellipse cx="780" cy="108" rx="60" ry="20"/><ellipse cx="865" cy="106" rx="55" ry="18"/></g>
+    </g>
+    <path d="M0,700 C260,600 520,545 820,575 C1120,605 1380,560 1600,520 L1600,1000 L0,1000 Z" fill="url(#hillA)"/>
+    <path d="M0,700 C260,600 520,545 820,575 C520,585 240,660 60,800 C35,820 15,845 0,865 Z" fill="#c4f056" opacity=".34"/>
+    <path d="M820,575 C1120,605 1380,560 1600,520 L1600,1000 L1120,1000 C1060,845 950,690 820,575 Z" fill="#1f5202" opacity=".28"/>
+    <path d="M0,930 C420,845 980,835 1600,890 L1600,1000 L0,1000 Z" fill="#2f6d04" opacity=".32"/>
+    <path d="M0,700 C260,600 520,545 820,575 C1120,605 1380,560 1600,520 L1600,568 C1360,622 1110,652 830,622 C520,590 250,645 0,748 Z" fill="#e8ffb0" opacity=".18"/>
+  </svg>
 
+  <!-- XP 桌面圖示：多數 SVG 自繪近似；「螢幕破壞」啟動圖示用原版 pic01（js/xp.js）；單擊選取、雙擊開啟 -->
+  <div id="icons"></div>
+
+  <!-- XP 視窗層（錯誤視窗／一般視窗；損傷畫布在其上，工具可破壞視窗） -->
+  <div id="winLayer"></div>
+
+  <canvas id="dmg"></canvas>
+  <canvas id="fx"></canvas>
+  <div id="overlay" hidden>
+    <img id="ovImg" alt="">
+    <img id="ovFrame" alt="" hidden>
+  </div>
+  <div id="colors" hidden></div>
+  <div id="quit" hidden>
+    <div>
+      <img src="image/picture/pic02.png" alt="" width="64" height="64">
+      <img src="image/picture/pic03.png" alt="" width="64" height="64">
+      <p>遊戲結束<br><small>點擊畫面重新開始</small></p>
+    </div>
+  </div>
+  <div id="hint"></div>
+</div>
+
+<!-- XP 開始功能表（雙欄） -->
+<div id="startMenu" hidden></div>
+
+<!-- XP 工作列 -->
+<div id="tb">
+  <button id="start" type="button" title="開始">
+    <svg class="flag" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5C6 4 9 4.6 11.5 5.8V12C9 10.8 6 10.2 3 11.7Z" fill="#f65314"/><path d="M12.5 6.2C15 7.3 18 7.9 21 6.4V12.6C18 14.1 15 13.5 12.5 12.4Z" fill="#7fba00"/><path d="M3 12.7C6 11.2 9 11.8 11.5 13V19.2C9 18 6 17.4 3 18.9Z" fill="#00a1f1"/><path d="M12.5 13.4C15 14.5 18 15.1 21 13.6V19.8C18 21.3 15 20.7 12.5 19.6Z" fill="#ffbb00"/></svg>
+    <span>開始</span>
+  </button>
+  <div id="quick"></div>
+  <div id="tasks"></div>
+  <span id="lab">載入中…</span>
+  <div id="tray">
+    <span id="trayIcons"></span>
+    <span id="clk"></span>
+  </div>
+</div>
+
+<!-- Step13: 手機觸控工具列 (執行中顯示: 換工具/最小化/關閉/全螢幕) -->
+<div id="touchBar" hidden>
+  <button type="button" data-act="menu" title="換工具">工具</button>
+  <button type="button" data-act="min" title="最小化">最小化</button>
+  <button type="button" data-act="close" title="關閉程式">關閉</button>
+  <button type="button" data-act="full" title="全螢幕">全螢幕</button>
+</div>
+
+<!-- Step12: 液晶撞擊閃屏層 (全螢幕含工作列, 鐵鎚敲擊觸發) -->
+<div id="screenFlash" aria-hidden="true"></div>
+
+<!-- 藍屏 BSOD / 開機畫面 -->
+<div id="bsod" hidden></div>
+<div id="boot" hidden></div>
+
+<script src="js/main.js"></script>
+<script src="js/xp.js"></script>
+</body>
+</html>
