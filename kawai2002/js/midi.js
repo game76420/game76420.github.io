@@ -57,7 +57,8 @@
 
   var player = {
     ctx: null, timer: null, nodes: [], playing: false, index: 0,
-    files: ['sound/101.mid', 'sound/102.mid', 'sound/103.mid'], cache: {},
+    files: [], cache: {},
+    setFiles: function (f) { this.files = f; this.cache = {}; },
     ensureCtx: function () {
       if (!this.ctx) {
         this.ctx = new (global.AudioContext || global.webkitAudioContext)();
@@ -72,7 +73,7 @@
       if (this.cache[i]) return Promise.resolve(this.cache[i]);
       return fetch(this.files[i]).then(function (r) { return r.arrayBuffer(); })
         .catch(function () {
-          var b64 = (global.KawaiMidiData || {})[101 + i];
+          var b64 = (global.KawaiMidiData || {})[self.files[i].split('/').pop()];
           if (!b64) throw new Error('no midi');
           var bin = atob(b64), buf = new Uint8Array(bin.length);
           for (var k = 0; k < bin.length; k++) buf[k] = bin.charCodeAt(k);
