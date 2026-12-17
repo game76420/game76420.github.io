@@ -3,24 +3,33 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>連連看2 v1.02</title>
+<title>KAWAI 連連看 2002–2005</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
   <nav id="railLeft">
-    <div id="apptitle">連連看2</div>
+    <div id="apptitle">連連看</div>
+    <div id="verBtns">
+      <button class="ver on" data-ver="2002"><img src="image/icon_2002.png" alt="">2002</button>
+      <button class="ver" data-ver="2003"><img src="image/icon_2003.png" alt="">2003</button>
+      <button class="ver" data-ver="2004"><img src="image/icon_2004.png" alt="">2004</button>
+      <button class="ver" data-ver="2005"><img src="image/icon_2005.png" alt="">2005</button>
+    </div>
     <button id="tNew" class="pill primary">新局</button>
     <button id="tCancel" class="pill">取消</button>
     <button id="tQuit" class="pill">放棄</button>
     <button id="tFull" class="pill">全螢幕</button>
   </nav>
   <main id="stage">
-    <canvas id="game" width="768" height="550"></canvas>
+    <canvas id="game" width="800" height="600"></canvas>
   </main>
   <nav id="railRight">
     <button id="mMusic" class="pill on" aria-label="音樂開關">音樂</button>
     <button id="mSound" class="pill on" aria-label="音效開關">音效</button>
+    <button id="tSearch" class="pill" hidden>搜尋</button>
+    <button id="tShuffle" class="pill" hidden>重整</button>
+    <button id="tPause" class="pill" hidden>暫停</button>
     <button id="mRecord" class="pill">記錄</button>
     <button id="mExplain" class="pill">說明</button>
     <button id="mAuthor" class="pill">作者</button>
@@ -36,6 +45,7 @@
 </div>
 
 <script src="js/midi_data.js"></script>
+<script src="js/data.js"></script>
 <script src="js/midi.js"></script>
 <script src="js/game.js"></script>
 </body>
