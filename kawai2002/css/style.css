@@ -1,0 +1,40 @@
+`*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{background:linear-gradient(180deg,#123524,#0a1f16);color:#fff;
+  font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;
+  min-height:100dvh}
+#app{max-width:1200px;margin:0 auto;padding:env(safe-area-inset-top) 10px calc(10px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:6px;min-height:100dvh}
+#topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px}
+#apptitle{font-size:20px;font-weight:800;letter-spacing:2px;white-space:nowrap}
+#topbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pill{font:inherit;font-size:13px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.35);
+  background:rgba(255,255,255,.08);color:#cfd8d2;cursor:pointer;min-height:34px}
+.pill.primary{background:#f5b301;border-color:#f5b301;color:#231a00;font-weight:800}
+.pill.on{background:#2e9e5b;border-color:#2e9e5b;color:#fff;font-weight:700}
+.pill:active{transform:scale(.96)}
+#stage{display:flex;justify-content:center;align-items:center;flex:1}
+#game{display:block;background:#000;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.55);
+  width:min(100%,calc((100dvh - 76px)*768/550));height:auto;
+  touch-action:none;-webkit-user-select:none;user-select:none}
+#modalBack{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+#modalBack[hidden]{display:none}
+#modal{background:#fff;color:#222;border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.5);
+  max-width:94vw;max-height:92dvh;display:flex;flex-direction:column;overflow:hidden}
+#modalTitle{font-weight:800;font-size:18px;padding:16px 20px 0;text-align:center}
+#modalBody{padding:14px 20px;overflow:auto;font-size:16px;line-height:1.65;white-space:pre-line;text-align:center}
+#modalBody img{display:block;max-width:100%;height:auto;border-radius:8px}
+#modalBtns{text-align:center;padding:0 20px 18px}
+#modalBtns button{font:inherit;font-size:17px;font-weight:700;background:#2e9e5b;color:#fff;border:none;
+  border-radius:12px;padding:12px 48px;cursor:pointer;min-height:50px}
+table.record{border-collapse:collapse;background:#ff8000;width:100%;border-radius:10px;overflow:hidden}
+table.record th,table.record td{padding:6px 14px;text-align:left;font-size:16px}
+table.record tr.hl td{background:#ffff00}
+.record-wrap{background:#ff8000;padding:12px 14px;border-radius:12px;text-align:left}
+.record-wrap label{font-size:15px}
+.record-wrap input{font:inherit;font-size:17px;width:170px;margin:6px 0 2px;padding:8px;border-radius:8px;border:1px solid #999}
+@media (orientation:landscape) and (max-height:500px){
+  #apptitle{font-size:18px}
+  .pill{min-height:34px;padding:5px 10px}
+  #game{width:min(100%,calc((100dvh - 60px)*768/550))}
+}
