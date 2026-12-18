@@ -1,1 +1,167 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#000;color:#fff;
+  font-family:"Microsoft JhengHei","PingFang TC",sans-serif;
+  height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  -webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+body{position:fixed;inset:0} /* 防手機捲動/橡皮筋（Step16 全螢幕版面） */
 
+/* Step16：全螢幕等比最大、置中、兩邊/上下留黑邊（letterbox）。
+   canvas backing 維持 640x480 邏輯解析度（Step14 效能不退化），CSS 等比放大；
+   image-rendering:pixelated 保持原版像素銳利，避免放大模糊。 */
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+#stageBox{position:relative;flex:none;
+  width:min(100dvw,calc(100dvh*4/3));
+  height:min(100dvh,calc(100dvw*3/4));
+  aspect-ratio:4/3;background:#000;overflow:hidden;touch-action:none}
+canvas#game{width:100%;height:100%;display:block;image-rendering:pixelated}
+#foot{display:none} /* 全螢幕模式隱藏頁尾說明 */
+
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:14px;background:rgba(0,0,20,.18);z-index:5}
+.overlay.hidden{display:none}
+#jumpMenu{justify-content:flex-start;background:rgba(8,10,30,.92);overflow-y:auto;touch-action:pan-y}
+#btnJumpTest{position:absolute;left:6px;bottom:6px;z-index:6;font:inherit;font-size:12px;font-weight:700;
+  padding:6px 10px;border-radius:999px;border:2px solid rgba(255,255,255,.7);
+  background:rgba(0,0,0,.45);color:#fff;cursor:pointer}
+#btnJumpTest.hidden{display:none}
+/* 小遊戲測試入口（非原版）：BEGIN 右下角小按鈕列，與左下跳關測試對稱、不遮選單項目 */
+#compTestBar{position:absolute;right:6px;bottom:6px;z-index:6;display:flex;align-items:center;gap:5px;
+  font-size:12px;font-weight:700}
+#compTestBar.hidden{display:none}
+.compTestLabel{padding:6px 4px;border-radius:999px;background:rgba(0,0,0,.45);color:#ffd94d;
+  text-shadow:1px 1px 0 #000;white-space:nowrap}
+.compTestBtn{font:inherit;font-size:12px;font-weight:700;padding:8px 10px;border-radius:999px;
+  border:2px solid rgba(255,255,255,.7);background:rgba(0,0,0,.45);color:#fff;cursor:pointer;
+  min-height:36px;touch-action:manipulation}
+.compTestBtn:active{background:rgba(230,57,70,.85)}
+@media (max-width:560px){
+  .compTestLabel{display:none} /* 窄畫面只留按鈕，避免擠壓 */
+  .compTestBtn{padding:8px 8px}
+  #compTestBar{bottom:48px} /* 窄畫面移到中央小按鈕列上方，避免重疊擋點 */
+}
+#pauseMenu{justify-content:center;background:rgba(8,10,30,.78)}
+.overlay h2{margin:2px 0;font-size:22px;text-shadow:2px 2px 0 #000}
+.menuBtns{display:flex;flex-direction:column;gap:8px;align-items:center}
+.bigBtn{font:inherit;font-weight:700;font-size:18px;padding:10px 34px;border-radius:999px;border:3px solid #ffd94d;background:#e63946;color:#fff;cursor:pointer;box-shadow:0 3px 0 #7a1020}
+.bigBtn.alt{background:#1d4ed8;border-color:#93c5fd;box-shadow:0 3px 0 #122a66}
+.bigBtn:active{transform:translateY(2px);box-shadow:none}
+#jumpGrid{display:flex;flex-direction:column;gap:8px;width:100%}
+.jumpRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.jumpRow .stageName{width:64px;font-weight:700;font-size:14px}
+.jumpBtn{font:inherit;font-size:14px;font-weight:700;min-width:46px;padding:8px 4px;border-radius:8px;border:2px solid #93c5fd;background:#1e3a8a;color:#fff;cursor:pointer}
+.jumpBtn.boss{border-color:#f9a8d4;background:#831843}
+
+/* 暫停/音效/音樂/全螢幕小按鈕：畫面底部中央、半透明，不遮關鍵區 */
+#topBtns{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;
+  display:flex;gap:6px;z-index:6;opacity:.8}
+#topBtns button{width:36px;height:36px;border-radius:50%;border:2px solid rgba(255,255,255,.7);
+  background:rgba(0,0,0,.45);color:#fff;font-size:15px;cursor:pointer;padding:0}
+
+/* 手機控制覆蓋層（非原版）：左圓形虛擬搖桿、右發射/跳斜排（拇指同時按）。
+   固定於視窗底部左右：直版落在舞台下方黑邊、橫版半透明覆蓋畫面邊緣，橫豎皆可操作。
+   觸控裝置（body.touchUI）全模式顯示（選單用搖桿導航、發射=確認、跳=返回），
+   暫停/跳關選單開啟（body.overlayOpen）時隱藏，避免擋住選單按鈕。
+   多點觸控靠 pointer capture：移動+跳+發射可三指同時。 */
+#touch{display:none;position:fixed;inset:0;z-index:20;pointer-events:none;
+  align-items:flex-end;justify-content:space-between;
+  padding:0 max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+body.touchUI #touch{display:flex}
+body.touchUI.overlayOpen #touch{display:none}
+#touch>*{pointer-events:auto}
+.joyBase{position:relative;flex:none;border-radius:50%;
+  width:clamp(112px,32vmin,152px);height:clamp(112px,32vmin,152px);
+  border:3px solid rgba(147,197,253,.85);
+  background:radial-gradient(circle,rgba(30,58,138,.18) 0 42%,rgba(30,58,138,.38) 72%,rgba(30,58,138,.5) 100%);
+  box-shadow:0 2px 14px rgba(0,0,0,.45),inset 0 0 0 2px rgba(255,255,255,.14);
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.joyBase::after{content:"";position:absolute;inset:-18px;border-radius:50%} /* 擴大觸控熱區，手指落點不必精準 */
+.joyKnob{position:absolute;left:50%;top:50%;border-radius:50%;
+  width:44%;height:44%;transform:translate(-50%,-50%);
+  background:rgba(230,57,70,.9);border:3px solid rgba(255,255,255,.85);
+  box-shadow:0 2px 8px rgba(0,0,0,.5);pointer-events:none}
+.joyLabel{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);
+  font-size:12px;font-weight:700;color:rgba(255,255,255,.85);text-shadow:1px 1px 0 #000;pointer-events:none}
+.tGroup{display:flex;flex-direction:row;align-items:flex-end;gap:12px}
+.p1group{margin-left:auto} /* 1P：發射/跳推到右側 */
+body.p2 .p1group{margin-left:0} /* 2P：P1搖桿|P1鈕|P2鈕|P2搖桿 */
+.tBtn{font:inherit;font-weight:700;flex:none;border-radius:50%;
+  width:clamp(68px,18vmin,88px);height:clamp(68px,18vmin,88px);font-size:19px;
+  border:3px solid rgba(147,197,253,.9);background:rgba(30,58,138,.55);color:#fff;
+  box-shadow:0 2px 12px rgba(0,0,0,.45);text-shadow:1px 1px 0 #000;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding:0;outline:none}
+.tBtn.jump{margin-bottom:38px;background:rgba(22,101,52,.55);border-color:rgba(134,239,172,.9)} /* 跳在右上、發射在左下斜排 */
+.tBtn.on{background:rgba(230,57,70,.92);transform:scale(.94)}
+.p2only{display:none!important}
+body.p2 .p2only{display:flex!important}
+body.p2 .joyBase.p2only{display:block!important}
+body.p2 .joyBase{width:clamp(92px,24vmin,120px);height:clamp(92px,24vmin,120px)}
+body.p2 .tBtn{width:clamp(56px,14vmin,72px);height:clamp(56px,14vmin,72px);font-size:15px}
+body.p2 .tBtn.jump{margin-bottom:26px}
+
+/* 直版手機 Game Boy 版面：畫面貼最上面全寬，下方灰色機身控制區——
+   左圓形搖桿、右發射(B)/跳(A)斜排、中央小按鈕列如 SELECT/START、右下喇叭孔裝飾 */
+@media (orientation:portrait){
+  body.touchUI #wrap{align-items:flex-start;
+    background:linear-gradient(180deg,#d6d6ce 0,#c9c9c1 55%,#bdbdb4 100%)}
+  body.touchUI #stageBox{transform:none;width:100dvw;height:75dvw;
+    margin-top:env(safe-area-inset-top);overflow:visible;
+    box-shadow:0 3px 0 rgba(0,0,0,.35)}
+  body.touchUI canvas#game{background:#000}
+  /* 控制區只佔畫面下方機身，不覆蓋遊戲畫面 */
+  body.touchUI #touch{top:calc(75dvw + env(safe-area-inset-top));inset-inline:0;bottom:0;
+    align-items:center;padding:0 6vw calc(10dvh + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,rgba(255,255,255,.35),transparent 18%)}
+  body.touchUI #touch::after{content:"";position:absolute;right:5vw;bottom:4dvh;width:84px;height:56px;
+    background:radial-gradient(circle,rgba(0,0,0,.3) 2.2px,transparent 2.9px) 0 0/14px 14px repeat;
+    transform:rotate(-18deg);pointer-events:none} /* 右下喇叭孔 */
+  .joyBase{width:clamp(128px,38vw,168px);height:clamp(128px,38vw,168px);
+    border-color:rgba(60,60,60,.55);
+    background:radial-gradient(circle,#3a3a3a 0 40%,#2b2b2b 72%,#1f1f1f 100%);
+    box-shadow:0 4px 10px rgba(0,0,0,.35),inset 0 2px 3px rgba(255,255,255,.25)}
+  .joyLabel{color:rgba(255,255,255,.75)}
+  .tGroup{gap:14px}
+  .tBtn{width:clamp(76px,21vw,96px);height:clamp(76px,21vw,96px);
+    background:radial-gradient(circle at 35% 30%,#c94f7c,#a4133c 70%);
+    border-color:rgba(90,10,40,.6);font-size:20px;
+    box-shadow:0 4px 10px rgba(0,0,0,.35),inset 0 2px 3px rgba(255,255,255,.35)}
+  .tBtn.jump{margin-bottom:52px;background:radial-gradient(circle at 35% 30%,#c94f7c,#a4133c 70%)}
+  .tBtn.on{background:radial-gradient(circle at 35% 30%,#e63946,#9d0208 70%)}
+  /* 暫停/音效/音樂/全螢幕/搖桿開關：移到畫面下方中央，如 SELECT/START 小按鈕列，不遮遊戲 */
+  body.touchUI #topBtns{top:calc(100% + max(12px,100dvh - 75dvw - 78px));bottom:auto;opacity:.95}
+  body.touchUI #topBtns button{width:40px;height:26px;border-radius:999px;
+    border:2px solid rgba(60,60,60,.5);background:#8e8e86;color:#222;font-size:13px;
+    box-shadow:0 2px 4px rgba(0,0,0,.3);transform:rotate(-8deg)}
+  body.p2 .joyBase{width:clamp(88px,25vw,116px);height:clamp(88px,25vw,116px)}
+  body.p2 .tBtn{width:clamp(52px,14.5vw,70px);height:clamp(52px,14.5vw,70px);font-size:15px}
+  body.p2 .tBtn.jump{margin-bottom:30px}
+  body.p2 #touch{padding-inline:3vw}
+}
+/* 橫版手機：高度有限，搖桿/按鈕依高度縮小、半透明覆蓋畫面左右邊緣 */
+@media (orientation:landscape) and (max-height:500px){
+  .joyBase{width:clamp(96px,36dvh,128px);height:clamp(96px,36dvh,128px)}
+  .tBtn{width:clamp(58px,21dvh,76px);height:clamp(58px,21dvh,76px);font-size:16px}
+  .tBtn.jump{margin-bottom:30px}
+  .tGroup{gap:10px}
+  #topBtns button{width:32px;height:32px;font-size:13px}
+  body.p2 .joyBase{width:clamp(84px,30dvh,108px);height:clamp(84px,30dvh,108px)}
+  body.p2 .tBtn{width:clamp(50px,17dvh,64px);height:clamp(50px,17dvh,64px);font-size:13px}
+}
+@media (max-width:400px){
+  .bigBtn{font-size:16px;padding:9px 26px}
+}
+
+/* Step11 音樂解鎖提示（非原版，不擋操作） */
+#musicHint{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:7;
+  font-size:13px;font-weight:700;padding:5px 14px;border-radius:999px;
+  background:rgba(0,0,0,.55);border:2px solid rgba(255,217,77,.8);color:#ffd94d;
+  pointer-events:none;white-space:nowrap}
+#musicHint.hidden{display:none}
+
+/* 舞台高度小時（手機直版）暫停/跳關選單等比縮小，避免按鈕被切掉 */
+#stageBox{container-type:size}
+@container (max-height:360px){
+  .overlay{gap:5px;padding:8px}
+  .overlay h2{font-size:15px;margin:0}
+  .menuBtns{gap:5px}
+  .bigBtn{font-size:13px;padding:5px 18px;border-width:2px}
+  #pauseMenu p{font-size:11px!important}
+}
