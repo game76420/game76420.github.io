@@ -1480,12 +1480,7 @@ function cancelSelect() {
 function resumePause() {
   S.paused = false;
   if (S.musicOn) startMusic();
-  if (S.ver === '2004') {
-    /* 2004 暫停恢復：洗牌並扣重整1（證據） */
-    S.shuffle = Math.max(0, S.shuffle - 1);
-    shuffleUntilSolvable();
-    playSound('select'); /* 暫停恢復音效201 */
-  }
+  if (S.ver === '2004') playSound('select'); /* 暫停不限次數、不洗牌 */
   S.lastTick = Date.now();
   draw();
 }
@@ -1606,7 +1601,7 @@ $('tShuffle').addEventListener('click', function () {
 $('tPause').addEventListener('click', function () {
   if (S.mode !== 'playing' || S.busy) return;
   if (S.paused) { resumePause(); return; }
-  if (S.ver === '2004' && S.shuffle <= 0) return;
+  
   if (S.ver === '2005') {
     S.arrange--;
     shuffleUntilSolvable(); /* 暫停洗牌播307 */

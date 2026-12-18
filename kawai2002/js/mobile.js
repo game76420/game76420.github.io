@@ -1556,7 +1556,7 @@ canvas.addEventListener('pointerdown', function (e) {
     if (by > 10 && by <= 60) {
       if (bx > 500 && bx <= 550) { playSound('select'); $('tShuffle').click(); return; }
       if (bx > 555 && bx <= 605) { playSound('select'); $('tSearch').click(); return; }
-      if (bx > 610 && bx <= 660) { if (S.shuffle > 0) { playSound('select'); $('tPause').click(); } return; }
+      if (bx > 610 && bx <= 660) { playSound('select'); $('tPause').click(); return; }
       if (bx > 740 && bx <= 790) { playSound('select'); toTitle(); return; }
     }
   }
@@ -1584,7 +1584,7 @@ canvas.addEventListener('pointerdown', function (e) {
     }
   }
   if (S.mode !== 'playing' || S.busy) return;
-  if (S.paused) { if (e.button === 0 && S.ver !== '2005') resumePause(); return; }
+  if (S.paused) { if (e.button === 0) resumePause(); return; }
   if (e.button !== 0) { if (S.ver === '2003') { S.sel = null; playSound('cancel'); draw(); } else cancelSelect(); return; }
   var cell = eventCell(e);
   if (!cell || !S.board[cell[0]][cell[1]]) return; /* 點空格保留選取（四版證據） */
@@ -1739,16 +1739,7 @@ $('tPause').addEventListener('click', function () {
   if (S.mode !== 'playing' || S.busy) return;
   if (S.paused) { resumePause(); return; }
   
-  if (S.ver === '2005') {
-    S.arrange--;
-    shuffleUntilSolvable(); /* 暫停洗牌播307 */
-    if (S.arrange < 0) {
-      S.arrange = 0;
-      var pen = (S.mult || 1) * 50;
-      S.score -= pen;
-      if (S.score - pen < 0) S.score = 0; /* 原版雙重檢查 */
-    }
-  }
+  /* 手機版暫停不洗牌不扣重整/分數（2004/2005一致，偏離原版，chang要求） */
   S.paused = true; stopMusic();
   draw();
 });
