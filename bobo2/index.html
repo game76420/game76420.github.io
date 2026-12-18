@@ -1,1 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>勇者泡泡龍2 復刻 Step26</title>
+<link rel="preload" as="audio" type="audio/mpeg" href="sound/01.mp3">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="wrap">
+  <div id="stageBox">
+    <canvas id="game" width="640" height="480"></canvas>
 
+    <div id="musicHint" class="hidden">點一下畫面開啟音樂</div>
+    <button id="btnJumpTest" class="hidden">跳關測試（非原版）</button>
+
+    <!-- 小遊戲測試入口（非原版功能）：BEGIN 就緒時顯示於右下角，結束/Esc 回首頁 -->
+    <div id="compTestBar" class="hidden">
+      <span class="compTestLabel">小遊戲測試（非原版）</span>
+      <button class="compTestBtn" data-comp="0" title="RUN 賽跑（鍵盤 7）">RUN</button>
+      <button class="compTestBtn" data-comp="2" title="BALL 投籃（鍵盤 8）">BALL</button>
+      <button class="compTestBtn" data-comp="1" title="FIGHT 氣球戰（鍵盤 9）">FIGHT</button>
+      <button id="btnCompPlayers" class="compTestBtn" title="切換測試人數（鍵盤 0）">1P</button>
+    </div>
+
+    <div id="jumpMenu" class="overlay hidden">
+      <h2>跳關測試</h2>
+      <div id="jumpGrid"></div>
+      <button id="btnJumpBack" class="bigBtn alt">返回</button>
+    </div>
+
+    <div id="pauseMenu" class="overlay hidden">
+      <h2 id="pauseTitle">暫停</h2>
+      <div class="menuBtns">
+        <button id="btnResume" class="bigBtn">繼續</button>
+        <button id="btnPrev" class="bigBtn alt">上一關</button>
+        <button id="btnNext" class="bigBtn alt">下一關</button>
+        <button id="btnToTitle" class="bigBtn alt">回主選單</button>
+        <p style="margin:2px 0;font-size:13px;text-shadow:1px 1px 0 #000">秘技：暫停中輸入 surface（生命9）/ gdncey（無敵：能力全滿+護盾）</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+          <button id="btnCheatLife" class="bigBtn alt" style="font-size:14px;padding:7px 16px">秘技 surface 生命9</button>
+          <button id="btnCheatInv" class="bigBtn alt" style="font-size:14px;padding:7px 16px">秘技 gdncey 無敵</button>
+        </div>
+        <p id="cheatMsg" style="margin:0;font-size:13px;color:#ffd94d;text-shadow:1px 1px 0 #000"></p>
+      </div>
+    </div>
+
+    <div id="topBtns">
+      <button id="btnPause" title="暫停">❚❚</button>
+      <button id="btnSound" title="音效開關">🔊</button>
+      <button id="btnMusic" title="音樂開關（原版 CD 音軌 MP3）">♪</button>
+      <button id="btnFullscreen" title="全螢幕">⛶</button>
+      <button id="btnTouch" title="手機操作（虛擬搖桿）開關">🎮</button>
+    </div>
+  </div>
+
+  <!-- 手機操作（非原版）：左圓形虛擬搖桿、右發射/跳；橫版覆蓋畫面邊緣、直版落在下方黑邊，選單亦可操作 -->
+  <div id="touch">
+    <div class="joyBase" data-p="1" aria-label="P1搖桿"><div class="joyKnob"></div><span class="joyLabel">移動</span></div>
+    <div class="tGroup p1group">
+      <button class="tBtn fire" data-k="bubble" data-p="1" aria-label="P1發射泡泡">發射</button>
+      <button class="tBtn jump" data-k="jump" data-p="1" aria-label="P1跳躍">跳</button>
+    </div>
+    <div class="tGroup p2only">
+      <button class="tBtn fire" data-k="bubble" data-p="2" aria-label="P2發射泡泡">發射</button>
+      <button class="tBtn jump" data-k="jump" data-p="2" aria-label="P2跳躍">跳</button>
+    </div>
+    <div class="joyBase p2only" data-p="2" aria-label="P2搖桿"><div class="joyKnob"></div><span class="joyLabel">移動</span></div>
+  </div>
+  <p id="foot">勇者泡泡龍2 專案版 Step26 · 第二輪稽核修正 + Game Boy 直版版面 · 原版素材 · 見 README.txt</p>
+</div>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
