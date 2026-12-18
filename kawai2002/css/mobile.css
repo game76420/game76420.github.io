@@ -118,3 +118,9 @@ body.menu-open #tCancel,body.menu-open #tQuit,body.menu-open #tFull,
 body.menu-open #mRecord,body.menu-open #mExplain,body.menu-open #mAuthor{display:block!important}
 body.menu-open #railLeft{gap:6px}
 body.menu-open #railRight{top:calc(env(safe-area-inset-top) + 394px);gap:6px}
+#railLeft .pill,#railRight .pill,#railLeft .ver{width:58px;min-width:58px;max-width:58px;text-align:center;box-sizing:border-box}
+#verBtns{align-items:center}
+.ver img{width:32px!important;height:32px!important}
+.ver{width:52px!important;height:52px!important;border-radius:50%!important;font-size:0!important;padding:6px!important}
+.ver img{width:32px!important;height:32px!important;margin:0 auto!important}
+#railLeft .pill,#railRight .pill{width:72px!important;min-width:72px!important;max-width:72px!important;height:40px!important;border-radius:999px!important;text-align:center}

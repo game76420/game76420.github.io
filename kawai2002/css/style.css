@@ -51,3 +51,4 @@ table.record tr.hl td{background:#ffff00}
 .modal-note{font-size:14px;color:#555;margin-top:10px;white-space:pre-line}
 
 .ver img{width:20px;height:20px;image-rendering:pixelated;display:block;margin:0 auto 2px}
+.ver img{width:32px!important;height:32px!important}
