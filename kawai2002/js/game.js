@@ -1528,8 +1528,16 @@ Array.prototype.forEach.call(document.querySelectorAll('.ver'), function (btn) {
   btn.addEventListener('click', function () {
     var v = btn.getAttribute('data-ver');
     if (v === S.ver) return;
+    if (!S._perVer) S._perVer = {};
+    S._perVer[S.ver] = { board:S.board, remain:S.remain, score:S.score, level:S.level,
+      timeLeft:S.timeLeft, timeLimit:S.timeLimit, elapsed:S.elapsed, chances:S.chances,
+      search:S.search, shuffle:S.shuffle, stars:S.stars, arrange:S.arrange, hintItem:S.hintItem,
+      diff:S.diff, color:S.color, chanceType:S.chanceType, mode:S.mode };
     S.ver = v;
-    S.mode = 'title'; S.sel = null; S.hint = null; S.paused = false; S.board = null;
+    S.sel = null; S.hint = null; S.hintOn = false; S.paused = false;
+    var saved = S._perVer[v];
+    if (saved && saved.board) { Object.assign(S, saved); S.lastTick = Date.now(); }
+    else { S.mode = 'title'; S.board = null; S.score = 0; S.level = 0; }
     spriteCache = {};
     refreshRail();
     switchMusicForVersion();
@@ -1631,4 +1639,16 @@ document.addEventListener('pointerdown', function () {
 
 refreshRail();
 draw();
+window.__saveGame=function(){try{sessionStorage.setItem('kawaiSave',JSON.stringify({
+ ver:S.ver,mode:S.mode,board:S.board,remain:S.remain,score:S.score,level:S.level,
+ timeLeft:S.timeLeft,timeLimit:S.timeLimit,elapsed:S.elapsed,chances:S.chances,
+ search:S.search,shuffle:S.shuffle,stars:S.stars,arrange:S.arrange,hintItem:S.hintItem,
+ diff:S.diff,color:S.color,chanceType:S.chanceType,mode2003:S.mode2003,boardNo:S.boardNo
+}));}catch(e){}};
+(function(){try{var d=JSON.parse(sessionStorage.getItem('kawaiSave')||'null');
+ if(d&&d.board&&d.mode==='playing'){Object.assign(S,d);S.lastTick=Date.now();spriteCache={};var _c=cfg();if(!S.board[_c.rows-1]||!S.board[0][_c.cols-1]&&false){} if(S.board.length!==_c.rows){S.mode='title';S.board=null;}S.sel=null;S.hint=null;S.paused=false;S.busy=false;
+  sessionStorage.removeItem('kawaiSave');refreshRail();try{draw();}catch(e){S.mode='title';S.board=null;draw();}}
+}catch(e){}})();
+
 })();
+

@@ -406,6 +406,7 @@ function fitCanvas() {
 }
 window.addEventListener('resize', function () { fitCanvas(); draw(); });
 fitCanvas();
+function hudLeft() { var bw = Math.max(14, W * 0.02), fs = Math.max(18, W * 0.024); return W - bw - 16 - fs * 4.2; }
 function coreTransform() {
   var c = cfg();
   var rMin=99,rMax=0,cMin=99,cMax=0;
@@ -413,8 +414,9 @@ function coreTransform() {
     if(br<rMin)rMin=br; if(br>rMax)rMax=br; if(bc<cMin)cMin=bc; if(bc>cMax)cMax=bc; }
   if (rMax===0){rMin=1;rMax=c.rows-2;cMin=1;cMax=c.cols-2;}
   var bw = (cMax - cMin + 2) * c.tw, bh = (rMax - rMin + 2) * c.th;
-  var sc = Math.min(W / bw, H / bh) * 0.92;
-  return { sc: sc, tx: Math.max(0, (W - bw * sc) / 2 - W * 0.07) - (c.ox + (cMin - 0.5) * c.tw) * sc,
+  var availW = hudLeft() - 8; /* 棋盤永遠不進右側資訊區，只縮到剛好不擋 */
+  var sc = Math.min(availW / bw, H / bh);
+  return { sc: sc, tx: Math.max(0, (W - bw * sc) / 2) - (c.ox + (cMin - 0.5) * c.tw) * sc,
            ty: (H - bh * sc) / 2 - (c.oy + (rMin - 0.5) * c.th) * sc };
 }
 function hudLines() {
@@ -447,8 +449,8 @@ function drawHud() {
   if (S.ver === '2004') {
     var sp = tileSprite(S.chanceType, false, false);
     if (sp) { var cs = Math.max(36, H * 0.05);
-      text('機會', W - bw - 16 - fs * 4.2 + 10 + cs * 0.41, 16 + lh * lines.length + Math.max(16, H * 0.018), Math.max(22, W * 0.032), '#ffff00', 'center');
-      ctx.drawImage(sp, W - bw - 16 - fs * 4.2 + 10, 16 + lh * lines.length + Math.max(32, H * 0.036), cs * 0.82, cs); }
+      text('機會', W - bw - 16 - fs * 4.2 + 10, 16 + lh * lines.length + fs / 2, fs, '#ffff00', 'left');
+      ctx.drawImage(sp, W - bw - 16 - fs * 4.2 + 10, 16 + lh * (lines.length + 1), cs * 0.82, cs); }
   }
 }
 function draw() {
@@ -462,9 +464,10 @@ function draw() {
     if (rMax===0){rMin=1;rMax=c9.rows-2;cMin=1;cMax=c9.cols-2;}
     var gw = rMax - rMin + 2, gh = cMax - cMin + 2;
     var ar0 = 40 / 50; /* 與橫版相同密集排列 */
-    var tsy = Math.min(H / gh, W / (gw * ar0));
+    var availW9 = hudLeft() - 8; /* 豎版同樣避開右側資訊區 */
+    var tsy = Math.min(H / gh, availW9 / (gw * ar0));
     var tsx = tsy * ar0;
-    var ox9 = (W - gw * tsx) / 2, oy9 = (H - gh * tsy) / 2;
+    var ox9 = Math.max(0, (availW9 - gw * tsx) / 2), oy9 = (H - gh * tsy) / 2;
     S.portraitGrid = { tsx: tsx, tsy: tsy, ox: ox9, oy: oy9, rMin: rMin, cMin: cMin };
     for (var r9 = 1; r9 < c9.rows - 1; r9++) for (var col9 = 1; col9 < c9.cols - 1; col9++) {
       var t9 = S.board[r9][col9]; if (!t9) continue;
@@ -488,7 +491,7 @@ function draw() {
     if (S.paused) text('暫停中，點畫面繼續', W / 2, H / 2, 34, '#ffff00', 'center');
     return;
   }
-  if (S.mode === 'title' || S.mode === 'select2003') { if (S.ver === '2003') choose2003(); else newGame(); return; }
+  if (S.mode === 'title' || S.mode === 'select2003') {  if (S.ver === '2003') choose2003(); else newGame(); return; }
   if (false) {
     text('KAWAI 連連看 ' + S.ver, W / 2, H / 2 - 40, 44, '#fff', 'center');
     text('點畫面開始', W / 2, H / 2 + 30, 26, '#ffff00', 'center');
@@ -1648,8 +1651,16 @@ Array.prototype.forEach.call(document.querySelectorAll('.ver'), function (btn) {
   btn.addEventListener('click', function () {
     var v = btn.getAttribute('data-ver');
     if (v === S.ver) return;
+    if (!S._perVer) S._perVer = {};
+    S._perVer[S.ver] = { board:S.board, remain:S.remain, score:S.score, level:S.level,
+      timeLeft:S.timeLeft, timeLimit:S.timeLimit, elapsed:S.elapsed, chances:S.chances,
+      search:S.search, shuffle:S.shuffle, stars:S.stars, arrange:S.arrange, hintItem:S.hintItem,
+      diff:S.diff, color:S.color, chanceType:S.chanceType, mode:S.mode };
     S.ver = v;
-    S.mode = 'title'; S.sel = null; S.hint = null; S.paused = false; S.board = null;
+    S.sel = null; S.hint = null; S.hintOn = false; S.paused = false;
+    var saved = S._perVer[v];
+    if (saved && saved.board) { Object.assign(S, saved); S.lastTick = Date.now(); }
+    else { S.mode = 'title'; S.board = null; S.score = 0; S.level = 0; }
     spriteCache = {};
     refreshRail();
     switchMusicForVersion();
@@ -1751,6 +1762,23 @@ document.addEventListener('pointerdown', function () {
 
 refreshRail();
 draw();
+window.__saveGame=function(){try{sessionStorage.setItem('kawaiSave',JSON.stringify({
+ ver:S.ver,mode:S.mode,board:S.board,remain:S.remain,score:S.score,level:S.level,
+ timeLeft:S.timeLeft,timeLimit:S.timeLimit,elapsed:S.elapsed,chances:S.chances,
+ search:S.search,shuffle:S.shuffle,stars:S.stars,arrange:S.arrange,hintItem:S.hintItem,
+ diff:S.diff,color:S.color,chanceType:S.chanceType,mode2003:S.mode2003,boardNo:S.boardNo
+}));}catch(e){}};
+(function(){try{var d=JSON.parse(sessionStorage.getItem('kawaiSave')||'null');
+ if(d&&d.board&&d.mode==='playing'){Object.assign(S,d);S.lastTick=Date.now();spriteCache={};var _c=cfg();if(!S.board[_c.rows-1]||!S.board[0][_c.cols-1]&&false){} if(S.board.length!==_c.rows){S.mode='title';S.board=null;}S.sel=null;S.hint=null;S.paused=false;S.busy=false;
+  sessionStorage.removeItem('kawaiSave');refreshRail();try{draw();}catch(e){S.mode='title';S.board=null;draw();}}
+}catch(e){}})();
+
 })();
 
 document.getElementById('hamburger').addEventListener('click',function(){document.body.classList.toggle('menu-open');});
+
+document.querySelectorAll('#railLeft button,#railRight button').forEach(function(b){
+  b.addEventListener('click',function(){document.body.classList.remove('menu-open');});
+});
+(function(){var L=document.getElementById('railLeft'),R=document.getElementById('railRight');
+while(R.firstChild)L.appendChild(R.firstChild);R.style.display='none';})();
