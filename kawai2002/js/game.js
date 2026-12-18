@@ -41,18 +41,18 @@ var GRAVITY_2004 = ['none','down','left','udOut','lrOut','udIn','lrIn','lrRev','
 /* 2002 七關：無/上/下/左/右/兩側/中央 */
 var GRAVITY_2002 = ['none','up','down','left','right','lrOut','lrIn'];
 /* 2005 每關隨機 1-10 號模式（集合證據，分派順序推定） */
-var GRAVITY_2005 = ['down','left','udOut','lrOut','udIn','lrIn','udRev','lrRev','lrOut+udOut','lrIn+udIn'];
+var GRAVITY_2005 = ['down','left','udOut','lrOut','udIn','lrIn','lrRev','udRev','lrOut+udOut','lrIn+udIn']; /* 跳躍表465ac8：7=左下右上、8=上左下右 */
 
 var CFG = {
-  '2002': { cols:18, rows:11, tw:40, th:50, ox:40, oy:31, levels:7, colors:6,
+  '2002': { cols:18, rows:11, tw:40, th:50, ox:37, oy:31, /* 原點(21,6)+偏移(16,25) */ levels:7, colors:6,
             gravity:GRAVITY_2002,
             sounds:{select:'v02_202',cancel:'v02_201',match:'v02_203',fail:'v02_204',
-                    clear:'v02_204',timeout:'v02_205',dead:'v02_206'},
-            music:['sound/v02_101.mid','sound/v02_102.mid','sound/v02_103.mid'] },
+                    clear:'v02_205',timeout:'v02_204',dead:'v02_206'},
+            music:['sound/v02_101.mid','sound/v02_102.mid'] /* 原版>102重置，103永不播 */ },
   '2003': { cols:18, rows:11, tw:40, th:50, ox:40, oy:31, levels:11, colors:6,
             gravity:GRAVITY_11,
-            sounds:{select:'v03_102',cancel:'v03_102',match:'v03_104',fail:'v03_103',
-                    failNoPath:'v03_105',clear:'v03_106',record:'v03_105'},
+            sounds:{select:'v03_102',cancel:'v03_103',match:'v03_104',fail:'v03_105',
+                    failNoPath:'v03_105',clear:'v03_106',record:'v03_106'},
             music:['sound/v03_107.mid','sound/v03_108.mid','sound/v03_109.mid'] },
   '2004': { cols:18, rows:11, tw:40, th:50, ox:15, oy:55, levels:11, colors:6,
             gravity:GRAVITY_2004,
@@ -152,13 +152,14 @@ function shuffleBoard() {
     if (S.board[r][col]) { cells.push([r, col]); tiles.push(S.board[r][col]); }
   for (var round = 0; round < 80; round++)
     for (i = 0; i < tiles.length; i++) {
-      j = rnd(tiles.length); t = tiles[i]; tiles[i] = tiles[j]; tiles[j] = t;
+      j = (S.ver !== '2004') ? Math.floor(Math.random() * (tiles.length - 1)) : rnd(tiles.length); t = tiles[i]; tiles[i] = tiles[j]; tiles[j] = t;
     }
   cells.forEach(function (pos, idx) { S.board[pos[0]][pos[1]] = tiles[idx]; });
 }
 function shuffleUntilSolvable() {
   var guard = 0;
-  do { shuffleBoard(); guard++; } while (!findHint() && guard < 200);
+  do { shuffleBoard(); guard++; } while (!findHint() && (S.ver !== '2004' || guard < 200));
+  if (S.ver === '2005') playSound('shuffle'); /* 每次洗到有解播307 */
 }
 
 /* ---------- 連線判定（不超過兩個轉折；搜尋順序比照原版分派） ---------- */
@@ -258,7 +259,7 @@ function applyGravity(mode) {
 function applyGravityOne(m) {
   var c = cfg();
   var rTop = 1, rBot = c.rows - 2, cLeft = 1, cRight = c.cols - 2;
-  var rMid = Math.floor((rTop + rBot) / 2);   /* 9 列: 上半1-4 下半5-9；13列:1-6/7-13 */
+  var rMid = S.ver === '2005' ? 6 : 4; /* 2003分界列4/5 */   /* 9 列: 上半1-4 下半5-9；13列:1-6/7-13 */
   var cMid = Math.floor((cLeft + cRight) / 2); /* 16欄:1-8/9-16；18欄:1-9/10-18 */
   switch (m) {
     case 'up':    gravVertical(rTop, rBot, 'start'); break;
@@ -352,7 +353,7 @@ function drawTiles() {
     var sp = tileSprite(t.icon, sel, hinted);
     var xy = cellXY(r, col);
     if (sp) { var off = S.ver === '2004' ? 0 : -3; ctx.drawImage(sp, xy[0] + off, xy[1] + off); }
-    if ((sel || hinted) && S.ver !== '2004') drawFrame(xy[0], xy[1], c.tw, c.th);
+    if ((sel || hinted) && S.ver !== '2004' && S.ver !== '2002') drawFrame(xy[0], xy[1], c.tw, c.th);
   }
   if (S.hover && S.mode === 'playing' && !S.paused && S.ver !== '2005') { /* 2005 滑過無反應 */
     var hv = S.board[S.hover[0]] && S.board[S.hover[0]][S.hover[1]];
@@ -372,7 +373,7 @@ function drawFrame(x, y, w, h) {
 function drawPathLine(pts) {
   /* 原版：DrawWidth 6/4/2，黃/亮紅/亮白，停 200ms */
   var c = cfg();
-  [[6, '#ffff00'], [4, '#ff0000'], [2, '#ffffff']].forEach(function (st) {
+  ((S.ver === '2003' || S.ver === '2002') ? [[6, '#ffffff'], [4, '#ff0000'], [2, '#ffff00']] : [[6, '#ffff00'], [4, '#ff0000'], [2, '#ffffff']]).forEach(function (st) {
     ctx.strokeStyle = st[1]; ctx.lineWidth = st[0];
     ctx.lineJoin = 'round'; ctx.beginPath();
     pts.forEach(function (p, i) {
@@ -420,21 +421,19 @@ function draw2002() {
     text('按左邊「新局」開始（共 7 關）', W / 2, oy + 490, 20, '#fff', 'center');
     return;
   }
-  if (imgReady(IMG['v02_bg' + S.level])) ctx.drawImage(IMG['v02_bg' + S.level], ox, oy, 768, 550);
+  if (imgReady(IMG['v02_bg' + S.level])) ctx.drawImage(IMG['v02_bg' + S.level], ox + 84, oy + 50, 600, 450);
   drawTiles();
-  /* HUD：左機會、中央時間條、右分數（原版座標 +16/+25 偏移） */
   if (imgReady(IMG.v02_data)) {
-    ctx.drawImage(IMG.v02_data, 0, 25, 20, 30, ox + 15, oy + 10, 20, 30);
-    drawDigits02(String(S.chances), ox + 40, oy + 12);
-    var bw = clamp(S.timeLeft / 1000 * 0.5, 0, 300);
-    ctx.drawImage(IMG.v02_data, 20, 25, 300, 15, ox + 234, oy + 8, 300, 15);
-    ctx.fillStyle = 'rgba(0,0,0,.75)';
-    ctx.fillRect(ox + 234 + bw, oy + 8, 300 - bw, 15);
-    ctx.strokeStyle = '#ffff00'; ctx.lineWidth = 1;
-    ctx.strokeRect(ox + 234, oy + 8, 300, 15);
-    drawDigits02(String(S.score), ox + 768 - 100, oy + 10);
+    if (S.chances > 0) {
+      ctx.drawImage(IMG.v02_data, 0, 25, 20, 30, ox + 15, oy + 10, 20, 30);
+      drawDigits02(String(S.chances), ox + 40, oy + 10);
+    }
+    ctx.fillStyle = '#ffff00'; ctx.fillRect(ox + 232, oy + 6, 304, 19);
+    var remain02 = 600 - Math.floor(S.elapsed / 1000);
+    if (remain02 > 0)
+      ctx.drawImage(IMG.v02_data, 20, 25, 300, 15, ox + 234, oy + 8, Math.round(remain02 / 600 * 300), 15);
+    drawDigits02(String(S.score), ox + 683, oy + 10);
   }
-  text('第 ' + (S.level + 1) + ' 關', ox + 700, oy + 530, 18, '#fff', 'right');
 }
 function drawDigits02(str, x, y) {
   for (var i = 0; i < str.length; i++) {
@@ -456,9 +455,20 @@ function draw2003() {
     if (imgReady(IMG.v03_data))
       ctx.drawImage(IMG.v03_data, hover2003(710, 10, 40, 30) ? 0 : 40, 570, 40, 30, ox + 710, oy + 10, 40, 30);
   }
+  var blink03 = Math.floor(Date.now() / 280) % 2 === 0;
+  function clock03(x, y) {
+    if (imgReady(IMG.v03_data))
+      ctx.drawImage(IMG.v03_data, blink03 ? 80 : 112, 566, 32, 32, ox + x, oy + y, 32, 32);
+  }
   if (S.mode === 'rule2003' || S.mode === 'author2003') {
     var fr = IMG[S.mode === 'rule2003' ? 'v03_rule' : 'v03_author'];
     if (imgReady(fr)) ctx.drawImage(fr, ox, oy, 768, 550);
+    clock03(175, 25);
+    if (S.mode === 'author2003' && hover2003(235, 450, 300, 50)) {
+      ctx.globalCompositeOperation = 'difference';
+      ctx.fillStyle = '#fff'; ctx.fillRect(ox + 235, oy + 450, 300, 50);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     returnBtn2003();
     return;
   }
@@ -466,9 +476,16 @@ function draw2003() {
     var im = IMG[S.mode2003 === 'random' ? 'v03_select_random' : 'v03_select_load'];
     if (imgReady(im)) ctx.drawImage(im, ox, oy, 768, 550);
     if (imgReady(IMG.v03_data)) {
-      for (var i = 0; i < 11; i++)
-        if (hover2003(80, 60 + i * 40, 250, 35) && (S.mode2003 === 'random' || S.loadedBoard))
+      for (var i = 0; i < 11; i++) {
+        if (hover2003(80, 60 + i * 40, 250, 35) && (S.mode2003 === 'random' || S.loadedBoard)) {
           ctx.drawImage(IMG.v03_data, 0, 162 + i * 35, 250, 35, ox + 80, oy + 60 + i * 40, 250, 35);
+          clock03(45, 60 + i * 40);
+        }
+        if (S.mode2003 === 'random' && hover2003(350, 60 + i * 40, 35, 35))
+          ctx.drawImage(IMG.v03_data, 170, 545, 35, 35, ox + 350, oy + 60 + i * 40, 35, 35);
+      }
+      if (S.mode2003 === 'load' && hover2003(370, 27, 35, 35))
+        ctx.drawImage(IMG.v03_data, 205, 545, 35, 35, ox + 370, oy + 27, 35, 35);
       if (S.mode2003 === 'load' && S.loadedBoard) {
         var bs = String(S.boardNo);
         for (var d = 0; d < bs.length; d++)
@@ -483,18 +500,39 @@ function draw2003() {
     if (imgReady(IMG.v03_title)) ctx.drawImage(IMG.v03_title, ox, oy, 768, 550);
     if (imgReady(IMG.v03_data))
       for (var j = 0; j < 4; j++)
-        if (hover2003(400, 220 + j * 60, 250, 40))
+        if (hover2003(400, 220 + j * 60, 250, 40)) {
           ctx.drawImage(IMG.v03_data, 0, j * 40, 250, 40, ox + 400, oy + 220 + j * 60, 250, 40);
+          clock03(365, 224 + j * 60);
+        }
     return;
   }
   ctx.fillStyle = '#000'; ctx.fillRect(ox, oy, 768, 550);
   drawTiles();
-  text(fmtTime(S.elapsed / 1000), ox + 60, oy + 20, 24, '#fff', 'left');
+  clock03(20, 5);
   if (imgReady(IMG.v03_data)) {
-    ctx.drawImage(IMG.v03_data, 0, S.mode2003 === 'random' ? 5 : 45, 200, 30, ox + 183, oy, 200, 30);
+    var sec03 = Math.floor(S.elapsed / 1000);
+    var ts03 = [Math.floor(sec03 / 3600) % 100, Math.floor(sec03 % 3600 / 60), sec03 % 60]
+      .map(function (n) { return (n < 10 ? '0' : '') + n; }).join(':');
+    var dx03 = ox + 60;
+    for (var ci = 0; ci < ts03.length; ci++) {
+      if (ts03[ci] === ':') { ctx.drawImage(IMG.v03_data, 160, 545, 9, 21, dx03, oy + 5, 9, 21); dx03 += 9; }
+      else { ctx.drawImage(IMG.v03_data, (ts03.charCodeAt(ci) - 48) * 16, 545, 16, 21, dx03, oy + 5, 16, 21); dx03 += 16; }
+    }
+    ctx.drawImage(IMG.v03_data, 25, S.mode2003 === 'load' ? 45 : 5, 200, 30, ox + 183, oy, 200, 30);
     ctx.drawImage(IMG.v03_data, 30, S.level * 35 + 162, 190, 30, ox + 383, oy, 190, 30);
+    if (S.mode2003 === 'load') {
+      if (imgReady(IMG.v03_select_load))
+        ctx.drawImage(IMG.v03_select_load, 205, 25, 60, 20, ox + 575, oy + 5, 60, 20);
+      var bs2 = String(S.boardNo);
+      for (var d2 = 0; d2 < bs2.length; d2++)
+        ctx.drawImage(IMG.v03_data, (bs2.charCodeAt(d2) - 48) * 16, 545, 16, 21, ox + 630 + d2 * 16, oy + 5, 16, 21);
+    }
   }
-  if (S.mode2003 === 'load') text('編號 ' + S.boardNo, ox + 575, oy + 20, 20, '#fff', 'left');
+  if (S.mode === 'over' && S.panel2003 && imgReady(IMG.v03_data)) {
+    ctx.drawImage(IMG.v03_data, 250, (S.panel2003 - 1) * 200, 320, 200, ox + 224, oy + 175, 320, 200);
+    clock03(368, 135);
+  }
+  returnBtn2003();
 }
 function draw2004() {
   if (S.mode === 'title') {
@@ -624,7 +662,7 @@ function draw2005() {
   if (imgReady(IMG.v05_title)) ctx.drawImage(IMG.v05_title, 0, 0, 800, 600);
   var grads = [[255,0,0],[0,255,0],[0,0,255],[255,255,0],[255,0,255],[0,255,255],
                [0,0,0],[128,0,255],[255,128,0],[0,255,128],[128,255,0],[0,128,255]];
-  var gc = grads[S.grad2005 || 0];
+  var gc = S.bg2005 === false ? [0,0,0] : grads[S.grad2005 || 0];
   for (var gy = 31; gy < 599; gy += 5) {
     var f = (gy - 31) / 568;
     ctx.fillStyle = 'rgb(' + Math.round(gc[0] * (1 - f)) + ',' +
@@ -647,8 +685,9 @@ function draw2005() {
   text(lvText, 24, 38, 14, '#000', 'left');
   text(lvText, 23, 37, 14, '#fff', 'left');
   /* 護眼字幕：450秒後顯示30秒，Buffer(239,0) 表單(260,31) */
-  if (S.elapsed > 450000 && (S.elapsed % 480000) < 30000 && imgReady(IMG.v05_msg)) {
-    var mi = Math.floor(S.elapsed / 480000) % 5;
+  var msgT = (Date.now() - (S.msgStart || Date.now())) / 1000;
+  if (!S.paused && msgT > 450 && (msgT % 480) < 30 && imgReady(IMG.v05_msg)) {
+    var mi = Math.floor(msgT / 480) % 5;
     ctx.drawImage(IMG.v05_msg, 0, mi * 20, 300, 20, 260, 31, 300, 20);
   }
   /* 頂欄證據座標：Title(43,0)來源(100,0)；Timer(300,0)來源(0,0)，紅覆蓋來源(0,87)
@@ -710,26 +749,38 @@ function qualifies(score, isTime) {
 }
 function showRecords(highlightIdx, askName, score, isTime, done) {
   var rec = loadRecords(recordKey(), isTime);
-  var title = S.ver === '2003' ? '第' + (S.level + 1) + '關 記錄榜'
+  var title = S.ver === '2002' ? '連連看2' : S.ver === '2003' ? '第' + (S.level + 1) + '關 記錄榜示'
             : S.ver === '2004' ? '最佳記錄（' + ['弱','強','超強'][S.diff] + '）' : '最佳記錄';
-  var html = '<div class="record-wrap"><table class="record"><tr><th>NO</th><th>NAME</th><th>' +
-             (isTime ? '時間' : 'SCORE') + '</th>' + (S.ver === '2004' ? '<th>LEVEL</th>' : '') + '</tr>';
+  var html = S.ver === '2002'
+    ? '<div class="record-wrap"><table class="record"><tr><th>名次</th><th>姓名</th><th>積分</th></tr>'
+    : S.ver === '2003'
+    ? '<div class="record-wrap">TOP 10 記錄<table class="record"><tr><th>排名</th><th>玩家名字</th><th>時間記錄</th></tr>'
+    : '<div class="record-wrap"><table class="record"><tr><th>NO</th><th>NAME</th><th>' +
+      (isTime ? '時間' : 'SCORE') + '</th>' + (S.ver === '2004' ? '<th>LEVEL</th>' : '') + '</tr>';
   rec.forEach(function (r, i) {
     html += '<tr' + (i === highlightIdx ? ' class="hl"' : '') + '><td>' + (i + 1) + '</td><td>' +
-            escapeHtml(r.name || '—') + '</td><td>' +
-            (isTime ? (r.score >= 356400 ? '—' : fmtTime(r.score)) : r.score) + '</td>' +
+            escapeHtml(r.name || '') + '</td><td>' +
+            (S.ver === '2002' && r.score === 0 ? '' : isTime ? (r.score >= 356400 ? '' : [Math.floor(r.score/3600)%100,Math.floor(r.score%3600/60),r.score%60].map(function(n){return (n<10?'0':'')+n;}).join(':')) : r.score) + '</td>' +
             (S.ver === '2004' ? '<td>' + (r.score > 0 ? ((r.level || 0) > 10 ? 'ALL PASS' : String((r.level || 0) + 1).padStart(2, '0')) : '') + '</td>' : '') + '</tr>';
   });
   html += '</table>';
   if (askName) html += S.ver === '2004'
     ? '<label>CONGRATULATION<br>KEY IN YOUR NAME AND PRESS ENTER TO CONTINUE<br><input id="recName" maxlength="16" value=""></label>'
-    : '<label>玩家姓名（最多8位元組）<br><input id="recName" maxlength="8" value="Player"></label>';
+    : '<label>玩家姓名<br><input id="recName" maxlength="8" value="Player"></label>';
   html += '</div>';
   showModal(title, html, function () {
     if (askName) {
       var name = S.ver === '2004'
         ? $('recName').value.toUpperCase().replace(/[^A-Z ]/g, '').slice(0, 16)
-        : ($('recName').value || 'Player').slice(0, 8);
+        : (function (v) { /* 8 bytes 上限（全形2） */
+            var out = '', bytes = 0;
+            for (var ci2 = 0; ci2 < v.length; ci2++) {
+              var w = v.charCodeAt(ci2) > 127 ? 2 : 1;
+              if (bytes + w > 8) break;
+              out += v[ci2]; bytes += w;
+            }
+            return out || 'Player';
+          })($('recName').value);
       rec[highlightIdx].name = name;
       saveRecords(recordKey(), rec);
     }
@@ -749,7 +800,7 @@ function finishWithRecord(score, isTime, done) {
     rec.splice(idx, 0, { name: S.ver === '2004' ? '' : 'Player', score: score, level: S.level });
     rec = rec.slice(0, 10);
     saveRecords(recordKey(), rec);
-    playSound('record');
+    if (S.ver !== '2003') playSound('record'); /* 2003完成音已播106 */
     showRecords(idx, true, score, isTime, done);
   } else if (done) done();
 }
@@ -787,7 +838,9 @@ function showMsg(title, msg, cb) {
 /* ---------- 開局 / 關卡 ---------- */
 function startLevel() {
   var c = cfg();
-  S.color = S.ver === '2004' ? (Math.round(Math.random() * 5) + (S.color || 0) + 1) % 6 : rnd(c.colors);
+  S.color = (S.ver === '2003' || S.ver === '2002') ? (Math.floor(Math.random() * 5) + (S.color || 0) + 1) % 6 :
+            S.ver === '2004' ? (Math.round(Math.random() * 5) + (S.color || 0) + 1) % 6 :
+            S.ver === '2005' ? (Math.round(Math.random() * 6) + (S.color || 0) + 1) % 7 : rnd(c.colors);
   S.sel = null; S.hover = null; S.hint = null; S.hintOn = false;
   S.paused = false; S.busy = false; S.elapsed = 0;
   if (S.ver === '2005') {
@@ -798,7 +851,7 @@ function startLevel() {
     for (var i = 0; i < 100; i++) perm.push(i);
     for (var round = 0; round < 20; round++)
       for (i = 0; i < perm.length; i++) {
-        var j = rnd(perm.length), t = perm[i]; perm[i] = perm[j]; perm[j] = t;
+        var j = Math.floor(Math.random() * 99), t = perm[i]; perm[i] = perm[j]; perm[j] = t;
       }
     var deck = [];
     for (i = 0; i < count; i++) {
@@ -846,11 +899,11 @@ function newChanceType() {
 function newGame() {
   S.started = true;
   startMusic();
-  if (S.ver === '2003') { choose2003(); return; }
+  if (S.ver === '2003') { S.mode = 'title'; S.panel2003 = 0; draw(); return; } /* 回主目錄照原版流程 */
   if (S.ver === '2004') { choose2004(); return; }
   S.level = 0; S.score = 0;
-  if (S.ver === '2002') S.chances = 10;
-  if (S.ver === '2005') { S.arrange = 1; S.hintItem = 1; }
+  if (S.ver === '2002') { S.chances = 10; S.color = 0; }
+  if (S.ver === '2005') { S.arrange = 1; S.hintItem = 1; S.mult = 1; }
   startLevel();
 }
 function choose2003() {
@@ -888,7 +941,7 @@ function choose2003Level() {
 function choose2003BoardNo() {
   showModal('輸入資料筆數',
     '<div class="record-wrap"><label>請輸入想要的資料編號數 1-1000<br>' +
-    '<input id="boardNo" type="number" min="1" max="1000" value="1"></label></div>', null);
+    '<input id="boardNo" type="text" value=""></label></div>', null);
   $('modalOk').textContent = '載入';
   modalCb = function () {
     $('modalOk').textContent = '確定';
@@ -963,11 +1016,12 @@ function onPair(a, b) {
   var path = A.type === B.type ? findPath(a, b) : null;
   if (!path) {
     playSound(A.type === B.type && cfg().sounds.failNoPath ? 'failNoPath' : 'fail');
-    if (S.ver !== '2004') S.sel = null; /* 2004配對失敗選取保留 */
+    if (S.ver !== '2004' && S.ver !== '2003') S.sel = null; /* 2003/2004失敗保留選取 */
     draw();
     return;
   }
   S.busy = true;
+  if (S.ver === '2003') playSound('select'); /* 配對成功點擊102，畫線後104 */
   playSound('match');
   draw();
   drawPathLine(path);
@@ -983,7 +1037,7 @@ function onPair(a, b) {
     S.busy = false;
     draw();
     afterMatch();
-  }, S.ver === '2005' ? 100 : (S.ver === '2004' ? 70 : 200));
+  }, S.ver === '2005' ? 100 : (S.ver === '2004' ? 70 : (S.ver === '2003' ? 50 : 200)));
 }
 function onMatched(type) {
   if (S.ver === '2002') {
@@ -997,7 +1051,7 @@ function onMatched(type) {
       if (S.stars >= 3) { /* 進補給區在 afterMatch 處理 */ }
     }
   } else if (S.ver === '2005') {
-    S.score += (S.level + 1) * 10;
+    S.score += (S.mult || 1) * 10;
   }
 }
 function afterMatch() {
@@ -1016,9 +1070,7 @@ function onDeadEnd() {
         finishWithRecord(S.score, false, toTitle);
       });
     } else {
-      showMsg('殘局', '已無牌可消除，重新換牌。\n剩餘殘局機會：' + S.chances, function () {
-        shuffleUntilSolvable(); draw();
-      });
+      shuffleUntilSolvable(); draw(); /* 原版無提示窗直接重洗 */
     }
   } else if (S.ver === '2004') {
     if (S.shuffle > 0) {
@@ -1034,7 +1086,7 @@ function onDeadEnd() {
       draw();
     }
   } else { /* 2003/2005 自動換牌不扣資源 */
-    playSound(S.ver === '2005' ? 'shuffle' : 'match');
+    if (S.ver === '2005') playSound('shuffle'); /* 2003殘局無音效 */
     shuffleUntilSolvable();
     draw();
   }
@@ -1043,31 +1095,23 @@ function onLevelClear() {
   S.mode = 'over';
   if (S.ver === '2002') {
     playSound('clear');
-    var bonus = Math.floor(S.timeLeft / 1000);
+    var bonus = 600 - Math.floor(S.elapsed / 1000);
+    S.chances++; /* 原版先關卡+1、機會+1再判定 */
     if (S.level >= 6) {
-      var total = bonus + S.chances * 50;
-      S.score += total;
-      showMsg('恭喜破關', '剩餘時間及生命能量可以獲得 ' + total + ' 分\n累計總得分為 ' + S.score + ' 分',
+      S.score += bonus + S.chances * 50;
+      showMsg('恭喜破關', '真是厲害!!恭喜完成所有關卡。\n剩餘時間及生命能量可以獲得 ' + bonus + ' 分\n累計總得分為 ' + S.score + ' 分',
         function () { finishWithRecord(S.score, false, toTitle); });
     } else {
       S.score += bonus;
-      showMsg('成功', '恭喜通過第 ' + (S.level + 1) + ' 關。\n剩餘時間能量可以獲得 ' + bonus + ' 分',
-        function () { S.level++; S.chances++; startLevel(); });
+      showMsg('成功', '過關成功，請進入第 ' + (S.level + 2) + ' 關。\n剩餘時間能量可以獲得 ' + bonus + ' 分',
+        function () { S.level++; startLevel(); });
     }
   } else if (S.ver === '2003') {
     var sec = Math.floor(S.elapsed / 1000);
-    if (S.mode2003 === 'load') {
-      playSound('clear');
-      showMsg('任務完成！', '不斷的練習\n已為3挑戰\n不可能的記錄\n完成時間 ' + fmtTime(sec), toTitle);
-    } else if (qualifies(sec, true)) {
-      playSound('record');
-      showMsg('簽名囉！', '恭喜您創佳績\n高手\n請解十大記錄\n完成時間 ' + fmtTime(sec), function () {
-        finishWithRecord(sec, true, toTitle);
-      });
-    } else {
-      playSound('clear');
-      showMsg('真是可惜！', '成績無法破記錄\n請再接再厲\n加油！加油！\n完成時間 ' + fmtTime(sec), toTitle);
-    }
+    S.panel2003 = S.mode2003 === 'load' ? 3 : (qualifies(sec, true) ? 1 : 2);
+    playSound(S.panel2003 === 2 ? 'fail' : 'clear'); /* BA2=105, BA1/3=106 */
+    draw();
+    if (S.panel2003 === 1) finishWithRecord(sec, true, function () { draw(); });
   } else if (S.ver === '2004') {
     playSound('clear');
     var steps = Math.max(0, Math.ceil(S.timeLeft / 1000) - 1);
@@ -1085,14 +1129,23 @@ function onLevelClear() {
     }
     draw();
   } else { /* 2005 */
-    playSound('clear');
     if (S.level >= 16) {
       S.score += 20000 + S.arrange * 500 + S.hintItem * 500;
-      showMsg('恭喜破關', '全部 17 關完成！\n累計總得分為 ' + S.score + ' 分', function () {
-        finishWithRecord(S.score, false, toTitle);
+      S.arrange = 0; S.hintItem = 0;
+      showMsg('', '恭喜完成所有關卡', function () {
+        if (qualifies(S.score, false)) {
+          playSound('clear');
+          showMsg('新排名', '恭喜創下分數記錄！\n請登錄 Top 10 成績記錄！', function () {
+            finishWithRecord(S.score, false, toTitle);
+          });
+        } else {
+          playSound('timeout');
+          showMsg('挑戰失敗', '可惜未創新成績而無法登錄！', toTitle);
+        }
       });
     } else {
-      chanceDraw2005(function () { S.level++; startLevel(); });
+      playSound('clear');
+      chanceDraw2005(function () { S.level++; S.mult = (S.mult || 1) + 1; startLevel(); });
     }
   }
 }
@@ -1102,7 +1155,7 @@ function onTimeout() {
     playSound('timeout');
     var bonus = S.chances * 50;
     S.score += bonus;
-    showMsg('殘局', '剩餘生命能量可以獲得 ' + bonus + ' 分\n累計總得分為 ' + S.score + ' 分',
+    showMsg('殘局', '時間能量用盡，遊戲結束。\n剩餘生命能量可以獲得 ' + bonus + ' 分\n累計總得分為 ' + S.score + ' 分',
       function () { finishWithRecord(S.score, false, toTitle); });
   } else if (S.ver === '2004') {
     playSound('fail');
@@ -1113,10 +1166,17 @@ function onTimeout() {
     showMsg('挑戰失敗', '時間用盡！挑戰失敗！', function () {
       var ask = function () {
         showConfirm('挑戰', '繼續挑戰第' + (S.level + 1) + '關？',
-          function () { startLevel(); }, toTitle);
+          function () { S.score = 0; S.arrange = 1; S.hintItem = 1; S.mult = 1; startLevel(); }, toTitle);
       };
-      if (qualifies(S.score, false)) finishWithRecord(S.score, false, ask);
-      else showMsg('挑戰失敗', '可惜未創新成績而無法登錄！', ask);
+      if (qualifies(S.score, false)) {
+        playSound('clear');
+        showMsg('新排名', '恭喜創下分數記錄！\n請登錄 Top 10 成績記錄！', function () {
+          finishWithRecord(S.score, false, ask);
+        });
+      } else {
+        playSound('timeout');
+        showMsg('挑戰失敗', '可惜未創新成績而無法登錄！', ask);
+      }
     });
   }
 }
@@ -1187,14 +1247,14 @@ function chanceDraw2005(done) {
     { name: '牌重整機會', values: [0,1,2,3,4,5], apply: function (v) { S.arrange += v; return '+' + v; } },
     { name: '提示牌機會', values: [0,1,2,3,4,5], apply: function (v) { S.hintItem += v; return '+' + v; } },
     { name: '加分機會', values: [0,100,200,300,400,500],
-      apply: function (v) { var p = v * (S.level + 1); S.score += p; return '+' + p + '分'; } }
+      apply: function (v) { var p = v * (S.mult || 1); S.score += p; return '+' + p + '分'; } }
   ];
   var picked = 0;
-  var html = '<div class="modal-note">過關！三類各選一張「※選我※」</div>';
+  var html = '<div class="modal-note">恭喜您通過此關，您可以從以下的機會中各點選一張幸運卡片，祝您好運！</div>';
   cats.forEach(function (cat, ci) {
     var vals = cat.values.slice();
-    for (var i = vals.length - 1; i > 0; i--) {
-      var j = rnd(i + 1), t = vals[i]; vals[i] = vals[j]; vals[j] = t;
+    for (var rd = 0; rd < 20; rd++) for (var i = 0; i < 6; i++) {
+      var j = rnd(6), t = vals[i]; vals[i] = vals[j]; vals[j] = t;
     }
     html += '<div class="modal-note">' + cat.name + '</div><div class="bonus-grid" data-cat="' + ci + '">';
     vals.forEach(function (v) { html += '<button data-v="' + v + '">※選我※</button>'; });
@@ -1209,9 +1269,15 @@ function chanceDraw2005(done) {
       btn.addEventListener('click', function () {
         if (btn.disabled) return;
         var v = parseInt(btn.getAttribute('data-v'), 10);
-        Array.prototype.forEach.call(grid.querySelectorAll('button'), function (b) { b.disabled = true; });
+        var label = cats[ci].apply(v);
+        Array.prototype.forEach.call(grid.querySelectorAll('button'), function (b) {
+          b.disabled = true;
+          var bv = parseInt(b.getAttribute('data-v'), 10);
+          b.textContent = bv === 0 ? '銘謝惠顧' : (ci === 2 ? '+' + bv * (S.mult || 1) + '分' : '+' + bv);
+        });
         btn.classList.add('open');
-        btn.textContent = cats[ci].apply(v);
+        btn.style.background = ['#ff0000', '#00c000', '#ff00ff'][ci];
+        btn.style.color = '#fff';
         playSound(v > 0 ? 'button' : 'fail');
         picked++;
         if (picked >= 3) $('modalOk').disabled = false;
@@ -1221,6 +1287,26 @@ function chanceDraw2005(done) {
 }
 
 
+function option2005() {
+  var html = '<div class="modal-note">背景</div><div class="choice-grid">' +
+    '<button data-o="bg1">有背景顏色' + (S.bg2005 === false ? '' : ' ✓') + '</button>' +
+    '<button data-o="bg0">無背景顏色' + (S.bg2005 === false ? ' ✓' : '') + '</button></div>' +
+    '<div class="modal-note">聲音</div><div class="choice-grid">' +
+    '<button data-o="music">背景音樂播放' + (S.musicOn ? ' ✓' : '') + '</button>' +
+    '<button data-o="sound">音效播放' + (S.soundOn ? ' ✓' : '') + '</button></div>' +
+    '<div class="modal-note">所有的選項功能改變，只有在返回主畫面後才會真正變更。</div>';
+  showModal('功能設定', html, null);
+  Array.prototype.forEach.call($('modalBody').querySelectorAll('button'), function (btn) {
+    btn.addEventListener('click', function () {
+      var o = btn.getAttribute('data-o');
+      if (o === 'bg1') S.bg2005 = true;
+      else if (o === 'bg0') S.bg2005 = false;
+      else if (o === 'music') { S.musicOn = !S.musicOn; if (S.musicOn) startMusic(); else stopMusic(); }
+      else if (o === 'sound') S.soundOn = !S.soundOn;
+      refreshRail(); option2005();
+    });
+  });
+}
 /* ---------- 主畫面按鈕熱區（2003/2004/2005） ---------- */
 function titleZones() {
   var zones = [];
@@ -1236,6 +1322,9 @@ function titleZones() {
     });
   } else if (S.ver === '2003' && (S.mode === 'rule2003' || S.mode === 'author2003')) {
     zones.push({ x: 726, y: 35, w: 40, h: 30, action: function () { S.mode = 'title'; draw(); } });
+    if (S.mode === 'author2003')
+      zones.push({ x: 251, y: 475, w: 300, h: 50, action: function () {
+        window.open('http://myweb.hinet.net/home4/cps-chen/', '_blank'); } });
   } else if (S.ver === '2003' && S.mode === 'select2003') {
     zones.push({ x: 726, y: 35, w: 40, h: 30, action: function () { S.mode = 'title'; draw(); } });
     if (S.mode2003 === 'load')
@@ -1276,7 +1365,7 @@ function titleZones() {
       function () { showMsg('功能設定', '背景音樂：' + (S.musicOn ? '開' : '關') +
         '\n音效：' + (S.soundOn ? '開' : '關') + '\n（用右邊音樂/音效按鈕切換）'); },
       function () { showModal('遊戲說明', '<img src="image/v05_rule.gif" alt="遊戲說明">'); },
-      function () { showMsg('製作團隊', '程式設計：陳一進\n程式測試：陳暐霖、陳玟達（2005.02.19）\nhttp://myweb.hinet.net/home4/cps-chen/'); },
+      function () { showMsg('製作團隊', 'KAWAI連連看2005  v1.00\n本程式為自由使用軟體(Freeware)\n製作群：   2005.02.19\n陳一進 (程式設計)\n希望本軟體可以為您帶來歡樂。\n陳暐霖 (程式測試)\n目前就讀小學一年級\n陳玟達 (程式測試)\n目前就讀幼稚園中班\nhttp://myweb.hinet.net/home4/cps-chen/'); },
       function () { showMsg('結束離開', '關閉這個分頁即可離開遊戲。'); }
     ];
     acts5.forEach(function (fn, i) {
@@ -1302,14 +1391,12 @@ canvas.addEventListener('pointerdown', function (e) {
     var rect4 = canvas.getBoundingClientRect();
     var tx = (e.clientX - rect4.left) * W / rect4.width;
     var ty = (e.clientY - rect4.top) * H / rect4.height;
-    if (ty <= 29 && tx >= 530) {
-      playSound('button');
-      if (tx < 590) $('tPause').click();
-      else if (tx < 650) $('tShuffle').click();
-      else if (tx < 710) $('tSearch').click();
-      else if (tx < 745) $('tPause').click();
-      else toTitle();
-      return;
+    if (ty >= 6 && ty < 23 && e.button === 0) {
+      if (tx >= 532 && tx < 558) { $('tPause').click(); return; }
+      if (tx >= 592 && tx < 618 && S.arrange > 0) { $('tShuffle').click(); return; }
+      if (tx >= 652 && tx < 678 && S.hintItem > 0) { $('tSearch').click(); return; }
+      if (tx >= 712 && tx < 738) { return; } /* 最小化：瀏覽器補償無反應 */
+      if (tx >= 747 && tx < 773) { toTitle(); return; }
     }
   }
 
@@ -1345,19 +1432,26 @@ canvas.addEventListener('pointerdown', function (e) {
     for (var zi = 0; zi < zones.length; zi++) {
       var z = zones[zi];
       if (mx >= z.x && mx <= z.x + z.w && my >= z.y && my <= z.y + z.h) {
-        playSound('select');
+        if (S.ver !== '2005') playSound('select');
         z.action();
         break;
       }
     }
     return;
   }
+  if (S.ver === '2003' && (S.mode === 'playing' || S.mode === 'over') && e.button === 0) {
+    var rr = canvas.getBoundingClientRect();
+    var rx = (e.clientX - rr.left) * W / rr.width, ry = (e.clientY - rr.top) * H / rr.height;
+    if (rx >= 726 && rx < 766 && ry >= 35 && ry < 65) {
+      playSound('select'); S.panel2003 = 0; S.mode = 'select2003'; draw(); return;
+    }
+  }
   if (S.mode !== 'playing' || S.busy) return;
-  if (S.paused) { if (e.button === 0) resumePause(); return; }
-  if (e.button === 2) { cancelSelect(); return; }
+  if (S.paused) { if (e.button === 0 && S.ver !== '2005') resumePause(); return; }
+  if (e.button !== 0) { if (S.ver === '2003') { S.sel = null; playSound('cancel'); draw(); } else cancelSelect(); return; }
   var cell = eventCell(e);
-  if (!cell || !S.board[cell[0]][cell[1]]) { if (S.ver !== '2004') cancelSelect(); return; }
-  if (S.sel && S.sel[0] === cell[0] && S.sel[1] === cell[1]) { if (S.ver !== '2004') cancelSelect(); return; }
+  if (!cell || !S.board[cell[0]][cell[1]]) return; /* 點空格保留選取（四版證據） */
+  if (S.sel && S.sel[0] === cell[0] && S.sel[1] === cell[1]) { if (S.ver === '2005') { S.sel = null; draw(); } return; } /* 點同格保留選取 */
   if (!S.sel) {
     S.sel = cell;
     playSound('select');
@@ -1397,7 +1491,7 @@ function resumePause() {
 
 /* ---------- 計時 ---------- */
 setInterval(function () {
-  if (S.mode !== 'playing' || S.paused || S.busy) { S.lastTick = Date.now(); return; }
+  if (S.mode !== 'playing' || S.paused || (S.busy && S.ver !== '2003' && S.ver !== '2002')) { S.lastTick = Date.now(); return; }
   var now = Date.now(), dt = now - S.lastTick;
   S.lastTick = now;
   S.elapsed += dt;
@@ -1405,8 +1499,13 @@ setInterval(function () {
   S.timeLeft -= dt;
   if (S.ver === '2005' && !S.gravActive) {
     /* 重整模式啟動門檻：第4-10關經過1/4、第11關起1/2（證據） */
-    var frac = S.level >= 10 ? 0.5 : (S.level >= 3 ? 0.25 : 1);
-    if (S.elapsed >= S.timeLimit * frac) S.gravActive = true;
+    var frac = S.level >= 10 ? 0.5 : (S.level >= 3 ? 0.75 : 2);
+    if (S.elapsed > S.timeLimit * frac) {
+      S.gravActive = true; S.sel = null;
+      applyGravity(currentGravity());
+      if (S.remain >= 1 && !findHint()) onDeadEnd();
+      draw();
+    }
   }
   if (S.timeLeft <= 0) { S.timeLeft = 0; draw(); onTimeout(); return; }
   draw();
@@ -1471,12 +1570,11 @@ $('tSearch').addEventListener('click', function () {
     S.search--; S.hint = hint; S.hintOn = true;
     playSound('search');
   } else if (S.ver === '2005') {
-    if (S.hintItem <= 0) return;
+    if (S.hintItem <= 0 || S.hintOn) return;
     var h2 = findHint();
     if (!h2) return;
-    S.hintItem--; S.hint = h2;
-    S.elapsed = Math.max(0, S.elapsed - 2500);
-    S.timeLeft = Math.min(S.timeLimit, S.timeLeft + 2500);
+    S.hintItem--; S.hint = h2; S.hintOn = true;
+    S.elapsed -= 2500; S.timeLeft += 2500;
     playSound('button');
   }
   draw();
@@ -1489,37 +1587,27 @@ $('tShuffle').addEventListener('click', function () {
     playSound('shuffle');
     shuffleUntilSolvable(); /* 不清選取/搜尋高亮 */
   } else if (S.ver === '2005') {
-    if (S.arrange > 0) S.arrange--;
-    else S.score = Math.max(0, S.score - (S.level + 1) * 50);
-    S.elapsed = Math.max(0, S.elapsed - 2500);
-    S.timeLeft = Math.min(S.timeLimit, S.timeLeft + 2500);
-    shuffleUntilSolvable();
-    playSound('shuffle');
-    S.sel = null; S.hint = null;
+    if (S.arrange <= 0) return;
+    shuffleUntilSolvable(); /* 播307，保留選取/提示 */
+    S.arrange--;
+    S.elapsed -= 2500; S.timeLeft += 2500;
   }
   draw();
 });
 $('tPause').addEventListener('click', function () {
-  if (S.mode === 'title' && S.ver === '2005') {
-    var rect2 = canvas.getBoundingClientRect();
-    var mx = (e.clientX - rect2.left) * W / rect2.width;
-    var my = (e.clientY - rect2.top) * H / rect2.height;
-    if (mx >= 355 && mx <= 455 && my >= 120 && my < 120 + 6 * 35) {
-      var idx = Math.floor((my - 120) / 35);
-      playSound('button');
-      if (idx === 0) newGame();
-      else if (idx === 1) showRecords(-1, false, 0, false);
-      else if (idx === 2) showMsg('功能設定', '背景音樂：' + (S.musicOn ? '開' : '關') +
-        '\n音效：' + (S.soundOn ? '開' : '關') + '\n（用右邊音樂/音效按鈕切換）');
-      else if (idx === 3) showModal('遊戲說明', '<img src="image/v05_rule.gif" alt="遊戲說明">');
-      else if (idx === 4) showMsg('製作團隊', '程式設計：陳一進\n程式測試：陳暐霖、陳玟達（2005.02.19）\nhttp://myweb.hinet.net/home4/cps-chen/');
-      else showMsg('結束離開', '關閉這個分頁即可離開遊戲。');
-    }
-    return;
-  }
   if (S.mode !== 'playing' || S.busy) return;
   if (S.paused) { resumePause(); return; }
-  if (S.ver === '2004' && S.shuffle <= 0) return; /* 靜默無反應 */
+  if (S.ver === '2004' && S.shuffle <= 0) return;
+  if (S.ver === '2005') {
+    S.arrange--;
+    shuffleUntilSolvable(); /* 暫停洗牌播307 */
+    if (S.arrange < 0) {
+      S.arrange = 0;
+      var pen = (S.mult || 1) * 50;
+      S.score -= pen;
+      if (S.score - pen < 0) S.score = 0; /* 原版雙重檢查 */
+    }
+  }
   S.paused = true;
   draw();
 });
@@ -1535,7 +1623,7 @@ $('mAuthor').addEventListener('click', function () {
   if (S.ver === '2002') showModal('作者', '<img src="image/v02_author.jpg" alt="作者">');
   else if (S.ver === '2003') showModal('關於製作', '<img src="image/v03_author.gif" alt="關於製作">');
   else if (S.ver === '2004') showModal('遊戲製作', '<img src="image/v04_author.png" alt="遊戲製作">');
-  else showMsg('製作團隊', '程式設計：陳一進\n程式測試：陳暐霖、陳玟達（2005.02.19）\nhttp://myweb.hinet.net/home4/cps-chen/');
+  else showMsg('製作團隊', 'KAWAI連連看2005  v1.00\n本程式為自由使用軟體(Freeware)\n製作群：   2005.02.19\n陳一進 (程式設計)\n希望本軟體可以為您帶來歡樂。\n陳暐霖 (程式測試)\n目前就讀小學一年級\n陳玟達 (程式測試)\n目前就讀幼稚園中班\nhttp://myweb.hinet.net/home4/cps-chen/');
 });
 document.addEventListener('pointerdown', function () {
   if (!S.started) { S.started = true; if (S.musicOn) startMusic(); }
