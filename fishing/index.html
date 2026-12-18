@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>經典釣魚遊戲</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <style>
     * {
       margin: 0;
@@ -14,6 +14,11 @@
     body { 
       background: #222; 
       overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: none;
       font-family: 'Noto Sans TC', 'Arial', sans-serif;
     }
     
@@ -22,7 +27,7 @@
       top: 0;
       left: 0;
       width: 100vw;
-      height: 100vh;
+      height: 100dvh;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -33,12 +38,13 @@
       background: #87ceeb; 
       display: block; 
       border-radius: 0;
-      width: 100vw;
-      height: 100vh;
-      object-fit: cover;
+      width: min(100vw, 133.333vh);
+      height: min(75vw, 100vh);
+      object-fit: contain;
+      image-rendering: auto;
     }
     
-    #restartBtn, #infoBtn, #muteBtn, #paramPanelBtn {
+    #restartBtn, #infoBtn, #muteBtn, #paramPanelBtn, #rankBtn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -67,7 +73,7 @@
       margin: 0 0 0 0;
     }
     @media (orientation: landscape) and (max-width: 900px) {
-      #restartBtn, #infoBtn, #muteBtn, #paramPanelBtn {
+      #restartBtn, #infoBtn, #muteBtn, #paramPanelBtn, #rankBtn {
         font-size: 15px;
         padding: 6px 14px;
         min-width: 36px;
@@ -75,7 +81,7 @@
       }
     }
     @media (max-width: 768px) {
-      #restartBtn, #infoBtn, #muteBtn, #paramPanelBtn {
+      #restartBtn, #infoBtn, #muteBtn, #paramPanelBtn, #rankBtn {
         font-size: 15px;
         padding: 6px 14px;
         min-width: 36px;
@@ -83,7 +89,7 @@
       }
     }
     @media (max-width: 480px) {
-      #restartBtn, #infoBtn, #muteBtn, #paramPanelBtn {
+      #restartBtn, #infoBtn, #muteBtn, #paramPanelBtn, #rankBtn {
         font-size: 13px;
         padding: 4px 10px;
         min-width: 28px;
@@ -104,21 +110,26 @@
       z-index: 100;
     }
     
-    /* 手機橫版模式 - 按鈕改為左右排列 */
+    /* 手機橫版：功能鈕縮小靠右上直排，避免遮住 HUD 元氣條 */
     @media (orientation: landscape) and (max-width: 900px) {
       .btn-row {
-        flex-direction: row;
-        gap: 12px;
-        top: 20px;
+        flex-direction: column;
+        gap: 6px;
+        top: 8px;
+        right: 8px;
         transform: none;
       }
-      
-      #restartBtn, #infoBtn, #paramPanelBtn {
-        font-size: 16px;
-        padding: 6px 14px;
-        min-width: 36px;
-        min-height: 28px;
+      #restartBtn, #infoBtn, #muteBtn, #paramPanelBtn, #rankBtn {
+        font-size: 15px;
+        padding: 4px 8px;
+        margin: 0;
+        min-width: 40px;
+        min-height: 32px;
       }
+      #joystick { left: 16px; bottom: 16px; width: 120px; height: 120px; }
+      #joystick-knob { width: 60px; height: 60px; left: 30px; top: 30px; }
+      #screenButtons { right: 20px; bottom: 24px; }
+      #screenButtons button { width: 76px; height: 76px; }
     }
     
     .rank-btn-row {
@@ -293,6 +304,8 @@
     }
     
     #screenButtons button {
+      touch-action: none;
+      -webkit-touch-callout: none;
       width: 80px;
       height: 80px;
       border-radius: 50%;
@@ -318,7 +331,7 @@
         left: auto;
       }
       
-      #restartBtn, #infoBtn, #muteBtn, #paramPanelBtn {
+      #restartBtn, #infoBtn, #muteBtn, #paramPanelBtn, #rankBtn {
         font-size: 15px;
         padding: 6px 14px;
         min-width: 36px;
@@ -386,6 +399,7 @@
       }
     }
   
+input, textarea { -webkit-user-select: text; user-select: text; touch-action: auto; }
 /* ===== 從 style.css 保留：排行榜表格樣式（game.js 會動態產生 class="rank-table"） ===== */
 .rank-table {
   width: 100%;
@@ -648,8 +662,8 @@
   <div id="paramPanel" style="display:none;">
     <div class="param-side-panel">
       <button id="closeParamPanel" class="modal-close-x" title="關閉">×</button>
-      <h2>釣線／鉤子物理參數</h2>
-      <p class="param-hint">面板開啟時元氣不會扣，遊戲照常運作，可以邊調邊玩測試手感。</p>
+      <h2>原版常數調參（預設為反編譯值）</h2>
+      <p class="param-hint">除錯功能：面板開啟時只停元氣扣除，遊戲邏輯照常運作（原版無此功能）。預設值即原版換算常數，改動後即偏離原版。</p>
       <div id="paramSliders" class="param-sliders"></div>
       <div class="param-json-row">
         <label for="paramTextArea">參數總表（JSON，可複製 / 貼上）：</label>
@@ -665,12 +679,13 @@
   </div>
   <div class="btn-row">
     <button id="restartBtn" title="重新開始">🔄</button>
+    <button id="rankBtn" title="排行榜">🏆</button>
     <button id="infoBtn" title="遊戲說明">ℹ️</button>
     <button id="muteBtn" title="靜音/開啟聲音" aria-pressed="false">
       <span id="muteEmojiOn" style="display:inline;">🔊</span>
       <span id="muteEmojiOff" style="display:none;">🔇</span>
     </button>
-    <button id="paramPanelBtn" title="釣線／鉤子調參面板">🛠️</button>
+    <button id="paramPanelBtn" title="原版常數調參面板">🛠️</button>
   </div>
   <div id="joystick" style="display:none;">
     <div id="joystick-base"></div>
@@ -686,3362 +701,925 @@
     </div>
     <div id="joystick-knob"></div>
   </div>
+  <div id="soundHint" style="display:none;position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:3000;background:rgba(0,0,0,0.55);color:#fff;padding:8px 16px;border-radius:999px;font-size:15px;pointer-events:none;">點擊任意處開啟開場聲音</div>
   <div id="screenButtons" style="display:none;">
     <button id="actionBtn">釣魚</button>
   </div>
   <script>
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
-const restartBtn = document.getElementById('restartBtn');
-
-const FISH_COUNT = 20;
-const GAME_TIME = 100; // 以原版節奏為準，這裡當作元氣值上限
-// 參考版本（game-0.js）是每秒固定扣 1 點、上限 85，換算節奏後這裡當作「起始扣速」。
-// 另外原版的手感是「玩越久扣越快」：跟元氣高低無關，純粹跟這局已經玩了多久有關。
-const PASSIVE_DRAIN_BASE = GAME_TIME / 85;       // 遊戲剛開始時的扣速（每秒）
-const PASSIVE_DRAIN_ACCEL_PER_SEC = 0.02;        // 每經過1秒遊戲時間，扣速再增加多少（讓越後面扣越快）
-const PASSIVE_DRAIN_MAX = PASSIVE_DRAIN_BASE * 3; // 扣速上限，避免玩到後期扣到誇張快
-let elapsedGameTime = 0; // 這一局已經進行的時間（秒），用來讓扣速慢慢加速
-// 釣到東西後：先完全不透明停留一段時間（讓玩家看清楚），再花時間慢慢淡出
-// 修正前只淡出約 0.4 秒就整個消失，很容易讓人以為沒釣到，這裡拉長總時長
-const CATCH_FADE_HOLD_MS = 550;      // 釣到後維持完全顯示的時間（毫秒）
-const CATCH_FADE_DURATION_MS = 850;  // 開始淡出之後，淡出所花的時間（毫秒）
-const TRASH_PENALTY = 12;
-const BAD_FISH_PENALTY = 8;
-const SMALL_FISH_SCORE = 100;   // 小黃魚
-const SMALL_FISH_ENERGY = 5;
-const MID_FISH_SCORE = 200;     // 黃魚
-const MID_FISH_ENERGY = 10;
-const BIG_FISH_SCORE = 400;     // 魷魚／章魚
-const BIG_FISH_ENERGY = 20;
-const SEA_CUCUMBER_SCORE = 20;  // 海參（獨立最低分級距，不跟小黃魚共用）
-const SEA_CUCUMBER_ENERGY = 1;
-
-let fishes = [];
-let score = 0;
-let timeLeft = GAME_TIME;
-let displayTimeLeft = GAME_TIME; // 新增：用於時間條補間動畫
-let gameOver = false;
-let fishing = false;
-// 調參面板開啟時，暫停元氣（時間）扣除，讓玩家可以放心一直測試參數
-let paramPanelOpen = false;
-let pendingGameOver = false;
-// 新增：時間控制變數
-let lastTime = 0;
-let deltaTime = 0;
-const targetFPS = 60;
-const frameTime = 1000 / targetFPS;
-// 新增：鉤子拋物線動畫狀態
-let hookThrowing = false;
-let hookThrowT = 0;
-let hookThrowStartY = 0, hookThrowEndY = 0;
-let hookThrowStartX = 0, hookThrowEndX = 0;
-let hookThrowPlayerDir = 1; // 新增：拉竿當下就凍結角色面向，整個迴圈甩竿動力學都用這個值，不受甩竿過程中角色轉向影響
-let hookThrowTiltAngle = 0; // 新增：拉竿當下凍結「精靈與魚鉤之間的傾斜角度」，整個迴圈橢圓的傾斜方向都直接沿用這個值
-let hookDrawX = 0; // 新增：鉤子目前實際繪製用的 x 座標（甩竿時會前拋、繞頭頂、再往後甩）
-// 鉤子水平方向的物理狀態：鉤子不再直接鎖定在角色背後的固定位置，
-// 而是像被釣線「拖著走」一樣，用彈簧+阻尼慢慢追向角色移動後的目標位置，
-// 這樣精靈左右移動時，鉤子會因為釣線擺動而被拉著晃過去，而不是瞬間跟著貼齊。
-let hookVelX = 0;
-// 鉤子預設在水下
-let hookY = 400;
-let hookTargetY = 400;
-let hookVelY = 0;
-// 鉤子沒有操作時，靜止回到的高度改由 LINE_PARAMS.hookRestY 控制（可在調參面板調整）
-
-// --- 新增：拉竿甩竿改為真正的物理模擬（初始衝力 + 重力），取代舊版固定速度的動畫內插 ---
-// hookThrowPhase 記錄甩竿目前在哪個物理階段：
-//   'loop'：拉竿瞬間給鉤子一股初始迴圈衝力，鉤子沿迴圈路徑往前往上衝，
-//           衝力會隨時間自然變慢（模擬重力/甩竿阻力），衝到接近頂端時最慢，因此有「衝到頂端再後甩」的手感
-//   'fall'：迴圈甩完之後，不再是內插動畫，而是真正用重力加速度讓鉤子在空中自由落下，
-//           一旦鉤子碰到水面，這次拉竿就算結束（不需要再沉到海底），
-//           整個 'loop' + 'fall' 過程 fishing/hookThrowing 都維持 true，
-//           所以拉竿甩竿、鉤子還在半空中下落的這段期間，重複按空白鍵完全無效，
-//           一碰到水面就會恢復成可以再按空白鍵甩下一竿
-let hookThrowPhase = 'loop';
-let hookThrowAngVel = 0;      // 迴圈甩竿的瞬時角速度，由拉竿當下給予的初始衝力決定，之後每幀自然衰減
-let hookThrowLoopElapsedMs = 0; // 新增：迴圈甩竿階段已經過的「真實」毫秒數，用來做強制完成的保險機制（見下方 hookLoopForceCompleteMs）
-let hookFallVelX = 0, hookFallVelY = 0; // 甩完之後自由落下階段，鉤子的真實水平/垂直速度（重力物理）
-// 新增：鉤子碰到水面、拉竿結束後，如果玩家還沒有再次拉竿也沒有按上下鍵操作，
-// 鉤子要靠這個旗標繼續自動往下沉到海底，碰底之後才會自動浮回待機高度（hookRestY）。
-// 只要玩家按了上/下鍵，或又按了一次拉竿，就會取消這個自動下沉、改成正常操作。
-let hookAutoSinking = false;
-
-// 控制狀態
-let keyState = { left: false, right: false, up: false, down: false };
-
-// 新增：精靈（貓咪）移動動畫的影格控制——持續移動時才會一直換圖，停下來就凍結在目前影格
-let catAnimFrame = 0;          // 目前顯示第幾張移動圖（0~3，對應 cat_1.png ~ cat_4.png）
-let catAnimTimer = 0;          // 累計經過的時間（ms），用來控制多久換一次圖
-let catWasMoving = false;      // 上一幀是否正在移動，用來偵測「剛開始移動」的那一瞬間
-const CAT_ANIM_FRAME_MS = 60;  // 每張圖顯示的時間（ms），數字越小換圖越快
-
-// 物理魚線點數
-const LINE_POINTS = 20;
-let linePoints = [];
-let lineVels = [];
-// 新增：標記每段線是否碰撞
-let lineCollisions = [];
-
-// 主角位置
-const player = {
-  x: 400,
-  y: 180
-};
-
-// 大鍋（船）的位置與大小
-const pot = {
-  x: 320,
-  y: 120,
-  w: 160,
-  h: 80
-};
-
-// 主角站在大魚上
-const bigFish = {
-  x: 400,
-  y: 220,
-  w: 120,
-  h: 50
-};
-// 新增：主角方向（1=右，-1=左）
-let playerDir = 1;
-// --- 新增：碗沉到底動畫 ---
-let bowlSinking = false;
-let bowlY = pot.y;
-let bowlSinkTargetY = null;
-let bowlSinkSpeed = 6;
-let bowlSinkCallback = null;
-// --- 新增：鍋子浮動速度 ---
-let bowlY_vel = 0;
-let bowlImpulseY = 0; // 新增：碗的下沉衝擊
-
-// --- 新增：碗左右來回慢慢移動 ---
-let bowlX = pot.x;
-let bowlXDir = 1; // 1 = 向右，-1 = 向左
-const bowlXSpeed = 0.4; // 移動速度（慢慢地）
-const bowlXMargin = 40;
-const bowlXMin = bowlXMargin;
-const bowlXMax = canvas.width - pot.w - bowlXMargin;
-
-// --- 新增：遊戲結束時，鍋蓋先從上方蓋下來，蓋緊後鍋子才開始下沉 ---
-let lidDropping = false;         // 是否正在播放「鍋蓋往下蓋」的動畫
-let lidDropOffset = 0;           // 鍋蓋目前相對於「蓋緊位置」的垂直偏移，負值代表還在上方、0 代表已完全蓋上
-const LID_DROP_START_OFFSET = -260; // 鍋蓋一開始距離蓋緊位置的高度
-const LID_DROP_SPEED = 9;        // 鍋蓋下落速度（每幀，會乘上 timeScale）
-
-
-// --- 新增：主角移動影響波浪 ---
-let waveDisturb = { x: 0, v: 0, t: 0 };
-
-const COLLISION_DIST = 38;
-
-// 甩竿完成後，鉤子應該落在角色「背後」（面向的反方向），而不是直接落在角色頭頂/正前方
-// 這個偏移只用來讓甩竿落地瞬間有點自然的甩動感，數值不宜太大，
-// 否則落地後要花很久才能盪回角色正下方，實際釣魚時看起來會一直是歪的。
-
-// ============================================================
-// 【可調式參數面板】釣線／鉤子相關的所有物理參數都集中放在這裡，
-// 讓右下角的「調參面板」可以即時讀取/修改，並且能複製成一份 JSON
-// 文字，重新整理網頁後貼回面板就能一次套用回去，不用每次都重改程式碼。
-// ============================================================
-let LINE_PARAMS = {
-  lineDamp: 0.86,            // 釣線中間點的阻尼（越小晃動停得越快）
-  lineGravity: 0,            // 釣線垂墜的重力強度
-  lineSpringBase: 0.30,      // 竿頭端的彈性係數（線比較硬的一端）
-  lineSpringRange: 0.16,     // 由竿頭到鉤端遞減的幅度（鉤端彈性 = base - range）
-  hookAccel: 2.6,            // 按上下鍵時鉤子的加速度
-  hookMaxVel: 20,            // 鉤子上下移動的速度上限
-  hookVelDamp: 0.86,         // 鉤子上下速度的阻尼
-  hookReturnUpRate: 0.0022,  // 放開按鍵後，鉤子往上浮回中間的速度係數
-  hookReturnDownRate: 0.0009,// 放開按鍵後，鉤子往下沉回中間的速度係數
-  hookMinY: 200,             // 鉤子可到達的最上方 Y 座標
-  hookMaxY: 600,             // 鉤子可到達的最下方 Y 座標
-  hookRestY: 380,            // 鉤子沒有操作時，靜止回到的預設高度（Y 座標，越小鉤子平時越靠上）
-  hookXSpring: 0.0005,       // 釣線拖動鉤子的彈簧力道（越小，鉤子越不會馬上跟著角色跑）
-  hookXDamp: 0.93,           // 鉤子水平速度的阻尼（越小，晃動停得越快，越不容易被快速晃動甩動）
-  hookLandingBehindOffset: 11, // 甩竿落地時，鉤子偏移到角色背後的距離
-  hookLoopHeight: 55,        // 迴圈甩竿動畫：迴圈中心點比起點/終點連線再往上偏移多少，值越大迴圈鼓起得越高
-  hookLoopTurns: 0,          // 迴圈甩竿動畫：從起點繞到終點的途中，額外多繞幾整圈（1＝多繞一圈）
-  hookLoopDirection: -1,     // 迴圈甩竿動畫：繞圈方向，1＝順時針、-1＝逆時針
-  hookLoopXScale: 0.3,       // 迴圈甩竿動畫：迴圈的水平（X）縮放比例，1＝正圓，越小迴圈越窄、越像橢圓（起點/終點位置不受影響）
-  hookLoopTiltFactor: 1,     // 迴圈甩竿動畫：橢圓迴圈跟著「魚線甩出角度」傾斜的程度，0＝迴圈永遠正對垂直方向、1＝傾斜角度等同魚線角度、大於1＝魚線越斜、迴圈歪得更誇張（起點/終點位置不受影響）
-  hookSettleDownSpeed: 8,    // 收竿後鉤子回到定位的下沉速度
-  lineCollisionDist: 38,     // 魚/垃圾/魷魚判定「碰到釣線本體」的統一距離
-  hookCatchPadScaleX: 1.1,   // 魚/垃圾判定「直接被鉤子勾到」的水平寬鬆倍率（基準＝該圖片實際寬度，1＝剛好貼合圖片，>1 稍微寬鬆一點）
-  hookCatchPadScaleY: 1.1,   // 魚/垃圾判定「直接被鉤子勾到」的垂直寬鬆倍率（基準＝該圖片實際高度）
-  hookCatchPadScaleXSpecial: 1.15, // 特殊海洋生物（魷魚/章魚/海參）判定範圍的水平寬鬆倍率（基準＝該圖片實際寬度）
-  hookCatchPadScaleYSpecial: 1.15, // 特殊海洋生物判定範圍的垂直寬鬆倍率（基準＝該圖片實際高度）
-  lineStartImgX: 73,         // 站姿貼圖（catImg）上，線起點的 X 座標（貼圖左上角為原點）
-  lineStartImgY: 20,         // 站姿貼圖（catImg）上，線起點的 Y 座標
-  lineStartImg2X: 58,        // 拉竿姿勢貼圖（catImg2）上，線起點的 X 座標
-  lineStartImg2Y: 2,         // 拉竿姿勢貼圖（catImg2）上，線起點的 Y 座標
-  hookThrowSkyY: 0,          // 甩竿動畫終點的天空高度（Y 座標，越小鉤子甩得越高）
-  lineDrawWidth: 2,          // 釣線繪製的線寬
-  lineDashLength: 6,         // 虛線每一段實線的長度
-  lineDashGap: 8,            // 虛線每一段間隔的長度
-  hookDotRadius: 6,          // 鉤子圓點的繪製半徑
-
-  // --- 新增：拉竿物理（初始衝力 + 重力自由落下）---
-  hookCastImpulse: 0.02,     // 按下空白鍵當下，給鉤子的初始迴圈衝力（沿迴圈路徑前進的初速，越大甩得越猛、衝得越高）
-  hookCastAngDamp: 0.995,    // 衝力每幀的衰減率（模擬重力/阻力把衝力慢慢吃掉，衝到頂端附近會明顯變慢）
-  hookCastMinAngVel: 0.01,   // 衝力衰減後的下限，避免衰減到趨近 0 導致甩竿卡住甩不完，用來銜接「後甩」收尾
-  hookFallGravity: 1.6,      // 迴圈甩完、鉤子落下階段的真實重力加速度
-  hookFallVelXDamp: 0.9,     // 落下階段水平速度的阻尼（模擬空氣阻力，讓落下路徑不會一直往同方向飄）
-  hookFallMaxVelY: 22,       // 落下階段垂直速度上限，避免重力累積過久造成穿模式的過快下墜
-  hookLoopForceCompleteMs: 2000, // 新增：迴圈甩竿最長允許時間（毫秒）；不論角色跑到哪裡、參數怎麼調，超過這個時間一定強制把迴圈補完，保證每次都會確實甩過去，不會卡在半路直接下墜
-  hookAutoSinkGravity: 0.5,   // 新增：拉竿結束、碰到水面後，玩家還沒操作前，鉤子自動下沉到海底的重力加速度
-  hookAutoSinkMaxVelY: 10,    // 新增：自動下沉時的垂直速度上限
-  hookAutoSinkVelXDamp: 0.85, // 新增：自動下沉時水平速度的阻尼（水阻力，讓下沉時左右漂移很快停下）
-
-  // --- 新增：海平面／海浪相關參數 ---
-  seaSurfaceY: 270,          // 海平面基準高度（Y 座標，越小海平面越靠上、水域範圍越大）
-  waveAmplitudeMain: 12,     // 主波浪的起伏幅度（越大波浪越明顯）
-  waveAmplitudeSecondary: 4, // 次波浪的起伏幅度（疊加在主波浪上的細碎波紋）
-  waveDisturbAmplitude: 10,  // 主角移動時，擾動水面的強度
-
-  // --- 新增：碗與水面之間的相差高度（可調） ---
-  bowlWaterOffsetY: -36      // 碗相對於「貼齊水面」位置的額外上下偏移量：負值＝碗浮得比水面高，正值＝碗沉得比水面低（0＝碗中心貼齊水面）
-};
-// 保留一份原始預設值，供調參面板的「還原預設值」使用
-const LINE_PARAMS_DEFAULTS = JSON.parse(JSON.stringify(LINE_PARAMS));
-// 面板用的參數說明表：[顯示名稱, 參數鍵, 最小值, 最大值, 每格間距]
-const LINE_PARAMS_META = [
-  ["線-阻尼 lineDamp", "lineDamp", 0.5, 0.99, 0.01],
-  ["線-重力 lineGravity", "lineGravity", 0, 2, 0.01],
-  ["線-竿頭彈性 lineSpringBase", "lineSpringBase", 0.05, 0.6, 0.01],
-  ["線-彈性遞減幅度 lineSpringRange", "lineSpringRange", 0, 0.4, 0.01],
-  ["鉤-上下加速度 hookAccel", "hookAccel", 0.5, 8, 0.1],
-  ["鉤-上下速度上限 hookMaxVel", "hookMaxVel", 2, 20, 0.5],
-  ["鉤-上下阻尼 hookVelDamp", "hookVelDamp", 0.5, 0.99, 0.01],
-  ["鉤-回中(上浮)速度 hookReturnUpRate", "hookReturnUpRate", 0, 0.01, 0.0001],
-  ["鉤-回中(下沉)速度 hookReturnDownRate", "hookReturnDownRate", 0, 0.01, 0.0001],
-  ["鉤-最上方Y hookMinY", "hookMinY", 50, 300, 5],
-  ["鉤-最下方Y hookMaxY", "hookMaxY", 300, 800, 5],
-  ["鉤-預設靜止高度 hookRestY", "hookRestY", 100, 600, 5],
-  ["鉤-水平彈簧力道 hookXSpring", "hookXSpring", 0.0005, 0.05, 0.0005],
-  ["鉤-水平速度阻尼 hookXDamp", "hookXDamp", 0.5, 0.99, 0.01],
-  ["鉤-甩竿落地偏移 hookLandingBehindOffset", "hookLandingBehindOffset", 0, 150, 1],
-  ["鉤-迴圈鼓起高度 hookLoopHeight", "hookLoopHeight", 0, 400, 5],
-  ["鉤-迴圈額外圈數 hookLoopTurns", "hookLoopTurns", 0, 3, 0.1],
-  ["鉤-迴圈方向(1順時針/-1逆時針) hookLoopDirection", "hookLoopDirection", -1, 1, 2],
-  ["鉤-迴圈X縮放(越小越橢圓) hookLoopXScale", "hookLoopXScale", 0.1, 1, 0.05],
-  ["鉤-迴圈隨魚線傾斜程度 hookLoopTiltFactor", "hookLoopTiltFactor", 0, 2, 0.05],
-  ["鉤-收竿下沉速度 hookSettleDownSpeed", "hookSettleDownSpeed", 1, 30, 1],
-  ["線-碰撞判定距離 lineCollisionDist", "lineCollisionDist", 10, 80, 1],
-  ["鉤-勾中判定寬鬆倍率X(貼合圖片) hookCatchPadScaleX", "hookCatchPadScaleX", 0.8, 1.6, 0.02],
-  ["鉤-勾中判定寬鬆倍率Y(貼合圖片) hookCatchPadScaleY", "hookCatchPadScaleY", 0.8, 1.6, 0.02],
-  ["鉤-勾中判定寬鬆倍率X(特殊,貼合圖片) hookCatchPadScaleXSpecial", "hookCatchPadScaleXSpecial", 0.8, 1.6, 0.02],
-  ["鉤-勾中判定寬鬆倍率Y(特殊,貼合圖片) hookCatchPadScaleYSpecial", "hookCatchPadScaleYSpecial", 0.8, 1.6, 0.02],
-  ["線-起點X(站姿) lineStartImgX", "lineStartImgX", 0, 200, 1],
-  ["線-起點Y(站姿) lineStartImgY", "lineStartImgY", -50, 100, 1],
-  ["線-起點X(拉竿姿勢) lineStartImg2X", "lineStartImg2X", 0, 200, 1],
-  ["線-起點Y(拉竿姿勢) lineStartImg2Y", "lineStartImg2Y", -50, 100, 1],
-  ["鉤-甩竿最高點天空高度 hookThrowSkyY", "hookThrowSkyY", 0, 300, 5],
-  ["線-繪製線寬 lineDrawWidth", "lineDrawWidth", 1, 8, 0.5],
-  ["線-虛線實線長度 lineDashLength", "lineDashLength", 1, 30, 1],
-  ["線-虛線間隔長度 lineDashGap", "lineDashGap", 1, 30, 1],
-  ["鉤-圓點繪製半徑 hookDotRadius", "hookDotRadius", 2, 20, 1],
-  ["鉤-拉竿初始衝力 hookCastImpulse", "hookCastImpulse", 0.01, 0.15, 0.002],
-  ["鉤-衝力衰減率 hookCastAngDamp", "hookCastAngDamp", 0.85, 0.995, 0.001],
-  ["鉤-衝力下限(後甩銜接) hookCastMinAngVel", "hookCastMinAngVel", 0.001, 0.05, 0.001],
-  ["鉤-落下重力加速度 hookFallGravity", "hookFallGravity", 0.1, 3, 0.05],
-  ["鉤-落下水平阻尼 hookFallVelXDamp", "hookFallVelXDamp", 0.9, 0.999, 0.001],
-  ["鉤-落下垂直速度上限 hookFallMaxVelY", "hookFallMaxVelY", 5, 60, 1],
-  ["鉤-迴圈強制完成時間(ms) hookLoopForceCompleteMs", "hookLoopForceCompleteMs", 300, 5000, 100],
-  ["鉤-碰水後自動下沉重力 hookAutoSinkGravity", "hookAutoSinkGravity", 0.05, 2, 0.05],
-  ["鉤-碰水後自動下沉速度上限 hookAutoSinkMaxVelY", "hookAutoSinkMaxVelY", 1, 30, 1],
-  ["鉤-碰水後自動下沉水平阻尼 hookAutoSinkVelXDamp", "hookAutoSinkVelXDamp", 0.5, 0.99, 0.01],
-  ["海-海平面高度 seaSurfaceY", "seaSurfaceY", 50, 500, 5],
-  ["海-主波浪幅度 waveAmplitudeMain", "waveAmplitudeMain", 0, 40, 1],
-  ["海-次波浪幅度 waveAmplitudeSecondary", "waveAmplitudeSecondary", 0, 20, 1],
-  ["海-移動擾動強度 waveDisturbAmplitude", "waveDisturbAmplitude", 0, 30, 1],
-  ["碗-與水面相差高度 bowlWaterOffsetY", "bowlWaterOffsetY", -150, 150, 1]
-];
-
-// 調參面板分類設定：先分「線」「鉤」兩大類，各大類底下再依功能細分小分類，
-// 面板會依此順序把 LINE_PARAMS_META 的每個參數分組顯示。
-const PARAM_CATEGORIES = [
-  {
-    kind: "line",
-    title: "🧵 線　基本物理",
-    keys: ["lineDamp", "lineGravity", "lineSpringBase", "lineSpringRange", "lineCollisionDist"]
-  },
-  {
-    kind: "hook",
-    title: "🪝 鉤　移動與速度",
-    keys: ["hookAccel", "hookMaxVel", "hookVelDamp", "hookReturnUpRate", "hookReturnDownRate", "hookXSpring", "hookXDamp", "hookSettleDownSpeed"]
-  },
-  {
-    kind: "hook",
-    title: "🪝 鉤　垂直位置範圍",
-    keys: ["hookMinY", "hookMaxY", "hookRestY"]
-  },
-  {
-    kind: "hook",
-    title: "🪝 鉤　拋竿／甩竿動畫",
-    keys: ["hookThrowSkyY", "hookLoopHeight", "hookLoopTurns", "hookLoopDirection", "hookLoopXScale", "hookLoopTiltFactor", "hookLandingBehindOffset", "hookCastImpulse", "hookCastAngDamp", "hookCastMinAngVel", "hookLoopForceCompleteMs", "hookFallGravity", "hookFallVelXDamp", "hookFallMaxVelY", "hookAutoSinkGravity", "hookAutoSinkMaxVelY", "hookAutoSinkVelXDamp"]
-  },
-  {
-    kind: "hook",
-    title: "🪝 鉤　勾中判定範圍",
-    keys: ["hookCatchPadScaleX", "hookCatchPadScaleY", "hookCatchPadScaleXSpecial", "hookCatchPadScaleYSpecial"]
-  },
-  {
-    kind: "line",
-    title: "🧵 線　起點座標（貼圖像素）",
-    keys: ["lineStartImgX", "lineStartImgY", "lineStartImg2X", "lineStartImg2Y"]
-  },
-  {
-    kind: "line",
-    title: "🧵 線　外觀樣式",
-    keys: ["lineDrawWidth", "lineDashLength", "lineDashGap", "hookDotRadius"]
-  },
-  {
-    kind: "sea",
-    title: "🌊 海　海平面與波浪",
-    keys: ["seaSurfaceY", "waveAmplitudeMain", "waveAmplitudeSecondary", "waveDisturbAmplitude"]
-  },
-  {
-    kind: "bowl",
-    title: "🍲 碗　與水面的相對位置",
-    keys: ["bowlWaterOffsetY"]
-  }
-];
-
-// 檢查魚線碰撞的函數
-function checkLineCollision() {
-  // 每次檢查前先重設碰撞標記
-  lineCollisions = Array(LINE_POINTS - 1).fill(false);
-  // 檢查魚碰撞
-  for (let fish of fishes) {
-    if (fish.lifting || fish.caught) continue;
-    // 先判斷鉤子直接碰到（距離放寬）
-    const fishHalf = getCatchHalfSize(fish.color === 'gold' ? 'yellowFish' : 'purpleFish', LINE_PARAMS.hookCatchPadScaleX, LINE_PARAMS.hookCatchPadScaleY);
-    const fishSizeScale = (typeof fish.sizeScale === 'number') ? fish.sizeScale : 1;
-    const fishCatchHW = fishHalf.hw * fishSizeScale;
-    const fishCatchHH = fishHalf.hh * fishSizeScale;
-    if (Math.abs(fish.x - bigFish.x) < fishCatchHW && Math.abs(fish.y - hookY) < fishCatchHH) {
-      fish.lifting = true;
-      fish.flying = false;
-      fish.flyT = 0;
-      fish.liftAnimTime = 0; // 新增：重置吊起動畫時間
-      fish.flyOffsetX = (Math.random() - 0.5) * 30; // 新增：甩竿落點與貓咪位置的隨機偏移
-      // 新增：記錄是被魚鉤本身勾到的（線的最末端），甩竿時才會跟著鉤子超出畫面
-      fish.hookLineIndex = LINE_POINTS - 1;
-      fish.hookLineT = 0;
-      fish.prevLiftY = fish.y; // 重置方向判斷用的前一幀 Y 座標
-      // 播放釣到東西音效（隨機）
-      playRandomCatchSound();
-      continue;
-    }
-    // 再判斷是否在線上（距離放寬）
-    for (let i = 0; i < linePoints.length - 1; i++) {
-      let x1 = linePoints[i].x, y1 = linePoints[i].y;
-      let x2 = linePoints[i+1].x, y2 = linePoints[i+1].y;
-      let dx = x2 - x1, dy = y2 - y1;
-      let len2 = dx*dx + dy*dy;
-      let t = ((fish.x - x1) * dx + (fish.y - y1) * dy) / len2;
-      t = Math.max(0, Math.min(1, t));
-      let px = x1 + t * dx, py = y1 + t * dy;
-      let dist = Math.hypot(fish.x - px, fish.y - py);
-      if (dist < LINE_PARAMS.lineCollisionDist) { // 統一判斷距離
-        fish.lifting = true;
-        fish.flying = false;
-        fish.flyT = 0;
-        fish.liftAnimTime = 0; // 新增：重置吊起動畫時間
-        fish.flyOffsetX = (Math.random() - 0.5) * 30; // 新增：甩竿落點與貓咪位置的隨機偏移
-        // 新增：記錄是被釣線的哪一段勾到，甩竿時跟著該段釣線移動，不會超出畫面
-        fish.hookLineIndex = i;
-        fish.hookLineT = t;
-        fish.prevLiftY = fish.y; // 重置方向判斷用的前一幀 Y 座標
-        lineCollisions[i] = true;
-        // 播放釣到東西音效（隨機）
-        playRandomCatchSound();
-        break;
-      }
-    }
-  }
-  
-  // 檢查垃圾碰撞
-  for (let trash of trashes) {
-    if (trash.lifting || trash.hit) continue;
-    const trashHalf = getCatchHalfSize(trash.type, LINE_PARAMS.hookCatchPadScaleX, LINE_PARAMS.hookCatchPadScaleY);
-    if (Math.abs(trash.x - bigFish.x) < trashHalf.hw && Math.abs(trash.y - hookY) < trashHalf.hh) {
-      trash.lifting = true;
-      trash.flying = false;
-      trash.flyT = 0;
-      trash.flyOffsetX = (Math.random() - 0.5) * 30; // 新增：甩竿落點與貓咪位置的隨機偏移
-      // 新增：記錄是被魚鉤本身勾到的（線的最末端），甩竿時才會跟著鉤子超出畫面
-      trash.hookLineIndex = LINE_POINTS - 1;
-      trash.hookLineT = 0;
-      trash.prevLiftY = trash.y; // 新增：重置方向判斷用的前一幀 Y 座標
-      // 播放釣到東西音效（隨機）
-      playRandomCatchSound();
-      continue;
-    }
-    // 線段碰撞（距離放寬）
-    for (let i = 0; i < linePoints.length - 1; i++) {
-      let x1 = linePoints[i].x, y1 = linePoints[i].y;
-      let x2 = linePoints[i+1].x, y2 = linePoints[i+1].y;
-      let dx = x2 - x1, dy = y2 - y1;
-      let len2 = dx*dx + dy*dy;
-      let t = ((trash.x - x1) * dx + (trash.y - y1) * dy) / len2;
-      t = Math.max(0, Math.min(1, t));
-      let px = x1 + t * dx, py = y1 + t * dy;
-      let dist = Math.hypot(trash.x - px, trash.y - py);
-      if (dist < LINE_PARAMS.lineCollisionDist) { // 統一判斷距離
-        trash.lifting = true;
-        trash.flying = false;
-        trash.flyT = 0;
-        trash.flyOffsetX = (Math.random() - 0.5) * 30; // 新增：甩竿落點與貓咪位置的隨機偏移
-        // 新增：記錄是被釣線的哪一段勾到，甩竿時跟著該段釣線移動，不會超出畫面
-        trash.hookLineIndex = i;
-        trash.hookLineT = t;
-        trash.prevLiftY = trash.y; // 新增：重置方向判斷用的前一幀 Y 座標
-        // 播放釣到東西音效（隨機）
-        playRandomCatchSound();
-        lineCollisions[i] = true;
-        break;
-      }
-    }
-  }
-  // 檢查魷魚碰撞
-  if (specialSeaCreature && !specialSeaCreature.lifting && !specialSeaCreature.caught) {
-    // 先判斷鉤子直接碰到（距離放寬）
-    const specialHalf = getCatchHalfSize(specialSeaCreature.type, LINE_PARAMS.hookCatchPadScaleXSpecial, LINE_PARAMS.hookCatchPadScaleYSpecial);
-    if (Math.abs(specialSeaCreature.x - bigFish.x) < specialHalf.hw && Math.abs(specialSeaCreature.y - hookY) < specialHalf.hh) {
-      specialSeaCreature.lifting = true;
-      specialSeaCreature.flying = false;
-      specialSeaCreature.flyT = 0;
-      specialSeaCreature.flyOffsetX = (Math.random() - 0.5) * 30; // 新增：甩竿落點與貓咪位置的隨機偏移
-      // 新增：記錄是被魚鉤本身勾到的（線的最末端），甩竿時才會跟著鉤子超出畫面
-      specialSeaCreature.hookLineIndex = LINE_POINTS - 1;
-      specialSeaCreature.hookLineT = 0;
-      specialSeaCreature.prevLiftY = specialSeaCreature.y; // 新增：重置方向判斷用的前一幀 Y 座標
-      // 播放釣到東西音效（隨機）
-      playRandomCatchSound();
-    } else {
-      // 線段碰撞（距離放寬）
-      for (let i = 0; i < linePoints.length - 1; i++) {
-        let x1 = linePoints[i].x, y1 = linePoints[i].y;
-        let x2 = linePoints[i+1].x, y2 = linePoints[i+1].y;
-        let dx = x2 - x1, dy = y2 - y1;
-        let len2 = dx*dx + dy*dy;
-        let t = ((specialSeaCreature.x - x1) * dx + (specialSeaCreature.y - y1) * dy) / len2;
-        t = Math.max(0, Math.min(1, t));
-        let px = x1 + t * dx, py = y1 + t * dy;
-        let dist = Math.hypot(specialSeaCreature.x - px, specialSeaCreature.y - py);
-        if (dist < LINE_PARAMS.lineCollisionDist) { // 統一判斷距離
-          specialSeaCreature.lifting = true;
-          specialSeaCreature.flying = false;
-          specialSeaCreature.flyT = 0;
-          specialSeaCreature.flyOffsetX = (Math.random() - 0.5) * 30; // 新增：甩竿落點與貓咪位置的隨機偏移
-          // 新增：記錄是被釣線的哪一段勾到，甩竿時跟著該段釣線移動，不會超出畫面
-          specialSeaCreature.hookLineIndex = i;
-          specialSeaCreature.hookLineT = t;
-          specialSeaCreature.prevLiftY = specialSeaCreature.y; // 新增：重置方向判斷用的前一幀 Y 座標
-          lineCollisions[i] = true;
-          // 播放釣到東西音效（隨機）
-          playRandomCatchSound();
-          break;
-        }
-      }
-    }
-  }
-}
-
-// 新增：統一的「拉竿甩竿」觸發函數，滑鼠、空白鍵、上下鍵、觸控按鈕都呼叫這一個函數，
-// 避免同一段邏輯散落在好幾個地方、之後修改時漏改。
-// 呼叫的前提（!fishing && !hookThrowing）交給呼叫端各自的事件判斷式檢查，
-// 這裡只負責「真的要甩竿了」之後，設定好初始物理狀態。
-function startHookCast() {
-  checkLineCollision(); // 檢查碰撞
-  fishing = true;
-  hookThrowing = true;
-  hookAutoSinking = false; // 玩家又拉竿了，取消上一輪的自動下沉狀態
-  hookThrowPhase = 'loop'; // 先進入「迴圈甩竿」階段，之後甩完會自動切到 'fall' 自由落下階段
-  hookThrowT = 0;
-  hookThrowStartY = hookY;
-  hookThrowEndY = LINE_PARAMS.hookThrowSkyY; // 天空高度
-  // 起始 X 座標要用鉤子「目前實際的繪製位置」hookDrawX，而不是角色的 bigFish.x。
-  // 因為未拉竿時鉤子是靠彈簧物理跟著釣線被拖著走的（見下方 else 分支），
-  // hookDrawX 很可能跟角色位置有一段水平落差，這段落差就是「精靈與魚鉤之間目前的傾斜角度」。
-  // 如果這裡誤用 bigFish.x（等同於直接假設鉤子永遠在角色正下方），
-  // 甩竿時算出來的 throwTiltAngle 就會被歸零、只剩下面 hookLandingBehindOffset 那一點點固定偏移，
-  // 導致不管拉竿前鉤子偏得多斜，甩出去永遠都幾乎是垂直向上。
-  hookThrowStartX = hookDrawX;
-  hookThrowPlayerDir = playerDir; // 凍結拉竿當下的角色面向，之後整個迴圈甩竿過程都用這個值，不再讀取即時 playerDir
-  hookThrowEndX = bigFish.x - LINE_PARAMS.hookLandingBehindOffset * hookThrowPlayerDir; // 甩竿當下先算一次初始落點；之後在 loop / fall 階段每一幀都會依照角色目前位置重新計算（見 gameLoop）
-
-  // 凍結「精靈（釣線起點）與魚鉤目前實際位置」之間的傾斜角度，整個迴圈橢圓（含衝破水面那一瞬間）
-  // 都要直接沿用這個角度，而不是用起點到終點（終點是天空高度 hookThrowSkyY，垂直距離非常大）
-  // 重新算一次角度——那樣算出來的角度會被巨大的垂直距離稀釋成幾乎是 0，導致迴圈看起來還是快垂直。
-  // 算法：取「魚鉤 -> 釣線起點」這條向量（也就是魚鉤往上衝向角色嘴巴的方向），
-  // 用跟原本 throwTiltAngle 一樣的 atan2(dx, -dy) 慣例換算成「離正上方多少角度」。
-  const preCastAnchor = getLineStartPoint();
-  const preCastDX = preCastAnchor.x - hookThrowStartX;
-  const preCastDY = preCastAnchor.y - hookThrowStartY; // 錨點在魚鉤上方，這裡通常是負值
-  hookThrowTiltAngle = Math.atan2(preCastDX, -preCastDY);
-  // 拉竿的初始動力：給鉤子一股迴圈角速度衝力，讓它「往前往上衝」，
-  // 之後這股衝力會在 gameLoop 裡隨時間自然衰減（模擬重力/甩竿阻力），
-  // 使鉤子衝到接近頂端時明顯變慢，呈現「衝到頂端再後甩」的物理手感。
-  hookThrowAngVel = LINE_PARAMS.hookCastImpulse;
-  hookThrowLoopElapsedMs = 0; // 重置強制完成保險機制的計時
-  hookFallVelX = 0;
-  hookFallVelY = 0;
-  // 播放拉竿音效
-  if (typeof rodPullSound !== 'undefined' && rodPullSound) { rodPullSound.currentTime = 0; rodPullSound.play(); }
-}
-
-// 抽出單一魚生成函數
-// 統一的「畫面外生成／消失」緩衝距離：
-// 目前最寬的圖片是魷魚（132px，半寬 66px），這裡抓一個足夠大的邊界，
-// 確保任何魚、垃圾、特殊海洋生物都是「整隻完全在畫面外」才會被生成或判定消失，
-// 這樣視覺上就一定是「從左邊或右邊游進來 / 游出去」，不會有一出生就已經半個身體在畫面內的「憑空出現」感。
-const SPAWN_MARGIN = 90;
-function createFish() {
-  // 參考原版：主要是固定權重的魚種與較小的分數級距，不做後期瘋狂加速
-  const roll = Math.random();
-  let color = "gold";
-  let rewardScore = MID_FISH_SCORE;
-  let rewardEnergy = MID_FISH_ENERGY;
-  let fishTier = 'mid';
-  if (roll < 0.18) {
-    color = "#fcf";
-    rewardScore = 0;
-    rewardEnergy = -BAD_FISH_PENALTY;
-    fishTier = 'bad';
-  } else if (roll < 0.55) {
-    rewardScore = SMALL_FISH_SCORE;
-    rewardEnergy = SMALL_FISH_ENERGY;
-    fishTier = 'small';
-  }
-  const face = Math.random() < 0.5 ? 'smile' : 'dot';
-  // 隨機決定從左還是右進來
-  const fromLeft = Math.random() < 0.5;
-  const x = fromLeft ? -SPAWN_MARGIN : canvas.width + SPAWN_MARGIN; // 畫面外
-  const dir = fromLeft ? 1 : -1;
-  // 速度降低 30%（原速度 * 0.7）
-  let speed = 0.98 + Math.random() * 0.84;
-  if (fishTier === 'mid') speed = 1.4 + Math.random() * 0.91;
-  if (fishTier === 'bad') speed = 0.84 + Math.random() * 0.63;
-  const baseY = Math.random() * Math.max(0, getFishBottomY() - getFishTopY()) + getFishTopY();
-  return {
-    x,
-    y: baseY,
-    baseY, // 新增：上下游動的基準高度
-    bobPhase: Math.random() * Math.PI * 2, // 新增：隨機起始相位，讓每條魚上下游動節奏不同步
-    bobSpeed: 0.5 + Math.random() * 0.9,   // 新增：上下游動的速度（隨機）
-    bobAmplitude: 12 + Math.random() * 20, // 新增：上下游動的幅度（隨機）
-    bobTime: 0, // 新增：上下游動經過的時間
-    speed,
-    dir,
-    caught: false,
-    lifting: false,
-    flying: false, // 新增：是否已經進入「飛向碗」動畫階段（脫離線段路徑）
-    color,
-    fishTier,
-    rewardScore,
-    rewardEnergy,
-    face,
-    fadeOut: false, // 新增：漸層消失動畫
-    alpha: 1, // 新增：漸層消失動畫
-    fadeElapsed: 0, // 新增：淡出動畫已經過的時間（毫秒），用來做「先停留、再淡出」
-    // 新增：動畫相關屬性（僅黃魚）
-    animTime: 0, // 動畫時間
-    animSpeed: 4, // 動畫速度（0.25秒切換一次）
-    liftAnimTime: 0 // 新增：被吊起時的動畫時間（0.5秒切換一次）
+'use strict';
+// === LOGIC_START ===
+const FishingLogic = (() => {
+  const STEP_MS = 40;                 // .data 0x40efbc=40（audit2_engine §2.1）
+  const SEA_Y = 250;                  // 原版顯示 y200 x1.25（貓基準/拉竿結束線，非背景水面）
+  const ENERGY_MAX = 398;             // 0x638000>>14（audit2_flow §1）
+  const BITS = { RIGHT: 0x41, LEFT: 0x82, UP: 0x104, DOWN: 0x208, ACTION: 0x410, SECOND: 0x820, START: 0x2000 };
+  const PARAMS_DEFAULT = {
+    catAccel: 1.25, catMaxVx: 15, catDecay: 0.75,
+    hookBuoy: 0.15625, hookAccel: 1.25,
+    castVy: 37.5, castVx: 15, castGravity: 2.5,
+    drainInit: 0.125, lineSpring: 0.5, lineDamp: 2 / 3,
   };
-}
-// 修改 spawnFish 使用 createFish
-function spawnFish() {
-  fishes = [];
-  for (let i = 0; i < FISH_COUNT; i++) {
-    fishes.push(createFish());
-  }
-}
-
-// --- 新增：小黃魚群（週期性大量小魚）相關設定 ---
-const FISH_SCHOOL_INTERVAL = 35000;       // 每隔幾毫秒觸發一次小黃魚群（35 秒）
-const FISH_SCHOOL_BATCH_SIZE = 30;        // 每一批生成幾隻小黃魚
-const FISH_SCHOOL_BATCH_INTERVAL = 500;   // 每批之間間隔幾毫秒（0.5 秒生成一批）
-const FISH_SCHOOL_BATCH_COUNT = 10;       // 一輪總共生成幾批（10 批 x 30 隻 = 共 300 隻）
-const FISH_SCHOOL_SIZE_SCALE = 0.5;       // 小黃魚體型＝正常黃魚的一半
-let fishSchoolTimer = null;      // 35 秒倒數計時器
-let fishSchoolBatchTimer = null; // 每批之間 0.5 秒的計時器
-
-// 建立小黃魚群裡的一隻魚：固定從左邊或右邊進場（不像一般魚是隨機挑邊），
-// 速度是「大黃魚」（也就是一般黃魚 mid 等級）的兩倍，體型縮小成一半。
-function createSchoolFish(fromLeft) {
-  const x = fromLeft ? -SPAWN_MARGIN : canvas.width + SPAWN_MARGIN; // 畫面外
-  const dir = fromLeft ? 1 : -1;
-  // 「大黃魚」＝一般黃魚 mid 等級的速度公式（1.4 ~ 2.31），這裡直接取同樣公式再乘以 2 倍
-  const bigFishSpeed = 1.4 + Math.random() * 0.91;
-  const speed = bigFishSpeed * 2;
-  const baseY = Math.random() * Math.max(0, getFishBottomY() - getFishTopY()) + getFishTopY();
-  return {
-    x,
-    y: baseY,
-    baseY,
-    bobPhase: Math.random() * Math.PI * 2,
-    bobSpeed: 0.5 + Math.random() * 0.9,
-    bobAmplitude: 12 + Math.random() * 20,
-    bobTime: 0,
-    speed,
-    dir,
-    caught: false,
-    lifting: false,
-    flying: false,
-    color: "gold",           // 沿用一般黃魚的圖片與動畫
-    fishTier: "school",      // 獨立的等級標籤，不影響原本 small/mid/bad 的判斷
-    rewardScore: SMALL_FISH_SCORE,
-    rewardEnergy: SMALL_FISH_ENERGY,
-    face: Math.random() < 0.5 ? 'smile' : 'dot',
-    fadeOut: false,
-    alpha: 1,
-    fadeElapsed: 0,
-    animTime: 0,
-    animSpeed: 4,
-    liftAnimTime: 0,
-    sizeScale: FISH_SCHOOL_SIZE_SCALE // 繪製時的縮放比例；一般魚沒有這個屬性時預設當作 1
+  const PATTERNS = {10:[640,480,0,0,0,0],20:[434,126,219,62,0,0],21:[336,50,168,25,0,0],22:[82,85,39,59,0,0],23:[83,90,39,60,0,0],24:[82,89,39,59,0,0],25:[83,87,40,59,0,0],26:[381,51,190,25,0,0],27:[161,34,161,33,0,0],28:[98,28,98,30,0,0],29:[33,32,17,31,0,0],30:[31,33,16,33,0,0],31:[31,33,16,33,0,0],32:[31,33,16,33,0,0],33:[31,33,16,33,0,0],34:[32,33,16,33,0,0],35:[32,33,16,33,0,0],36:[32,33,16,33,0,0],37:[32,33,16,33,0,0],38:[31,33,16,33,0,0],39:[31,33,16,33,0,0],40:[2,2,1,1,0,0],41:[15,18,2,2,0,0],42:[9,9,5,4,0,0],43:[16,15,8,8,0,0],44:[27,24,14,11,0,0],45:[34,35,18,16,0,0],46:[42,42,23,20,0,0],47:[2,2,1,1,0,0],48:[15,18,2,2,0,0],50:[11,11,6,6,0,0],51:[9,9,5,5,0,0],52:[7,7,4,4,0,0],53:[7,7,4,4,0,0],54:[7,7,4,4,0,0],55:[6,6,3,3,0,0],56:[5,5,3,3,0,0],57:[5,5,3,3,0,0],58:[4,4,2,2,0,0],59:[4,4,2,2,0,0],60:[160,47,80,35,0,0],61:[160,65,80,10,0,0],62:[131,78,66,67,0,0],65:[45,47,16,32,0,0],66:[45,47,16,32,0,0],67:[45,47,16,32,0,0],70:[217,26,216,25,0,0],71:[398,22,0,21,0,0],72:[8,6,4,3,0,0],73:[5,7,3,4,0,0],74:[7,5,4,3,0,0],75:[7,5,4,3,0,0],76:[7,6,4,3,0,0],100:[76,62,38,38,0,0],101:[74,64,36,38,0,0],102:[76,65,38,38,0,0],103:[73,66,35,38,0,0],104:[63,75,36,48,0,0],110:[65,28,37,16,11,8],111:[63,30,35,16,12,8],112:[65,31,37,16,9,8],113:[62,32,34,16,10,8],114:[48,49,24,4,12,12],115:[48,49,26,4,10,8],120:[65,28,37,16,10,10],121:[63,30,35,16,10,10],122:[65,31,37,16,10,10],123:[62,32,34,16,10,10],124:[48,49,24,4,10,10],125:[48,49,26,4,10,10],130:[34,15,23,9,5,5],131:[33,16,22,9,5,5],132:[34,17,23,9,5,5],133:[32,18,21,10,5,5],134:[24,25,12,2,10,10],135:[24,25,12,2,10,10],150:[34,18,17,10,20,10],151:[39,19,19,10,20,10],152:[42,13,20,6,20,10],153:[70,41,51,19,20,10],154:[132,66,66,29,60,20],155:[66,60,35,30,20,20],156:[55,63,42,20,10,30],157:[45,66,22,38,20,20]}; // id:[w,h,anchorX,anchorY,hitW,hitH] RC_DATA_CHR pattern表
+  const KINDS = {
+    yellow:      { score: 10, energy: 1,   bad: false },
+    purple:      { score: 0,  energy: -2,  bad: true },
+    small:       { score: 5,  energy: 0.5, bad: false },
+    octopus:     { score: 20, energy: 3,   bad: false },
+    squid:       { score: 20, energy: 3,   bad: false },
+    seacucumber: { score: 1,  energy: 1,   bad: false },
+    urchin:      { score: 0,  energy: -8,  bad: true },
+    boot:        { score: 0,  energy: -8,  bad: true },
+    can:         { score: 0,  energy: -8,  bad: true },
   };
-}
+  const TRASH_KINDS = ['urchin', 'boot', 'can']; // pattern155/156/157 = 海膽/雨鞋/罐頭（audit2_fish §1）
+  const SEA_SEQ = [150, 152, 151, 152];          // script4 各5幀
 
-// 產生「一批」小黃魚：前一半從左邊出現、後一半從右邊出現
-function spawnFishSchoolBatch() {
-  const half = Math.floor(FISH_SCHOOL_BATCH_SIZE / 2);
-  for (let i = 0; i < FISH_SCHOOL_BATCH_SIZE; i++) {
-    fishes.push(createSchoolFish(i < half));
-  }
-}
-
-// 連續生成 FISH_SCHOOL_BATCH_COUNT 批小黃魚，每批間隔 FISH_SCHOOL_BATCH_INTERVAL 毫秒
-// （每 0.5 秒生成 30 隻，共生成 10 次、總共 300 隻），
-// 全部批次生成完之後，才重新開始下一輪 35 秒倒數（scheduleFishSchool）。
-function runFishSchoolBatches() {
-  let batchesSpawned = 0;
-  if (fishSchoolBatchTimer) clearInterval(fishSchoolBatchTimer);
-  fishSchoolBatchTimer = setInterval(() => {
-    if (!gameOver && !bowlSinking && !paramPanelOpen) {
-      spawnFishSchoolBatch();
-    }
-    batchesSpawned++;
-    if (batchesSpawned >= FISH_SCHOOL_BATCH_COUNT) {
-      clearInterval(fishSchoolBatchTimer);
-      fishSchoolBatchTimer = null;
-      scheduleFishSchool(); // 這一輪批次全部跑完，重新開始下一次 35 秒倒數
-    }
-  }, FISH_SCHOOL_BATCH_INTERVAL);
-}
-
-// 排程：每隔 FISH_SCHOOL_INTERVAL（35 秒）觸發一次小黃魚群事件；
-// 觸發後不是一次生成完，而是交給 runFishSchoolBatches 每 0.5 秒生成一批（共 10 批），
-// 全部批次跑完後才會再重新呼叫這個函式、重新開始下一次 35 秒倒數。
-// （遊戲結束/碗下沉/面板開啟時暫停生成，但排程本身照常繼續倒數）
-function scheduleFishSchool() {
-  if (fishSchoolTimer) clearTimeout(fishSchoolTimer);
-  fishSchoolTimer = setTimeout(() => {
-    runFishSchoolBatches();
-  }, FISH_SCHOOL_INTERVAL);
-}
-
-// --- 垃圾相關 ---
-const TRASH_COUNT = 1;
-let trashes = [];
-// 新增：預載雨鞋圖片
-const bgImg = new Image();
-bgImg.src = 'img/bg.jpg';
-
-const bootImg = new Image();
-bootImg.src = 'img/boots.png';
-// 新增：預載罐頭圖片
-const canImg = new Image();
-canImg.src = 'img/can.png';
-// 新增：預載黃色魚圖片
-const yellowFishImg = new Image();
-yellowFishImg.src = 'img/yellow_fish.png';
-// 新增：預載黃色魚圖片2
-const yellowFishImg2 = new Image();
-yellowFishImg2.src = 'img/yellow_fish2.png';
-// 新增：預載黃色魚圖片3
-const yellowFishImg3 = new Image();
-yellowFishImg3.src = 'img/yellow_fish3.png';
-// 新增：預載黃色魚被吊起圖片4、5（吊起動畫，0.5秒切換一張）
-const yellowFishImg4 = new Image();
-yellowFishImg4.src = 'img/yellow_fish4.png';
-const yellowFishImg5 = new Image();
-yellowFishImg5.src = 'img/yellow_fish5.png';
-// 新增：預載紫色魚圖片
-const purpleFishImg = new Image();
-purpleFishImg.src = 'img/purple_fish.png';
-// 新增：預載紫色魚圖片2
-const purpleFishImg2 = new Image();
-purpleFishImg2.src = 'img/purple_fish2.png';
-// 新增：預載紫色魚圖片3
-const purpleFishImg3 = new Image();
-purpleFishImg3.src = 'img/purple_fish3.png';
-// 新增：預載紫色魚被吊起圖片4、5（吊起動畫，0.2秒切換一張）
-const purpleFishImg4 = new Image();
-purpleFishImg4.src = 'img/purple_fish4.png';
-const purpleFishImg5 = new Image();
-purpleFishImg5.src = 'img/purple_fish5.png';
-// 新增：預載主角貓咪圖片
-const catImg = new Image();
-catImg.src = 'img/cat.png';
-// 新增：預載「拉竿／釣起東西」姿勢的貓咪圖片（按下釣魚鍵、拉竿甩線時顯示這張）
-const catImg2 = new Image();
-catImg2.src = 'img/cat2.png';
-
-// 新增：預載精靈移動動畫用的四張圖片（左右移動時依序輪播，停下來就凍結在目前這張）
-const catMoveImgs = [1, 2, 3, 4].map(function(i) {
-  const img = new Image();
-  img.src = 'img/cat_' + i + '.png';
-  return img;
-});
-
-// 新增：預載火鍋（鍋身，開蓋狀態）圖片
-const hotpotImg = new Image();
-hotpotImg.src = 'img/hotpot.png';
-
-// 新增：預載火鍋蓋圖片（遊戲結束時蓋上，與鍋身組合成完整的鍋）
-const hotpotCupImg = new Image();
-hotpotCupImg.src = 'img/hotpot_cup.png';
-
-// 新增：預載魷魚圖片
-const squidImg = new Image();
-squidImg.src = 'img/squid.png';
-
-// 新增：預載海膽圖片
-const seaUrchinImg = new Image();
-seaUrchinImg.src = 'img/seaurchin.png';
-
-// 新增：預載章魚圖片
-const octopusImg = new Image();
-octopusImg.src = 'img/octopus.png';
-
-// 新增：預載海參圖片
-const seaCucumberImg = new Image();
-seaCucumberImg.src = 'img/seacucumber.png'; // 對應實際檔名 seacucumber.png（先前這裡混進了看不見的零寬空白字元，導致實際請求的檔名跟真正的檔案對不上，已清除）
-// 添加圖片載入錯誤處理
-seaCucumberImg.onerror = function() {
-  console.error('海參圖片載入失敗:', seaCucumberImg.src);
-};
-seaCucumberImg.onload = function() {
-  console.log('海參圖片載入成功');
-};
-
-// 新增：預載海參圖片2
-const seaCucumberImg2 = new Image();
-seaCucumberImg2.src = 'img/seacucumber2.png'; // 對應實際檔名 seacucumber2.png（無底線）
-// 添加圖片載入錯誤處理
-seaCucumberImg2.onerror = function() {
-  console.error('海參圖片2載入失敗:', seaCucumberImg2.src);
-};
-seaCucumberImg2.onload = function() {
-  console.log('海參圖片2載入成功');
-};
-
-// 新增：元氣量表填色用的圖片（はらへり條紋圖，取代原本的紅橘漸層）
-const energyGaugeImg = new Image();
-energyGaugeImg.src = 'img/energy.png';
-
-// 新增：分數數字用的圖片（0~9，取代原本用文字畫的分數數字）
-const scoreDigitImgs = [];
-for (let d = 0; d <= 9; d++) {
-  const img = new Image();
-  img.src = 'img/digit_' + d + '.png';
-  scoreDigitImgs.push(img);
-}
-
-
-const scoreLabelImg = new Image();
-scoreLabelImg.src = 'img/ui_1.png';
-const energyLabelImg = new Image();
-energyLabelImg.src = 'img/ui_2.png';
-
-// --- 新增：各素材的實際圖片尺寸（px），圖片還沒載入完成、或載入失敗時，
-// 佔位圖形與碰撞判定範圍都會改用這裡的尺寸，確保跟正式圖片大小一致 ---
-const REAL_IMG_SIZE = {
-  boot: { w: 54, h: 60 },        // img/boots.png（雨鞋）
-  can: { w: 45, h: 66 },         // img/can.png（罐頭）
-  seaurchin: { w: 66, h: 60 },   // img/seaurchin.png（海膽）
-  squid: { w: 132, h: 66 },      // img/squid.png（魷魚）
-  octopus: { w: 70, h: 41 },     // img/octopus.png（章魚）
-  seacucumber: { w: 42, h: 13 }, // img/sea​​cucumber.png（海參，較窄的那張）
-  yellowFish: { w: 65, h: 32 },  // img/yellow_fish.png（黃魚）
-  purpleFish: { w: 65, h: 32 }   // img/purple_fish.png（紫魚）
-};
-
-// 依「圖片是否已經成功載入」取得目前應該使用的寬高：
-// 圖片載入成功 -> 用圖片本身的 naturalWidth/naturalHeight（最準確）
-// 圖片還沒載好或載入失敗 -> 用上面 REAL_IMG_SIZE 記錄的實際圖片尺寸當備援，
-// 這樣即使圖片一時沒顯示出來，判定範圍跟佔位圖形也不會跟正式圖片對不上。
-function getImgDrawSize(img, fallbackKey) {
-  if (img && img.complete && img.naturalWidth > 0) {
-    return { w: img.naturalWidth, h: img.naturalHeight };
-  }
-  const fb = REAL_IMG_SIZE[fallbackKey];
-  return fb ? { w: fb.w, h: fb.h } : { w: 32, h: 32 };
-}
-
-// 取得某個垃圾／特殊海洋生物／魚「被鉤子直接勾到」判定範圍的半寬、半高，
-// 基準為該類型實際圖片的大小，再乘上寬鬆倍率（padScaleX/padScaleY，來自 LINE_PARAMS，可在調參面板調整）
-function getCatchHalfSize(kind, padScaleX, padScaleY) {
-  padScaleX = (typeof padScaleX === 'number') ? padScaleX : 1.1;
-  padScaleY = (typeof padScaleY === 'number') ? padScaleY : 1.1;
-  let size;
-  switch (kind) {
-    case 'can': size = getImgDrawSize(canImg, 'can'); break;
-    case 'bottle': size = getImgDrawSize(bootImg, 'boot'); break;
-    case 'seaurchin': size = getImgDrawSize(seaUrchinImg, 'seaurchin'); break;
-    case 'squid': size = getImgDrawSize(squidImg, 'squid'); break;
-    case 'octopus': size = getImgDrawSize(octopusImg, 'octopus'); break;
-    case 'seacucumber': size = getImgDrawSize(seaCucumberImg, 'seacucumber'); break;
-    case 'yellowFish': size = getImgDrawSize(yellowFishImg, 'yellowFish'); break;
-    case 'purpleFish': size = getImgDrawSize(purpleFishImg, 'purpleFish'); break;
-    default: size = { w: 44, h: 32 };
-  }
-  return { hw: (size.w / 2) * padScaleX, hh: (size.h / 2) * padScaleY };
-}
-
-// 除錯用：把各個物件目前的「碰撞判定框」畫成虛線框，方便對照調參面板裡的數值來調整。
-// 只有在調參面板開啟時才會顯示，平常玩遊戲不會看到這些框，不影響正常畫面。
-function drawDebugHitboxes() {
-  if (!paramPanelOpen) return;
-  ctx.save();
-  ctx.setLineDash([6, 4]);
-  ctx.lineWidth = 2;
-  ctx.font = '11px Arial';
-  ctx.textBaseline = 'bottom';
-
-  function strokeBox(cx, cy, hw, hh, color, label) {
-    ctx.strokeStyle = color;
-    ctx.strokeRect(cx - hw, cy - hh, hw * 2, hh * 2);
-    if (label) {
-      ctx.fillStyle = color;
-      ctx.fillText(label, cx - hw, cy - hh - 2);
-    }
-  }
-
-  // 碗：實際判定「東西掉進碗裡」用的矩形範圍
-  strokeBox(bowlX + pot.w / 2, bowlY + pot.h / 2, pot.w / 2, pot.h / 2, 'rgba(255,40,40,0.9)', '碗');
-
-  // 魚：被鉤子直接勾到的判定範圍（框跟著魚移動，鉤子進到框裡就算勾到）
-  for (let fish of fishes) {
-    if (fish.caught || fish.lifting) continue;
-    const half = getCatchHalfSize(fish.color === 'gold' ? 'yellowFish' : 'purpleFish', LINE_PARAMS.hookCatchPadScaleX, LINE_PARAMS.hookCatchPadScaleY);
-    const scale = (typeof fish.sizeScale === 'number') ? fish.sizeScale : 1;
-    strokeBox(fish.x, fish.y, half.hw * scale, half.hh * scale, 'rgba(0,200,255,0.9)', '魚');
-  }
-
-  // 垃圾：被鉤子直接勾到的判定範圍
-  for (let trash of trashes) {
-    if (trash.hit || trash.lifting) continue;
-    const half = getCatchHalfSize(trash.type, LINE_PARAMS.hookCatchPadScaleX, LINE_PARAMS.hookCatchPadScaleY);
-    strokeBox(trash.x, trash.y, half.hw, half.hh, 'rgba(255,170,0,0.9)', '垃圾');
-  }
-
-  // 特殊海洋生物：被鉤子直接勾到的判定範圍
-  if (specialSeaCreature && !specialSeaCreature.caught && !specialSeaCreature.lifting) {
-    const half = getCatchHalfSize(specialSeaCreature.type, LINE_PARAMS.hookCatchPadScaleXSpecial, LINE_PARAMS.hookCatchPadScaleYSpecial);
-    strokeBox(specialSeaCreature.x, specialSeaCreature.y, half.hw, half.hh, 'rgba(200,60,220,0.9)', '生物');
-  }
-
-  ctx.restore();
-}
-
-// 修正「一次釣很多條魚時，明明對到碗裡卻從碗下方掉出去」的問題：
-// 當同時有大量魚／物件在被拉起（例如魚群批次一次出現很多條魚），
-// 畫面每一幀要處理的東西變多，單幀花費的時間變長、幀與幀之間的時間差
-// （deltaTime）容易變大，使得魚在「這一幀」和「下一幀」之間，
-// 一口氣從碗的上方跳到碗的下方，中間完全沒有任何一幀的座標真正落在
-// 碗的高度範圍內（也就是「穿透」/tunneling）。
-// 原本的判斷只檢查「這一幀當下的座標」是否落在碗裡，
-// 所以碰到這種情況就會判定成沒接住、魚從碗底掉出去。
-// 這裡改成檢查「上一幀到這一幀之間，魚實際掃過的整段路徑」
-// 有沒有經過碗的高度範圍，只要有掃到就算數，避免因為單幀跳太快而漏接。
-function isEnteringPotFromAbove(x, y, prevY, boxX, boxY, boxW, boxH) {
-  // 水平方向：用目前位置是否落在碗的寬度範圍內即可（碗左右移動速度較慢）
-  if (x <= boxX || x >= boxX + boxW) return false;
-  // 必須是往下移動，避免從碗下方往上經過也被誤判成釣到
-  if (!(y > prevY + 0.01)) return false;
-  const potTop = boxY;
-  const potBottom = boxY + boxH;
-  // 掃描上一幀到這一幀之間的整段垂直路徑，只要跟碗的高度範圍有重疊就算「有經過碗裡」
-  const segTop = Math.min(prevY, y);
-  const segBottom = Math.max(prevY, y);
-  return segTop < potBottom && segBottom > potTop;
-}
-
-// --- 魷魚/章魚/海參相關 ---
-let specialSeaCreature = null; // 取代 squid
-let specialSeaCreatureTimer = null;
-const SPECIAL_CREATURE_INTERVAL = 8000; // 原版節奏比較稀疏，降低特殊目標頻率
-function createSpecialSeaCreature() {
-  // 隨機生成魷魚、章魚或海參
-  const types = ['squid', 'octopus', 'seacucumber'];
-  const type = types[Math.floor(Math.random() * types.length)];
-  const fromLeft = Math.random() < 0.5;
-  const x = fromLeft ? -SPAWN_MARGIN : canvas.width + SPAWN_MARGIN;
-  const dir = fromLeft ? 1 : -1;
-  let speed = 2.2 + Math.random() * 1.5;
-  let animSpeed = 2; // 預設動畫速度
-  if (type === 'squid') {
-    speed += 0.5;
-    animSpeed = 2.5;
-  } else if (type === 'octopus') {
-    speed += 0.2;
-    animSpeed = 2;
-  } else if (type === 'seacucumber') {
-    speed = 1.5 + Math.random() * 1.0; // 海參速度較慢
-    animSpeed = 2; // 海參動畫速度
-  }
-  return {
-    type,
-    x,
-    y: Math.random() * Math.max(0, getFishBottomY() - getFishTopY()) + getFishTopY(),
-    speed,
-    dir,
-    caught: false,
-    lifting: false,
-    flying: false, // 新增：是否已經進入「飛向碗」動畫階段
-    flyT: 0,
-    fadeOut: false,
-    alpha: 1,
-    fadeElapsed: 0,
-    animTime: 0,
-    animSpeed
-  };
-}
-function spawnSpecialSeaCreature() {
-  specialSeaCreature = createSpecialSeaCreature();
-}
-function scheduleSpecialSeaCreature() {
-  if (specialSeaCreatureTimer) clearTimeout(specialSeaCreatureTimer);
-  specialSeaCreatureTimer = setTimeout(() => {
-    // 只有當畫面上沒有海參時才生成
-    if (!specialSeaCreature || specialSeaCreature.caught || (specialSeaCreature.x < -SPAWN_MARGIN || specialSeaCreature.x > canvas.width + SPAWN_MARGIN)) {
-      spawnSpecialSeaCreature();
-    }
-    scheduleSpecialSeaCreature();
-  }, SPECIAL_CREATURE_INTERVAL);
-}
-
-// 測試函數：立即生成海參
-function spawnTestSeaCucumber() {
-  specialSeaCreature = {
-    type: 'seacucumber',
-    x: 400,
-    y: 300,
-    speed: 2,
-    dir: 1,
-    caught: false,
-    lifting: false,
-    flyT: 0,
-    fadeOut: false,
-    alpha: 1,
-    fadeElapsed: 0,
-    // 新增：動畫相關屬性
-    animTime: 0, // 動畫時間
-    animSpeed: 2 // 動畫速度（0.5秒切換一次）
-  };
-}
-function drawSpecialSeaCreature(creature) {
-  ctx.save();
-  ctx.translate(creature.x, creature.y);
-  ctx.scale(creature.dir, 1);
-  if (creature.fadeOut) {
-    creature.fadeElapsed = (creature.fadeElapsed || 0) + deltaTime;
-    if (creature.fadeElapsed < CATCH_FADE_HOLD_MS) {
-      creature.alpha = 1;
-    } else {
-      const progress = (creature.fadeElapsed - CATCH_FADE_HOLD_MS) / CATCH_FADE_DURATION_MS;
-      creature.alpha = Math.max(0, 1 - progress);
-    }
-    ctx.globalAlpha = creature.alpha;
-  }
-  // 更新動畫時間
-  if (!creature.lifting && !creature.caught) {
-    creature.animTime += deltaTime / 1000; // 轉換為秒
-  }
-  let currentImg;
-  if (creature.type === 'squid') {
-    currentImg = squidImg;
-  } else if (creature.type === 'octopus') {
-    currentImg = octopusImg;
-  } else {
-    // 預設 sea cucumber 動畫
-    const useSecondImage = Math.floor(creature.animTime * creature.animSpeed) % 2 === 1;
-    currentImg = useSecondImage ? seaCucumberImg2 : seaCucumberImg;
-  }
-  if (currentImg && currentImg.complete && currentImg.naturalWidth > 0) {
-    ctx.drawImage(
-      currentImg,
-      -currentImg.naturalWidth / 2,
-      -currentImg.naturalHeight / 2
-    );
-  } else if (creature.type === 'squid') {
-    // 佔位圖形：對應 squid.png（132x66，橢圓身體＋左側一叢細長觸手）
-    const hw = REAL_IMG_SIZE.squid.w / 2, hh = REAL_IMG_SIZE.squid.h / 2;
-    ctx.fillStyle = '#c9cdd3';
-    ctx.beginPath();
-    ctx.ellipse(hw * 0.15, 0, hw * 0.55, hh * 0.85, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#c9cdd3';
-    ctx.lineWidth = 3;
-    for (let t = -3; t <= 3; t++) {
-      ctx.beginPath();
-      ctx.moveTo(-hw * 0.35, t * (hh * 0.18));
-      ctx.quadraticCurveTo(-hw * 0.75, t * (hh * 0.3), -hw, t * (hh * 0.42));
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#333';
-    ctx.beginPath();
-    ctx.arc(hw * 0.4, -hh * 0.15, 3, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (creature.type === 'octopus') {
-    // 佔位圖形：對應 octopus.png（70x41，圓頭＋下方波浪狀觸手）
-    const hw = REAL_IMG_SIZE.octopus.w / 2, hh = REAL_IMG_SIZE.octopus.h / 2;
-    ctx.fillStyle = '#b7bec7';
-    ctx.beginPath();
-    ctx.ellipse(0, -hh * 0.25, hw * 0.7, hh * 0.65, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#b7bec7';
-    ctx.lineWidth = 4;
-    ctx.lineCap = 'round';
-    for (let i = -2; i <= 2; i++) {
-      const tx = i * (hw * 0.28);
-      ctx.beginPath();
-      ctx.moveTo(tx, hh * 0.1);
-      ctx.quadraticCurveTo(tx + (i >= 0 ? 4 : -4), hh * 0.7, tx * 0.6, hh * 0.95);
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#333';
-    ctx.beginPath();
-    ctx.arc(hw * 0.3, -hh * 0.35, 2.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    // 佔位圖形：對應海參圖片（sea​​cucumber.png 系列，細長膠囊狀身體）
-    const key = (currentImg === seaCucumberImg2) ? 'seacucumber2' : 'seacucumber';
-    const w = (key === 'seacucumber2') ? 39 : REAL_IMG_SIZE.seacucumber.w;
-    const h = (key === 'seacucumber2') ? 19 : REAL_IMG_SIZE.seacucumber.h;
-    const hw = w / 2, hh = h / 2;
-    ctx.fillStyle = '#8d8a7c';
-    ctx.beginPath();
-    ctx.moveTo(-hw, 0);
-    ctx.quadraticCurveTo(-hw, -hh, 0, -hh);
-    ctx.quadraticCurveTo(hw, -hh, hw, 0);
-    ctx.quadraticCurveTo(hw, hh, 0, hh);
-    ctx.quadraticCurveTo(-hw, hh, -hw, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,0.15)';
-    for (let i = -1; i <= 1; i++) {
-      ctx.beginPath();
-      ctx.arc(i * hw * 0.5, 0, hh * 0.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  ctx.restore();
-}
-function createTrash() {
-  // 加入海膽類型
-  const types = ['can', 'bottle', 'seaurchin'];
-  const type = types[Math.floor(Math.random() * types.length)];
-  const fromLeft = Math.random() < 0.5;
-  const x = fromLeft ? -SPAWN_MARGIN : canvas.width + SPAWN_MARGIN;
-  const dir = fromLeft ? 1 : -1;
-  const baseY = Math.random() * Math.max(0, getFishBottomY() - getFishTopY()) + getFishTopY();
-  return {
-    x,
-    y: baseY,
-    baseY, // 新增：上下游動的基準高度
-    bobPhase: Math.random() * Math.PI * 2, // 新增：隨機起始相位
-    bobSpeed: 0.5 + Math.random() * 0.9,   // 新增：上下游動速度（隨機）
-    bobAmplitude: 12 + Math.random() * 20, // 新增：上下游動幅度（隨機）
-    bobTime: 0,
-    // 速度降低 30%（原速度 * 0.7）
-    speed: 0.7 + Math.random() * 1.05,
-    dir,
-    type,
-    hit: false,
-    lifting: false,
-    flying: false, // 新增：是否已經進入「飛向碗」動畫階段
-    flyT: 0,
-    fadeOut: false, // 新增：釣到垃圾後也要有淡出動畫，不能瞬間消失
-    alpha: 1,
-    fadeElapsed: 0
-  };
-}
-function spawnTrash() {
-  trashes = [];
-  for (let i = 0; i < TRASH_COUNT; i++) {
-    trashes.push(createTrash());
-  }
-}
-function drawTrash(trash) {
-  ctx.save();
-  ctx.translate(trash.x, trash.y);
-  ctx.scale(trash.dir, 1);
-  ctx.lineWidth = 2.2;
-  // 新增：釣到垃圾後也要先完全顯示一段時間，再花時間慢慢淡出
-  if (trash.fadeOut) {
-    trash.fadeElapsed = (trash.fadeElapsed || 0) + deltaTime;
-    if (trash.fadeElapsed < CATCH_FADE_HOLD_MS) {
-      trash.alpha = 1;
-    } else {
-      const progress = (trash.fadeElapsed - CATCH_FADE_HOLD_MS) / CATCH_FADE_DURATION_MS;
-      trash.alpha = Math.max(0, 1 - progress);
-    }
-    ctx.globalAlpha = trash.alpha;
-  }
-  if (trash.type === 'can') {
-    // 改為顯示罐頭圖片（原尺寸，置中）
-    if (canImg.complete && canImg.naturalWidth > 0) {
-      ctx.drawImage(
-        canImg,
-        -canImg.naturalWidth / 2,
-        -canImg.naturalHeight / 2
-      );
-    } else {
-      // 圖片尚未載入時，顯示貼近 can.png（45x66）外形的佔位圖形：灰色罐身＋紅色罐口
-      const hw = REAL_IMG_SIZE.can.w / 2, hh = REAL_IMG_SIZE.can.h / 2;
-      ctx.fillStyle = '#9aa0a6';
-      ctx.fillRect(-hw, -hh + 6, hw * 2, hh * 2 - 6);
-      ctx.fillStyle = '#c0392b';
-      ctx.fillRect(-hw, -hh, hw * 2, 8);
-      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(-hw, -hh + 6, hw * 2, hh * 2 - 6);
-    }
-  } else if (trash.type === 'bottle') {
-    // 改為顯示雨鞋圖片（原尺寸，置中）
-    if (bootImg.complete && bootImg.naturalWidth > 0) {
-      ctx.drawImage(
-        bootImg,
-        -bootImg.naturalWidth / 2,
-        -bootImg.naturalHeight / 2
-      );
-    } else {
-      // 圖片尚未載入時，顯示貼近 boots.png（54x60）外形的佔位圖形：灰色雨鞋剪影（L形靴筒＋靴底）
-      const hw = REAL_IMG_SIZE.boot.w / 2, hh = REAL_IMG_SIZE.boot.h / 2;
-      ctx.fillStyle = '#a9a9a9';
-      ctx.beginPath();
-      ctx.moveTo(-hw * 0.5, -hh);
-      ctx.lineTo(hw * 0.3, -hh);
-      ctx.lineTo(hw * 0.3, hh * 0.35);
-      ctx.lineTo(hw, hh * 0.35);
-      ctx.lineTo(hw, hh);
-      ctx.lineTo(-hw * 0.5, hh);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-  } else if (trash.type === 'seaurchin') {
-    // 顯示海膽圖片
-    if (seaUrchinImg.complete && seaUrchinImg.naturalWidth > 0) {
-      ctx.drawImage(
-        seaUrchinImg,
-        -seaUrchinImg.naturalWidth / 2,
-        -seaUrchinImg.naturalHeight / 2
-      );
-    } else {
-      // 圖片尚未載入時，顯示貼近 seaurchin.png（66x60）外形的佔位圖形：深灰圓球＋放射狀尖刺
-      const hw = REAL_IMG_SIZE.seaurchin.w / 2, hh = REAL_IMG_SIZE.seaurchin.h / 2;
-      const r = Math.min(hw, hh) * 0.55;
-      ctx.strokeStyle = '#3a3a3a';
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 16; i++) {
-        const ang = (Math.PI * 2 / 16) * i;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(ang) * r * 0.6, Math.sin(ang) * r * 0.6);
-        ctx.lineTo(Math.cos(ang) * Math.max(hw, hh), Math.sin(ang) * Math.max(hw, hh));
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#222';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r, r * 0.85, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  ctx.restore();
-}
-// --- 修改初始化 ---
-// 在 spawnFish 之後呼叫 spawnTrash
-
-// 新增：魚線起點在角色貼圖上的座標（以貼圖左上角為原點，未翻轉前）
-// 這幾個座標已經移到 LINE_PARAMS（lineStartImgX/Y、lineStartImg2X/Y），可在調參面板即時調整
-
-// 判斷目前是否要用「拉竿姿勢」貼圖：按下釣魚鍵、鉤子正在往上甩／已經釣到東西收線時都算
-function isPullingPose() {
-  return fishing || hookThrowing;
-}
-
-// 計算魚線起點的世界座標（會隨 playerDir 左右翻轉而反向）
-function getLineStartPoint() {
-  const pulling = isPullingPose();
-  const activeImg = (pulling && catImg2.complete && catImg2.naturalWidth > 0) ? catImg2 : catImg;
-  if (activeImg.complete && activeImg.naturalWidth > 0) {
-    const imgX = (activeImg === catImg2) ? LINE_PARAMS.lineStartImg2X : LINE_PARAMS.lineStartImgX;
-    const imgY = (activeImg === catImg2) ? LINE_PARAMS.lineStartImg2Y : LINE_PARAMS.lineStartImgY;
-    const offsetX = imgX - activeImg.naturalWidth / 2;
-    const offsetY = imgY - activeImg.naturalHeight / 2;
-    return {
-      x: bigFish.x + playerDir * offsetX,
-      y: (bigFish.y - 40) + offsetY
+  function makeRng(seed) {
+    let a = (seed >>> 0) || 1;
+    return function rand() {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return (t ^ (t >>> 14)) >>> 0;
     };
   }
-  // 圖片尚未載入時的備用座標
-  return { x: bigFish.x, y: bigFish.y - 10 };
-}
-
-// 初始化釣魚線點
-function initLinePoints() {
-  linePoints = [];
-  lineVels = [];
-  const start = getLineStartPoint();
-  for (let i = 0; i < LINE_POINTS; i++) {
-    let t = i / (LINE_POINTS - 1);
-    let x = start.x;
-    let y = start.y + (hookY - start.y) * t;
-    linePoints.push({ x, y });
-    lineVels.push({ x: 0, y: 0 });
+  // anchor 繪圖公式（0x409d20）：x/y 是 anchor 點；flip 時左緣 x-(w-anchorX)*1.25
+  function patternDest(id, x, y, flip = 1, scale = 1) {
+    const p = PATTERNS[id]; if (!p) return null;
+    const k = 1.25 * scale;
+    return { x: flip < 0 ? x - (p[0] - p[2]) * k : x - p[2] * k, y: y - p[3] * k, w: p[0] * k, h: p[1] * k };
   }
-}
-
-// 每幀更新魚線物理
-function updateLinePhysics() {
-  // 頂端跟隨角色嘴巴座標（會隨 playerDir 左右反向）
-  const lineStart = getLineStartPoint();
-  linePoints[0].x = lineStart.x;
-  linePoints[0].y = lineStart.y;
-  // 底端跟隨鉤子
-  linePoints[LINE_POINTS - 1].x = hookDrawX;
-  linePoints[LINE_POINTS - 1].y = hookY;
-
-  // 已移除「甩竿時線保持剛性直線」的邏輯，改成無論哪個階段都用下面統一的彈簧物理，
-  // 這樣線的表現在任何時候（迴圈上衝、自由落下、水下操作）都是一致的彈簧甩動效果。
-
-  // 物理參數：整條線不再用單一彈性係數，改成由竿頭到鉤端漸變，
-  // 靠近竿頭較硬（回彈快、不太晃），靠近鉤端較軟（甩動幅度大），加上重力讓線自然垂墜，
-  // 整體看起來才會像有重量、有鞭梢感的線，而不是均勻軟趴趴的橡皮筋
-  const damp = LINE_PARAMS.lineDamp;
-  const gravity = LINE_PARAMS.lineGravity;
-  for (let i = 1; i < LINE_POINTS - 1; i++) {
-    let prev = linePoints[i - 1];
-    let next = linePoints[i + 1];
-    let self = linePoints[i];
-    const segT = i / (LINE_POINTS - 1); // 0 = 竿頭端，1 = 鉤子端
-    const spring = LINE_PARAMS.lineSpringBase - LINE_PARAMS.lineSpringRange * segT; // 竿頭附近較硬，鉤子附近較軟
-    let vx = (prev.x + next.x) / 2 - self.x;
-    let vy = (prev.y + next.y) / 2 - self.y;
-    lineVels[i].x = (lineVels[i].x + vx * spring) * damp;
-    lineVels[i].y = (lineVels[i].y + vy * spring + gravity * segT) * damp;
-    self.x += lineVels[i].x;
-    self.y += lineVels[i].y;
-  }
-}
-
-// 新增：動態標記目前有碰撞的線段
-function updateLineCollisions() {
-  lineCollisions = Array(LINE_POINTS - 1).fill(false);
-  // 檢查所有魚
-  for (let fish of fishes) {
-    if (fish.lifting || fish.caught) continue;
-    for (let i = 0; i < linePoints.length - 1; i++) {
-      let x1 = linePoints[i].x, y1 = linePoints[i].y;
-      let x2 = linePoints[i+1].x, y2 = linePoints[i+1].y;
-      let dx = x2 - x1, dy = y2 - y1;
-      let len2 = dx*dx + dy*dy;
-      let t = ((fish.x - x1) * dx + (fish.y - y1) * dy) / len2;
-      t = Math.max(0, Math.min(1, t));
-      let px = x1 + t * dx, py = y1 + t * dy;
-      let dist = Math.hypot(fish.x - px, fish.y - py);
-      if (dist < LINE_PARAMS.lineCollisionDist) {
-        lineCollisions[i] = true;
-      }
+  function entityPattern(e) {
+    const hooked = e.state === 2 || e.state === 3, alt = e.counter & 1;
+    switch (e.kind) {
+      case 'yellow': return hooked ? 114 + alt : 110 + e.anim;
+      case 'purple': return hooked ? 124 + alt : 120 + e.anim;
+      case 'small': return hooked ? 134 + alt : 130 + e.anim;
+      case 'octopus': return 153;
+      case 'squid': return 154;
+      case 'seacucumber': return SEA_SEQ[Math.floor(e.scriptAge / 5) % 4];
+      case 'urchin': return 155;
+      case 'boot': return 156;
+      case 'can': return 157;
+      default: return 110;
     }
   }
-  // 檢查所有垃圾
-  for (let trash of trashes) {
-    if (trash.lifting || trash.hit) continue;
-    for (let i = 0; i < linePoints.length - 1; i++) {
-      let x1 = linePoints[i].x, y1 = linePoints[i].y;
-      let x2 = linePoints[i+1].x, y2 = linePoints[i+1].y;
-      let dx = x2 - x1, dy = y2 - y1;
-      let len2 = dx*dx + dy*dy;
-      let t = ((trash.x - x1) * dx + (trash.y - y1) * dy) / len2;
-      t = Math.max(0, Math.min(1, t));
-      let px = x1 + t * dx, py = y1 + t * dy;
-      let dist = Math.hypot(trash.x - px, trash.y - py);
-      if (dist < LINE_PARAMS.lineCollisionDist) {
-        lineCollisions[i] = true;
-      }
-    }
-  }
-  // 檢查特殊海洋生物
-  if (specialSeaCreature && !specialSeaCreature.lifting && !specialSeaCreature.caught) {
-    for (let i = 0; i < linePoints.length - 1; i++) {
-      let x1 = linePoints[i].x, y1 = linePoints[i].y;
-      let x2 = linePoints[i+1].x, y2 = linePoints[i+1].y;
-      let dx = x2 - x1, dy = y2 - y1;
-      let len2 = dx*dx + dy*dy;
-      let t = ((specialSeaCreature.x - x1) * dx + (specialSeaCreature.y - y1) * dy) / len2;
-      t = Math.max(0, Math.min(1, t));
-      let px = x1 + t * dx, py = y1 + t * dy;
-      let dist = Math.hypot(specialSeaCreature.x - px, specialSeaCreature.y - py);
-      if (dist < LINE_PARAMS.lineCollisionDist) {
-        lineCollisions[i] = true;
-      }
-    }
-  }
-}
+  function entityLayer(e) { return e.state === 3 ? 53 : e.state === 2 ? 60 : 30; }
 
-// 畫主角與大鍋和大魚
-function drawPlayer() {
-  // 大鍋
+  function createGame(opts = {}) {
+    const g = {
+      state: 'title', params: Object.assign({}, PARAMS_DEFAULT, opts.params || {}),
+      rand: opts.rand || makeRng(opts.seed != null ? opts.seed : (Date.now() & 0xffffffff)),
+      acc: 0, age: 0, frame: 0, stepSeq: 0, score: 0, highScore: opts.highScore || 0,
+      energy: ENERGY_MAX, drain: PARAMS_DEFAULT.drainInit, drainPaused: false,
+      complaintTimer: 0, endingTimer: 0, events: [], entities: [], particles: [],
+      spawnCounts: {}, castFlag: 0, cat: null, pot: null, potPub: { x: 200, y: 230 },
+      potItems: [], potFrontActive: false, lid: null, endingText: { active: false, pending: false, scaleDenom: 512 },
+      hook: null, line: [], title: null,
+    };
+    resetActors(g); initTitle(g);
+    return g;
+  }
+  function resetActors(g) {
+    g.cat = { x: 400, y: SEA_Y, vx: 0, vy: 0.625, dir: 1, anim: 0, pattern: 100, poseCounter: 0, active: false };
+    g.pot = { x: 200, y: 230, vx: 0.208333, vy: 0.416667, active: false, state: 'normal', counter: 0, endingStarted: false };
+    g.potPub = { x: 200, y: 230 };
+    g.potItems = []; g.potFrontActive = false; g.lid = null;
+    g.endingText = { active: false, pending: false, scaleDenom: 512 };
+    g.hook = { x: 400, y: SEA_Y, vx: 0, vy: 0, state: 1, active: false, flag: 0, scriptAge: 0 };
+    g.line = [];
+    for (let i = 0; i < 16; i++) g.line.push({ x: 400, y: SEA_Y, vx: 0, vy: 0, active: false, flag: 0, timer: 0, scriptAge: 0 });
+  }
+  function initTitle(g) {
+    g.title = { age: 0, runners: [], spawnTimer: 10, charPattern: 22, logoScale: 1, pushVisible: true };
+  }
+  function startGame(g) {
+    g.state = 'playing'; g.age = 0; g.frame = 0; g.score = 0;
+    g.energy = ENERGY_MAX; g.drain = g.params.drainInit;
+    g.complaintTimer = 0; g.endingTimer = 0; g.castFlag = 0;
+    g.entities = []; g.particles = []; g.spawnCounts = {};
+    resetActors(g);
+  }
+  function returnTitle(g) {
+    g.state = 'title'; g.entities = []; g.particles = []; g.castFlag = 0;
+    resetActors(g); initTitle(g);
+  }
+  function emit(g, code, name) { g.events.push({ code, name, step: g.stepSeq }); }
+  function clampEnergy(g) { g.energy = Math.max(0, Math.min(ENERGY_MAX, g.energy)); }
+
+  // ---- 生成：管理者排程（0x409590）；新物件次幀才 init+更新（bucket，audit2_engine §2.2）----
+  function spawnEntity(g, kind, over = null) {
+    const e = { kind, group: kind, state: 1, pending: true, dir: 1, flip: 1, anim: 0, counter: 0, scriptAge: 0,
+                x: 0, y: 0, vx: 0, vy: 0, jetTimer: 0, sticky: null, over, spawnStep: g.stepSeq };
+    g.entities.push(e);
+    g.spawnCounts[kind] = (g.spawnCounts[kind] || 0) + 1;
+    if (over && (over.x !== undefined || over.immediate)) initEntity(g, e);
+    return e;
+  }
+  function initEntity(g, e) {
+    const over = e.over || {};
+    // 種類決定時機：左右/初速/y 之後才擲章魷/垃圾種類（audit2_fish §3）
+    const side = over.side !== undefined ? over.side : (g.rand() & 1); // 1=左生向右 0=右生向左
+    e.dir = side ? 1 : -1;
+    let mag;
+    if (e.group === 'small') mag = (5 + (g.rand() % 3)) * 1.25;
+    else if (e.group === 'seacucumber') mag = (3 + (g.rand() % 5)) * 1.25;
+    else if (e.group === 'trash') mag = (5 + (g.rand() % 10)) * 1.25;
+    else mag = (1 + (g.rand() % 10)) * 1.25;
+    e.x = over.x !== undefined ? over.x : (side ? -40 : 840);
+    e.y = over.y !== undefined ? over.y : 250 + (g.rand() % 10000) / 10000 * 312.5;
+    e.vx = over.vx !== undefined ? over.vx : e.dir * mag;
+    e.vy = over.vy !== undefined ? over.vy : 0;
+    if (e.group === 'cephalopod') e.kind = (g.rand() & 1) ? 'squid' : 'octopus';
+    else if (e.group === 'trash') e.kind = TRASH_KINDS[g.rand() % 3];
+    else e.kind = e.group;
+    if (e.kind !== e.group) g.spawnCounts[e.kind] = (g.spawnCounts[e.kind] || 0) + 1;
+    // flip：章魷/海參出生依方向、垃圾永不翻、黃紫小初始不翻（動畫段才設）
+    e.flip = (e.kind === 'octopus' || e.kind === 'squid' || e.kind === 'seacucumber') ? e.dir : 1;
+    e.anim = 0; e.counter = 0; e.scriptAge = 0; e.jetTimer = 0; e.pending = false; e.state = 1;
+  }
+  function managerSpawn(g, f) {
+    const school = (f % 1000) > 900;
+    if (school) { if (f % 2 === 0) spawnEntity(g, 'small'); }
+    else {
+      if (f % 50 === 0) spawnEntity(g, 'yellow');
+      if (g.rand() % 90 === 0) spawnEntity(g, 'purple');
+    }
+    if (f % 200 === 0) spawnEntity(g, 'cephalopod');
+    if (f % 180 === 0) spawnEntity(g, 'seacucumber');
+    if (f % 99 === 0) spawnEntity(g, 'trash');
+    if (f > 50000 && f % 112 === 0) spawnEntity(g, 'trash');
+    if (f > 100000 && f % 150 === 0) spawnEntity(g, 'trash');
+    if (f > 200000 && f % 57 === 0) spawnEntity(g, 'trash');
+  }
+
+  // ---- 碰撞 0x407160：中心點 AABB、hitW/H 隨當前 pattern 幀、重疊即播音、可多隻 ----
+  function collideAt(g, cx, cy, center) {
+    let hit = 0;
+    for (const e of g.entities) {
+      if (e.pending || e.state === 0) continue;
+      const p = PATTERNS[entityPattern(e)], hitW = p[4], hitH = p[5];
+      const dx = e.x - cx, dy = e.y - cy;
+      if (Math.abs(dx) < 20 + hitW * 1.25 && dy > -(20 + hitH * 1.25) && dy < 15 + hitW * 1.25) {
+        emit(g, 2001 + (g.rand() & 1), 'hit'); // BUMO1/2，重疊就播（不論 state）
+        if (e.state === 1) { e.state = 2; e.sticky = center; hit++; } // counter 不重置
+      }
+    }
+    return hit;
+  }
+  function checkHookCollision(g) { return collideAt(g, g.hook.x, g.hook.y, { type: 'hook' }); }
+  function centerObj(g, sticky) { return sticky && sticky.type === 'seg' ? g.line[sticky.index] : g.hook; }
+
+  function spawnParticle(g, type, layer, x, y, vx = 0, vy = 0) {
+    const pt = { type, layer, x, y, vx, vy, age: 0, pending: true, dead: false, spawnStep: g.stepSeq };
+    g.particles.push(pt); return pt;
+  }
+  function updateParticles(g, layer) {
+    for (const pt of g.particles) {
+      if (pt.layer !== layer || pt.dead) continue;
+      if (pt.pending) { if (pt.spawnStep >= g.stepSeq) continue; pt.pending = false; }
+      if (pt.type === 'bubble') {
+        pt.vx += ((g.rand() & 0x3fff) - 0x2000) / 16384 * 1.25;
+        pt.vy -= (g.rand() & 0x3fff) / 16384 * 1.25;
+        pt.vx *= 7 / 8; pt.vy *= 7 / 8;
+        pt.x += pt.vx; pt.y += pt.vy;
+        if (pt.y < 270) pt.dead = true; // y<216 顯示px（audit2_partC §3）
+      } else if (pt.type === 'settle') {
+        pt.vy += 0.3125; pt.x += pt.vx; pt.y += pt.vy;
+        if (pt.age >= 19) pt.dead = true;
+      } else if (pt.type === 'growth') {
+        pt.y -= 1.25;
+        if (pt.age >= 36) pt.dead = true;
+      } else { // splash
+        if (pt.age >= 19) pt.dead = true;
+      }
+      pt.age++;
+    }
+  }
+
+  // ---- 魚 state1 移動（audit2_fish §4）----
+  function updateFree(g, e) {
+    const wander = e.kind === 'yellow' || e.kind === 'purple' || TRASH_KINDS.includes(e.kind);
+    if (e.kind === 'yellow' || e.kind === 'purple' || e.kind === 'small') {
+      // 動畫/翻面在漫步前、以幀首 vx 判定；counter 與被鉤/入鍋共用
+      if (Math.abs(e.vx) > 1.25) {
+        e.flip = e.vx < 0 ? -1 : 1;
+        e.counter++;
+        if (e.counter % 4 === 0) e.anim = (e.anim + 3) % 4;
+      }
+    }
+    if (wander) {
+      e.vy += 0.01953125;
+      e.vx += ((g.rand() & 0x3fff) - 0x2000) / 0x2000 * 0.625;
+      e.vy += ((g.rand() & 0x3fff) - 0x2000) / 0x2000 * 0.625;
+      if (Math.abs(e.vx) > 12.5) e.vx /= 2;
+      if (Math.abs(e.vy) > 12.5) e.vy /= 2;
+    } else if (e.kind === 'octopus' || e.kind === 'squid') {
+      e.jetTimer--; // 出生 timer=0，首幀即噴射
+      if (e.jetTimer < 0) { e.vx += e.dir * 20; e.jetTimer = 10 + (g.rand() % 20); }
+      e.x += e.vx; e.y += e.vy; // 積分後才衰減、vy 不歸零
+      e.vx -= e.vx / 8;
+      if (e.x < -80 || e.x > 880) { e.state = 0; return; }
+      if (g.rand() % 100 === 0) spawnParticle(g, 'bubble', 30, e.x, e.y);
+      e.scriptAge++; return;
+    } else if (e.kind === 'seacucumber') {
+      if (e.y < 312.5) { e.y = 312.5; e.vy = 0; } // y 夾限在積分前（夾舊 y）
+      if (e.y > 560) { e.y = 560; e.vy = 0; }
+      e.vy += ((g.rand() & 0x3fff) - 0x2000) / 0x2000 * 0.625;
+    } else if (e.kind === 'small') {
+      if (Math.abs(e.vx) > 12.5) e.vx /= 2;
+      if (Math.abs(e.vy) > 12.5) e.vy /= 2;
+    }
+    e.x += e.vx; e.y += e.vy;
+    if (wander) {
+      if (e.y < 312.5) { e.y = 312.5; e.vy = 0; }
+      if (e.y > 560) { e.y = 560; e.vy = 0; }
+    }
+    if (e.x < -80 || e.x > 880) { e.state = 0; return; }
+    if (g.rand() % 100 === 0) spawnParticle(g, 'bubble', 30, e.x, e.y);
+    e.scriptAge++;
+  }
+  // ---- 被鉤 state2：先判定（舊位置）後抖動（audit2_fish §6）----
+  function updateHooked(g, e) {
+    const c = centerObj(g, e.sticky);
+    if (c.vy > 0 && Math.abs(e.x - g.potPub.x) < 80 && Math.abs(e.y - g.potPub.y) < 40) {
+      e.state = 3; e.counter = 0;
+      emit(g, 2001 + (g.rand() & 1), 'hit'); // 入鍋再播 BUMO
+      const vels = [[-0.9375,-2.1875],[-0.625,-2.5],[-0.3125,-2.1875],[0.3125,-2.1875],[0.625,-2.5],[0.9375,-2.1875]];
+      for (const [vx, vy] of vels) spawnParticle(g, 'settle', 53, e.x, e.y, vx, vy);
+      e.scriptAge++; return;
+    }
+    if (!c.flag && e.y > 312.5) {
+      e.state = 1; e.anim = 0; e.sticky = null;
+      e.vx = (c.x - e.x) / 2; e.vy = (c.y - e.y) / 2;
+      e.scriptAge++; return;
+    }
+    e.x = c.x + (g.rand() % 1000) / 1000 * 13.75 - 6.25;
+    e.y = c.y + (g.rand() % 1000) / 1000 * 13.75 - 6.25;
+    e.counter++;
+    e.scriptAge++;
+  }
+  // ---- 入鍋 state3：counter 先++，<=20 結算，第21幀消失播音（audit2_fish §7）----
+  function updateSettling(g, e) {
+    e.counter++;
+    e.x += (g.potPub.x - e.x) / 8; e.y += (g.potPub.y - e.y) / 3;
+    if (e.counter <= 20) {
+      const k = KINDS[e.kind];
+      g.score += k.score; g.energy += k.energy; clampEnergy(g);
+    } else {
+      e.state = 0;
+      const k = KINDS[e.kind];
+      emit(g, k.bad ? 1106 : 1101 + (g.rand() % 5), k.bad ? 'foodBad' : 'foodGood');
+    }
+    e.scriptAge++;
+  }
+
+  function updateCat(g, input) {
+    const c = g.cat, p = g.params, masked = input & 0xc3;
+    let moved = false;
+    if (masked === BITS.RIGHT) { c.dir = 1; if (c.vx < p.catMaxVx) c.vx += p.catAccel; moved = true; }
+    else if (masked === BITS.LEFT) { c.dir = -1; if (c.vx > -p.catMaxVx) c.vx -= p.catAccel; moved = true; }
+    else c.vx *= p.catDecay;
+    if (moved) {
+      c.anim = (c.anim + 3) % 4; c.pattern = 100 + c.anim;
+      spawnParticle(g, 'splash', 69, c.x - c.dir * 30, c.y + (g.rand() % 1000) / 1000 * 40);
+    }
+    c.x += c.vx;
+    c.y += c.vy; c.vy += (c.y > SEA_Y ? -0.01953125 : 0.01953125);
+    if (c.x < 40) c.x = 40; if (c.x > 760) c.x = 760;
+    // 拉竿姿勢：cast 後第1..20幀 pattern104，第21幀清 castFlag 回100（audit2_partA §4.5）
+    if (g.castFlag !== 0) {
+      c.poseCounter++;
+      if (c.poseCounter > 20) { g.castFlag = 0; c.poseCounter = 0; c.pattern = 100; c.anim = 0; }
+      else c.pattern = 104;
+    } else c.poseCounter = 0;
+  }
+
+  function updateLine(g) {
+    for (let i = 0; i < 16; i++) { // seg1->seg16 正序（audit2_partB §2.2）
+      const s = g.line[i], initAge = 3 + i;
+      if (!s.active) {
+        if (g.age < initAge) continue;
+        s.active = true; // 生成座標皆 (400,250)，子段/鉤在此位置生成
+        if (i < 15) { g.line[i + 1].x = s.x; g.line[i + 1].y = s.y; }
+        else { g.hook.x = s.x; g.hook.y = s.y; }
+      }
+      // 第二波碰撞：cast 次幀 seg2..16 移動前各判定一次（0x40796f）
+      if (i >= 1 && g.castFlag === 1) {
+        s.flag = 1; s.timer = 30;
+        collideAt(g, s.x, s.y, { type: 'seg', index: i });
+      }
+      if (s.flag) { s.timer--; if (s.timer <= 0) { s.timer = 0; s.flag = 0; } }
+      const parent = i === 0 ? g.cat : g.line[i - 1];
+      const child = i === 15 ? g.hook : g.line[i + 1];
+      if (i === 0 && g.age > 3) { // 竿頭段（首步跑一般段公式）
+        const casting = g.castFlag !== 0;
+        const ox = g.cat.dir * (casting ? 30 : 45), oy = casting ? -62.5 : -25;
+        s.vx += (child.x + g.cat.x + ox) / 2 - s.x;
+        s.vy += (child.y + g.cat.y + oy) / 2 - s.y;
+        s.x += s.vx; s.y += s.vy; s.vx *= 0.5; s.vy *= 0.5;
+      } else {
+        s.vx += ((child.x + parent.x) / 2 - s.x) * g.params.lineSpring;
+        s.vy += ((child.y + parent.y) / 2 - s.y) * g.params.lineSpring;
+        s.x += s.vx; s.y += s.vy; s.vx *= g.params.lineDamp; s.vy *= g.params.lineDamp;
+      }
+      s.scriptAge++;
+    }
+  }
+  function updateHook(g, input) {
+    const h = g.hook;
+    if (!h.active) {
+      if (g.age < 19) return;
+      h.active = true; // 在 seg16 生成位置啟用，不重置到貓位
+    }
+    h.scriptAge++;
+    if (h.state === 2) {
+      if (g.castFlag === 1) g.castFlag = 2; // 線段判定窗口只開一幀
+      h.vx += (g.cat.x - h.x) / 64; h.vx -= h.vx / 16;
+      if (h.y < SEA_Y) h.vy += g.params.castGravity;
+      h.x += h.vx; h.y += h.vy;
+      if (h.y > SEA_Y && h.vy > 0) { h.state = 1; h.flag = 0; }
+      return;
+    }
+    if (h.y > 550 && h.vy > 0) { h.vy = 0; h.y += (550 - h.y) / 32; }
+    if (h.y < 275 && h.vy < 0) { h.vy = 0; h.y += (275 - h.y) / 32; }
+    h.vy += (h.y > 500 ? -g.params.hookBuoy : g.params.hookBuoy);
+    if (input === BITS.DOWN) h.vy += g.params.hookAccel;
+    if (input === BITS.UP) h.vy -= g.params.hookAccel;
+    const last = g.line[15];
+    h.vx += (last.x - h.x) / 32; h.vy += (last.y - h.y) / 64;
+    h.x += h.vx; h.y += h.vy;
+    if (input === BITS.ACTION) { // ending 期間亦可 cast（原版無 state 守衛）
+      h.state = 2;
+      h.vy = -g.params.castVy;
+      h.vx = g.cat.dir * g.params.castVx + (g.cat.x - h.x) / 32;
+      checkHookCollision(g);
+      emit(g, 3000, 'cast'); // ARAYO 在 BUMO 之後（優先權遞增，兩者都播）
+      g.castFlag = 1; h.flag = 1; g.cat.poseCounter = 0;
+    }
+  }
+
+  function updatePot(g) {
+    const pot = g.pot;
+    if (!pot.active) {
+      if (g.age < 2) return;
+      pot.active = true;
+      // 鍋內物 type16x3（pattern65-67）+ 鍋前 type15：spawn 後次幀才更新/繪製
+      const offs = [[20, 0], [-37.5, 1.25], [28.75, -1.25]];
+      g.potItems = offs.map(([ox, oy], i) => ({ pattern: 65 + i, x: pot.x + ox, y: pot.y + oy, vx: 0, vy: 0, flip: 1, active: false }));
+    }
+    if (pot.state === 'ending') {
+      if (pot.counter === 20) {
+        for (const it of g.potItems) it.active = false;
+        g.potItems = [];
+        g.endingText = { active: false, pending: true, scaleDenom: 512 };
+      }
+      pot.counter++;
+      if (pot.counter > 20 && pot.y < 525) { pot.y += pot.vy; pot.vy += 0.3125; }
+      g.potPub = { x: -125, y: -125 }; // 入鍋判定失效哨兵
+      if (g.rand() % 10 === 0) spawnParticle(g, 'growth', 53, pot.x, pot.y);
+      return;
+    }
+    pot.x += pot.vx;
+    if (pot.x < 40 || pot.x > 760) pot.vx = -pot.vx; // 嚴格不等、不夾位置
+    pot.y += pot.vy; pot.vy += (pot.y > 230 ? -0.01953125 : 0.01953125);
+    g.potPub = { x: pot.x, y: pot.y };
+    if (g.state === 'ending' && !pot.endingStarted) {
+      // gameover 同幀：生鍋蓋 type17、轉下沉計數（audit2_flow §3）
+      pot.endingStarted = true; pot.state = 'ending'; pot.counter = 0;
+      g.lid = { x: pot.x, y: -20, vy: 0, landed: false, active: false };
+    }
+  }
+  function updatePotItems(g) {
+    for (const it of g.potItems) {
+      if (!it.active) { if (g.age < 3) continue; it.active = true; }
+      it.vx += (g.pot.x - it.x) / 512;
+      it.vy += (g.pot.y + 10 - it.y) / 512;
+      it.x += it.vx; it.y += it.vy;
+      it.flip = it.vx < 0 ? -1 : 1;
+    }
+    if (g.age >= 3) g.potFrontActive = true;
+  }
+  function updateLid(g) {
+    const lid = g.lid; if (!lid) return;
+    if (!lid.active) { lid.active = true; return; } // spawn 次幀才 init/更新
+    lid.x = g.pot.x;
+    if (!lid.landed) {
+      lid.y += lid.vy; lid.vy += 1.25;
+      if (lid.y > g.pot.y) { lid.y = g.pot.y; lid.landed = true; emit(g, 3500, 'jama'); }
+    } else lid.y = g.pot.y;
+  }
+
+  function updateTitle(g) {
+    const t = g.title; t.age++;
+    if (t.age === 1) emit(g, 4010, 'title'); // 開場標題音（原版標題 handler 播 TITLE）
+    t.charPattern = 22 + Math.floor(t.age / 5) % 4;
+    t.logoScale = 1 + 0.07 * Math.sin(t.age * 0.25);
+    t.pushVisible = (t.age & 0x1f) <= 10;
+    t.spawnTimer--;
+    if (t.spawnTimer <= 0) { t.runners.push({ x: 875, y: 500, age: 0 }); t.spawnTimer = 20 + (g.rand() % 20); }
+    for (const r of t.runners) { r.x -= 7.5; r.age++; }
+    t.runners = t.runners.filter(r => r.x > -100);
+  }
+
+  function stepGame(g, input = 0, opts = {}) {
+    g.events = []; g.stepSeq++;
+    if (g.state === 'title') {
+      if (opts.start) { startGame(g); emit(g, 4100, 'start'); return g.events; }
+      updateTitle(g);
+      return g.events;
+    }
+    g.age++;
+    // 管理者 layer0 最先：frame++/抱怨音/drain/歸零判定/生成（audit2_flow §1）
+    if (g.state === 'playing') {
+      g.frame++;
+      g.complaintTimer--;
+      if (g.complaintTimer < 0) {
+        emit(g, 1001 + (g.rand() % 6), 'complaint');
+        g.complaintTimer = Math.floor(Math.max(0, g.energy) / 10) + 5; // drain 前元氣
+      }
+      if (!g.drainPaused) { g.energy -= g.drain; g.drain += 1 / 16384; }
+      if (g.energy < 0) {
+        g.energy = 0; g.state = 'ending'; g.endingTimer = 0;
+        if (g.score > g.highScore) g.highScore = g.score; // 只在歸零幀定版
+        emit(g, 0, 'gameOver');
+        g.frame = 0; managerSpawn(g, 0); // 歸零幀 frame=0 照常生成
+      } else managerSpawn(g, g.frame);
+    } else { // ending：管理者計數 >200 回標題
+      g.endingTimer++;
+      if (g.endingTimer > 200) {
+        returnTitle(g);
+        emit(g, 4010, 'title');
+        return g.events;
+      }
+    }
+    // 圖層序更新：魚30 -> 鍋50 -> 鍋內物52 -> 入鍋魚53 -> 鍋前55 -> 鍋蓋59
+    //              -> 被鉤魚60 -> 水花69 -> 貓70 -> 線71 -> 鉤72 -> 結束字100
+    for (const e of g.entities) {
+      if (e.pending) { if (e.spawnStep < g.stepSeq) { initEntity(g, e); updateFree(g, e); } }
+      else if (e.state === 1) updateFree(g, e);
+    }
+    updateParticles(g, 30);
+    updatePot(g);
+    updatePotItems(g);
+    for (const e of g.entities) if (!e.pending && e.state === 3) updateSettling(g, e);
+    updateParticles(g, 53);
+    updateLid(g);
+    for (const e of g.entities) if (!e.pending && e.state === 2) updateHooked(g, e);
+    updateParticles(g, 69);
+    if (g.age === 2) g.cat.active = true; // 貓 init 幀不移動，第3幀才移動
+    else if (g.age >= 3) updateCat(g, input);
+    updateLine(g);
+    updateHook(g, input);
+    if (g.endingText.pending) { g.endingText.pending = false; g.endingText.active = true; }
+    else if (g.endingText.active) g.endingText.scaleDenom = Math.max(4, g.endingText.scaleDenom - 2);
+    g.entities = g.entities.filter(e => e.state !== 0);
+    g.particles = g.particles.filter(pt => !pt.dead);
+    return g.events;
+  }
+
+  // 40ms 步長、最多追2步、相位全丟棄（last=now，audit2_engine §2.1）
+  function advanceTime(g, deltaMs, input = 0, opts = {}) {
+    g.acc += Math.max(0, deltaMs);
+    if (g.acc < STEP_MS) return { steps: 0, events: [] };
+    const steps = Math.min(2, Math.floor(g.acc / STEP_MS));
+    // 原版忙等迴圈以 timeGetTime 判定 now>=last+40、批次後 last=now（0x40357b）；
+    // 瀏覽器 rAF 60Hz 量化下若丟棄餘數，平均只剩約20步/秒（慢20%），與原版25fps不符。
+    // 故保留<40ms餘數維持平均25步/秒；僅在追滿2步仍有積壓（卡頓）時丟棄多餘相位。
+    g.acc -= steps * STEP_MS;
+    if (g.acc >= STEP_MS) g.acc = 0;
+    const allEvents = [];
+    let ran = 0;
+    for (let i = 0; i < steps; i++) {
+      const before = g.state;
+      allEvents.push(...stepGame(g, input, opts)); ran++;
+      if (g.state !== before && (before === 'title' || g.state === 'title')) break; // 狀態切換當批只跑一步
+    }
+    return { steps: ran, events: allEvents };
+  }
+
+  return { STEP_MS, SEA_Y, ENERGY_MAX, BITS, PARAMS_DEFAULT, PATTERNS, KINDS,
+           createGame, startGame, stepGame, advanceTime, spawnEntity,
+           checkHookCollision, collideAt, entityPattern, entityLayer, patternDest };
+})();
+// === LOGIC_END ===
+
+/* ================= UI 殼（附加功能：排行榜/靜音/重開/觸控/調參，皆不干擾原版流程） ================= */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+// 畫質：邏輯座標維持 800x600，但 canvas 內部解析度依顯示尺寸 x DPR 放大（上限2560x1920），
+// 繪圖時以 renderScale 縮放並開高品質平滑。原版素材 640x480 若以最近鄰放大到全螢幕，
+// 像素大小不均、鋸齒嚴重；高解析內部畫布 + 平滑插值可得到乾淨的放大畫面，邏輯/對位不變。
+let renderScale = 1;
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const targetW = Math.max(800, Math.min(2560, Math.round(rect.width * dpr)));
+  const targetH = Math.round(targetW * 0.75);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW; canvas.height = targetH;
+  }
+  renderScale = canvas.width / 800;
+}
+window.addEventListener('resize', resizeCanvas);
+const $ = id => document.getElementById(id);
+const BITS = FishingLogic.BITS, PATTERNS = FishingLogic.PATTERNS;
+
+// 原版 pattern 切圖（84張）資料驅動繪圖
+const PIMG = {};
+for (const id of Object.keys(PATTERNS)) {
+  const img = new Image();
+  img.src = 'img/pattern_' + String(id).padStart(3, '0') + '.png';
+  PIMG[id] = img;
+}
+if (PIMG[10]) { PIMG[10].addEventListener('load', buildBgCanvas); buildBgCanvas(); }
+// 背景 pattern10（640x480 抖色漸層）預先高品質放大到 1600x1200 並輕微柔化抖色，
+// 避免全螢幕時顆粒感；海面位置與構圖不變。
+let bgCanvas = null;
+function buildBgCanvas() {
+  const img = PIMG[10];
+  if (!img || !img.complete || !img.naturalWidth) return;
+  const c = document.createElement('canvas'); c.width = 1600; c.height = 1200;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, 0, 1600, 1200);
+  try { g.filter = 'blur(0.8px)'; g.drawImage(c, 0, 0); g.filter = 'none'; } catch (e) {}
+  bgCanvas = c;
+}
+function drawPattern(id, x, y, flip = 1, scale = 1) {
+  const img = PIMG[id], d = FishingLogic.patternDest(id, x, y, flip, scale);
+  if (!img || !d || !img.complete || !img.naturalWidth) return false;
   ctx.save();
-  // --- 修改：y 改用 bowlY，x 改用 bowlX ---
-  let drawPotY = (typeof bowlY === 'number') ? bowlY : pot.y;
-  let drawPotX = (typeof bowlX === 'number') ? bowlX : pot.x;
-  if (hotpotImg.complete && hotpotImg.naturalWidth > 0) {
-    // 用 hotpot.png（開蓋鍋身）素材繪製，寬度對齊 pot.w，並依原圖比例縮放高度
-    const potScale = pot.w / hotpotImg.naturalWidth;
-    const potDrawW = pot.w;
-    const potDrawH = hotpotImg.naturalHeight * potScale;
-    ctx.drawImage(hotpotImg, drawPotX, drawPotY, potDrawW, potDrawH);
-    // 遊戲結束時，把 hotpot_cup.png（鍋蓋）疊在鍋身「上面」，組合成完整鍋子的樣子
-    // 鍋蓋直接用原始尺寸繪製（不隨鍋身縮放）；偏移量已依實際素材尺寸（131x78）等比例校正過
-    if (gameOver && hotpotCupImg.complete && hotpotCupImg.naturalWidth > 0) {
-      const lidDrawW = hotpotCupImg.naturalWidth;
-      const lidDrawH = hotpotCupImg.naturalHeight;
-      const lidX = drawPotX + 13;
-      const lidY = drawPotY - 31 + lidDropOffset;
-      ctx.drawImage(hotpotCupImg, lidX, lidY, lidDrawW, lidDrawH);
-    }
-  } else {
-    // 圖片尚未載入完成時，顯示原本的向量鍋子作為佔位
-    ctx.fillStyle = "#bbb";
-    ctx.beginPath();
-    ctx.ellipse(drawPotX + pot.w/2, drawPotY + pot.h/2, pot.w/2, pot.h/2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#888";
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    // 鍋邊
-    ctx.beginPath();
-    ctx.ellipse(drawPotX + pot.w/2, drawPotY + 20, pot.w/2, 20, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "#eee";
-    ctx.fill();
-    ctx.stroke();
-  }
+  if (flip < 0) { ctx.translate(d.x + d.w, d.y); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, d.w, d.h); }
+  else ctx.drawImage(img, d.x, d.y, d.w, d.h);
   ctx.restore();
-  // 已移除大魚繪製
-  // 主角（貓咪圖片）：按下釣魚鍵、拉竿甩線時換成 cat2.png（拉竿姿勢）；
-  // 其餘時間改用 cat_1~cat_4.png 依移動動畫輪播，停下來就凍結在目前這張
-  ctx.save();
-  ctx.translate(bigFish.x, bigFish.y - 40);
-  ctx.scale(playerDir, 1);
-  const pulling = isPullingPose();
-  let activeCatImg;
-  if (pulling && catImg2.complete && catImg2.naturalWidth > 0) {
-    activeCatImg = catImg2;
-  } else {
-    const moveImg = catMoveImgs[catAnimFrame];
-    activeCatImg = (moveImg && moveImg.complete && moveImg.naturalWidth > 0) ? moveImg : catImg;
+  return true;
+}
+function particlePattern(pt) {
+  if (pt.type === 'bubble') {
+    const seq = [72, 73, 74, 75, 76], dur = [3, 4, 5, 4, 3];
+    let a = pt.age % 19;
+    for (let i = 0; i < 5; i++) { if (a < dur[i]) return seq[i]; a -= dur[i]; }
+    return 72;
   }
-  if (activeCatImg.complete && activeCatImg.naturalWidth > 0) {
-    ctx.drawImage(
-      activeCatImg,
-      -activeCatImg.naturalWidth / 2,
-      -activeCatImg.naturalHeight / 2
-    );
-  } else {
-    // 尚未載入時，顯示紅色圓形作為佔位
-    ctx.fillStyle = "#e11";
-    ctx.beginPath();
-    ctx.arc(0, 0, 22, 0, Math.PI * 2);
-    ctx.fill();
+  if (pt.type === 'growth') {
+    const seq = [42, 43, 44, 45, 46], dur = [5, 6, 7, 9, 10];
+    let a = pt.age;
+    for (let i = 0; i < 5; i++) { if (a < dur[i]) return seq[i]; a -= dur[i]; }
+    return 46;
   }
-  ctx.restore();
+  return 50 + Math.min(9, Math.floor(pt.age / 2)); // script1 縮小泡泡
 }
 
-// 畫釣竿和虛線釣魚線與小圓點鉤子
-function drawRod() {
-  updateLinePhysics();
-  updateLineCollisions();
-  // 畫每段線，根據碰撞狀態決定顏色
-  for (let i = 0; i < linePoints.length - 1; i++) {
-    ctx.save();
-    ctx.strokeStyle = (lineCollisions[i]) ? '#f00' : '#fff';
-    ctx.lineWidth = LINE_PARAMS.lineDrawWidth;
-    ctx.setLineDash([LINE_PARAMS.lineDashLength, LINE_PARAMS.lineDashGap]);
-    ctx.beginPath();
-    ctx.moveTo(linePoints[i].x, linePoints[i].y);
-    ctx.lineTo(linePoints[i+1].x, linePoints[i+1].y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-  }
-  // 小圓點鉤子
-  ctx.fillStyle = "#fff";
-  ctx.beginPath();
-  ctx.arc(hookDrawX, hookY, LINE_PARAMS.hookDotRadius, 0, Math.PI * 2);
-  ctx.fill();
+// 音效：原版18種、代碼對應（audit2_flow §5）、每種2 buffer輪替（TITLE/JAMA/KETTEI 各1）
+const SOUND_BY_CODE = {};
+[1,2,3,4,5,6].forEach(i => SOUND_BY_CODE[1000 + i] = 'bunmo' + i);
+[1,2,3,4,5].forEach(i => SOUND_BY_CODE[1100 + i] = 'h0' + i);
+SOUND_BY_CODE[1106] = 'h06'; SOUND_BY_CODE[2001] = 'bumo1'; SOUND_BY_CODE[2002] = 'bumo2';
+SOUND_BY_CODE[3000] = 'arayo'; SOUND_BY_CODE[3500] = 'jama';
+SOUND_BY_CODE[4010] = 'title'; SOUND_BY_CODE[4100] = 'kettei';
+const SOUND_POOL = {};
+for (const name of new Set(Object.values(SOUND_BY_CODE))) {
+  const n = (name === 'title' || name === 'jama' || name === 'kettei') ? 1 : 2;
+  SOUND_POOL[name] = Array.from({ length: n }, () => { const a = new Audio('sound/' + name + '.wav'); a.preload = 'auto'; return a; });
 }
-
-// 畫魚
-function drawFish(fish) {
-  ctx.save();
-  ctx.translate(fish.x, fish.y);
-  // 體型縮放比例：一般魚沒有 sizeScale 屬性時預設為 1（不影響原本大小）
-  const sizeScale = (typeof fish.sizeScale === 'number') ? fish.sizeScale : 1;
-  ctx.scale(fish.dir * sizeScale, sizeScale);
-  // 新增：漸層消失（先完全顯示一段時間讓玩家看清楚，再花時間慢慢淡出）
-  if (fish.fadeOut) {
-    fish.fadeElapsed = (fish.fadeElapsed || 0) + deltaTime;
-    if (fish.fadeElapsed < CATCH_FADE_HOLD_MS) {
-      fish.alpha = 1;
-    } else {
-      const progress = (fish.fadeElapsed - CATCH_FADE_HOLD_MS) / CATCH_FADE_DURATION_MS;
-      fish.alpha = Math.max(0, 1 - progress);
-    }
-    ctx.globalAlpha = fish.alpha;
-  }
-  if (fish.color === 'gold') {
-    let currentImg;
-    if (fish.lifting || fish.caught) {
-      // 被吊起、以及被吊入碗裡的瞬間都維持這個動畫（yellow_fish4 / yellow_fish5，0.2秒切換一張），不要跳回游泳圖
-      if (typeof fish.liftAnimTime !== 'number') fish.liftAnimTime = 0;
-      fish.liftAnimTime += deltaTime / 1000; // 轉換為秒
-      const liftFrame = Math.floor(fish.liftAnimTime * 5) % 2; // 0.2秒切換一次，2張圖循環
-      currentImg = (liftFrame === 0) ? yellowFishImg4 : yellowFishImg5;
-    } else {
-      // 更新動畫時間（僅黃魚游動時）
-      if (!fish.caught) {
-        fish.animTime += deltaTime / 1000; // 轉換為秒
-      }
-      // 根據動畫時間決定使用哪張圖片（0.25秒切換一次）
-      const animFrame = Math.floor(fish.animTime * fish.animSpeed) % 3; // 3張圖片循環
-      if (animFrame === 0) currentImg = yellowFishImg;
-      else if (animFrame === 1) currentImg = yellowFishImg2;
-      else currentImg = yellowFishImg3;
-    }
-
-    // 用黃色魚圖片（原尺寸，置中）
-    if (currentImg.complete && currentImg.naturalWidth > 0) {
-      ctx.drawImage(
-        currentImg,
-        -currentImg.naturalWidth / 2,
-        -currentImg.naturalHeight / 2
-      );
-    } else {
-      // 尚未載入時，顯示貼近 yellow_fish.png（65x32）尺寸比例的黃色魚形佔位圖
-      const hw = REAL_IMG_SIZE.yellowFish.w / 2, hh = REAL_IMG_SIZE.yellowFish.h / 2;
-      ctx.fillStyle = 'gold';
-      ctx.beginPath();
-      ctx.ellipse(hw * 0.15, 0, hw * 0.75, hh, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-hw * 0.55, 0);
-      ctx.lineTo(-hw, -hh * 0.6);
-      ctx.lineTo(-hw, hh * 0.6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#333';
-      ctx.beginPath();
-      ctx.arc(hw * 0.55, -hh * 0.2, 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (fish.color === "#fcf") {
-    let currentImg;
-    if (fish.lifting || fish.caught) {
-      // 被吊起、以及被吊入碗裡的瞬間都維持這個動畫（purple_fish4 / purple_fish5，0.2秒切換一張），不要跳回游泳圖
-      if (typeof fish.liftAnimTime !== 'number') fish.liftAnimTime = 0;
-      fish.liftAnimTime += deltaTime / 1000; // 轉換為秒
-      const liftFrame = Math.floor(fish.liftAnimTime * 5) % 2; // 0.2秒切換一次，2張圖循環
-      currentImg = (liftFrame === 0) ? purpleFishImg4 : purpleFishImg5;
-    } else {
-      // 新增：紫色魚動畫（0.25秒一張，三張循環）
-      if (!fish.caught) {
-        fish.animTime += deltaTime / 1000;
-      }
-      const animFrame = Math.floor(fish.animTime * 4) % 3; // 0.25秒一張
-      if (animFrame === 0) currentImg = purpleFishImg;
-      else if (animFrame === 1) currentImg = purpleFishImg2;
-      else currentImg = purpleFishImg3;
-    }
-    if (currentImg.complete && currentImg.naturalWidth > 0) {
-      ctx.drawImage(
-        currentImg,
-        -currentImg.naturalWidth / 2,
-        -currentImg.naturalHeight / 2
-      );
-    } else {
-      // 尚未載入時，顯示貼近 purple_fish.png（65x32）尺寸比例、帶粉紫斑點的魚形佔位圖
-      const hw = REAL_IMG_SIZE.purpleFish.w / 2, hh = REAL_IMG_SIZE.purpleFish.h / 2;
-      ctx.fillStyle = '#fcf';
-      ctx.beginPath();
-      ctx.ellipse(hw * 0.15, 0, hw * 0.75, hh, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-hw * 0.55, 0);
-      ctx.lineTo(-hw, -hh * 0.6);
-      ctx.lineTo(-hw, hh * 0.6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#a020a0';
-      [[-hw*0.1,-hh*0.3],[hw*0.3,0],[-hw*0.15,hh*0.35]].forEach(function(p) {
-        ctx.beginPath();
-        ctx.arc(p[0], p[1], 2.5, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.fillStyle = '#333';
-      ctx.beginPath();
-      ctx.arc(hw * 0.55, -hh * 0.2, 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else {
-    // 黃色魚維持原樣
-    ctx.fillStyle = fish.caught ? "#aaa" : fish.color;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 22, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // 魚尾
-    ctx.beginPath();
-    ctx.moveTo(-22, 0);
-    ctx.lineTo(-32, -8);
-    ctx.lineTo(-32, 8);
-    ctx.closePath();
-    ctx.fillStyle = fish.caught ? "#888" : "#f90";
-    ctx.fill();
-    // 眼睛
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.arc(10, -4, 3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#000";
-    ctx.beginPath();
-    ctx.arc(11, -4, 1.5, 0, Math.PI * 2);
-    ctx.fill();
-    // 表情
-    ctx.save();
-    ctx.strokeStyle = "#000";
-    ctx.lineWidth = 2;
-    if (fish.face === 'smile') {
-      ctx.beginPath();
-      ctx.arc(10, 2, 3, 0, Math.PI, false);
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.arc(10, 2, 1, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-  ctx.restore();
+let muted = false;
+// 開場聲音：瀏覽器自動播放政策會擋下未互動前的聲音。先嘗試直接播，
+// 被擋時記下 pendingTitleSound，第一次點擊/按鍵/觸控（非開始遊戲那一下）立即補播。
+let audioUnlocked = false, pendingTitleSound = false, titleSoundPlayed = false, titleUnlockAt = 0;
+function stopAllSounds() {
+  for (const pool of Object.values(SOUND_POOL)) for (const a of pool) { try { a.pause(); a.currentTime = 0; } catch (e) {} }
 }
-
-// 魚被釣上來的狀態
-for (let fish of fishes) fish.lifting = false;
-
-// 新增：分數條與飢餓條更新
-function updateScoreBar(score) {
-  const scoreCircles = document.getElementById('scoreCircles');
-  scoreCircles.innerHTML = '';
-  for (let i = 0; i < 10; i++) {
-    scoreCircles.innerHTML += `<span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:${i<score/100?'#0f0':'#fff'};border:2px solid #00f;margin-right:2px;"></span>`;
-  }
-}
-function updateHungerBar(hunger) {
-  const hungerMeter = document.getElementById('hungerMeter');
-  hungerMeter.innerHTML = '';
-  for (let i = 0; i < 10; i++) {
-    hungerMeter.innerHTML += `<span style="display:inline-block;width:24px;height:24px;border-radius:50%;background:${i<hunger?'orange':'#fff'};border:2px solid orange;margin-right:2px;"></span>`;
-  }
-}
-
-// --- 新增 ---
-let animationId = null;
-let countdownTimer = null;
-
-// --- 排行榜相關 ---
-const RANK_KEY = 'fishing_ranks';
-function getRanks() {
-  let arr = [];
-  try {
-    arr = JSON.parse(localStorage.getItem(RANK_KEY)) || [];
-  } catch(e) {}
-  return Array.isArray(arr) ? arr : [];
-}
-function saveRanks(arr) {
-  localStorage.setItem(RANK_KEY, JSON.stringify(arr));
-}
-function addRank(newScore) {
-  let arr = getRanks();
-  arr.push({ score: newScore, time: Date.now() });
-  arr.sort((a, b) => b.score - a.score || a.time - b.time);
-  if (arr.length > 10) arr = arr.slice(0, 10);
-  saveRanks(arr);
-  return arr;
-}
-function clearRanks() {
-  localStorage.removeItem(RANK_KEY);
-}
-function showRankModal(thisScore) {
-  const rankModal = document.getElementById('rankModal');
-  const rankList = document.getElementById('rankList');
-  let arr = getRanks();
-  let html = '<table class="rank-table"><thead><tr><th>名次</th><th>分數</th></tr></thead><tbody>';
-  let selfIdx = -1;
-  arr.forEach((r, i) => {
-    let isSelf = (selfIdx === -1 && r.score === thisScore && r.time === arr.find(x => x.score === thisScore && x.time === r.time).time);
-    if (isSelf) selfIdx = i;
-    html += `<tr${isSelf ? ' class="self-score"' : ''}><td${isSelf ? ' style="color:#e11;font-weight:bold;"' : ''}>${i+1}</td><td${isSelf ? ' style="color:#e11;font-weight:bold;"' : ''}>${r.score}</td></tr>`;
+function playCode(code) {
+  if (muted) return;
+  const name = SOUND_BY_CODE[code]; if (!name) return;
+  const pool = SOUND_POOL[name];
+  let a = pool.find(x => x.paused || x.ended);
+  if (!a) { a = pool[0]; try { a.pause(); a.currentTime = 0; } catch (e) {} }
+  const pr = a.play();
+  if (pr && pr.catch) pr.catch(() => {
+    if (code === 4010) { pendingTitleSound = true; titleSoundPlayed = false; const h = document.getElementById('soundHint'); if (h) h.style.display = 'block'; } // 被自動播放政策擋下，首次互動補播
   });
-  html += '</tbody></table>';
-  if (arr.length === 0) html = '<div style="text-align:center;color:#888;">目前沒有紀錄</div>';
-  rankList.innerHTML = html;
-  rankModal.style.display = 'flex';
+  if (code === 4010) titleSoundPlayed = true;
 }
-document.getElementById('closeRankModal').onclick = function() {
-  document.getElementById('rankModal').style.display = 'none';
+function unlockAudio(startingGame) {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  const h = document.getElementById('soundHint'); if (h) h.style.display = 'none';
+  if (pendingTitleSound && !startingGame && game.state === 'title' && !muted) {
+    pendingTitleSound = false; titleSoundPlayed = false; titleUnlockAt = Date.now(); playCode(4010);
+  } else pendingTitleSound = false;
+}
+window.addEventListener('pointerdown', () => unlockAudio(false), true);
+window.addEventListener('keydown', () => unlockAudio(false), true);
+window.addEventListener('touchstart', () => unlockAudio(false), { capture: true, passive: true });
+function playEvents(events) {
+  // 優先權仲裁每 step 重置（0x401570）：同 step 只有代碼嚴格遞增者播出
+  let curStep = null, lastCode = -1;
+  for (const ev of events) {
+    if (ev.step !== curStep) { curStep = ev.step; lastCode = -1; }
+    if (ev.name === 'gameOver') { saveRank(); continue; }
+    if (ev.name === 'start') { stopAllSounds(); playCode(4100); lastCode = 4100; continue; }
+    if (ev.code <= lastCode) continue;
+    lastCode = ev.code;
+    playCode(ev.code);
+  }
+}
+
+// 最高分 + 排行榜（附加；回標題不自動跳 modal，改按鈕開啟）
+let highScore = parseInt(localStorage.getItem('fishing_highscore') || '0', 10) || 0;
+const game = FishingLogic.createGame({ highScore });
+function saveRank() {
+  highScore = game.highScore;
+  localStorage.setItem('fishing_highscore', String(highScore));
+  let ranks = [];
+  try { ranks = JSON.parse(localStorage.getItem('fishing_ranks') || '[]'); } catch (e) {}
+  ranks.push({ score: game.score, time: new Date().toLocaleString() });
+  ranks.sort((a, b) => b.score - a.score);
+  localStorage.setItem('fishing_ranks', JSON.stringify(ranks.slice(0, 10)));
+}
+function showRankModal() {
+  let ranks = [];
+  try { ranks = JSON.parse(localStorage.getItem('fishing_ranks') || '[]'); } catch (e) {}
+  $('rankList').innerHTML = ranks.length
+    ? '<table class="rank-table"><tr><th>名次</th><th>分數</th><th>時間</th></tr>' +
+      ranks.map((r, i) => `<tr${r.score === game.score ? ' class="self-score"' : ''}><td>${i + 1}</td><td>${r.score}</td><td>${r.time}</td></tr>`).join('') + '</table>'
+    : '<p>尚無紀錄</p>';
+  $('rankModal').style.display = 'flex';
+}
+
+// 輸入雙通道：A=RDFGV、系統通道只供標題開始，Esc/Q 不進玩法位元（audit2_partA §3）
+const KEY_A = { KeyR: BITS.SECOND, KeyD: BITS.LEFT, KeyF: BITS.ACTION, KeyG: BITS.RIGHT, KeyV: BITS.DOWN };
+const KEY_B = {
+  ArrowRight: BITS.RIGHT, Numpad6: BITS.RIGHT, KeyK: BITS.RIGHT,
+  ArrowLeft: BITS.LEFT, Numpad4: BITS.LEFT, KeyH: BITS.LEFT,
+  ArrowUp: BITS.UP, Numpad8: BITS.UP,
+  ArrowDown: BITS.DOWN, Numpad2: BITS.DOWN, KeyM: BITS.DOWN,
+  Numpad5: BITS.ACTION, KeyJ: BITS.ACTION, KeyU: BITS.SECOND,
 };
-document.getElementById('rankModal').addEventListener('click', function(e) {
-  if (e.target === this) this.style.display = 'none';
-});
-document.getElementById('clearRankBtn').onclick = function() {
-  clearRanks();
-  showRankModal(-1);
-};
-window.addEventListener('keydown', function(e) {
-  if (document.getElementById('rankModal').style.display === 'flex' && (e.key === 'Escape' || e.key === 'Esc')) {
-    document.getElementById('rankModal').style.display = 'none';
-  }
-});
-
-// 魚／垃圾／特殊海洋生物出生時的「最高路徑」高度，跟著海平面高度參數走
-// （海平面調高，這條線跟著往下；海平面調低，這條線跟著往上，魚群活動範圍隨之整體平移）
-function getFishTopY() {
-  return LINE_PARAMS.seaSurfaceY + 20;
-}
-
-// 遊戲內部畫布的高度（對應 resizeGameCanvas 裡的 GAME_HEIGHT，固定 600）。
-// 這裡獨立寫死一份常數，是因為 spawnFish() 等生成函式在遊戲一開始執行時，
-// canvas.height 可能還沒被 resizeGameCanvas() 設定成正式尺寸，用 canvas.height 算會不準。
-const GAME_CANVAS_HEIGHT = 600;
-
-// 魚／垃圾／特殊海洋生物出生時的「最低路徑」高度上限：
-// 扣掉上下漂動的最大幅度（bobAmplitude 最高約 32）與圖片本身的高度，
-// 抓一個安全邊界，確保生成出來的最低路徑，整隻圖片都還在畫面裡，不會有一部分掉到畫面下緣看不到。
-function getFishBottomY() {
-  return GAME_CANVAS_HEIGHT - 70;
-}
-
-// --- 新增：海浪波動 ---
-let wavePhase = 0;
-function getWaveY(x, t) {
-  // 主波浪 + 次波浪疊加
-  let y = LINE_PARAMS.seaSurfaceY + Math.sin((x/120) + t) * LINE_PARAMS.waveAmplitudeMain + Math.sin((x/40) - t*1.7) * LINE_PARAMS.waveAmplitudeSecondary;
-  // --- 疊加主角擾動波 ---
-  let dx = x - waveDisturb.x;
-  let disturb = waveDisturb.v * Math.exp(-dx*dx/900) * Math.sin(t*2 + dx/30);
-  y += disturb * LINE_PARAMS.waveDisturbAmplitude; // 擾動強度
-  return y;
-}
-
-// 新增：緊張背景音效
-const tensionSound = new Audio('sound/Data_4.wav');
-let lastTensionSoundTime = 0;
-let tensionSoundInterval = 2000; // 初始2秒
-
-// --- 分數／元氣 HUD，樣式參考原版（藍框白字「分數」＋徽章數字／橘框白字「元氣」＋紅橘漸層量表），
-//           分數在上、元氣量表在下，兩排都是「粗體字＋外框」，取代原本分散在畫面各處的小字 ---
-function drawScoreAndEnergyHUD() {
-  ctx.save();
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-
-  // 第一排：分數（改用 ui_1.png 圖片標籤，取代原本的文字＋外框畫法）
-  const scoreLabelX = 20, scoreLabelY = 42;
-  const scoreLabelW = scoreLabelImg.naturalWidth || 98;
-  const scoreLabelH = scoreLabelImg.naturalHeight || 28;
-  const scoreLabelImgY = scoreLabelY - scoreLabelH + 4;
-  if (scoreLabelImg.complete && scoreLabelImg.naturalWidth > 0) {
-    ctx.drawImage(scoreLabelImg, scoreLabelX, scoreLabelImgY, scoreLabelW, scoreLabelH);
-  } else {
-    // 圖片還沒載入完成時的備用畫法（白字＋藍色文字外框）
-    ctx.font = "bold 30px Arial";
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#1a6dff";
-    ctx.fillStyle = "#fff";
-    ctx.strokeText("分數", scoreLabelX, scoreLabelY);
-    ctx.fillText("分數", scoreLabelX, scoreLabelY);
-  }
-
-  // 分數數字：改用 0~9 數字圖片依序拼接繪製，取代原本的文字＋外框畫法
-  const scoreText = String(score);
-  const scoreNumX = scoreLabelX + scoreLabelW + 10;
-  const allDigitsLoaded = scoreDigitImgs.every(function(img) { return img.complete && img.naturalWidth > 0; });
-  if (allDigitsLoaded) {
-    const digitH = 33;
-    const digitY = scoreLabelY - digitH + 4;
-    let dx = scoreNumX;
-    for (let i = 0; i < scoreText.length; i++) {
-      const d = parseInt(scoreText[i], 10);
-      const img = scoreDigitImgs[d];
-      const dw = img.naturalWidth;
-      ctx.drawImage(img, dx, digitY, dw, digitH);
-      dx += dw + 1; // 數字間留 1px 小間距
-    }
-  } else {
-    // 圖片還沒載入完成時的備用畫法（白字＋綠色文字外框）
-    ctx.font = "bold 30px Arial";
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#2ecc40";
-    ctx.fillStyle = "#fff";
-    ctx.strokeText(scoreText, scoreNumX, scoreLabelY);
-    ctx.fillText(scoreText, scoreNumX, scoreLabelY);
-  }
-
-  // 第二排：元氣（改用 ui_2.png 圖片標籤，取代原本的文字＋外框畫法）
-  const gaugeLabelX = 20, gaugeLabelY = 88;
-  const gaugeLabelW = energyLabelImg.naturalWidth || 217;
-  const gaugeLabelH = energyLabelImg.naturalHeight || 26;
-  const gaugeLabelImgY = gaugeLabelY - gaugeLabelH + 4;
-  if (energyLabelImg.complete && energyLabelImg.naturalWidth > 0) {
-    ctx.drawImage(energyLabelImg, gaugeLabelX, gaugeLabelImgY, gaugeLabelW, gaugeLabelH);
-  } else {
-    // 圖片還沒載入完成時的備用畫法（白字＋橘色文字外框）
-    ctx.font = "bold 26px Arial";
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#ff8c1a";
-    ctx.fillStyle = "#fff";
-    ctx.strokeText("元氣", gaugeLabelX, gaugeLabelY);
-    ctx.fillText("元氣", gaugeLabelX, gaugeLabelY);
-  }
-
-  const barX = gaugeLabelX + gaugeLabelW + 10, barY = 68;
-  // 量表大小直接採用圖片本身的原始尺寸，不做拉伸變形（圖片還沒載入完成時先用預設 398x22 頂著）
-  const barW = energyGaugeImg.naturalWidth || 398;
-  const barH = energyGaugeImg.naturalHeight || 22;
-  // 底色（量表沒有量的部分，深紅棕色，貼近原版量表底色）
-  ctx.fillStyle = '#7a2b12';
-  ctx.fillRect(barX, barY, barW, barH);
-  // 進度（改用 energy.png 圖片鋪滿量表，跟隨 displayTimeLeft 補間動畫）
-  let percent = Math.max(0, Math.min(1, displayTimeLeft / GAME_TIME));
-  let fillW = Math.max(0, barW * percent);
-  if (fillW > 0 && energyGaugeImg.complete && energyGaugeImg.naturalWidth > 0) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(barX, barY, fillW, barH);
-    ctx.clip();
-    // 圖片以原始大小繪製，不拉伸不變形，只用裁切露出目前元氣比例的寬度
-    ctx.drawImage(energyGaugeImg, barX, barY, barW, barH);
-    ctx.restore();
-  } else {
-    // 圖片還沒載入完成時的備用畫法（紅-橙-黃漸層）
-    let grad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
-    grad.addColorStop(0, '#f00');
-    grad.addColorStop(0.25, '#ff8000');
-    grad.addColorStop(0.6, '#ffe600');
-    grad.addColorStop(1, '#ffe600');
-    ctx.fillStyle = grad;
-    ctx.fillRect(barX, barY, fillW, barH);
-  }
-  // 外框（改細一點，不要太粗）
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = '#000';
-  ctx.strokeRect(barX, barY, barW, barH);
-  // 目前數值疊在量表右側，方便玩家看到精確數字
-  ctx.font = "bold 16px Arial";
-  ctx.textAlign = 'right';
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-  ctx.fillStyle = "#fff";
-  const energyText = String(Math.ceil(timeLeft));
-  ctx.strokeText(energyText, barX + barW - 10, barY + barH - 7);
-  ctx.fillText(energyText, barX + barW - 10, barY + barH - 7);
-
-  ctx.restore();
-}
-
-// 遊戲主迴圈
-function gameLoop(currentTime) {
-  try {
-    // 時間控制：確保遊戲速度一致
-    if (!lastTime) lastTime = currentTime;
-    deltaTime = currentTime - lastTime;
-    
-    // 如果幀率太快，跳過這一幀
-    if (deltaTime < frameTime) {
-      animationId = requestAnimationFrame(gameLoop);
-      return;
-    }
-    
-    // 計算時間縮放因子
-    const timeScale = deltaTime / frameTime;
-    lastTime = currentTime;
-    
-    // 防呆：確保 fishes、trashes 一定是陣列
-    if (!Array.isArray(fishes)) fishes = [];
-    if (!Array.isArray(trashes)) trashes = [];
-    
-    if (!gameOver && !bowlSinking && !paramPanelOpen) {
-      elapsedGameTime += deltaTime / 1000; // 累計這一局已經進行的時間
-      const passiveDrain = Math.min(
-        PASSIVE_DRAIN_MAX,
-        PASSIVE_DRAIN_BASE + elapsedGameTime * PASSIVE_DRAIN_ACCEL_PER_SEC
-      );
-      timeLeft = Math.max(0, timeLeft - passiveDrain * (deltaTime / 1000));
-    }
-
-    // 注意：這裡不再呼叫 updateLinePhysics()。
-    // 之前這裡跟 drawRod() 內部各呼叫一次，等於同一幀內用「移動前」跟「移動後」的
-    // 座標各跑一次物理鬆弛，鉤子/釣線的擺動會被拉直、看不出明顯晃動效果。
-    // 現在改成只在 drawRod()（所有位置都更新完之後）呼叫一次，讓晃動效果能確實呈現。
-    wavePhase += 0.035 * timeScale; // 波浪推進（根據時間縮放）
-    // --- 主角移動速度影響波浪 ---
-    let prevX = waveDisturb.x;
-    waveDisturb.x = bowlX + pot.w/2;
-    waveDisturb.v = (waveDisturb.x - prevX);
-    // 可加一點阻尼讓波動慢慢消失
-    waveDisturb.v *= 0.92;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // 畫背景圖（天空+海洋）
-    if (bgImg.complete && bgImg.naturalWidth > 0) {
-      ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
-    } else {
-      // 圖片尚未載入完成時的備用漸層
-      let seaY = LINE_PARAMS.seaSurfaceY;
-      let skyGradient = ctx.createLinearGradient(0, 0, 0, seaY);
-      skyGradient.addColorStop(0, '#b3e0ff');
-      skyGradient.addColorStop(0.3, '#e6f6ff');
-      skyGradient.addColorStop(0.7, '#a4c8e1');
-      skyGradient.addColorStop(1, '#7bbbe6');
-      ctx.fillStyle = skyGradient;
-      ctx.fillRect(0, 0, canvas.width, seaY);
-      let seaGradient = ctx.createLinearGradient(0, seaY, 0, canvas.height);
-      seaGradient.addColorStop(0, '#7bbbe6');
-      seaGradient.addColorStop(0.15, '#3a8cc1');
-      seaGradient.addColorStop(0.4, '#206090');
-      seaGradient.addColorStop(0.7, '#133a5c');
-      seaGradient.addColorStop(1, '#0a1a2f');
-      ctx.fillStyle = seaGradient;
-      ctx.fillRect(0, seaY, canvas.width, canvas.height - seaY);
-    }
-
-    // --- 畫波浪海平面 ---
-    ctx.save();
-    ctx.beginPath();
-    for (let x = 0; x <= canvas.width; x += 4) {
-      let y = getWaveY(x, wavePhase);
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.lineTo(canvas.width, 0);
-    ctx.lineTo(0, 0);
-    ctx.closePath();
-    ctx.fillStyle = '#b3e0ff';
-    ctx.globalAlpha = 0.18;
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.restore();
-    // --- 畫波浪線 ---
-    ctx.save();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let x = 0; x <= canvas.width; x += 2) {
-      let y = getWaveY(x, wavePhase);
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-    ctx.restore();
-
-    // 控制主角與大魚左右移動
-    if (keyState.left) {
-      bigFish.x -= 6 * timeScale;
-      playerDir = -1;
-    }
-    if (keyState.right) {
-      bigFish.x += 6 * timeScale;
-      playerDir = 1;
-    }
-    if (bigFish.x < bigFish.w/2) bigFish.x = bigFish.w/2;
-    if (bigFish.x > canvas.width - bigFish.w/2) bigFish.x = canvas.width - bigFish.w/2;
-    // 精靈移動動畫：左右鍵（或搖桿）持續按著移動時才會一直換圖，放開/停下來就凍結在目前影格
-    const catIsMoving = keyState.left || keyState.right;
-    if (catIsMoving) {
-      if (!catWasMoving) {
-        // 剛開始移動的第一幀就立刻換下一張圖，不用等滿一個間隔才反應，這樣輕點一下也看得出換圖
-        catAnimFrame = (catAnimFrame + 1) % catMoveImgs.length;
-        catAnimTimer = 0;
-      } else {
-        catAnimTimer += deltaTime;
-        if (catAnimTimer >= CAT_ANIM_FRAME_MS) {
-          catAnimTimer -= CAT_ANIM_FRAME_MS;
-          catAnimFrame = (catAnimFrame + 1) % catMoveImgs.length;
-        }
-      }
-    } else {
-      catAnimTimer = 0; // 停下來時重置計時，下次移動時動畫節奏能重新從整數間隔算起
-    }
-    catWasMoving = catIsMoving;
-    // 精靈（角色）的高度跟著海平面高度參數走，海平面調高/調低時，角色也會跟著往下/往上移動
-    bigFish.y = LINE_PARAMS.seaSurfaceY + 20;
-    // 釣魚線起點、鉤子都跟著 bigFish.x
-
-    // 控制魚鉤上下移動（慣性/拉力）
-    if (!fishing && !hookThrowing) {
-      const HOOK_ACCEL = LINE_PARAMS.hookAccel; // 按下上下鍵時的加速度
-      const HOOK_MAX_VEL = LINE_PARAMS.hookMaxVel; // 速度上限，避免無限加速造成飄浮感
-
-      // 玩家一按上／下鍵操作鉤子，就取消「碰水後自動下沉」，改成完全由玩家控制
-      if (keyState.up || keyState.down) {
-        hookAutoSinking = false;
-      }
-
-      if (hookAutoSinking) {
-        // 拉竿結束、鉤子碰到水面後，如果玩家還沒有操作，鉤子要靠慣性繼續往下沉，
-        // 一路沉到海底（hookMaxY）才會解除這個狀態，之後才會自動慢慢浮回待機高度。
-        hookVelY += LINE_PARAMS.hookAutoSinkGravity * timeScale;
-        if (hookVelY > LINE_PARAMS.hookAutoSinkMaxVelY) hookVelY = LINE_PARAMS.hookAutoSinkMaxVelY;
-        hookVelX *= Math.pow(LINE_PARAMS.hookAutoSinkVelXDamp, timeScale); // 只加強阻尼模擬水阻力，水平位移仍交給下方彈簧物理區塊統一處理，避免重複位移
-        hookY += hookVelY * timeScale;
-        if (hookY >= LINE_PARAMS.hookMaxY) {
-          hookY = LINE_PARAMS.hookMaxY;
-          hookVelY = 0;
-          hookAutoSinking = false; // 碰底了，解除自動下沉，接下來恢復一般行為（會自動慢慢浮回 hookRestY）
-        }
-      } else if (keyState.up) {
-        hookVelY -= HOOK_ACCEL * timeScale; // 向上拉
-      } else if (keyState.down) {
-        hookVelY += HOOK_ACCEL * timeScale; // 向下拉
-      } else {
-        // 沒有按上下時，回到中間的速度也拉快一些，減少「鬆手後還在飄」的感覺
-        let diff = LINE_PARAMS.hookRestY - hookY;
-        if (diff > 0) {
-          hookVelY += diff * LINE_PARAMS.hookReturnUpRate * timeScale; // 上浮速度
-        } else {
-          hookVelY += diff * LINE_PARAMS.hookReturnDownRate * timeScale; // 下沉稍慢，但比原本更緊繃
-        }
-      }
-
-      if (!hookAutoSinking) {
-        // 阻尼：放手瞬間更快煞停，操作起來更「跟手」
-        hookVelY *= Math.pow(LINE_PARAMS.hookVelDamp, timeScale);
-        hookVelY = Math.max(-HOOK_MAX_VEL, Math.min(HOOK_MAX_VEL, hookVelY));
-        hookY += hookVelY * timeScale;
-      }
-      if (hookY < LINE_PARAMS.hookMinY) {
-        hookY = LINE_PARAMS.hookMinY;
-        hookVelY = 0;
-      }
-      if (hookY > LINE_PARAMS.hookMaxY) {
-        hookY = LINE_PARAMS.hookMaxY;
-        hookVelY = 0;
-      }
-    }
-    // --- 鉤子拉竿動畫：真正的物理（初始衝力 + 重力），取代原本固定速度的動畫內插 ---
-    // 分成兩個階段：
-    //   'loop'：拉竿當下給鉤子一股迴圈衝力，讓它沿著迴圈路徑往前往上衝；
-    //           這股衝力會隨時間自然衰減（模擬重力/甩竿阻力），所以衝到接近頂端時會明顯變慢，
-    //           呈現「衝到頂端再後甩」的手感，而不是等速播放的動畫。
-    //   'fall'：迴圈甩完之後，不再是內插動畫，而是真正用重力加速度讓鉤子自由落下，
-    //           一直到鉤子確實碰到水面（或沒入水面以下）才會結束這次拉竿；
-    //           在這整個過程中 fishing / hookThrowing 都維持 true，
-    //           所以無論是迴圈上衝階段還是掉落階段，重複按空白鍵都完全無效，
-    //           一定要等鉤子真的碰到水面才能按空白鍵拉第二次竿。
-    if (hookThrowing) {
-      if (hookThrowPhase === 'loop') {
-        // 修正：落點 X 不再只在甩竿開始那一刻凍結一次，而是每一幀都重新讀取角色目前的 x，
-        // 這樣鉤子迴圈甩出去、準備落下的目標位置，會即時跟著角色的左右移動而改變，
-        // 不會出現「角色明明移動了，鉤子卻還是往舊位置甩」的錯位感。
-        // （hookThrowPlayerDir 仍維持凍結，只用來決定偏移量的方向，避免迴圈甩到一半突然變向）
-        hookThrowEndX = bigFish.x - LINE_PARAMS.hookLandingBehindOffset * hookThrowPlayerDir;
-        // 迴圈中心點：落在起點與終點連線的中點，並往上偏移 hookLoopHeight，
-        // 讓整個迴圈鼓起在連線上方（對應參考圖：鉤子往上繞一圈再落到角色身邊）。
-        // 迴圈本身的幾何形狀維持原本設計，改變的只有「沿著迴圈前進的速度」。
-        const loopCenterX = (hookThrowStartX + hookThrowEndX) / 2;
-        const loopCenterY = (hookThrowStartY + hookThrowEndY) / 2 - LINE_PARAMS.hookLoopHeight;
-
-        // 整個橢圓迴圈要跟著「拉竿當下，精靈與魚鉤之間的傾斜角度」一起歪——這個角度已經在
-        // startHookCast() 裡凍結成 hookThrowTiltAngle，衝破水面那一瞬間就是沿著這個方向衝出去，
-        // 不是每一幀重新用「起點到終點」（終點是很遠的天空高度 hookThrowSkyY）算一次角度。
-        // 如果重新用起點到終點算，垂直距離會遠大於水平落差，算出來的角度會被稀釋到接近 0，
-        // 導致不管拉竿前魚鉤偏得多斜，整個迴圈看起來還是幾乎垂直。hookLoopTiltFactor 用來加強/減弱
-        // 這個效果（1＝傾斜角度完全比照精靈與魚鉤的角度，>1＝更誇張，0＝關閉、迴圈永遠正對垂直方向）。
-        const loopTiltAngle = hookThrowTiltAngle * LINE_PARAMS.hookLoopTiltFactor;
-        const cosTilt = Math.cos(loopTiltAngle), sinTilt = Math.sin(loopTiltAngle);
-        // 世界座標 -> 迴圈本地座標：把整個世界「轉回」讓迴圈主軸朝正上方的角度，
-        // 這樣底下橢圓壓縮的算法完全不用變，繼續假設自己是「正對垂直方向」在算。
-        function toLoopLocal(px, py) {
-          const dx = px - loopCenterX, dy = py - loopCenterY;
-          return { x: dx * cosTilt + dy * sinTilt, y: -dx * sinTilt + dy * cosTilt };
-        }
-        // 迴圈本地座標 -> 世界座標：算完路徑後，再把結果「轉回」疊上魚線的傾斜角度。
-        // 因為起點/終點都是先轉進再轉出（互為反向旋轉），所以起點/終點在世界座標系的位置
-        // 完全不受影響，只有中間鼓起繞圈的部分會跟著整體歪斜。
-        function toLoopWorld(lx, ly) {
-          return { x: loopCenterX + lx * cosTilt - ly * sinTilt, y: loopCenterY + lx * sinTilt + ly * cosTilt };
-        }
-
-        // 讓迴圈變橢圓的技巧：先把水平座標「壓縮」進一個圓形空間裡算角度／半徑（跟原本算法一樣是圓），
-        // 最後畫出來的瞬間再把 X 座標「放大」回真實空間，整條路徑就會變成水平方向被壓扁的橢圓；
-        // 因為起點/終點在壓縮再放大之後會精確還原成原始座標，所以起點和終點的位置完全不受影響，
-        // 只有中間鼓起繞圈的部分會變窄。hookLoopXScale 越小，迴圈越扁越像橢圓；1 則維持原本正圓。
-        const xScale = Math.max(0.05, LINE_PARAMS.hookLoopXScale);
-        const startLocal = toLoopLocal(hookThrowStartX, hookThrowStartY);
-        const endLocal = toLoopLocal(hookThrowEndX, hookThrowEndY);
-        const startDX = startLocal.x / xScale, startDY = startLocal.y;
-        const endDX = endLocal.x / xScale, endDY = endLocal.y;
-        const startAngle = Math.atan2(startDY, startDX);
-        const endAngle = Math.atan2(endDY, endDX);
-        const startRadius = Math.hypot(startDX, startDY);
-        const endRadius = Math.hypot(endDX, endDY);
-
-        // hookLoopDirection：基準繞圈方向（1＝順時針、-1＝逆時針），再乘上拉竿當下凍結的角色面向
-        // （hookThrowPlayerDir，而不是即時 playerDir），讓迴圈朝角色「甩竿那一刻」面向的那一側繞，
-        // 之後就算角色在半空中甩竿時又按了左右鍵轉向，也不會讓迴圈中途變向、動力學被打亂。
-        const dir = (LINE_PARAMS.hookLoopDirection >= 0 ? 1 : -1) * (hookThrowPlayerDir >= 0 ? 1 : -1);
-        let angleDiff = endAngle - startAngle;
-        while (dir > 0 && angleDiff < 0) angleDiff += Math.PI * 2;
-        while (dir < 0 && angleDiff > 0) angleDiff -= Math.PI * 2;
-        const totalAngle = angleDiff + dir * LINE_PARAMS.hookLoopTurns * Math.PI * 2;
-
-        // 拉竿給的初始衝力（hookThrowAngVel）會隨時間自然衰減，模擬重力/甩竿阻力
-        // 把力氣慢慢吃掉；但保留一個下限（hookCastMinAngVel），避免衰減到趨近 0
-        // 導致迴圈卡在半路甩不完，這個下限剛好用來銜接「後甩」收尾的等速甩出動作。
-        hookThrowAngVel *= Math.pow(LINE_PARAMS.hookCastAngDamp, timeScale);
-        if (hookThrowAngVel < LINE_PARAMS.hookCastMinAngVel) hookThrowAngVel = LINE_PARAMS.hookCastMinAngVel;
-
-        hookThrowT += hookThrowAngVel * timeScale;
-
-        // --- 強制完成保險機制 ---
-        // 用「真實經過的毫秒數」（deltaTime，不受 timeScale/幀率影響）累計這次迴圈甩竿已經跑了多久；
-        // 不管角色跑到畫面的哪個位置、不管上面的物理參數怎麼調（甚至面板貼上奇怪的 JSON），
-        // 只要超過 hookLoopForceCompleteMs 這個時間上限，就直接強制把 t 設成 1，
-        // 保證每一次拉竿最終都會確實把整個迴圈甩完，絕不會卡在半路、力量不夠就直接掉下去。
-        hookThrowLoopElapsedMs += deltaTime;
-        if (hookThrowLoopElapsedMs >= LINE_PARAMS.hookLoopForceCompleteMs) {
-          hookThrowT = 1;
-        }
-
-        if (hookThrowT > 1) hookThrowT = 1;
-        const t = hookThrowT;
-
-        const angle = startAngle + totalAngle * t;
-        const radius = startRadius + (endRadius - startRadius) * t;
-
-        // 先在「迴圈本地座標」（永遠正對垂直方向）算出橢圓上的點，最後才轉回世界座標、
-        // 疊上魚線甩出的傾斜角度，讓整個迴圈跟著歪斜。
-        const loopLocalX = Math.cos(angle) * radius * xScale;
-        const loopLocalY = Math.sin(angle) * radius;
-        const loopWorldPt = toLoopWorld(loopLocalX, loopLocalY);
-        hookDrawX = loopWorldPt.x;
-        hookY     = loopWorldPt.y;
-
-        if (hookThrowT >= 1) {
-          // 迴圈甩完，交給真正的重力自由落下階段——此時鉤子通常還在半空中（角色背後上方），
-          // 還沒有碰到水面，所以維持 fishing/hookThrowing = true，空白鍵繼續無效。
-          hookThrowPhase = 'fall';
-          // 用迴圈甩到最後瞬間的速度（角速度 × 半徑變化）換算出真實的切線速度，
-          // 讓自由落下的初始動量延續甩竿最後的力道，銜接得自然，不會憑空歸零卡一下。
-          // 水平分量一樣要乘上 xScale 放大回真實空間，跟畫面座標算法保持一致；
-          // 這股速度是「本地座標」算出來的方向量，最後也要用同一個傾斜角度轉回世界座標
-          // （方向量只需要旋轉，不需要再加上 loopCenter 的位移）。
-          const angVelNow = totalAngle * hookThrowAngVel;
-          const radVelNow = (endRadius - startRadius) * hookThrowAngVel;
-          const localVelX = (-Math.sin(angle) * angVelNow * radius + Math.cos(angle) * radVelNow) * xScale;
-          const localVelY =  Math.cos(angle) * angVelNow * radius + Math.sin(angle) * radVelNow;
-          hookFallVelX = localVelX * cosTilt - localVelY * sinTilt;
-          hookFallVelY = localVelX * sinTilt + localVelY * cosTilt;
-        }
-      } else if (hookThrowPhase === 'fall') {
-        // 'fall' 階段：鉤子還在空中，真正的重力物理，不再是內插動畫。
-        hookFallVelY += LINE_PARAMS.hookFallGravity * timeScale;
-        if (hookFallVelY > LINE_PARAMS.hookFallMaxVelY) hookFallVelY = LINE_PARAMS.hookFallMaxVelY;
-        hookFallVelX *= Math.pow(LINE_PARAMS.hookFallVelXDamp, timeScale);
-        // 修正：自由落下時也持續往「角色目前位置對應的落點」方向做一點點牽引，
-        // 讓玩家在鉤子還沒落水前繼續左右移動時，最終落水點依然會跟著微調，
-        // 而不是完全交給甩竿那一瞬間就已經固定死的動量決定。
-        const fallTargetX = bigFish.x - LINE_PARAMS.hookLandingBehindOffset * hookThrowPlayerDir;
-        hookFallVelX += (fallTargetX - hookDrawX) * LINE_PARAMS.hookXSpring * timeScale;
-        hookDrawX += hookFallVelX * timeScale;
-        hookY += hookFallVelY * timeScale;
-
-        // 鉤子碰到水面，這次拉竿就算結束，玩家可以馬上再按一次空白鍵甩下一竿；
-        // 但如果玩家沒有馬上再拉竿、也沒按上下鍵，鉤子要繼續靠慣性自動下沉到海底，
-        // 碰底之後才會自動浮回待機高度（見下方 hookAutoSinking 的處理）。
-        const waterYHere = getWaveY(hookDrawX, wavePhase);
-        if (hookY >= waterYHere) {
-          hookY = waterYHere;
-          hookThrowing = false;
-          fishing = false;
-          hookThrowPhase = 'loop'; // 重置，準備下一次甩竿
-          hookVelY = hookFallVelY; // 保留碰水當下的下沉動量，讓鉤子自然接著往下沉，而不是瞬間停住
-          hookVelX = hookFallVelX * 0.3;
-          hookAutoSinking = true; // 進入「自動下沉到海底」狀態，直到碰底或玩家操作為止
-        }
-      }
-    } else {
-      // 未在甩竿時，鉤子水平位置改用「彈簧＋慣性（質量）」的物理模擬：
-      // 左右鍵只控制角色移動，鉤子本身不會直接被設定到角色下方，
-      // 而是像被釣線拖著走的重物一樣，靠釣線的拉力（彈簧力）慢慢把它拖過去。
-      // 因為鉤子有慣性，角色快速左右晃動時，方向不斷切換的拉力會互相抵銷，
-      // 鉤子幾乎不太會晃動；只有角色朝同一個方向持續移動，鉤子才會被慢慢拖著走。
-      const anchor = getLineStartPoint();
-      const dx = anchor.x - hookDrawX;
-      const springAccel = dx * LINE_PARAMS.hookXSpring; // 釣線拉力（位移越大，拉力越大）
-      hookVelX += springAccel * timeScale;
-      hookVelX *= Math.pow(LINE_PARAMS.hookXDamp, timeScale); // 阻尼，避免無止盡晃動
-      hookDrawX += hookVelX * timeScale;
-    }
-
-    // --- 鍋子隨波浪浮動 ---
-    // 鍋蓋正在蓋下來，或已經開始下沉時，鍋子都要停止移動
-    if (!bowlSinking && !lidDropping) {
-      let bowlTargetY = getWaveY(bowlX + pot.w/2, wavePhase) - pot.h/2 + LINE_PARAMS.bowlWaterOffsetY;
-      let spring = 0.18, damp = 0.72;
-      if (typeof bowlY !== 'number') bowlY = pot.y;
-      // 新增：碗下沉彈跳
-      bowlY_vel += (bowlTargetY - bowlY) * spring;
-      bowlY_vel += bowlImpulseY;
-      bowlImpulseY *= 0.85; // 衰減
-      bowlY_vel *= damp;
-      bowlY += bowlY_vel;
-      // --- 新增：碗慢慢向右移動，到最右邊後再慢慢向左移動，來回反覆 ---
-      if (typeof bowlX !== 'number') bowlX = pot.x;
-      bowlX += bowlXDir * bowlXSpeed * timeScale;
-      if (bowlX > bowlXMax) {
-        bowlX = bowlXMax;
-        bowlXDir = -1;
-      } else if (bowlX < bowlXMin) {
-        bowlX = bowlXMin;
-        bowlXDir = 1;
-      }
-    }
-
-    // --- 新增：鍋蓋往下蓋的動畫，蓋緊後才開始鍋子下沉 ---
-    if (lidDropping) {
-      lidDropOffset += LID_DROP_SPEED * timeScale;
-      if (lidDropOffset >= 0) {
-        lidDropOffset = 0;
-        lidDropping = false;
-        // 鍋蓋蓋緊了，換成鍋子整個往下沉的動畫（從目前所在高度開始沉，而不是跳回原位）
-        bowlSinking = true;
-        bowlSinkTargetY = null;
-        if (typeof bowlY !== 'number') bowlY = pot.y;
-      }
-    }
-
-    // 畫主角和釣竿
-    drawPlayer();
-    drawRod();
-
-    // 畫魚
-    for (let fish of fishes) {
-      if (!fish.caught) {
-        fish.x += fish.speed * fish.dir * timeScale;
-        // 新增：讓魚一邊游一邊隨機上下浮動（被釣起／正在下沉回海裡的魚不套用，
-        // 不然這裡改掉的 y 會蓋掉「跟著釣線／鉤子移動」或「下沉動畫」用的座標，導致魚吊不起來）
-        if (!fish.lifting && !fish.falling) {
-          fish.bobTime = (fish.bobTime || 0) + deltaTime / 1000;
-          fish.y = fish.baseY + Math.sin(fish.bobTime * fish.bobSpeed + fish.bobPhase) * fish.bobAmplitude;
-        }
-        // 如果游出畫面：
-        // - 一般魚：直接原地重生成一條新魚（維持畫面上魚的總數固定）
-        // - 小黃魚群的魚：游出畫面就直接消失、不再補新的，
-        //   這樣一群魚游完之後就會恢復成只有一般魚，並乾淨地等待下一次 35 秒倒數
-        if ((fish.dir === 1 && fish.x > canvas.width + SPAWN_MARGIN) || (fish.dir === -1 && fish.x < -SPAWN_MARGIN)) {
-          if (fish.fishTier === 'school') {
-            fish.removeMe = true;
-            continue; // 不畫也不補新魚，直接跳過
-          }
-          Object.assign(fish, createFish());
-        }
-      } else if (fish.fadeOut) {
-        // 已經被釣中、正在淡出：跟著碗一起移動，不要卡死在畫面固定座標上
-        fish.x = bowlX + (fish.caughtOffsetX || 0);
-        fish.y = bowlY + (fish.caughtOffsetY || 0);
-      }
-      drawFish(fish);
-    }
-    // 把游出畫面的小黃魚群成員從陣列中移除，避免牠們一直留在 fishes 裡佔用數量
-    if (fishes.some(f => f.removeMe)) {
-      fishes = fishes.filter(f => !f.removeMe);
-    }
-
-    // 畫垃圾
-    for (let trash of trashes) {
-      if (!trash.lifting && !trash.hit) {
-        trash.x += trash.speed * trash.dir * timeScale;
-        // 新增：讓垃圾一邊漂一邊隨機上下浮動（正在被釣起或掉回海裡的垃圾不套用，
-        // 避免蓋掉「跟著釣線／鉤子移動」或「掉回海裡」動畫用的座標）
-        if (!trash.falling) {
-          trash.bobTime = (trash.bobTime || 0) + deltaTime / 1000;
-          trash.y = trash.baseY + Math.sin(trash.bobTime * trash.bobSpeed + trash.bobPhase) * trash.bobAmplitude;
-        }
-        if ((trash.dir === 1 && trash.x > canvas.width + SPAWN_MARGIN) || (trash.dir === -1 && trash.x < -SPAWN_MARGIN)) {
-          // 重新生成
-          Object.assign(trash, createTrash());
-        }
-      } else if (trash.hit && trash.fadeOut) {
-        // 已經釣中、正在淡出：跟著碗一起移動，不要卡死在畫面固定座標上
-        trash.x = bowlX + (trash.caughtOffsetX || 0);
-        trash.y = bowlY + (trash.caughtOffsetY || 0);
-      }
-      drawTrash(trash);
-      // 淡出動畫播完才真正重置產生新的垃圾，讓玩家先看清楚淡出過程
-      if (trash.hit && trash.fadeOut && trash.alpha <= 0) {
-        Object.assign(trash, createTrash());
-      }
-    }
-
-    // 垃圾被釣起來動畫：全程緊貼釣線／鉤子，沒有自己獨立的物理運動
-    for (let trash of trashes) {
-      if (trash.lifting && !trash.hit) {
-        let isHookCatch = (typeof trash.hookLineIndex !== 'number') || trash.hookLineIndex >= LINE_POINTS - 1;
-        // 每一幀都直接把垃圾的位置設成鉤子或釣線上那一點的當下位置
-        if (isHookCatch) {
-          trash.x = hookDrawX;
-          trash.y = hookY;
-        } else {
-          let idx = trash.hookLineIndex;
-          let tt = typeof trash.hookLineT === 'number' ? trash.hookLineT : 0;
-          let p1 = linePoints[idx];
-          let p2 = linePoints[idx + 1] || p1;
-          trash.x = p1.x + (p2.x - p1.x) * tt;
-          trash.y = p1.y + (p2.y - p1.y) * tt;
-        }
-
-        let waterY = getWaveY(trash.x, wavePhase);
-        let aboveWater = trash.y <= waterY;
-        // 記錄前一幀的 Y 座標，用來判斷這一幀是「往下」還是「往上」經過碗
-        let prevLiftY = (typeof trash.prevLiftY === 'number') ? trash.prevLiftY : trash.y;
-        // 只有從碗的上方往下經過才算數；從下面往上經過碗不算
-        let movingDownIntoPot = trash.y > prevLiftY + 0.01;
-
-        if (aboveWater) {
-          trash.everAboveWater = true;
-          let inPot = isEnteringPotFromAbove(trash.x, trash.y, prevLiftY, bowlX, bowlY, pot.w, pot.h);
-          if (inPot) {
-            // 只有真的掉進碗裡才會扣元氣
-            trash.hit = true;
-            // 新增：進入漸層消失動畫（不要立刻消失，讓玩家先看清楚真的釣到了）
-            trash.fadeOut = true;
-            trash.alpha = 1;
-            trash.fadeElapsed = 0;
-            // 新增：記錄相對於碗的偏移量，讓垃圾在淡出期間跟著碗一起移動
-            trash.caughtOffsetX = trash.x - bowlX;
-            trash.caughtOffsetY = trash.y - bowlY;
-            // 新增：垃圾進入碗 fadeOut 時播放扣元氣音效（延遲 1 秒）
-            penaltySound.currentTime = 0;
-            setTimeout(() => penaltySound.play(), 1000); // 延遲1秒播放
-            if (timeLeft > 0 && !gameOver) {
-              timeLeft = Math.max(0, timeLeft - TRASH_PENALTY);
-            }
-            trash.lifting = false;
-            trash.everAboveWater = false;
-          }
-          // 還沒對到碗：繼續黏著鉤子/線等待玩家移動貓咪對準
-        } else {
-          if (trash.everAboveWater) {
-            // 曾經被拉出水面過，但沒對準碗、鉤子又沉回海裡：脫鉤沉回海底，之後繼續正常漂浮
-            trash.falling = true;
-            trash.fallT = 0;
-            trash.fallStartY = trash.y;
-            trash.fallEndY = 530 + Math.random() * 40;
-            trash.lifting = false;
-            trash.everAboveWater = false;
-          } else if (!fishing && !hookThrowing) {
-            // 修正：把 baseY 同步成目前實際位置，避免下一幀用舊的 baseY 計算位置，
-            // 造成垃圾瞬間「消失、瞬移回海裡」的跳動感
-            trash.baseY = trash.y;
-            trash.lifting = false;
-            trash.hookLineIndex = null;
-            trash.hookLineT = 0;
-          }
-        }
-        // 記錄這一幀的 Y 座標，供下一幀判斷方向使用
-        trash.prevLiftY = trash.y;
-      }
-      // 沒接住的垃圾：沉回海底後繼續往前漂（下沉速度跟漂動速度差不多）
-      if (trash.falling) {
-        let fallSpeed = trash.speed * 0.8;
-        if (trash.y < trash.fallEndY) {
-          trash.y += fallSpeed * timeScale;
-          if (trash.y > trash.fallEndY) trash.y = trash.fallEndY;
-        } else {
-          trash.y -= fallSpeed * timeScale;
-          if (trash.y < trash.fallEndY) trash.y = trash.fallEndY;
-        }
-        if (Math.abs(trash.y - trash.fallEndY) < 1) {
-          trash.y = trash.fallEndY;
-          // 修正：下沉動畫結束時同步 baseY，避免恢復自由漂動那一幀又跳回舊的 baseY
-          trash.baseY = trash.y;
-          trash.falling = false;
-        }
-      }
-    }
-
-    // 畫特殊海洋生物（魷魚/章魚）
-    if (specialSeaCreature) {
-      if (!specialSeaCreature.caught && !specialSeaCreature.lifting) {
-        specialSeaCreature.x += specialSeaCreature.speed * specialSeaCreature.dir * timeScale;
-        if ((specialSeaCreature.dir === 1 && specialSeaCreature.x > canvas.width + SPAWN_MARGIN) || (specialSeaCreature.dir === -1 && specialSeaCreature.x < -SPAWN_MARGIN)) {
-          specialSeaCreature = null; // 游出畫面消失
-        }
-      } else if (specialSeaCreature.caught && specialSeaCreature.fadeOut) {
-        // 已經釣中、正在淡出：跟著碗一起移動，不要卡死在畫面固定座標上
-        specialSeaCreature.x = bowlX + (specialSeaCreature.caughtOffsetX || 0);
-        specialSeaCreature.y = bowlY + (specialSeaCreature.caughtOffsetY || 0);
-      }
-      // 即使已經 caught，也要繼續畫，直到淡出動畫播完為止，跟黃魚一致
-      if (specialSeaCreature) {
-        drawSpecialSeaCreature(specialSeaCreature);
-      }
-    }
-    // 特殊生物被釣上來動畫：全程緊貼釣線／鉤子，沒有自己獨立的物理運動
-    if (specialSeaCreature && specialSeaCreature.lifting && !specialSeaCreature.caught) {
-      let isHookCatch = (typeof specialSeaCreature.hookLineIndex !== 'number') || specialSeaCreature.hookLineIndex >= LINE_POINTS - 1;
-      if (isHookCatch) {
-        specialSeaCreature.x = hookDrawX;
-        specialSeaCreature.y = hookY;
-      } else {
-        let idx = specialSeaCreature.hookLineIndex;
-        let tt = typeof specialSeaCreature.hookLineT === 'number' ? specialSeaCreature.hookLineT : 0;
-        let p1 = linePoints[idx];
-        let p2 = linePoints[idx + 1] || p1;
-        specialSeaCreature.x = p1.x + (p2.x - p1.x) * tt;
-        specialSeaCreature.y = p1.y + (p2.y - p1.y) * tt;
-      }
-
-      let waterY = getWaveY(specialSeaCreature.x, wavePhase);
-      let aboveWater = specialSeaCreature.y <= waterY;
-      // 記錄前一幀的 Y 座標，用來判斷這一幀是「往下」還是「往上」經過碗
-      let prevLiftY = (typeof specialSeaCreature.prevLiftY === 'number') ? specialSeaCreature.prevLiftY : specialSeaCreature.y;
-      // 只有從碗的上方往下經過才算數；從下面往上經過碗不算
-      let movingDownIntoPot = specialSeaCreature.y > prevLiftY + 0.01;
-
-      if (aboveWater) {
-        specialSeaCreature.everAboveWater = true;
-        let inPot = isEnteringPotFromAbove(specialSeaCreature.x, specialSeaCreature.y, prevLiftY, bowlX, bowlY, pot.w, pot.h);
-        if (inPot && timeLeft > 0 && !gameOver) {
-          specialSeaCreature.caught = true;
-          // 新增：記錄相對於碗的偏移量，讓特殊生物在淡出期間跟著碗一起移動
-          specialSeaCreature.caughtOffsetX = specialSeaCreature.x - bowlX;
-          specialSeaCreature.caughtOffsetY = specialSeaCreature.y - bowlY;
-          // 分數比例：魷魚／章魚 400、黃魚 200、小黃魚 100、海參 20（元氣依同比例縮放）
-          if (specialSeaCreature.type === 'squid') {
-            score += BIG_FISH_SCORE;
-            timeLeft = Math.min(GAME_TIME, timeLeft + BIG_FISH_ENERGY);
-          } else if (specialSeaCreature.type === 'octopus') {
-            score += BIG_FISH_SCORE;
-            timeLeft = Math.min(GAME_TIME, timeLeft + BIG_FISH_ENERGY);
-          } else if (specialSeaCreature.type === 'seacucumber') {
-            score += SEA_CUCUMBER_SCORE;
-            timeLeft = Math.min(GAME_TIME, timeLeft + SEA_CUCUMBER_ENERGY);
-          }
-          // 進入漸層消失動畫
-          specialSeaCreature.fadeOut = true;
-          specialSeaCreature.alpha = 1;
-          specialSeaCreature.fadeElapsed = 0;
-          // 新增：只有特殊生物進入fadeOut時才播放食物音效
-          if (specialSeaCreature.type === 'squid' || specialSeaCreature.type === 'octopus' || specialSeaCreature.type === 'seacucumber') {
-            playRandomFoodSound();
-          }
-          // 下一隻特殊生物計時
-          scheduleSpecialSeaCreature();
-          // 消失（等淡出動畫完全播完再清除，時長跟其他物品一致）
-          setTimeout(() => { specialSeaCreature = null; }, CATCH_FADE_HOLD_MS + CATCH_FADE_DURATION_MS);
-          specialSeaCreature.lifting = false;
-          specialSeaCreature.everAboveWater = false;
-        }
-        // 還沒對到碗：繼續黏著鉤子/線等待玩家移動貓咪對準
-      } else {
-        if (specialSeaCreature.everAboveWater) {
-          // 曾經被拉出水面過，但沒對準碗、鉤子又沉回海裡：脫鉤沉回海底，之後繼續正常游動
-          specialSeaCreature.falling = true;
-          specialSeaCreature.fallT = 0;
-          specialSeaCreature.fallStartY = specialSeaCreature.y;
-          specialSeaCreature.fallEndY = 530 + Math.random() * 40;
-          specialSeaCreature.lifting = false;
-          specialSeaCreature.everAboveWater = false;
-        } else if (!fishing && !hookThrowing) {
-          specialSeaCreature.lifting = false;
-          specialSeaCreature.hookLineIndex = null;
-          specialSeaCreature.hookLineT = 0;
-        }
-      }
-      // 記錄這一幀的 Y 座標，供下一幀判斷方向使用
-      specialSeaCreature.prevLiftY = specialSeaCreature.y;
-    }
-    // 沒接住的特殊生物：沉回海底後繼續往前游（下沉速度跟游動速度差不多）
-    if (specialSeaCreature && specialSeaCreature.falling) {
-      let fallSpeed = specialSeaCreature.speed * 0.8;
-      if (specialSeaCreature.y < specialSeaCreature.fallEndY) {
-        specialSeaCreature.y += fallSpeed * timeScale;
-        if (specialSeaCreature.y > specialSeaCreature.fallEndY) specialSeaCreature.y = specialSeaCreature.fallEndY;
-      } else {
-        specialSeaCreature.y -= fallSpeed * timeScale;
-        if (specialSeaCreature.y < specialSeaCreature.fallEndY) specialSeaCreature.y = specialSeaCreature.fallEndY;
-      }
-      if (Math.abs(specialSeaCreature.y - specialSeaCreature.fallEndY) < 1) {
-        specialSeaCreature.y = specialSeaCreature.fallEndY;
-        specialSeaCreature.falling = false;
-      }
-    }
-
-    // 分數與元氣 HUD（樣式參考原版：分數在上、元氣量表在下）
-    // 補間動畫：讓 displayTimeLeft 慢慢趨近 timeLeft
-    const lerpSpeed = 0.18; // 越大越快
-    displayTimeLeft += (timeLeft - displayTimeLeft) * lerpSpeed;
-    if (Math.abs(displayTimeLeft - timeLeft) < 0.1) displayTimeLeft = timeLeft;
-    drawScoreAndEnergyHUD();
-
-    // 魚被釣上來動畫：全程緊貼釣線／鉤子，沒有自己獨立的物理運動
-    for (let fish of fishes) {
-      if (fish.lifting && !fish.caught) {
-        // 記錄前一幀的 Y 座標，用來判斷魚這一幀是「往下」還是「往上」經過碗
-        let prevLiftY = (typeof fish.prevLiftY === 'number') ? fish.prevLiftY : fish.y;
-        let isHookCatch = (typeof fish.hookLineIndex !== 'number') || fish.hookLineIndex >= LINE_POINTS - 1;
-        // 每一幀都直接把魚的位置設成鉤子或釣線上那一點的當下位置，
-        // 魚完全黏著線／鉤子移動，不會有自己另外的運動軌跡
-        if (isHookCatch) {
-          fish.x = hookDrawX;
-          fish.y = hookY;
-        } else {
-          let idx = fish.hookLineIndex;
-          let tt = typeof fish.hookLineT === 'number' ? fish.hookLineT : 0;
-          let p1 = linePoints[idx];
-          let p2 = linePoints[idx + 1] || p1;
-          fish.x = p1.x + (p2.x - p1.x) * tt;
-          fish.y = p1.y + (p2.y - p1.y) * tt;
-        }
-
-        let waterY = getWaveY(fish.x, wavePhase);
-        let aboveWater = fish.y <= waterY;
-        // 只有從碗的上方往下經過才算數；從下面往上經過碗不算
-        let movingDownIntoPot = fish.y > prevLiftY + 0.01;
-
-        if (aboveWater) {
-          fish.everAboveWater = true;
-          // 已經被拉出水面：貓咪左右移動時，魚會跟著鉤子/線一起移動，
-          // 只要目前位置剛好對到碗、且是從上往下經過，就算釣到
-          let inPot = isEnteringPotFromAbove(fish.x, fish.y, prevLiftY, bowlX, bowlY, pot.w, pot.h);
-          if (inPot && timeLeft > 0 && !gameOver) {
-            fish.caught = true;
-            // 新增：記錄相對於碗的偏移量，讓魚在淡出期間跟著碗一起移動，
-            // 不然碗會左右漂移、上下彈跳，魚卻卡在原地不動，看起來就像從碗裡跑出去
-            fish.caughtOffsetX = fish.x - bowlX;
-            fish.caughtOffsetY = fish.y - bowlY;
-            // 新增：碗下沉衝擊
-            bowlImpulseY = 8; // 下沉
-            // 參考原版：魚類是小幅度累積分數，壞魚只會消耗元氣
-            if (fish.color === "gold") {
-              score += fish.rewardScore;
-              timeLeft = Math.min(GAME_TIME, timeLeft + fish.rewardEnergy);
-            } else if (fish.color === "#fcf") {
-              timeLeft = Math.max(0, timeLeft + fish.rewardEnergy);
-            }
-            // 立刻生成新魚（小黃魚群的魚被釣到後不補新魚，牠們只在魚群批次裡出現，
-            // 釣完/游完就消失，等下一次 35 秒倒數才會有下一批）
-            if (fish.fishTier !== 'school') {
-              fishes.push(createFish());
-            }
-            // 新增：進入漸層消失動畫
-            fish.fadeOut = true;
-            fish.alpha = 1;
-            fish.fadeElapsed = 0;
-            // 新增：壞魚進入 fadeOut 時播放扣元氣音效（延遲 1 秒）
-            if (fish.color === "#fcf") {
-              penaltySound.currentTime = 0;
-              setTimeout(() => penaltySound.play(), 1000); // 延遲1秒播放
-            }
-            // 黃色魚進入fadeOut時才播放食物音效
-            if (fish.color === "gold") {
-              playRandomFoodSound();
-            }
-            fish.lifting = false;
-            fish.everAboveWater = false;
-          } else if (inPot) {
-            // 對到碗了，但當下時間已到／遊戲已結束：視為沒接住，沉回海裡
-            fish.falling = true;
-            fish.fallT = 0;
-            fish.fallStartY = fish.y;
-            fish.fallEndY = 530 + Math.random() * 40;
-            fish.lifting = false;
-            fish.everAboveWater = false;
-          }
-          // 還沒對到碗：繼續黏著鉤子/線等待玩家移動貓咪對準
-        } else {
-          // 目前沒有露出水面
-          if (fish.everAboveWater) {
-            // 曾經被拉出水面過，但沒對準碗、鉤子又沉回海裡：脫鉤沉回海底，之後繼續正常游動
-            fish.falling = true;
-            fish.fallT = 0;
-            fish.fallStartY = fish.y;
-            fish.fallEndY = 530 + Math.random() * 40;
-            fish.lifting = false;
-            fish.everAboveWater = false;
-          } else if (!fishing && !hookThrowing) {
-            // 從沒被拉出水面過，玩家已經放開釣竿：脫離釣線，恢復自由游動
-            // 修正：把 baseY 同步成目前實際位置，避免下一幀用舊的 baseY 計算位置，
-            // 造成魚瞬間「消失、瞬移回海裡」的跳動感
-            fish.baseY = fish.y;
-            fish.lifting = false;
-            fish.hookLineIndex = null;
-            fish.hookLineT = 0;
-          }
-        }
-        // 記錄這一幀的 Y 座標，供下一幀判斷方向使用
-        fish.prevLiftY = fish.y;
-      }
-      // 沒接住的魚：沉回海底後繼續往前游（下沉速度跟游動速度差不多）
-      if (fish.falling) {
-        let fallSpeed = fish.speed * 0.8; // 跟游動速度相近，不要太快
-        if (fish.y < fish.fallEndY) {
-          fish.y += fallSpeed * timeScale;
-          if (fish.y > fish.fallEndY) fish.y = fish.fallEndY;
-        } else {
-          fish.y -= fallSpeed * timeScale;
-          if (fish.y < fish.fallEndY) fish.y = fish.fallEndY;
-        }
-        if (Math.abs(fish.y - fish.fallEndY) < 1) {
-          fish.y = fish.fallEndY;
-          // 修正：下沉動畫結束時同步 baseY，避免恢復自由游動那一幀又跳回舊的 baseY
-          fish.baseY = fish.y;
-          fish.falling = false;
-        }
-      }
-    }
-
-    // 鉤子動畫：拋竿動畫結束後，若還沒沉回目標高度，慢慢回到目前的目標高度
-    // （拉竿甩竿過程中的速度改由 hookCastImpulse / hookCastAngDamp / hookFallGravity 等物理參數控制，詳見上方 hookThrowing 區塊）
-    if (hookY < hookTargetY && !hookThrowing) {
-      hookY += LINE_PARAMS.hookSettleDownSpeed * timeScale;
-      if (hookY > hookTargetY) hookY = hookTargetY;
-    }
-
-    // 除錯用：調參面板開啟時，把各物件目前的碰撞判定框畫成虛線
-    drawDebugHitboxes();
-
-    // --- 新增：碗沉到底動畫 ---
-    if (bowlSinking) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      // 畫背景圖（天空+海洋）
-      if (bgImg.complete && bgImg.naturalWidth > 0) {
-        ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
-      } else {
-        let seaY = LINE_PARAMS.seaSurfaceY;
-        let skyGradient = ctx.createLinearGradient(0, 0, 0, seaY);
-        skyGradient.addColorStop(0, '#b3e0ff');
-        skyGradient.addColorStop(0.3, '#e6f6ff');
-        skyGradient.addColorStop(0.7, '#a4c8e1');
-        skyGradient.addColorStop(1, '#7bbbe6');
-        ctx.fillStyle = skyGradient;
-        ctx.fillRect(0, 0, canvas.width, seaY);
-        let seaGradient = ctx.createLinearGradient(0, seaY, 0, canvas.height);
-        seaGradient.addColorStop(0, '#7bbbe6');
-        seaGradient.addColorStop(0.15, '#3a8cc1');
-        seaGradient.addColorStop(0.4, '#206090');
-        seaGradient.addColorStop(0.7, '#133a5c');
-        seaGradient.addColorStop(1, '#0a1a2f');
-        ctx.fillStyle = seaGradient;
-        ctx.fillRect(0, seaY, canvas.width, canvas.height - seaY);
-      }
-      // 畫海平面線
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, LINE_PARAMS.seaSurfaceY);
-      ctx.lineTo(canvas.width, LINE_PARAMS.seaSurfaceY);
-      ctx.stroke();
-      // --- 鍋子下沉動畫 ---
-      if (bowlSinkTargetY === null) {
-        bowlSinkTargetY = canvas.height - pot.h - 20;
-      }
-      if (bowlY < bowlSinkTargetY) {
-        bowlY += bowlSinkSpeed * timeScale;
-        if (bowlY > bowlSinkTargetY) bowlY = bowlSinkTargetY;
-      }
-      drawPlayer();
-      // 分數／元氣 HUD 與結束字樣（不再疊加黑色半透明遮罩，畫面維持乾淨）
-      drawScoreAndEnergyHUD();
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold 48px Arial";
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = "rgba(0,0,0,0.55)";
-      ctx.strokeText("遊戲結束", 300, 300);
-      ctx.fillText("遊戲結束", 300, 300);
-      ctx.font = "36px Arial";
-      ctx.fillStyle = "#0c0";
-      ctx.fillText("分數: " + score, 320, 360);
-      // --- 動畫結束，顯示排行榜 ---
-      if (bowlY >= bowlSinkTargetY) {
-        bowlY = bowlSinkTargetY; // 鎖定在水底
-        // 新增：播放碗沉到底音效
-        bowlSinkSound.currentTime = 0;
-        bowlSinkSound.play();
-        setTimeout(() => {
-          let arr = addRank(score);
-          showRankModal(score);
-        }, 400);
-        return;
-      }
-      animationId = requestAnimationFrame(gameLoop);
-      return;
-    }
-    // 遊戲結束
-    // --- 修改：只有沒垃圾動畫時才 gameOver ---
-    let trashAnimating = trashes.some(trash => trash.lifting);
-    if (timeLeft <= 0 && !gameOver && !trashAnimating && !pendingGameOver) {
-      gameOver = true;
-      displayTimeLeft = 0; // 修正：同步顯示歸零
-      restartBtn.style.display = "block";
-      // --- 修改：先播放「鍋蓋蓋下來」的動畫，鍋子先停止移動，蓋緊後才開始下沉 ---
-      lidDropping = true;
-      lidDropOffset = LID_DROP_START_OFFSET;
-      animationId = requestAnimationFrame(gameLoop);
-      // 排行榜會在下沉動畫真正結束後才顯示（見下方 bowlSinking 動畫結束處）
-      return;
-    }
-    animationId = requestAnimationFrame(gameLoop);
-
-    // === 緊張背景音效 ===
-    if (!gameOver && timeLeft > 0) {
-      let minInterval = 80; // 幾乎連續
-      let maxInterval = 2000; // 最慢2秒
-      let t = Math.max(0, Math.min(1, timeLeft / GAME_TIME));
-      tensionSoundInterval = minInterval + (maxInterval - minInterval) * t;
-      if (!lastTensionSoundTime) lastTensionSoundTime = currentTime;
-      // 只有當音效沒在播放時才播放下一次
-      if ((currentTime - lastTensionSoundTime >= tensionSoundInterval) && tensionSound.paused) {
-        tensionSound.currentTime = 0;
-        tensionSound.play();
-        lastTensionSoundTime = currentTime;
-      }
-    } else {
-      tensionSound.pause();
-      tensionSound.currentTime = 0;
-      lastTensionSoundTime = 0;
-    }
-  } catch (e) {
-    // 若有錯誤，顯示在 console，並嘗試繼續下一幀
-    console.error('gameLoop error:', e);
-    animationId = requestAnimationFrame(gameLoop);
-  }
-}
-
-function countdown() {
-  // 保留舊函式名稱，避免外部綁定失效；新版改由 gameLoop 連續消耗元氣。
-}
-
-// 釣魚（滑鼠點擊或空白鍵）
-canvas.addEventListener("mousedown", () => {
-  // !fishing && !hookThrowing 這個條件維持整個「迴圈甩竿＋自由落下」期間都是 false，
-  // 一定要等鉤子真的碰到水面（見 gameLoop 的 'fall' 階段）才會恢復成可以再拉竿一次。
-  if (!gameOver && !fishing && !hookThrowing) {
-    startHookCast();
-  }
-});
-document.addEventListener("keydown", (e) => {
-  if (e.code === "Space" || e.code === "ArrowUp" || e.code === "ArrowDown") e.preventDefault();
-  if (!gameOver && !fishing && !hookThrowing && e.code === "Space") {
-    startHookCast();
-  }
-});
-
-// 方向鍵事件
-window.addEventListener('keydown', (e) => {
-  if (e.code === 'ArrowLeft') keyState.left = true;
-  if (e.code === 'ArrowRight') keyState.right = true;
-  if (e.code === 'ArrowUp') keyState.up = true;
-  if (e.code === 'ArrowDown') keyState.down = true;
-  // 空白鍵、上下鍵釣魚
-  if (e.code === "Space" || e.code === "ArrowUp" || e.code === "ArrowDown") e.preventDefault();
-  if (!gameOver && !fishing && !hookThrowing && e.code === "Space") {
-    startHookCast();
-  }
-});
-window.addEventListener('keyup', (e) => {
-  if (e.code === 'ArrowLeft') keyState.left = false;
-  if (e.code === 'ArrowRight') keyState.right = false;
-  if (e.code === 'ArrowUp') keyState.up = false;
-  if (e.code === 'ArrowDown') keyState.down = false;
-});
-
-// 響應式 canvas 尺寸調整
-function resizeGameCanvas() {
-  const GAME_WIDTH = 800;
-  const GAME_HEIGHT = 600;
-  let w = window.innerWidth;
-  let h = window.innerHeight;
-  let isLandscape = w > h;
-
-  let scale;
-  if (isLandscape) {
-    // landscape: 以高度為主，維持 4:3
-    h = window.innerHeight;
-    w = Math.min(window.innerWidth, h * 4 / 3);
-    scale = w / GAME_WIDTH;
-  } else {
-    // portrait: 以寬度為主，維持 4:3
-    w = window.innerWidth;
-    h = Math.min(window.innerHeight, w * 3 / 4);
-    scale = h / GAME_HEIGHT;
-  }
-
-  // 設定 canvas 實際繪圖解析度
-  canvas.width = GAME_WIDTH;
-  canvas.height = GAME_HEIGHT;
-  // 設定 CSS 尺寸
-  canvas.style.width = (GAME_WIDTH * scale) + 'px';
-  canvas.style.height = (GAME_HEIGHT * scale) + 'px';
-  // 置中
-  canvas.style.position = 'absolute';
-  canvas.style.left = ((window.innerWidth - GAME_WIDTH * scale) / 2) + 'px';
-  canvas.style.top = ((window.innerHeight - GAME_HEIGHT * scale) / 2) + 'px';
-}
-window.addEventListener('resize', resizeGameCanvas);
-resizeGameCanvas();
-
-// 重新開始
-restartBtn.addEventListener("click", () => {
-  // 停止前一輪動畫和計時
-  if (animationId) cancelAnimationFrame(animationId);
-  if (countdownTimer) clearTimeout(countdownTimer);
-  score = 0;
-  timeLeft = GAME_TIME;
-  displayTimeLeft = GAME_TIME;
-  elapsedGameTime = 0; // 重設扣速加速的計時
-  gameOver = false;
-  restartBtn.style.display = "none";
-  // 重置時間控制變數
-  lastTime = 0;
-  deltaTime = 0;
-  spawnFish();
-  spawnTrash();
-  initLinePoints(); // 重新初始化魚線點
-  hookY = LINE_PARAMS.hookRestY;
-  hookVelY = 0;
-  hookTargetY = LINE_PARAMS.hookRestY;
-  hookVelX = 0;
-  hookAutoSinking = false; // 重新開始時重置自動下沉狀態
-  // 重置拉竿物理狀態，避免重新開始時卡在上一輪的甩竿/落下狀態
-  fishing = false;
-  hookThrowing = false;
-  hookThrowPhase = 'loop';
-  hookThrowT = 0;
-  hookThrowAngVel = 0;
-  hookThrowLoopElapsedMs = 0;
-  hookFallVelX = 0;
-  hookFallVelY = 0;
-  specialSeaCreature = null;
-if (specialSeaCreatureTimer) clearTimeout(specialSeaCreatureTimer);
-scheduleSpecialSeaCreature();
-if (fishSchoolTimer) clearTimeout(fishSchoolTimer);
-if (fishSchoolBatchTimer) clearInterval(fishSchoolBatchTimer);
-scheduleFishSchool();
-  resizeGameCanvas();
-  // --- 新增：重設鍋子位置與動畫狀態 ---
-  bowlY = pot.y;
-  bowlX = pot.x;
-  bowlXDir = 1;
-  bowlSinking = false;
-  bowlSinkTargetY = null;
-  bowlY_vel = 0;
-  bowlImpulseY = 0; // 重置碗下沉衝擊
-  lidDropping = false; // 重置鍋蓋動畫狀態
-  lidDropOffset = 0;
-  pendingGameOver = false; // 重置 pendingGameOver
-  animationId = requestAnimationFrame(gameLoop);
-});
-// 新增：遊戲說明按鈕
-const infoBtn = document.getElementById('infoBtn');
-const infoModal = document.getElementById('infoModal');
-const infoModalText = document.getElementById('infoModalText');
-const closeInfoModal = document.getElementById('closeInfoModal');
-
-infoBtn.addEventListener('click', () => {
-  infoModal.style.display = 'flex';
-  infoModalText.innerHTML = `
-    <ol style="padding-left: 1.2em;">
-      <li>方向鍵移動，空白鍵或點擊畫面甩竿。</li>
-      <li>現在改成更接近原版的「元氣條」玩法，元氣會持續下降。</li>
-      <li>一般魚給小幅分數與元氣，壞魚和垃圾會扣元氣。</li>
-      <li>元氣歸零就結束，可隨時再玩一次。</li>
-    </ol>
-    <hr style="margin: 12px 0;">
-    <div style="font-size:1.1em;">
-      <b>【目前版本規則】</b><br>
-      <ul style="padding-left: 1.2em;">
-        <li><b>小黃魚</b><br>分數：+100 分<br>元氣：+5</li>
-        <li><b>黃魚</b><br>分數：+200 分<br>元氣：+10</li>
-        <li><b>魷魚</b><br>分數：+400 分<br>元氣：+20</li>
-        <li><b>章魚</b><br>分數：+400 分<br>元氣：+20</li>
-        <li><b>海參</b><br>分數：+20 分<br>元氣：+1</li>
-        <li><b>紫色魚</b><br>分數：不變<br><span style="color:#e11;"><b>元氣：-8</b></span></li>
-        <li><b>垃圾</b><br>分數：不變<br><span style="color:#e11;"><b>元氣：-12</b></span></li>
-      </ul>
-    </div>
-  `;
-});
-closeInfoModal.addEventListener('click', () => {
-  infoModal.style.display = 'none';
-});
-// 點擊 modal 外部也可關閉
-infoModal.addEventListener('click', (e) => {
-  if (e.target === infoModal) infoModal.style.display = 'none';
-});
-// 按 ESC 關閉
-window.addEventListener('keydown', (e) => {
-  if (infoModal.style.display === 'flex' && (e.key === 'Escape' || e.key === 'Esc')) {
-    infoModal.style.display = 'none';
-  }
-});
-
-// 新增：排行榜內再玩一次按鈕
-const playAgainBtn = document.getElementById('playAgainBtn');
-if (playAgainBtn) {
-  playAgainBtn.onclick = function() {
-    document.getElementById('rankModal').style.display = 'none';
-    // 觸發 restartBtn 的 click 事件
-    restartBtn.click();
-  };
-}
-// 新增：排行榜顯示時按空白鍵可再玩一次
-window.addEventListener('keydown', function(e) {
-  const rankModal = document.getElementById('rankModal');
-  if (rankModal && rankModal.style.display === 'flex' && e.code === 'Space') {
+let keyBitsA = 0, keyBitsB = 0, startBits = 0, touchBits = 0;
+let hiddenFlag = false, blurredFlag = false, lastTime = null;
+const isPaused = () => hiddenFlag || blurredFlag;
+function clearKeys() { keyBitsA = 0; keyBitsB = 0; startBits = 0; touchBits = 0; }
+window.addEventListener('keydown', e => {
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return; // 調參打字不攔截
+  if (e.code === 'Escape') { $('infoModal').style.display = 'none'; $('rankModal').style.display = 'none'; return; }
+  if (e.code === 'KeyQ') return; // 系統通道，玩法無作用
+  if (e.code === 'F4' || (e.altKey && e.code === 'Enter')) {
     e.preventDefault();
-    if (playAgainBtn) playAgainBtn.click();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen().catch(() => {});
+    return;
+  }
+  if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+    keyBitsB |= BITS.ACTION; startBits |= BITS.START; e.preventDefault(); return;
+  }
+  if (KEY_A[e.code]) { keyBitsA |= KEY_A[e.code]; e.preventDefault(); }
+  if (KEY_B[e.code]) {
+    if (KEY_B[e.code] === BITS.DOWN && e.code !== 'KeyV') keyBitsB &= ~BITS.UP; // Down keydown 清 Up
+    keyBitsB |= KEY_B[e.code]; e.preventDefault();
+  }
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+    keyBitsB &= ~BITS.ACTION; startBits &= ~BITS.START; return;
+  }
+  if (KEY_A[e.code]) keyBitsA &= ~KEY_A[e.code];
+  if (KEY_B[e.code]) keyBitsB &= ~KEY_B[e.code];
+});
+// 鎖定滑鼠右鍵：全頁禁止右鍵選單（桌面右鍵、手機長按皆然），並禁止拖曳選取
+window.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('dragstart', e => e.preventDefault());
+window.addEventListener('auxclick', e => { if (e.button === 2) e.preventDefault(); });
+// 失焦雙旗標：hidden 與 blurred 分開追蹤
+document.addEventListener('visibilitychange', () => { hiddenFlag = document.hidden; if (hiddenFlag) clearKeys(); lastTime = null; });
+window.addEventListener('blur', () => { blurredFlag = true; clearKeys(); lastTime = null; });
+window.addEventListener('focus', () => { blurredFlag = false; lastTime = null; });
+// 標題點擊開始（遊戲中點擊不拉竿）
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return; // 右鍵/中鍵不開始
+  if (Date.now() - titleUnlockAt < 100) return; // 這一下是開啟開場聲音，先不開始遊戲
+  if (game.state === 'title' && $('rankModal').style.display === 'none' && $('infoModal').style.display === 'none') {
+    unlockAudio(true);
+    FishingLogic.startGame(game);
+    playEvents([{ code: 4100, name: 'start', step: -1 }]);
   }
 });
 
-// === 虛擬搖桿與螢幕按鈕 ===
-(function() {
-  function updateControlsVisibility() {
-    const isLandscape = window.innerWidth > window.innerHeight;
-    const isPortrait = window.innerWidth <= window.innerHeight;
-    const isMobile = window.innerWidth <= 768;
-    const joystick = document.getElementById('joystick');
-    const screenButtons = document.getElementById('screenButtons');
-    if (joystick && screenButtons) {
-      if (isLandscape && window.innerWidth <= 900) {
-        joystick.style.display = 'block';
-        screenButtons.style.display = 'block';
-      } else if (isPortrait && isMobile) {
-        joystick.style.display = 'block';
-        screenButtons.style.display = 'block';
-      } else {
-        joystick.style.display = 'none';
-        screenButtons.style.display = 'none';
-      }
-      screenButtons.style.zIndex = 2000;
+function drawScore(labelPattern, anchorX, anchorY, value) {
+  drawPattern(labelPattern, anchorX, anchorY);
+  const text = String(Math.max(0, Math.floor(value))).padStart(7, ' ');
+  for (let i = 0; i < 7; i++) {
+    const x = anchorX + 40 + i * 37.5;
+    if (text[i] === ' ') drawPattern(29, x, anchorY);
+    else drawPattern(30 + (+text[i]), x, anchorY);
+  }
+}
+function drawHUD() {
+  // 遊戲中：分數物件(128,40)、元氣物件(220,80) 顯示px x1.25（audit2_flow §4）
+  drawScore(28, 160, 50, game.score);
+  drawPattern(70, 275, 100);
+  const fill = Math.floor(Math.max(0, Math.min(398, game.energy)));
+  const img = PIMG[71];
+  if (fill > 0 && img.complete && img.naturalWidth) {
+    ctx.drawImage(img, 0, 0, fill, 22, 295, 73.75, fill * 1.25, 27.5); // 裁切寬=floor(energy)，無邊框底色
+  }
+}
+function drawEntity(e) {
+  if (e.pending || e.state === 0) return;
+  drawPattern(FishingLogic.entityPattern(e), e.x, e.y, e.flip);
+}
+function drawParticles(layer) {
+  for (const pt of game.particles) {
+    if (pt.layer !== layer || pt.pending || pt.dead) continue;
+    drawPattern(particlePattern(pt), pt.x, pt.y);
+  }
+}
+function draw() {
+  if (canvas.width === 800 && window.innerWidth > 800) resizeCanvas();
+  ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0, 800, 600);
+  else if (!drawPattern(10, 0, 0)) { // 背景 pattern10；fallback 海面 y275
+    ctx.fillStyle = '#87ceeb'; ctx.fillRect(0, 0, 800, 600);
+    ctx.fillStyle = '#1a6a9a'; ctx.fillRect(0, 275, 800, 325);
+  }
+  if (game.state === 'title') {
+    const t = game.title;
+    for (const r of t.runners) drawPattern(100 + (r.age & 1), r.x, r.y, -1); // 橫移貓 layer1
+    drawPattern(t.charPattern, 400, 312.5 + Math.sin(t.age * 0.2) * 6);      // 標題角色 script7 layer10
+    drawPattern(20, 400, 200, 1, t.logoScale);                               // logo 脈動 layer20
+    if (t.pushVisible) drawPattern(26, 400, 500);                            // push-start 閃爍
+    drawScore(27, 312.5, 60, game.highScore);                                // 最高分 (250,48)，無元氣條
+  } else {
+    // 圖層序：魚30<鍋50<鍋內物52<入鍋魚53<鍋前55<鍋蓋59<被鉤魚60<水花69<貓/HUD70<線71<鉤72<結束字100
+    for (const e of game.entities) if (e.state === 1) drawEntity(e);
+    drawParticles(30);
+    if (game.pot.active) drawPattern(60, game.pot.x, game.pot.y);
+    for (const it of game.potItems) if (it.active) drawPattern(it.pattern, it.x, it.y, it.flip);
+    for (const e of game.entities) if (e.state === 3) drawEntity(e);
+    drawParticles(53);
+    if (game.potFrontActive && game.pot.active) drawPattern(61, game.pot.x, game.pot.y);
+    if (game.lid && game.lid.active) drawPattern(62, game.lid.x, game.lid.y);
+    for (const e of game.entities) if (e.state === 2) drawEntity(e);
+    drawParticles(69);
+    if (game.cat.active) drawPattern(game.cat.pattern, game.cat.x, game.cat.y, game.cat.dir);
+    drawHUD();
+    for (const s of game.line) {
+      if (!s.active) continue;
+      drawPattern(s.scriptAge % 22 === 21 ? 47 : 40, s.x, s.y); // script5 點精靈，無連線
+    }
+    if (game.hook.active) drawPattern(game.hook.scriptAge % 18 >= 16 ? 48 : 41, game.hook.x, game.hook.y); // script6 不翻轉
+    if (game.endingText.active) {
+      const scale = 256 / game.endingText.scaleDenom; // 從半尺寸放大溢出（0x409540）
+      drawPattern(21, 400, 250, 1, scale);
     }
   }
-  window.addEventListener('resize', updateControlsVisibility);
-  window.addEventListener('orientationchange', updateControlsVisibility);
-  updateControlsVisibility();
-  window.addEventListener('resize', () => setTimeout(updateKnobGeometry, 50));
-  window.addEventListener('orientationchange', () => setTimeout(updateKnobGeometry, 50));
-  setTimeout(updateKnobGeometry, 50);
-
-  // 虛擬搖桿控制
-  const joystick = document.getElementById('joystick');
-  const knob = document.getElementById('joystick-knob');
-  const directionIndicators = document.querySelectorAll('.direction-indicator');
-  let dragging = false, startX = 0, startY = 0, baseRect = null;
-  let joyDX = 0, joyDY = 0;
-  let activeTouchId = null;
-  let knobCenterOffset = 35; // 動態計算：底座與旋鈕置中所需的位移量
-  let knobMaxDist = 45; // 動態計算：旋鈕可拖曳的最大距離
-
-  function updateKnobGeometry() {
-    if (!joystick || !knob) return;
-    const baseSize = joystick.offsetWidth;
-    const knobSize = knob.offsetWidth;
-    knobCenterOffset = (baseSize - knobSize) / 2;
-    // 讓旋鈕邊緣最遠可以貼到底座邊緣，並保留一點緩衝
-    knobMaxDist = Math.max(20, baseSize / 2 - knobSize / 4);
+  if (isPaused()) {
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(0, 0, 800, 600);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = 'bold 36px Arial';
+    ctx.fillText('暫停（失焦）', 400, 300);
   }
+}
 
-  function updateDirectionIndicators() {
-    directionIndicators.forEach(indicator => {
-      indicator.classList.remove('active');
-    });
-    if (Math.abs(joyDX) > 0.1 || Math.abs(joyDY) > 0.1) {
-      let direction = '';
-      if (joyDY < -0.3) direction += 'up';
-      else if (joyDY > 0.3) direction += 'down';
-      if (joyDX < -0.3) direction += '-left';
-      else if (joyDX > 0.3) direction += '-right';
-      if (direction.includes('-')) {
-        const indicator = document.querySelector(`.direction-indicator.${direction}`);
-        if (indicator) indicator.classList.add('active');
-      } else if (direction) {
-        const indicator = document.querySelector(`.direction-indicator.${direction}`);
-        if (indicator) indicator.classList.add('active');
-      }
-    }
-  }
+function gameLoop(now) {
+  requestAnimationFrame(gameLoop);
+  if (lastTime == null) lastTime = now;
+  const delta = now - lastTime; lastTime = now;
+  const modalOpen = ($('infoModal').style.display !== 'none' && $('infoModal').style.display !== '') ||
+                    ($('rankModal').style.display !== 'none' && $('rankModal').style.display !== '');
+  if (!isPaused() && !modalOpen) {
+    const input = keyBitsA | keyBitsB | touchBits;
+    const { events } = FishingLogic.advanceTime(game, delta, input, { start: startBits !== 0 });
+    if (events.length) playEvents(events);
+  } else game.acc = 0;
+  draw();
+}
+requestAnimationFrame(gameLoop);
 
-  function resetJoystick() {
-    dragging = false;
-    activeTouchId = null;
-    knob.style.left = knobCenterOffset + 'px';
-    knob.style.top = knobCenterOffset + 'px';
-    joyDX = 0; joyDY = 0;
-    keyState.left = keyState.right = keyState.up = keyState.down = false;
-    directionIndicators.forEach(indicator => {
-      indicator.classList.remove('active');
-    });
-  }
+// 按鈕（附加）：click 後 blur，避免空白鍵焦點陷阱
+function onBtn(id, fn) { $(id).addEventListener('click', e => { fn(); e.currentTarget.blur(); }); }
+onBtn('restartBtn', () => { $('rankModal').style.display = 'none'; FishingLogic.startGame(game); });
+onBtn('rankBtn', () => showRankModal());
+onBtn('muteBtn', () => {
+  muted = !muted;
+  if (muted) stopAllSounds();
+  $('muteEmojiOn').style.display = muted ? 'none' : 'inline';
+  $('muteEmojiOff').style.display = muted ? 'inline' : 'none';
+  $('muteBtn').setAttribute('aria-pressed', String(muted));
+});
+onBtn('infoBtn', () => {
+  $('infoModalText').innerHTML =
+    '<p>本版依原版 exe 二次審計修正：25fps、貓慣性、16段彈簧釣線（點精靈）、拉竿彈道、' +
+    '拉竿當幀鉤子判定＋次幀15段釣線各判定一次（魚可黏線段）、排程式生成、入鍋21幀結算、元氣扣除逐幀加速。</p>' +
+    '<p><b>操作</b>：←→ 移動；↑↓ 鉤子（單獨按才有效）；空白/Enter 拉竿（按住連拉）。' +
+    '備用鍵 RDFGV / UHJKM（無上鍵，R/U 為第二動作無作用）。標題以空白/Enter/點擊開始。</p>' +
+    '<p><b>得分/元氣</b>（上限398）：黃魚 +200/+20、小魚 +100/+10、章魚/魷魚 +400/+60、海參 +20/+20、紫魚 0/-40、垃圾 0/-160。</p>' +
+    '<p>排行榜、靜音、重開、觸控、調參為 HTML 附加功能。</p>';
+  $('infoModal').style.display = 'flex';
+});
+onBtn('closeInfoModal', () => $('infoModal').style.display = 'none');
+onBtn('closeRankModal', () => $('rankModal').style.display = 'none');
+onBtn('playAgainBtn', () => { $('rankModal').style.display = 'none'; FishingLogic.startGame(game); });
+onBtn('clearRankBtn', () => {
+  if (!confirm('確定要清除排行榜與最高分紀錄嗎？')) return;
+  localStorage.removeItem('fishing_ranks'); localStorage.removeItem('fishing_highscore');
+  game.highScore = 0; showRankModal();
+});
 
-  function moveKnobTo(clientX, clientY) {
-    let dx = clientX - startX;
-    let dy = clientY - startY;
-    const maxDist = knobMaxDist;
-    const dist = Math.sqrt(dx*dx + dy*dy);
-    if (dist > maxDist) {
-      dx = dx * maxDist / dist;
-      dy = dy * maxDist / dist;
-    }
-    knob.style.left = (knobCenterOffset + dx) + 'px';
-    knob.style.top = (knobCenterOffset + dy) + 'px';
-    joyDX = dx / maxDist;
-    joyDY = dy / maxDist;
-    keyState.left = joyDX < -0.2;
-    keyState.right = joyDX > 0.2;
-    keyState.up = joyDY < -0.2;
-    keyState.down = joyDY > 0.2;
-    updateDirectionIndicators();
-  }
-
-  if (joystick && knob) {
-    // 綁在整個底座（外圈）上，而不是只綁在中間的小旋鈕上，
-    // 這樣玩家點在搖桿範圍內任何地方都能立刻開始拖曳，大幅提升靈敏度
-    joystick.addEventListener('touchstart', function(e) {
-      if (dragging) return;
-      dragging = true;
-      updateKnobGeometry();
-      const touch = e.changedTouches[0];
-      activeTouchId = touch.identifier;
-      baseRect = joystick.getBoundingClientRect();
-      startX = baseRect.left + baseRect.width / 2;
-      startY = baseRect.top + baseRect.height / 2;
-      // 立刻把旋鈕移動到手指按下的位置，減少「按了沒反應」的感覺
-      moveKnobTo(touch.clientX, touch.clientY);
-      e.preventDefault();
-      e.stopPropagation();
-    }, { passive: false });
-
-    document.addEventListener('touchmove', function(e) {
-      if (!dragging) return;
-      let touch = null;
-      for (let t of e.touches) {
-        if (t.identifier === activeTouchId) {
-          touch = t;
-          break;
-        }
-      }
-      if (!touch) return;
-      moveKnobTo(touch.clientX, touch.clientY);
-      e.preventDefault();
-    }, {passive: false});
-
-    document.addEventListener('touchend', function(e) {
-      if (!dragging) return;
-      let stillTouching = false;
-      for (let t of e.touches) {
-        if (t.identifier === activeTouchId) {
-          stillTouching = true;
-          break;
-        }
-      }
-      if (stillTouching) return;
-      resetJoystick();
-    }, {passive: false});
-
-    // 補上 touchcancel：觸控常會被系統手勢、多指觸控等中斷而不會觸發 touchend，
-    // 若沒處理這個事件，dragging 會卡在 true，導致搖桿之後完全沒反應
-    document.addEventListener('touchcancel', function(e) {
-      if (!dragging) return;
-      let stillTouching = false;
-      for (let t of e.touches) {
-        if (t.identifier === activeTouchId) {
-          stillTouching = true;
-          break;
-        }
-      }
-      if (stillTouching) return;
-      resetJoystick();
-    }, {passive: false});
-  }
-
-  // 虛擬按鈕控制
-  const actionBtn = document.getElementById('actionBtn');
-  if (actionBtn) {
-    function triggerFishingAction(e) {
-      if (!fishing && !hookThrowing && !gameOver) {
-        startHookCast();
-      }
-      if (e) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    }
-    actionBtn.addEventListener('touchstart', triggerFishingAction, { passive: false });
-    actionBtn.addEventListener('click', triggerFishingAction);
-  }
-
-  function triggerFishingFromCanvas(e) {
-    if (!fishing && !hookThrowing && !gameOver) {
-      startHookCast();
-    }
-    if (e) e.preventDefault();
-  }
-  canvas.addEventListener('click', triggerFishingFromCanvas);
-  canvas.addEventListener('touchstart', triggerFishingFromCanvas);
-})();
-
-// ============================================================
-// 【調參面板】把 LINE_PARAMS_META 動態轉成可拖拉的滑桿 + 數字輸入框，
-// 並提供「複製目前參數」「套用貼上的參數」「還原預設值」三個功能，
-// 讓玩家可以把調好的參數複製起來，重開網頁後貼回去就能快速套用。
-// ============================================================
-(function() {
-  function buildParamPanel() {
-    const container = document.getElementById('paramSliders');
-    if (!container) return;
-    container.innerHTML = '';
-
-    // 先把 meta 依 key 建立索引，方便依分類查找
-    const metaByKey = {};
-    LINE_PARAMS_META.forEach(function(meta) {
-      metaByKey[meta[1]] = meta;
-    });
-
-    function buildRow(meta) {
-      const label = meta[0], key = meta[1], min = meta[2], max = meta[3], step = meta[4];
-
-      const row = document.createElement('div');
-      row.className = 'param-row';
-
-      const top = document.createElement('div');
-      top.className = 'param-row-top';
-
-      const labelEl = document.createElement('label');
-      // 只顯示分類前綴之後的說明文字（避免每一列都重複「線-」「鉤-」字樣）
-      const shortLabel = label.replace(/^(線|鉤)-/, '');
-      labelEl.textContent = shortLabel;
-      labelEl.title = label;
-      labelEl.htmlFor = 'param-range-' + key;
-
-      const num = document.createElement('input');
-      num.type = 'number';
-      num.id = 'param-num-' + key;
-      num.min = min;
-      num.max = max;
-      num.step = step;
-      num.value = LINE_PARAMS[key];
-      num.className = 'param-num';
-
-      top.appendChild(labelEl);
-      top.appendChild(num);
-
-      const range = document.createElement('input');
-      range.type = 'range';
-      range.id = 'param-range-' + key;
-      range.min = min;
-      range.max = max;
-      range.step = step;
-      range.value = LINE_PARAMS[key];
-
-      function updateValue(v) {
-        let val = parseFloat(v);
-        if (isNaN(val)) return;
-        val = Math.max(min, Math.min(max, val));
-        LINE_PARAMS[key] = val;
-        range.value = val;
-        num.value = val;
-      }
-
-      range.addEventListener('input', function() { updateValue(range.value); });
-      // 拖曳中維持焦點（不影響拖動手感），但一放開就立刻失焦，
-      // 讓鍵盤事件（方向鍵、空白鍵等）可以馬上回到遊戲操作，不會被滑桿吃掉
-      range.addEventListener('change', function() { range.blur(); });
-      range.addEventListener('mouseup', function() { range.blur(); });
-      range.addEventListener('touchend', function() { range.blur(); });
-      num.addEventListener('change', function() { updateValue(num.value); num.blur(); });
-
-      row.appendChild(top);
-      row.appendChild(range);
-      return row;
-    }
-
-    // 依分類產生可折疊區塊；每個分類都是一個 <details>，標題點一下可展開/收合
-    PARAM_CATEGORIES.forEach(function(cat) {
-      const details = document.createElement('details');
-      details.className = 'param-group';
-      details.dataset.kind = cat.kind;
-      details.open = true;
-
-      const summary = document.createElement('summary');
-      const titleSpan = document.createElement('span');
-      titleSpan.textContent = cat.title;
-      const countSpan = document.createElement('span');
-      countSpan.className = 'param-group-count';
-      countSpan.textContent = cat.keys.length + ' 項';
-      summary.appendChild(titleSpan);
-      summary.appendChild(countSpan);
-
-      const body = document.createElement('div');
-      body.className = 'param-group-body';
-
-      cat.keys.forEach(function(key) {
-        const meta = metaByKey[key];
-        if (!meta) return; // 保護：分類設定裡若打錯 key 就跳過，不讓面板整個壞掉
-        body.appendChild(buildRow(meta));
-      });
-
-      details.appendChild(summary);
-      details.appendChild(body);
-      container.appendChild(details);
-    });
-
-    // 保護：如果有參數忘了放進 PARAM_CATEGORIES，仍會列在最後的「其他」分類，避免遺漏
-    const categorizedKeys = new Set(PARAM_CATEGORIES.reduce(function(acc, c) { return acc.concat(c.keys); }, []));
-    const leftover = LINE_PARAMS_META.filter(function(meta) { return !categorizedKeys.has(meta[1]); });
-    if (leftover.length) {
-      const details = document.createElement('details');
-      details.className = 'param-group';
-      details.dataset.kind = 'other';
-      details.open = true;
-      const summary = document.createElement('summary');
-      const titleSpan = document.createElement('span');
-      titleSpan.textContent = '⚙️ 其他';
-      const countSpan = document.createElement('span');
-      countSpan.className = 'param-group-count';
-      countSpan.textContent = leftover.length + ' 項';
-      summary.appendChild(titleSpan);
-      summary.appendChild(countSpan);
-      const body = document.createElement('div');
-      body.className = 'param-group-body';
-      leftover.forEach(function(meta) { body.appendChild(buildRow(meta)); });
-      details.appendChild(summary);
-      details.appendChild(body);
-      container.appendChild(details);
-    }
-  }
-
-  function refreshParamPanelValues() {
-    LINE_PARAMS_META.forEach(function(meta) {
-      const key = meta[1];
-      const range = document.getElementById('param-range-' + key);
-      const num = document.getElementById('param-num-' + key);
-      if (range) range.value = LINE_PARAMS[key];
-      if (num) num.value = LINE_PARAMS[key];
-    });
-  }
-
-  function showStatus(msg, ms) {
-    const statusEl = document.getElementById('paramCopyStatus');
-    if (!statusEl) return;
-    statusEl.textContent = msg;
-    setTimeout(function() { statusEl.textContent = ''; }, ms || 2500);
-  }
-
-  const paramPanelBtn = document.getElementById('paramPanelBtn');
-  const paramPanel = document.getElementById('paramPanel');
-  const closeParamPanel = document.getElementById('closeParamPanel');
-  const paramTextArea = document.getElementById('paramTextArea');
-  const copyParamsBtn = document.getElementById('copyParamsBtn');
-  const applyParamsBtn = document.getElementById('applyParamsBtn');
-  const resetParamsBtn = document.getElementById('resetParamsBtn');
-
-  if (paramPanelBtn && paramPanel) {
-    paramPanelBtn.addEventListener('click', function() {
-      const willShow = paramPanel.style.display === 'none';
-      paramPanel.style.display = willShow ? 'flex' : 'none';
-      paramPanelOpen = willShow;
-      if (willShow) refreshParamPanelValues();
-      paramPanelBtn.blur();
-    });
-  }
-  if (closeParamPanel && paramPanel) {
-    closeParamPanel.addEventListener('click', function() {
-      paramPanel.style.display = 'none';
-      paramPanelOpen = false;
-      closeParamPanel.blur();
-    });
-  }
-  if (copyParamsBtn && paramTextArea) {
-    copyParamsBtn.addEventListener('click', function() {
-      const json = JSON.stringify(LINE_PARAMS, null, 2);
-      paramTextArea.value = json;
-      let copied = false;
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(json);
-          copied = true;
-        }
-      } catch (e) { /* 忽略，走下方 fallback */ }
-      if (!copied) {
-        try {
-          paramTextArea.select();
-          document.execCommand('copy');
-          copied = true;
-        } catch (e) { /* 忽略 */ }
-      }
-      showStatus(copied ? '已複製到剪貼簿！可以貼到別的地方保存。' : '已顯示在下方文字框，請手動全選複製。');
-      copyParamsBtn.blur();
-      paramTextArea.blur();
-    });
-  }
-  if (applyParamsBtn && paramTextArea) {
-    applyParamsBtn.addEventListener('click', function() {
-      try {
-        const parsed = JSON.parse(paramTextArea.value);
-        Object.keys(parsed).forEach(function(key) {
-          if (Object.prototype.hasOwnProperty.call(LINE_PARAMS, key) && typeof parsed[key] === 'number') {
-            LINE_PARAMS[key] = parsed[key];
-          }
-        });
-        refreshParamPanelValues();
-        showStatus('參數已套用！');
-      } catch (e) {
-        showStatus('格式錯誤，請確認貼上的是完整的參數 JSON。', 3000);
-      }
-      applyParamsBtn.blur();
-      paramTextArea.blur();
-    });
-  }
-  if (resetParamsBtn) {
-    resetParamsBtn.addEventListener('click', function() {
-      Object.assign(LINE_PARAMS, JSON.parse(JSON.stringify(LINE_PARAMS_DEFAULTS)));
-      refreshParamPanelValues();
-      showStatus('已還原成預設值。');
-      resetParamsBtn.blur();
-    });
-  }
-
-  buildParamPanel();
-})();
-
-// 初始化
-// 停止殘留動畫和計時
-if (animationId) cancelAnimationFrame(animationId);
-if (countdownTimer) clearTimeout(countdownTimer);
-// 重置時間控制變數
-lastTime = 0;
-deltaTime = 0;
-spawnFish();
-spawnTrash();
-initLinePoints();
-specialSeaCreature = null;
-if (specialSeaCreatureTimer) clearTimeout(specialSeaCreatureTimer);
-scheduleSpecialSeaCreature();
-if (fishSchoolTimer) clearTimeout(fishSchoolTimer);
-if (fishSchoolBatchTimer) clearInterval(fishSchoolBatchTimer);
-scheduleFishSchool();
-resizeGameCanvas();
-// --- 新增：重設鍋子位置與動畫狀態 ---
-bowlY = pot.y;
-bowlX = pot.x;
-bowlXDir = 1;
-bowlSinking = false;
-bowlSinkTargetY = null;
-bowlY_vel = 0;
-bowlImpulseY = 0; // 重置碗下沉衝擊
-lidDropping = false;
-lidDropOffset = 0;
-catAnimFrame = 0; // 重置精靈移動動畫影格
-catAnimTimer = 0;
-catWasMoving = false;
-animationId = requestAnimationFrame(gameLoop);
-
-// 新增：拉起釣竿音效
-const rodPullSound = new Audio('sound/Data_1.wav');
-// 新增：釣到東西音效
-const catchSound = new Audio('sound/Data_2.wav');
-// 新增：釣到東西音效2
-const catchSound2 = new Audio('sound/Data_3.wav');
-// 新增：釣到食物音效（加時間）
-const foodSounds = [
-  new Audio('sound/Data_10.wav'),
-  new Audio('sound/Data_11.wav'),
-  new Audio('sound/Data_12.wav'),
-  new Audio('sound/Data_13.wav'),
-  new Audio('sound/Data_14.wav')
+// 調參面板（除錯附加）：預設原版值；開啟只停元氣扣除，邏輯照跑
+const PARAM_DEFS = [
+  ['catAccel', '貓加速度（原版 1.25）', 0.25, 3, 0.05],
+  ['catMaxVx', '貓極速（原版 15）', 5, 30, 0.5],
+  ['catDecay', '貓放開衰減保留率（原版 0.75）', 0.3, 0.98, 0.01],
+  ['hookBuoy', '鉤子浮力（原版 0.15625）', 0, 0.6, 0.005],
+  ['hookAccel', '鉤子上下加速度（原版 1.25）', 0.25, 3, 0.05],
+  ['castVy', '拉竿初速 vy（原版 37.5）', 15, 60, 0.5],
+  ['castVx', '拉竿初速 vx（原版 15）', 0, 30, 0.5],
+  ['castGravity', '出水重力（原版 2.5）', 0.5, 5, 0.1],
+  ['drainInit', '元氣初始扣速（原版 0.125）', 0, 0.4, 0.005],
+  ['lineSpring', '釣線彈簧（原版 0.5）', 0.05, 1, 0.01],
+  ['lineDamp', '釣線阻尼保留率（原版 0.667）', 0.2, 0.98, 0.01],
 ];
-
-// 隨機播放食物音效（延遲1秒）
-function playRandomFoodSound() {
-  const idx = Math.floor(Math.random() * foodSounds.length);
-  const sound = foodSounds[idx];
-  if (sound) { 
-    sound.currentTime = 0; 
-    setTimeout(() => sound.play(), 1000); // 延遲1秒播放
+function buildParamPanel() {
+  $('paramSliders').innerHTML = PARAM_DEFS.map(([key, label, min, max, step]) =>
+    `<div class="param-row"><div class="param-row-top"><label>${label}</label>` +
+    `<input class="param-num" id="pn_${key}" type="number" min="${min}" max="${max}" step="${step}" value="${game.params[key]}"></div>` +
+    `<input id="pr_${key}" type="range" min="${min}" max="${max}" step="${step}" value="${game.params[key]}" style="width:100%"></div>`).join('');
+  for (const [key] of PARAM_DEFS) {
+    const sync = v => { game.params[key] = parseFloat(v); $('pn_' + key).value = v; $('pr_' + key).value = v; };
+    $('pr_' + key).addEventListener('input', e => sync(e.target.value));
+    $('pn_' + key).addEventListener('input', e => sync(e.target.value));
   }
 }
-
-// 將 catchSound 播放改為隨機播放 catchSound 或 catchSound2
-function playRandomCatchSound() {
-  const sound = Math.random() < 0.5 ? catchSound : catchSound2;
-  if (sound) { sound.currentTime = 0; sound.play(); }
-}
-
-// 新增：扣元氣物品消失音效
-const penaltySound = new Audio('sound/Data_15.wav');
-// 新增：碗沉到底音效
-const bowlSinkSound = new Audio('sound/Data_16.wav');
-
-let isMuted = false;
-
-function setAllAudioMuted(muted) {
-  tensionSound.muted = muted;
-  rodPullSound.muted = muted;
-  catchSound.muted = muted;
-  catchSound2.muted = muted;
-  penaltySound.muted = muted;
-  bowlSinkSound.muted = muted;
-  if (Array.isArray(foodSounds)) {
-    foodSounds.forEach(s => s.muted = muted);
-  }
-}
-
-window.toggleMute = function() {
-  isMuted = !isMuted;
-  setAllAudioMuted(isMuted);
-  // 切換 emoji
-  const btn = document.getElementById('muteBtn');
-  const emojiOn = document.getElementById('muteEmojiOn');
-  const emojiOff = document.getElementById('muteEmojiOff');
-  if (btn) btn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
-  if (emojiOn) emojiOn.style.display = isMuted ? 'none' : 'inline';
-  if (emojiOff) emojiOff.style.display = isMuted ? 'inline' : 'none';
-};
-
-document.addEventListener('DOMContentLoaded', function() {
-  const btn = document.getElementById('muteBtn');
-  if (btn) btn.addEventListener('click', window.toggleMute);
-  setAllAudioMuted(isMuted);
-  // 根據 isMuted 設定 emoji 狀態
-  const emojiOn = document.getElementById('muteEmojiOn');
-  const emojiOff = document.getElementById('muteEmojiOff');
-  if (btn) btn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
-  if (emojiOn) emojiOn.style.display = isMuted ? 'none' : 'inline';
-  if (emojiOff) emojiOff.style.display = isMuted ? 'inline' : 'none';
+buildParamPanel();
+onBtn('paramPanelBtn', () => {
+  const open = $('paramPanel').style.display !== 'flex';
+  $('paramPanel').style.display = open ? 'flex' : 'none';
+  game.drainPaused = open;
 });
+onBtn('closeParamPanel', () => { $('paramPanel').style.display = 'none'; game.drainPaused = false; });
+onBtn('copyParamsBtn', () => {
+  $('paramTextArea').value = JSON.stringify(game.params, null, 2);
+  $('paramCopyStatus').textContent = '已產生目前參數 JSON';
+});
+onBtn('applyParamsBtn', () => {
+  try {
+    const obj = JSON.parse($('paramTextArea').value);
+    for (const [key] of PARAM_DEFS) if (typeof obj[key] === 'number') game.params[key] = obj[key];
+    buildParamPanel(); $('paramCopyStatus').textContent = '已套用';
+  } catch (e) { $('paramCopyStatus').textContent = 'JSON 格式錯誤'; }
+});
+onBtn('resetParamsBtn', () => {
+  Object.assign(game.params, FishingLogic.PARAMS_DEFAULT);
+  buildParamPanel(); $('paramCopyStatus').textContent = '已還原原版預設值';
+});
+
+// 觸控：虛擬搖桿 X 軸絕對優先（原版搖桿語意）+ 釣魚鈕
+if (window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) {
+  $('joystick').style.display = 'block';
+  $('screenButtons').style.display = 'block';
+}
+(function initTouch() {
+  const joy = $('joystick'), knob = $('joystick-knob');
+  let joyId = null;
+  function setJoy(dx, dy) {
+    touchBits &= ~(BITS.LEFT | BITS.RIGHT | BITS.UP | BITS.DOWN);
+    const dead = 18;
+    if (Math.abs(dx) > dead) touchBits |= dx > 0 ? BITS.RIGHT : BITS.LEFT;
+    else if (Math.abs(dy) > dead) touchBits |= dy > 0 ? BITS.DOWN : BITS.UP;
+    const r = joy.getBoundingClientRect(), kr = knob.getBoundingClientRect();
+    const cx = (r.width - kr.width) / 2, cy = (r.height - kr.height) / 2;
+    knob.style.left = (cx + Math.max(-cx, Math.min(cx, dx))) + 'px';
+    knob.style.top = (cy + Math.max(-cy, Math.min(cy, dy))) + 'px';
+  }
+  function move(e) {
+    const r = joy.getBoundingClientRect();
+    setJoy(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+  }
+  joy.addEventListener('pointerdown', e => { e.preventDefault(); joyId = e.pointerId; try { joy.setPointerCapture(joyId); } catch (err) {} move(e); });
+  joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) move(e); });
+  const end = e => { if (e.pointerId === joyId) { joyId = null; setJoy(0, 0); } };
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+  const btn = $('actionBtn');
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+    if (Date.now() - titleUnlockAt < 100) return; // 先播開場聲音
+    if (game.state === 'title') { // 手機按釣魚鈕也能開始
+      unlockAudio(true);
+      FishingLogic.startGame(game);
+      playEvents([{ code: 4100, name: 'start', step: -1 }]);
+      return;
+    }
+    touchBits |= BITS.ACTION;
+  });
+  const btnEnd = () => { touchBits &= ~BITS.ACTION; };
+  btn.addEventListener('pointerup', btnEnd); btn.addEventListener('pointercancel', btnEnd);
+})();
+
 </script>
 </body>
 </html>
