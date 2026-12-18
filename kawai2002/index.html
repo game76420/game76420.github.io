@@ -4,10 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>KAWAI 連連看 2002–2005</title>
-<link rel="stylesheet" href="css/style.css">
+<script>var MOBILE=new URLSearchParams(location.search).get("mobile")==="1"||(/Mobi|Android|iPhone/.test(navigator.userAgent)&&new URLSearchParams(location.search).get("mobile")!=="0");
+document.write('<link rel="stylesheet" href="css/'+(MOBILE?"mobile":"style")+'.css">');</script>
 </head>
 <body>
 <div id="app">
+  <button id="hamburger" aria-label="選單">☰</button>
   <nav id="railLeft">
     <div id="apptitle">連連看</div>
     <div id="verBtns">
@@ -47,6 +49,8 @@
 <script src="js/midi_data.js"></script>
 <script src="js/data.js"></script>
 <script src="js/midi.js"></script>
-<script src="js/game.js"></script>
+<script>document.write('<script src="js/'+(MOBILE?"mobile":"game")+'.js"><\/script>');</script>
+<button id="switchMode" style="position:fixed;right:10px;bottom:10px;z-index:99;padding:10px 14px;border-radius:999px;border:0;background:#ffcc00;font-weight:bold"></button>
+<script>var b=document.getElementById("switchMode");b.textContent=MOBILE?"電腦版":"手機版";b.onclick=function(){location.search="?mobile="+(MOBILE?"0":"1")};</script>
 </body>
 </html>
