@@ -1766,6 +1766,9 @@ draw();
 document.addEventListener('visibilitychange',function(){if(document.hidden){stopMusic();for(var k in audioCache){try{audioCache[k].pause();}catch(e){}}S.lastTick=Date.now();}else{S.lastTick=Date.now();if(S.started&&S.musicOn&&!S.paused)startMusic();}});
 window.addEventListener('pagehide',function(){stopMusic();});
 window.addEventListener('beforeunload',function(){stopMusic();});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)draw();});
+window.addEventListener('focus',function(){draw();});
+window.addEventListener('resize',function(){draw();});
 window.__saveGame=function(){try{sessionStorage.setItem('kawaiSave',JSON.stringify({
  ver:S.ver,mode:S.mode,board:S.board,remain:S.remain,score:S.score,level:S.level,
  timeLeft:S.timeLeft,timeLimit:S.timeLimit,elapsed:S.elapsed,chances:S.chances,
