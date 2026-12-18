@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>KAWAI 連連看 2002–2005</title>
 <script>var MOBILE=new URLSearchParams(location.search).get("mobile")==="1"||(/Mobi|Android|iPhone/.test(navigator.userAgent)&&new URLSearchParams(location.search).get("mobile")!=="0");
-document.write('<link rel="stylesheet" href="css/'+(MOBILE?"mobile":"style")+'.css?v=74">');</script>
+document.write('<link rel="stylesheet" href="css/'+(MOBILE?"mobile":"style")+'.css?v=78">');</script>
 </head>
 <body>
 <div id="app">
@@ -16,7 +16,7 @@ document.write('<link rel="stylesheet" href="css/'+(MOBILE?"mobile":"style")+'.c
       <button class="ver on" data-ver="2002"><img src="image/icon_2002.png" alt="">2002</button>
       <button class="ver" data-ver="2003"><img src="image/icon_2003.png" alt="">2003</button>
       <button class="ver" data-ver="2004"><img src="image/icon_2004.png" alt="">2004</button>
-      <button class="ver" data-ver="2005"><img src="image/icon_2005.png" alt="">2005</button>
+      <button class="ver" data-ver="2005"><img src="image/icon_2003.png" alt="">2005</button>
     </div>
     <button id="tNew" class="pill primary">新局</button>
     <button id="tCancel" class="pill">取消</button>
@@ -46,10 +46,11 @@ document.write('<link rel="stylesheet" href="css/'+(MOBILE?"mobile":"style")+'.c
   </div>
 </div>
 
-<script src="js/midi_data.js"></script>
 <script src="js/data.js"></script>
-<script src="js/midi.js"></script>
-<script>document.write('<script src="js/'+(MOBILE?"mobile":"game")+'.js?v=74"><\/script>');</script>
+<script src="js/midi_data.js?v=78"></script>
+<script src="js/bank.js?v=78"></script>
+<script src="js/music.js?v=78"></script>
+<script>document.write('<script src="js/'+(MOBILE?"mobile":"game")+'.js?v=78"><\/script>');</script>
 <button id="switchMode" class="pill"></button>
 <script>if(!MOBILE)document.getElementById("hamburger").style.display="none";var b=document.getElementById("switchMode");document.getElementById("railLeft").appendChild(b);b.textContent=MOBILE?"電腦版":"手機版";b.onclick=function(){if(window.__saveGame)__saveGame();location.search="?mobile="+(MOBILE?"0":"1")};</script>
 </body>

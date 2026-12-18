@@ -1,3 +1,7 @@
+Step78：v04_music.mp3 再壓縮，由 XM 渲染源改 VBR q9 編碼（約53kbps，981KB；Step77 q7 為1.20MB、Step74原版1.80MB），時長148.6秒與響度不變；另修播放引擎曲首offset使automation時間為負、偶發整首載入失敗的bug。
+Step77：Step75預渲染mp3容量太大（38MB）改回即時合成但用真實取樣：迷你音色庫js/bank.js（FluidR3_GM渲染66種樂器各1-3根音取樣145個+鼓組61個，Opus16/22kbps內嵌，zip約538KB）+新播放引擎js/music.js（完整事件流，program/CC7音量/CC10聲道/CC11表情/CC64延音/CC91殘響/CC93合唱/pitch bend/modulation即時作用，暫停保留位置續播、切版從第一首、播完跳下一首）；刪除13首預渲染mp3、恢復13個.mid與midi_data.js（file://用）；容量瘦身：刪v02_103.mid（永不播）/v04_music.xm/重複圖v03_tiles.jpg/v05_rule.gif/icon_2005.png（改引用相同檔），2004音樂由XM重渲染改VBR q7（1.80MB→1.20MB）；28個.wav保留（跨版重複僅省38KB，保留原版資源編號對照）。總包不大於Step74原版。
+Step76：移除已不需要的原始音樂檔14個.mid（v02_101/102/103、v03_107/108/109、v05_201-208，已由Step75渲染mp3取代，程式無任何引用）與v04_music.xm（已由v04_music.mp3取代），共15檔約872KB；28個.wav音效全數仍被引用保留（跨版內容相同者為原版各版共用音效，合計重複僅約80KB，保留各版檔名對照原版資源編號）。
+Step75：MIDI音樂改預渲染mp3（FluidSynth+FluidR3_GM GM/GS音色庫渲染原始.mid，含樂器/鼓組套件/CC音量聲道延音殘響合唱/pitch bend，響度統一約-19LUFS），移除WebAudio三角波合成（所有樂器同音色且忽略CC，聽起來非常怪）；暫停/切背景/關音樂保留曲目位置，繼續接續播放，切版本才從第一首開始；原始.mid於Step76移除，2002的103永不播故不渲染。
 Step74：新局按鈕白字黑底；切回/聚焦/縮放重繪防全黑。
 Step73：2004暫停不限次數（電腦+手機，偏離原版chang要求）。
 Step72：手機版2005暫停不洗牌不扣重整/分數、點畫面可繼續（與2004一致，偏離原版）；2004上方暫停鈕不再受重整次數擋下。
@@ -133,9 +137,11 @@ Step2 修正 2004 畫面：103 圖集是外框圖集不是整張背景，依 Pro
 
 推定 / HTML 補償（明標）
 ------------------------
-- MIDI 以 WebAudio 解析原始 .mid 合成播放，音色與原版 MCI/DirectMusic 不同；
-  2002 輪播採101→102→103（原版反編譯疑似off-by-one，2003/2005條件正確）。
-- 2004 XM 音樂轉成 mp3 播放（sound/v04_music.mp3），原始 XM 保留 v04_music.xm。
+- MIDI 音樂以 FluidSynth + FluidR3_GM（GM/GS 音色庫）離線渲染原始 .mid 成 mp3 播放
+  （sound/v02_101.mp3 等，響度統一約 -19 LUFS，頭尾靜音修剪），音色接近原版
+  MCI 的 GM/GS 合成器但非完全相同（原版多為 Microsoft GS Wavetable）；
+  輪播 2002:101→102（103 永不播，Step77 已刪該檔）、2003:107→108→109、2005:201→…→208。
+- 2004 XM 音樂轉成 mp3 播放（sound/v04_music.mp3，Step78 由 XM 重渲染改 VBR q9），原始 XM 已移除。
 - 2004 牌面圖集 BMP 洋紅透明色預處理為 v04_tiles.png（內容同原圖）。
 - 排行榜改存 localStorage（原版 d4s.hst/kawai2003.hst/kawai2004.hst/Ki2005.hst）；
   登錄條件推定「高於第10名」（2003 為快於第10名）。
