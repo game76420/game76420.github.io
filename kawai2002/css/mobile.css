@@ -130,4 +130,4 @@ body.menu-open #railLeft::-webkit-scrollbar{display:none}
 #railLeft .pill,#railRight .pill,#railLeft .ver{background:#000!important}
 #railLeft .pill.on,#railRight .pill.on{background:#1a7a3c!important}
 #railLeft .ver.on{background:#f5b301!important}
-#tNew{background:#f5b301!important}
+#tNew{background:#000!important;color:#fff!important}
