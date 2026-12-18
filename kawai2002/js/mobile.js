@@ -156,7 +156,9 @@ function shuffleBoard() {
 }
 function shuffleUntilSolvable() {
   var guard = 0;
-  do { shuffleBoard(); guard++; } while (!findHint() && (S.ver !== '2004' || guard < 200));
+  /* Step79：四版都設上限。正常牌組必在少數輪內有解；狀態異常時
+     無上限迴圈會卡死頁面、被瀏覽器殺掉重載（原版洗牌邏輯不變）。 */
+  do { shuffleBoard(); guard++; } while (!findHint() && guard < 500);
   if (S.ver === '2005') playSound('shuffle'); /* 每次洗到有解播307 */
 }
 
@@ -293,6 +295,73 @@ function currentGravity() {
 
 /* ---------- 牌面 sprite（原版 SRCAND/SRCPAINT 合成等價） ---------- */
 var spriteCache = {};
+
+/* ---------- 殘局自動存檔（Step79，HTML 補償） ----------
+   原版 exe 無此機制；HTML 版瀏覽器可能因下拉重新整理、邊緣手勢、
+   分頁被系統回收、webview 記憶體壓力而重載頁面。Step78 以前只在按
+   「切換手機/電腦版」時存 sessionStorage，重載必丟局變新的一場。
+   改為進行中每秒 + 切背景/離頁時存 localStorage，載入時還原同一局
+   （還原後先暫停，點畫面繼續，時間不因重載流失）。結束/放棄/新局清除。 */
+var SAVE_KEY = 'kawaiSave79';
+function snapshotState() {
+  return { board:S.board, remain:S.remain, remain0:S.remain0, score:S.score, level:S.level,
+    timeLeft:S.timeLeft, timeLimit:S.timeLimit, elapsed:S.elapsed, chances:S.chances,
+    search:S.search, shuffle:S.shuffle, stars:S.stars, arrange:S.arrange, hintItem:S.hintItem,
+    diff:S.diff, color:S.color, chanceType:S.chanceType, chanceIcon:S.chanceIcon,
+    mult:S.mult, gravMode:S.gravMode, gravActive:S.gravActive, grad2005:S.grad2005,
+    bg2005:S.bg2005, mode2003:S.mode2003, boardNo:S.boardNo, scrollDir04:S.scrollDir04,
+    mode:S.mode, paused:S.paused };
+}
+function saveGame() {
+  try {
+    if (S.mode !== 'playing' || !S.board || S.remain < 1) return;
+    var d = snapshotState();
+    d.ver = S.ver; d.ts = Date.now(); d.musicOn = S.musicOn; d.soundOn = S.soundOn;
+    d.perVer = S._perVer || null;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(d));
+    S._lastSave = Date.now();
+  } catch (e) {}
+}
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+function validSnapshot(d) {
+  if (!d || !CFG[d.ver] || !Array.isArray(d.board)) return false;
+  var c = CFG[d.ver];
+  if (d.board.length !== c.rows) return false;
+  var count = 0;
+  for (var r = 0; r < c.rows; r++) {
+    if (!Array.isArray(d.board[r]) || d.board[r].length !== c.cols) return false;
+    for (var col = 0; col < c.cols; col++) {
+      var t = d.board[r][col];
+      if (t) { if (typeof t.icon !== 'number' || typeof t.type !== 'number') return false; count++; }
+    }
+  }
+  return count > 0 && count === d.remain && d.level >= 0 && d.level < c.levels &&
+         (d.ver === '2003' || d.timeLeft > 0);
+}
+function restoreSave() {
+  try {
+    var d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (!d || Date.now() - (d.ts || 0) > 7 * 24 * 3600 * 1000 || !validSnapshot(d)) {
+      if (d) clearSave();
+      return false;
+    }
+    S.ver = d.ver;
+    Object.assign(S, d);
+    delete S.ts; delete S.perVer;
+    S._perVer = d.perVer || {};
+    S.mode = 'playing'; S.sel = null; S.hover = null; S.hint = null; S.hintOn = false;
+    S.busy = false; S.paused = true; /* 還原先暫停，避免重載期間扣時間 */
+    S.started = false; S.lastTick = Date.now(); S._gen = (S._gen || 0) + 1;
+    spriteCache = {};
+    refreshRail(); draw();
+    return true;
+  } catch (e) { return false; }
+}
+function hasProgress() {
+  return S.mode === 'playing' && S.board &&
+    (S.score > 0 || S.elapsed > 15000 || (S.remain0 && S.remain < S.remain0));
+}
+
 function makeCanvas(w, h) {
   var cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv;
 }
@@ -410,7 +479,7 @@ function fmtTime(sec) {
 function isPortrait() { return window.innerHeight > window.innerWidth; }
 function fitCanvas() {
   var pw = Math.round(window.innerWidth * 2), ph = Math.round(window.innerHeight * 2);
-  if (canvas.width !== pw) { canvas.width = pw; canvas.height = ph; W = pw; H = ph; }
+  if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; W = pw; H = ph; }
 }
 window.addEventListener('resize', function () { fitCanvas(); draw(); });
 fitCanvas();
@@ -424,7 +493,7 @@ function coreTransform() {
   var bw = (cMax - cMin + 2) * c.tw, bh = (rMax - rMin + 2) * c.th;
   var availW = hudLeft() - 8; /* 棋盤永遠不進右側資訊區，只縮到剛好不擋 */
   var sc = Math.min(availW / bw, H / bh);
-  return { sc: sc, tx: Math.max(0, (W - bw * sc) / 2) - (c.ox + (cMin - 0.5) * c.tw) * sc,
+  return { sc: sc, tx: Math.max(0, (availW - bw * sc) / 2) - (c.ox + (cMin - 0.5) * c.tw) * sc,
            ty: (H - bh * sc) / 2 - (c.oy + (rMin - 0.5) * c.th) * sc };
 }
 function hudLines() {
@@ -475,7 +544,7 @@ function draw() {
     var availW9 = hudLeft() - 8; /* 豎版同樣避開右側資訊區 */
     var tsy = Math.min(H / gh, availW9 / (gw * ar0));
     var tsx = tsy * ar0;
-    var ox9 = Math.max(0, (W - gw * tsx) / 2), oy9 = (H - gh * tsy) / 2;
+    var ox9 = Math.max(0, (availW9 - gw * tsx) / 2), oy9 = (H - gh * tsy) / 2;
     S.portraitGrid = { tsx: tsx, tsy: tsy, ox: ox9, oy: oy9, rMin: rMin, cMin: cMin };
     for (var r9 = 1; r9 < c9.rows - 1; r9++) for (var col9 = 1; col9 < c9.cols - 1; col9++) {
       var t9 = S.board[r9][col9]; if (!t9) continue;
@@ -503,7 +572,17 @@ function draw() {
       text('點畫面繼續', W/2, H/2+40, Math.max(36,W*0.055), '#ffffff', 'center'); }
     return;
   }
-  if (S.mode === 'title' || S.mode === 'select2003') {  if (S.ver === '2003') choose2003(); else newGame(); return; }
+  if (S.mode === 'title' || S.mode === 'select2003') {
+    /* Step79：手機版進主畫面自動開局只做一次。舊版每次 draw 都開，
+       choose2003/2004 modal 按取消後，下一次 draw（滑動/縮放/切回）
+       又重跳 modal，永遠取消不掉。取消後改畫主畫面，玩家可按新局。 */
+    var autoKey = S.ver + ':' + S.mode;
+    if (S._autoTitleKey !== autoKey) {
+      S._autoTitleKey = autoKey;
+      if (S.ver === '2003') choose2003(); else newGame();
+      return;
+    }
+  }
   if (false) {
     text('KAWAI 連連看 ' + S.ver, W / 2, H / 2 - 40, 44, '#fff', 'center');
     text('點畫面開始', W / 2, H / 2 + 30, 26, '#ffff00', 'center');
@@ -947,6 +1026,9 @@ function showMsg(title, msg, cb) {
 
 /* ---------- 開局 / 關卡 ---------- */
 function startLevel() {
+  S._gen = (S._gen || 0) + 1; /* 使舊局的畫線 setTimeout 失效（Step79） */
+  S._autoTitleKey = null;
+  if (!S.msgStart) S.msgStart = Date.now(); /* 2005 護眼字幕全域計時起點 */
   var c = cfg();
   S.color = (S.ver === '2003' || S.ver === '2002') ? (Math.floor(Math.random() * 5) + (S.color || 0) + 1) % 6 :
             S.ver === '2004' ? (Math.round(Math.random() * 5) + (S.color || 0) + 1) % 6 :
@@ -996,8 +1078,10 @@ function startLevel() {
     newChanceType(); /* 星星跨關保留，僅開新局/補給返回歸零 */
   }
   S.mode = 'playing';
+  S.remain0 = S.remain;
   S.lastTick = Date.now();
   draw();
+  saveGame();
 }
 function newChanceType() {
   /* 2004 機會牌：隨機類型，分布同牌組 */
@@ -1007,6 +1091,8 @@ function newChanceType() {
   S.chanceIcon = t.icon;
 }
 function newGame() {
+  clearSave(); /* 主動開新局：舊殘局作廢（Step79） */
+  S._gen = (S._gen || 0) + 1;
   S.started = true;
   startMusic();
   if (S.ver === '2003') { S.mode = 'title'; S.panel2003 = 0; draw(); return; } /* 回主目錄照原版流程 */
@@ -1135,7 +1221,9 @@ function onPair(a, b) {
   playSound('match');
   draw();
   drawPathLine(path);
+  var genPair = S._gen || 0;
   setTimeout(function () {
+    if (genPair !== (S._gen || 0) || S.mode !== 'playing') return; /* 已換局/切版，舊回呼不得刪新盤的牌（Step79） */
     S.board[a[0]][a[1]] = null;
     S.board[b[0]][b[1]] = null;
     S.sel = null;
@@ -1169,18 +1257,20 @@ function afterMatch() {
   if (S.remain < 1) { onLevelClear(); return; }
   if (!findHint()) { onDeadEnd(); return; }
   if (S.ver === '2004') { newChanceType(); draw(); } /* 每消除一對重抽機會牌 */
+  saveGame();
 }
 function onDeadEnd() {
   if (S.ver === '2002') {
     playSound('dead');
     S.chances--;
     if (S.chances < 0) {
+      clearSave();
       S.mode = 'over';
       showMsg('殘局', '已無牌可消除，遊戲結束。', function () {
         finishWithRecord(S.score, false, toTitle);
       });
     } else {
-      shuffleUntilSolvable(); draw(); /* 原版無提示窗直接重洗 */
+      shuffleUntilSolvable(); draw(); saveGame(); /* 原版無提示窗直接重洗 */
     }
   } else if (S.ver === '2004') {
     if (S.shuffle > 0) {
@@ -1188,9 +1278,10 @@ function onDeadEnd() {
       playSound('shuffle');
       shuffleUntilSolvable();
       newChanceType();
-      draw(); /* 原版無提示窗立即繼續 */
+      draw(); saveGame(); /* 原版無提示窗立即繼續 */
     } else {
       playSound('fail');
+      clearSave();
       S.mode = 'over';
       S.panel2004 = { type: 'fail', cause: 2, cb: function () { finishWithRecord(S.score, false, toTitle); } };
       draw();
@@ -1198,10 +1289,11 @@ function onDeadEnd() {
   } else { /* 2003/2005 自動換牌不扣資源 */
     if (S.ver === '2005') playSound('shuffle'); /* 2003殘局無音效 */
     shuffleUntilSolvable();
-    draw();
+    draw(); saveGame();
   }
 }
 function onLevelClear() {
+  clearSave(); /* 下一關 startLevel 會重新存檔 */
   S.mode = 'over';
   if (S.ver === '2002') {
     playSound('clear');
@@ -1260,6 +1352,7 @@ function onLevelClear() {
   }
 }
 function onTimeout() {
+  clearSave();
   S.mode = 'over';
   if (S.ver === '2002') {
     playSound('timeout');
@@ -1291,6 +1384,9 @@ function onTimeout() {
   }
 }
 function toTitle() {
+  clearSave();
+  S._gen = (S._gen || 0) + 1;
+  S._autoTitleKey = null;
   S.mode = 'title'; S.sel = null; S.hint = null; S.paused = false; S.panel2004 = null;
   draw();
 }
@@ -1325,7 +1421,7 @@ function enterBonus() {
     shuffleUntilSolvable();
     newChanceType();
     S.mode = 'playing'; S.lastTick = Date.now();
-    draw();
+    draw(); saveGame();
   };
   Array.prototype.forEach.call($('bonusGrid').querySelectorAll('button'), function (btn) {
     btn.addEventListener('click', function () {
@@ -1344,7 +1440,10 @@ function enterBonus() {
       $('bonusInfo').textContent = '剩餘點選 ' + S.bonusPicks + ' 次　搜尋 ' + S.search + '　重整 ' + S.shuffle;
       if (S.bonusPicks <= 0) {
         $('modalOk').disabled = false;
-        setTimeout(function () { if (!$('modalBack').hidden) closeModal(); }, 2000);
+        var bonusCb = modalCb;
+        setTimeout(function () {
+          if (!$('modalBack').hidden && modalCb === bonusCb && S.mode === 'bonus') closeModal();
+        }, 2000);
       }
     });
   });
@@ -1522,7 +1621,11 @@ canvas.addEventListener('pointerdown', function (e) {
       }
     }
   }
-  if (S.ver === '2005') {
+  /* Step79：以下 2005 頂欄 / 2004 四區 / 2003 返回是電腦版 800x600
+     座標的熱區，手機版畫面沒有畫這些按鈕、座標系也不同（tx=2*clientX），
+     橫版時直接壓在棋盤第一列牌上：點第一列上緣就誤觸離開→立刻新局、
+     或重整/搜尋/暫停。手機版功能走右側 HUD 與漢堡選單，舊熱區停用。 */
+  if (false && S.ver === '2005') {
     var rect4 = canvas.getBoundingClientRect();
     var tx = (e.clientX - rect4.left) * W / rect4.width;
     var ty = (e.clientY - rect4.top) * H / rect4.height;
@@ -1548,7 +1651,7 @@ canvas.addEventListener('pointerdown', function (e) {
     }
     return;
   }
-  if (S.ver === '2004' && S.mode === 'playing' && !S.paused && e.button === 0) {
+  if (false && S.ver === '2004' && S.mode === 'playing' && !S.paused && e.button === 0) {
     var br = canvas.getBoundingClientRect();
     var bx = (e.clientX - br.left) * W / br.width, by = (e.clientY - br.top) * H / br.height;
     if (by > 10 && by <= 60) {
@@ -1574,7 +1677,7 @@ canvas.addEventListener('pointerdown', function (e) {
     }
     return;
   }
-  if (S.ver === '2003' && (S.mode === 'playing' || S.mode === 'over') && e.button === 0) {
+  if (false && S.ver === '2003' && (S.mode === 'playing' || S.mode === 'over') && e.button === 0) {
     var rr = canvas.getBoundingClientRect();
     var rx = (e.clientX - rr.left) * W / rr.width, ry = (e.clientY - rr.top) * H / rr.height;
     if (rx >= 726 && rx < 766 && ry >= 35 && ry < 65) {
@@ -1600,9 +1703,8 @@ canvas.addEventListener('pointermove', function (e) {
   var rct = canvas.getBoundingClientRect();
   S.mouseX = (e.clientX - rct.left) / rct.width * 800;
   S.mouseY = (e.clientY - rct.top) / rct.height * 600;
-  draw();
-  if (S.mode === 'title' || S.mode === 'select2003') return; /* 原版滑過無反應，按下才有 */
-  if (S.mode !== 'playing') return;
+  if (S.mode !== 'playing') { draw(); return; } /* 主畫面 hover 變亮需要重繪 */
+  if (e.pointerType === 'touch') return; /* 觸控無 hover，拖動不重繪（Step79 降 CPU） */
   var cell = eventCell(e);
   var changed = JSON.stringify(cell) !== JSON.stringify(S.hover);
   S.hover = cell;
@@ -1614,6 +1716,7 @@ function cancelSelect() {
 }
 function resumePause() {
   S.paused = false;
+  saveGame();
   if (S.musicOn) startMusic();
   if (S.ver === '2004') playSound('select'); /* 手機版暫停恢復不洗牌不扣資源 */
   S.lastTick = Date.now();
@@ -1622,9 +1725,19 @@ function resumePause() {
 
 /* ---------- 計時 ---------- */
 setInterval(function () {
-  if (document.hidden || S.mode !== 'playing' || S.paused || (S.busy && S.ver !== '2003' && S.ver !== '2002')) { S.lastTick = Date.now(); return; }
+  /* Step79：說明/記錄等 modal 開著時凍結計時，不在 modal 後面時間到 */
+  if (document.hidden || S.mode !== 'playing' || S.paused || !$('modalBack').hidden ||
+      (S.busy && S.ver !== '2003' && S.ver !== '2002')) { S.lastTick = Date.now(); return; }
   var now = Date.now(), dt = now - S.lastTick;
   S.lastTick = now;
+  /* Step79：dt 截斷（HTML 補償）。原版四版皆以 tick 差計時
+     （2002/2003/2005 GetTickCount 差、2004 DirectX tick 差，exe 證據
+     見 README Step79），且無任何自動重開路徑；瀏覽器背景節流/裝置
+     睡眠/系統卡頓造成的 >1 秒跳躍不全額扣時，避免畫面時間還沒到
+     就瞬間 timeout，與 Step63 切背景凍結計時一致。 */
+  if (dt < 0) dt = 0;
+  if (dt > 1000) dt = 1000;
+  if (!S._lastSave || now - S._lastSave > 1000) saveGame();
   S.elapsed += dt;
   if (S.ver === '2003') { draw(); return; }
   S.timeLeft -= dt;
@@ -1660,25 +1773,31 @@ Array.prototype.forEach.call(document.querySelectorAll('.ver'), function (btn) {
     var v = btn.getAttribute('data-ver');
     if (v === S.ver) return;
     if (!S._perVer) S._perVer = {};
-    S._perVer[S.ver] = { board:S.board, remain:S.remain, score:S.score, level:S.level,
-      timeLeft:S.timeLeft, timeLimit:S.timeLimit, elapsed:S.elapsed, chances:S.chances,
-      search:S.search, shuffle:S.shuffle, stars:S.stars, arrange:S.arrange, hintItem:S.hintItem,
-      diff:S.diff, color:S.color, chanceType:S.chanceType, mode:S.mode };
+    if (S.mode === 'playing' && S.board) S._perVer[S.ver] = snapshotState();
     S.ver = v;
-    S.sel = null; S.hint = null; S.hintOn = false; S.paused = false;
+    S._gen = (S._gen || 0) + 1;
+    S._autoTitleKey = null;
+    S.sel = null; S.hint = null; S.hintOn = false; S.paused = false; S.busy = false;
     var saved = S._perVer[v];
-    if (saved && saved.board) { Object.assign(S, saved); S.lastTick = Date.now(); }
+    if (saved && saved.board && saved.mode === 'playing') { Object.assign(S, saved); S.mode = 'playing'; S.lastTick = Date.now(); }
     else { S.mode = 'title'; S.board = null; S.score = 0; S.level = 0; }
     spriteCache = {};
     refreshRail();
     switchMusicForVersion();
     draw();
+    if (S.mode === 'playing') saveGame(); else clearSave();
   });
 });
-$('tNew').addEventListener('click', newGame);
+$('tNew').addEventListener('click', function () {
+  /* Step79：有進度時先確認，防誤點選單按鈕整局重開 */
+  if (hasProgress()) showConfirm('新局', '目前這一場還沒結束，確定要開新局嗎？', newGame, function () { draw(); });
+  else newGame();
+});
 $('tCancel').addEventListener('click', cancelSelect);
 $('tQuit').addEventListener('click', function () {
-  if (S.mode === 'playing' || S.mode === 'bonus') toTitle();
+  if (S.mode !== 'playing' && S.mode !== 'bonus') return;
+  if (hasProgress()) showConfirm('放棄', '目前這一場還沒結束，確定要放棄嗎？', toTitle, function () { draw(); });
+  else toTitle();
 });
 $('tFull').addEventListener('click', function () {
   var el = $('app');
@@ -1716,7 +1835,7 @@ $('tSearch').addEventListener('click', function () {
     S.elapsed -= 2500; S.timeLeft += 2500;
     playSound('button');
   }
-  draw();
+  draw(); saveGame();
 });
 $('tShuffle').addEventListener('click', function () {
   if (S.mode !== 'playing' || S.busy || S.paused) return;
@@ -1731,7 +1850,7 @@ $('tShuffle').addEventListener('click', function () {
     S.arrange--;
     S.elapsed -= 2500; S.timeLeft += 2500;
   }
-  draw();
+  draw(); saveGame();
 });
 $('tPause').addEventListener('click', function () {
   if (S.mode !== 'playing' || S.busy) return;
@@ -1739,7 +1858,7 @@ $('tPause').addEventListener('click', function () {
   
   /* 手機版暫停不洗牌不扣重整/分數（2004/2005一致，偏離原版，chang要求） */
   S.paused = true; stopMusic();
-  draw();
+  draw(); saveGame();
 });
 $('mRecord').addEventListener('click', function () {
   showRecords(-1, false, 0, S.ver === '2003');
@@ -1760,23 +1879,23 @@ document.addEventListener('pointerdown', function () {
 }, { once: false });
 
 refreshRail();
-draw();
-document.addEventListener('visibilitychange',function(){if(document.hidden){stopMusic();for(var k in audioCache){try{audioCache[k].pause();}catch(e){}}S.lastTick=Date.now();}else{S.lastTick=Date.now();if(S.started&&S.musicOn&&!S.paused)startMusic();}});
-window.addEventListener('pagehide',function(){stopMusic();});
-window.addEventListener('beforeunload',function(){stopMusic();});
+/* Step79：先還原殘局再第一次 draw。手機版 draw 在 title 會自動開新局
+   並覆寫存檔，若先 draw 再 restore，讀到的已經是新的一場。 */
+if (!restoreSave()) draw();
+document.addEventListener('visibilitychange',function(){if(document.hidden){saveGame();stopMusic();for(var k in audioCache){try{audioCache[k].pause();}catch(e){}}S.lastTick=Date.now();}else{S.lastTick=Date.now();if(S.started&&S.musicOn&&!S.paused)startMusic();}});
+window.addEventListener('pagehide',function(){saveGame();stopMusic();});
+window.addEventListener('beforeunload',function(){saveGame();stopMusic();});
 document.addEventListener('visibilitychange',function(){if(!document.hidden)draw();});
 window.addEventListener('focus',function(){draw();});
 window.addEventListener('resize',function(){draw();});
-window.__saveGame=function(){try{sessionStorage.setItem('kawaiSave',JSON.stringify({
- ver:S.ver,mode:S.mode,board:S.board,remain:S.remain,score:S.score,level:S.level,
- timeLeft:S.timeLeft,timeLimit:S.timeLimit,elapsed:S.elapsed,chances:S.chances,
- search:S.search,shuffle:S.shuffle,stars:S.stars,arrange:S.arrange,hintItem:S.hintItem,
- diff:S.diff,color:S.color,chanceType:S.chanceType,mode2003:S.mode2003,boardNo:S.boardNo
-}));}catch(e){}};
-(function(){try{var d=JSON.parse(sessionStorage.getItem('kawaiSave')||'null');
- if(d&&d.board&&d.mode==='playing'){Object.assign(S,d);S.lastTick=Date.now();spriteCache={};var _c=cfg();if(!S.board[_c.rows-1]||!S.board[0][_c.cols-1]&&false){} if(S.board.length!==_c.rows){S.mode='title';S.board=null;}S.sel=null;S.hint=null;S.paused=false;S.busy=false;
-  sessionStorage.removeItem('kawaiSave');refreshRail();try{draw();}catch(e){S.mode='title';S.board=null;draw();}}
-}catch(e){}})();
+/* Step79：按鈕點擊後釋放 focus，空白鍵/Enter 不會重觸發新局/放棄 */
+document.addEventListener('click',function(e){
+  if(e.target&&e.target.tagName==='BUTTON'&&e.target.blur)e.target.blur();
+});
+document.addEventListener('keydown',function(e){
+  if((e.key===' '||e.key==='Enter')&&e.target&&e.target.tagName==='BUTTON'&&S.mode==='playing')e.preventDefault();
+});
+window.__saveGame=saveGame; /* 切換手機/電腦版前存檔（index.html 呼叫） */
 
 })();
 

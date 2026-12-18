@@ -421,16 +421,29 @@
 
     /* 只解碼目前曲目用到的 program（全部根音）與鼓組 */
     _decodeNeeded: function (song) {
-      var idx = this._indexBank(), jobs = [], self = this;
-      if (!idx) return Promise.resolve();
+      var idx = this._indexBank(), jobs = [], self = this, keys = {};
+      if (!idx) return Promise.resolve(keys);
       song.usedPrograms.forEach(function (prog) {
-        (idx.byProg[prog] || []).forEach(function (s) { jobs.push(self._decode(s)); });
+        (idx.byProg[prog] || []).forEach(function (s) {
+          keys['s' + s.p + ':' + s.r] = true; jobs.push(self._decode(s));
+        });
       });
       song.usedDrums.forEach(function (ud) {
         var dr = self._pickDrum(ud.kit, ud.note);
-        if (dr) jobs.push(self._decode(dr));
+        if (dr) { keys['d' + dr.k + ':' + dr.n] = true; jobs.push(self._decode(dr)); }
       });
-      return Promise.all(jobs).then(function () {}, function () {});
+      return Promise.all(jobs).then(function () { return keys; }, function () { return keys; });
+    },
+    /* Step79：PCM 快取只保留目前曲目需要的，跨歌/跨版不累積
+       （全庫解碼 38.5MB，舊版永不釋放）。 */
+    _pruneBuffers: function (keepKeys) {
+      var self = this;
+      Object.keys(this.bufCache).forEach(function (k) {
+        if (!keepKeys[k]) delete self.bufCache[k];
+      });
+      if (this._decoded) Object.keys(this._decoded).forEach(function (k) {
+        if (!keepKeys[k]) delete self._decoded[k];
+      });
     },
 
     _bufferOf: function (entry) {
@@ -464,6 +477,20 @@
     _removeVoice: function (voice) {
       var i = this.voices.indexOf(voice);
       if (i >= 0) this.voices.splice(i, 1);
+    },
+    /* Step79：voice 全部節點統一清理。舊版 onended 只斷 gain/filter：
+       鼓組 StereoPanner 永遠留在 live graph（124-765 個/分鐘洩漏）、
+       non-loop 取樣自然播完時 LFO 永不停（active source 永不 GC），
+       長玩使手機 webview 記憶體/CPU 飽和、頁面被殺重載成新的一場。 */
+    _cleanupVoice: function (voice) {
+      if (voice._cleaned) return;
+      voice._cleaned = true;
+      this._removeVoice(voice);
+      if (voice.lfo) { try { voice.lfo.stop(); } catch (e) {} }
+      ['gain', 'filter', 'lfoGain', 'pan'].forEach(function (k) {
+        if (voice[k]) { try { voice[k].disconnect(); } catch (e) {} }
+      });
+      if (voice.lfo) { try { voice.lfo.disconnect(); } catch (e) {} }
     },
     _releaseVoice: function (voice, t, rel) {
       if (voice.released) return;
@@ -555,10 +582,7 @@
         filter: filter, lfo: lfo, lfoGain: lfoGain, startT: t,
         released: false, held: false, rel: fam.rel };
       var self = this;
-      src.onended = function () {
-        self._removeVoice(voice);
-        try { gain.disconnect(); filter.disconnect(); } catch (e) {}
-      };
+      src.onended = function () { self._cleanupVoice(voice); };
       this._addVoice(voice);
       src.start(t);
       lfo.start(t);
@@ -582,8 +606,9 @@
       var velGain = Math.pow(vel / 127, 1.6);
       var gain = ctx.createGain();
       var panVal = DRUM_PAN[note] || 0;
+      var pan = null;
       if (panVal && ctx.createStereoPanner) {
-        var pan = ctx.createStereoPanner(); pan.pan.value = panVal;
+        pan = ctx.createStereoPanner(); pan.pan.value = panVal;
         gain.connect(pan); pan.connect(st.gain);
       } else gain.connect(st.gain);
 
@@ -605,13 +630,10 @@
       src.connect(gain);
       gain.gain.setValueAtTime(peak, t);
       if (!buf) gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-      var voice = { ch: 9, note: note, drum: true, src: src, gain: gain,
+      var voice = { ch: 9, note: note, drum: true, src: src, gain: gain, pan: pan,
         startT: t, released: false, held: false, rel: 0.05 };
       var self = this;
-      src.onended = function () {
-        self._removeVoice(voice);
-        try { gain.disconnect(); } catch (e) {}
-      };
+      src.onended = function () { self._cleanupVoice(voice); };
       this._addVoice(voice);
       src.start(t);
       if (!buf) { try { src.stop(t + 0.2); } catch (e) {} }
@@ -820,7 +842,9 @@
         if (gen !== self.gen) return;
         self.song = song;
         self.loadedIndex = idx;
-        return self._decodeNeeded(song).then(function () {
+        return self._decodeNeeded(song).then(function (keepKeys) {
+          if (gen !== self.gen) return;
+          self._pruneBuffers(keepKeys || {});
           /* 把已解碼 buffer 收進同步查表（排程當下不能等 promise） */
           var keys = Object.keys(self.bufCache);
           self._decoded = self._decoded || {};
@@ -867,6 +891,11 @@
       this.files = f.slice();
       this.index = 0;
       this.errors = 0;
+      var keep = {}, self = this;
+      f.forEach(function (file) { keep[file] = true; });
+      Object.keys(this.songCache).forEach(function (file) {
+        if (!keep[file]) delete self.songCache[file]; /* Step79：事件物件不跨版累積 */
+      });
     },
 
     play: function () {
@@ -909,8 +938,15 @@
       this._halt();
       this.index = 0;
       this.errors = 0;
-      if (this.ctx && this.ctx.state === 'suspended')
-        this.ctx.resume().catch(function () {});
+      /* Step79：舊版在此 ctx.resume()，讓已停止的 graph 繼續空轉。
+         改為尾音後 suspend 凍結 audio thread，下次 play() 會 resume。 */
+      var self = this;
+      if (this.ctx && this.ctx.state === 'running') {
+        setTimeout(function () {
+          if (self.state === 'idle' && self.ctx && self.ctx.state === 'running')
+            self.ctx.suspend().catch(function () {});
+        }, 200);
+      }
     },
 
     /* ---- 測試/診斷用 ---- */
