@@ -578,8 +578,10 @@ function draw2005() {
       });
       ctx.drawImage(IMG.v05_ui, 100, 75, 26, 17, 712, 6, 26, 17);
       ctx.drawImage(IMG.v05_ui, 100, 58, 26, 17, 747, 6, 26, 17);
-      for (var i = 0; i < 6; i++)
-        ctx.drawImage(IMG.v05_ui, 325, i * 29, 100, 29, 355, 200 + i * 29, 100, 29);
+      for (var i = 0; i < 6; i++) {
+        var hov05 = (S.mouseX >= 355 && S.mouseX < 455 && S.mouseY >= 200 + i * 29 && S.mouseY < 229 + i * 29);
+        ctx.drawImage(IMG.v05_ui, hov05 ? 425 : 325, i * 29, 100, 29, 355, 200 + i * 29, 100, 29);
+      }
     }
     return;
   }
