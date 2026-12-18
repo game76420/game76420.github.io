@@ -1483,8 +1483,8 @@ function eventCell(e) {
   var x = pt.x, y = pt.y;
   if (isPortrait() && S.portraitGrid) {
     var g = S.portraitGrid, cc = cfg();
-    var rr = Math.floor((x - g.ox) / g.tsx) + g.rMin - 1;
-    var cl = Math.floor((y - g.oy) / g.tsy) + g.cMin - 1;
+    var rr = Math.floor((x - g.ox) / g.tsx - 0.5) + g.rMin;
+    var cl = Math.floor((y - g.oy) / g.tsy - 0.5) + g.cMin;
     if (rr < 1 || cl < 1 || rr >= cc.rows - 1 || cl >= cc.cols - 1) return null;
     return [rr, cl];
   }
