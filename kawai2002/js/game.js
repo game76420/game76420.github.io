@@ -941,7 +941,7 @@ function choose2003Level() {
 function choose2003BoardNo() {
   showModal('輸入資料筆數',
     '<div class="record-wrap"><label>請輸入想要的資料編號數 1-1000<br>' +
-    '<input id="boardNo" type="text" value=""></label></div>', null);
+    '<input id="boardNo" type="text" value="' + (Math.floor(Math.random()*1000)+1) + '"></label></div>', null);
   $('modalOk').textContent = '載入';
   modalCb = function () {
     $('modalOk').textContent = '確定';
@@ -1479,6 +1479,7 @@ function cancelSelect() {
 }
 function resumePause() {
   S.paused = false;
+  if (S.musicOn) startMusic();
   if (S.ver === '2004') {
     /* 2004 暫停恢復：洗牌並扣重整1（證據） */
     S.shuffle = Math.max(0, S.shuffle - 1);
@@ -1491,7 +1492,7 @@ function resumePause() {
 
 /* ---------- 計時 ---------- */
 setInterval(function () {
-  if (S.mode !== 'playing' || S.paused || (S.busy && S.ver !== '2003' && S.ver !== '2002')) { S.lastTick = Date.now(); return; }
+  if (document.hidden || S.mode !== 'playing' || S.paused || (S.busy && S.ver !== '2003' && S.ver !== '2002')) { S.lastTick = Date.now(); return; }
   var now = Date.now(), dt = now - S.lastTick;
   S.lastTick = now;
   S.elapsed += dt;
@@ -1516,7 +1517,7 @@ function refreshRail() {
   var v = S.ver;
   $('tSearch').hidden = !(v === '2004' || v === '2005');
   $('tShuffle').hidden = !(v === '2004' || v === '2005');
-  $('tPause').hidden = !(v === '2004' || v === '2005');
+  $('tPause').hidden = false;
   $('tSearch').textContent = v === '2005' ? '提示' : '搜尋';
   $('mMusic').classList.toggle('on', S.musicOn);
   $('mSound').classList.toggle('on', S.soundOn);
@@ -1616,7 +1617,7 @@ $('tPause').addEventListener('click', function () {
       if (S.score - pen < 0) S.score = 0; /* 原版雙重檢查 */
     }
   }
-  S.paused = true;
+  S.paused = true; stopMusic();
   draw();
 });
 $('mRecord').addEventListener('click', function () {
@@ -1639,6 +1640,9 @@ document.addEventListener('pointerdown', function () {
 
 refreshRail();
 draw();
+document.addEventListener('visibilitychange',function(){if(document.hidden){stopMusic();for(var k in audioCache){try{audioCache[k].pause();}catch(e){}}S.lastTick=Date.now();}else{S.lastTick=Date.now();if(S.started&&S.musicOn&&!S.paused)startMusic();}});
+window.addEventListener('pagehide',function(){stopMusic();});
+window.addEventListener('beforeunload',function(){stopMusic();});
 window.__saveGame=function(){try{sessionStorage.setItem('kawaiSave',JSON.stringify({
  ver:S.ver,mode:S.mode,board:S.board,remain:S.remain,score:S.score,level:S.level,
  timeLeft:S.timeLeft,timeLimit:S.timeLimit,elapsed:S.elapsed,chances:S.chances,

@@ -371,6 +371,16 @@ function drawFrame(x, y, w, h) {
   });
 }
 function drawPathLine(pts) {
+  if (isPortrait() && S.portraitGrid) {
+    var g = S.portraitGrid;
+    [[6,'#ffffff'],[4,'#ff0000'],[2,'#ffff00']].forEach(function(st){
+      ctx.strokeStyle=st[1]; ctx.lineWidth=st[0]; ctx.lineJoin='round'; ctx.beginPath();
+      pts.forEach(function(p,i){
+        var x=g.ox+(p[0]-g.rMin+1)*g.tsx, y=g.oy+(p[1]-g.cMin+1)*g.tsy;
+        if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      }); ctx.stroke();
+    }); return;
+  }
   var t = coreTransform(); ctx.save(); ctx.translate(t.tx, t.ty); ctx.scale(t.sc, t.sc);
   /* 原版：DrawWidth 6/4/2，黃/亮紅/亮白，停 200ms */
   var c = cfg();
@@ -436,12 +446,12 @@ function drawHud() {
   grad.addColorStop(0, '#ff0000'); grad.addColorStop(0.5, '#ffff00'); grad.addColorStop(1, '#00c000');
   ctx.fillStyle = grad; ctx.fillRect(bx, by + bh * (1 - frac), bw, bh * frac);
   ctx.strokeStyle = '#ffff00'; ctx.lineWidth = 2; ctx.strokeRect(bx, by, bw, bh);
-  var lines = hudLines(), fs = Math.max(18, W * 0.024), lh = fs * 1.35;
+  var lines = hudLines().concat(['暫停']), fs = Math.max(18, W * 0.024), lh = fs * 1.35;
   ctx.fillStyle = 'rgba(0,0,0,.55)';
   ctx.fillRect(W - bw - 16 - fs * 4.2, 6, fs * 4.2, lh * lines.length + 12);
   S.hudBtns = [];
   lines.forEach(function (ln, i) {
-    var clickable = (ln === '搜尋' || ln === '重整' || ln === '提示');
+    var clickable = (ln === '搜尋' || ln === '重整' || ln === '提示' || ln === '暫停');
     text(ln, W - bw - 16 - fs * 4.2 + 10, 16 + lh * i + fs / 2, fs, clickable ? '#00ffff' : '#ffff00', 'left');
     if (clickable) S.hudBtns.push({ label: ln, x: W - bw - 16 - fs * 4.2, y: 16 + lh * i - fs / 2,
       w: fs * 4.2, h: lh * 2 });
@@ -467,7 +477,7 @@ function draw() {
     var availW9 = hudLeft() - 8; /* 豎版同樣避開右側資訊區 */
     var tsy = Math.min(H / gh, availW9 / (gw * ar0));
     var tsx = tsy * ar0;
-    var ox9 = Math.max(0, (availW9 - gw * tsx) / 2), oy9 = (H - gh * tsy) / 2;
+    var ox9 = Math.max(0, (W - gw * tsx) / 2), oy9 = (H - gh * tsy) / 2;
     S.portraitGrid = { tsx: tsx, tsy: tsy, ox: ox9, oy: oy9, rMin: rMin, cMin: cMin };
     for (var r9 = 1; r9 < c9.rows - 1; r9++) for (var col9 = 1; col9 < c9.cols - 1; col9++) {
       var t9 = S.board[r9][col9]; if (!t9) continue;
@@ -479,7 +489,9 @@ function draw() {
       if (sel9 || hint9) drawFrame(dx9, dy9, tsx, tsy);
     }
     drawHud();
-    if (S.paused) text('暫停中，點畫面繼續', W / 2, H / 2, 34, '#ffff00', 'center');
+    if (S.paused) { ctx.fillStyle='rgba(0,0,0,.72)'; ctx.fillRect(0,0,W,H);
+      text('暫停中', W/2, H/2-40, Math.max(56,W*0.09), '#ffff00', 'center');
+      text('點畫面繼續', W/2, H/2+40, Math.max(36,W*0.055), '#ffffff', 'center'); }
     return;
   }
   if (S.mode === 'playing' && S.board) {
@@ -488,7 +500,9 @@ function draw() {
     drawTiles();
     ctx.restore();
     drawHud();
-    if (S.paused) text('暫停中，點畫面繼續', W / 2, H / 2, 34, '#ffff00', 'center');
+    if (S.paused) { ctx.fillStyle='rgba(0,0,0,.72)'; ctx.fillRect(0,0,W,H);
+      text('暫停中', W/2, H/2-40, Math.max(56,W*0.09), '#ffff00', 'center');
+      text('點畫面繼續', W/2, H/2+40, Math.max(36,W*0.055), '#ffffff', 'center'); }
     return;
   }
   if (S.mode === 'title' || S.mode === 'select2003') {  if (S.ver === '2003') choose2003(); else newGame(); return; }
@@ -1039,7 +1053,7 @@ function choose2003Level() {
 function choose2003BoardNo() {
   showModal('輸入資料筆數',
     '<div class="record-wrap"><label>請輸入想要的資料編號數 1-1000<br>' +
-    '<input id="boardNo" type="text" value=""></label></div>', null);
+    '<input id="boardNo" type="text" value="' + (Math.floor(Math.random()*1000)+1) + '"></label></div>', null);
   $('modalOk').textContent = '載入';
   modalCb = function () {
     $('modalOk').textContent = '確定';
@@ -1114,7 +1128,7 @@ function onPair(a, b) {
   var path = A.type === B.type ? findPath(a, b) : null;
   if (!path) {
     playSound(A.type === B.type && cfg().sounds.failNoPath ? 'failNoPath' : 'fail');
-    if (S.ver !== '2004' && S.ver !== '2003') S.sel = null; /* 2003/2004失敗保留選取 */
+    S.sel = null; /* 手機版配對失敗清除選取，避免卡住感 */
     draw();
     return;
   }
@@ -1505,7 +1519,7 @@ canvas.addEventListener('pointerdown', function (e) {
     for (var hi = 0; hi < S.hudBtns.length; hi++) {
       var hb = S.hudBtns[hi];
       if (hp.x >= hb.x && hp.x <= hb.x + hb.w && hp.y >= hb.y && hp.y <= hb.y + hb.h) {
-        $(hb.label === '重整' ? 'tShuffle' : 'tSearch').click();
+        $(hb.label === '暫停' ? 'tPause' : hb.label === '重整' ? 'tShuffle' : 'tSearch').click();
         return;
       }
     }
@@ -1602,19 +1616,15 @@ function cancelSelect() {
 }
 function resumePause() {
   S.paused = false;
-  if (S.ver === '2004') {
-    /* 2004 暫停恢復：洗牌並扣重整1（證據） */
-    S.shuffle = Math.max(0, S.shuffle - 1);
-    shuffleUntilSolvable();
-    playSound('select'); /* 暫停恢復音效201 */
-  }
+  if (S.musicOn) startMusic();
+  if (S.ver === '2004') playSound('select'); /* 手機版暫停恢復不洗牌不扣資源 */
   S.lastTick = Date.now();
   draw();
 }
 
 /* ---------- 計時 ---------- */
 setInterval(function () {
-  if (S.mode !== 'playing' || S.paused || (S.busy && S.ver !== '2003' && S.ver !== '2002')) { S.lastTick = Date.now(); return; }
+  if (document.hidden || S.mode !== 'playing' || S.paused || (S.busy && S.ver !== '2003' && S.ver !== '2002')) { S.lastTick = Date.now(); return; }
   var now = Date.now(), dt = now - S.lastTick;
   S.lastTick = now;
   S.elapsed += dt;
@@ -1639,7 +1649,7 @@ function refreshRail() {
   var v = S.ver;
   $('tSearch').hidden = !(v === '2004' || v === '2005');
   $('tShuffle').hidden = !(v === '2004' || v === '2005');
-  $('tPause').hidden = !(v === '2004' || v === '2005');
+  $('tPause').hidden = false;
   $('tSearch').textContent = v === '2005' ? '提示' : '搜尋';
   $('mMusic').classList.toggle('on', S.musicOn);
   $('mSound').classList.toggle('on', S.soundOn);
@@ -1728,7 +1738,7 @@ $('tShuffle').addEventListener('click', function () {
 $('tPause').addEventListener('click', function () {
   if (S.mode !== 'playing' || S.busy) return;
   if (S.paused) { resumePause(); return; }
-  if (S.ver === '2004' && S.shuffle <= 0) return;
+  
   if (S.ver === '2005') {
     S.arrange--;
     shuffleUntilSolvable(); /* 暫停洗牌播307 */
@@ -1739,7 +1749,7 @@ $('tPause').addEventListener('click', function () {
       if (S.score - pen < 0) S.score = 0; /* 原版雙重檢查 */
     }
   }
-  S.paused = true;
+  S.paused = true; stopMusic();
   draw();
 });
 $('mRecord').addEventListener('click', function () {
@@ -1762,6 +1772,9 @@ document.addEventListener('pointerdown', function () {
 
 refreshRail();
 draw();
+document.addEventListener('visibilitychange',function(){if(document.hidden){stopMusic();for(var k in audioCache){try{audioCache[k].pause();}catch(e){}}S.lastTick=Date.now();}else{S.lastTick=Date.now();if(S.started&&S.musicOn&&!S.paused)startMusic();}});
+window.addEventListener('pagehide',function(){stopMusic();});
+window.addEventListener('beforeunload',function(){stopMusic();});
 window.__saveGame=function(){try{sessionStorage.setItem('kawaiSave',JSON.stringify({
  ver:S.ver,mode:S.mode,board:S.board,remain:S.remain,score:S.score,level:S.level,
  timeLeft:S.timeLeft,timeLimit:S.timeLimit,elapsed:S.elapsed,chances:S.chances,

@@ -12,7 +12,7 @@
     function vlq() { var v = 0, b; do { b = d[p++]; v = (v << 7) | (b & 0x7f); } while (b & 0x80); return v; }
     if (String.fromCharCode(d[0],d[1],d[2],d[3]) !== 'MThd') throw new Error('not midi');
     p = 4; u32(); var format = u16(), ntrk = u16(), division = u16();
-    var notes = [], tempos = [{ tick: 0, us: 500000 }], maxTick = 0;
+    var notes = [], progs = {}, tempos = [{ tick: 0, us: 500000 }], maxTick = 0;
     for (var t = 0; t < ntrk; t++) {
       if (String.fromCharCode(d[p],d[p+1],d[p+2],d[p+3]) !== 'MTrk') break;
       p += 4; var len = u32(), end = p + len, tick = 0, status = 0, on = {};
@@ -33,9 +33,9 @@
           if (hi === 0x90 && vel > 0) { (on[key] = on[key] || []).push({ tick: tick, vel: vel }); }
           else if (on[key] && on[key].length) {
             var s = on[key].shift();
-            notes.push({ ch: ch, note: note, vel: s.vel, start: s.tick, end: tick });
+            notes.push({ ch: ch, prog: progs[ch]||0, note: note, vel: s.vel, start: s.tick, end: tick });
           }
-        } else if (hi === 0xc0 || hi === 0xd0) { p += 1; }
+        } else if (hi === 0xc0) { progs[ch] = d[p]; p += 1; } else if (hi === 0xd0) { p += 1; }
         else { p += 2; }
         if (tick > maxTick) maxTick = tick;
       }
@@ -62,9 +62,18 @@
     ensureCtx: function () {
       if (!this.ctx) {
         this.ctx = new (global.AudioContext || global.webkitAudioContext)();
-        this.master = this.ctx.createGain(); this.master.gain.value = 1.6;
+        this.master = this.ctx.createGain(); this.master.gain.value = 1.1;
         var comp = this.ctx.createDynamicsCompressor();
-        this.master.connect(comp); comp.connect(this.ctx.destination);
+        var lp = this.ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=6500;
+        this.master.connect(lp); lp.connect(comp); comp.connect(this.ctx.destination);
+        /* 簡易殘響，接近原版 MCI 合成器空間感 */
+        var conv = this.ctx.createConvolver(), irLen = this.ctx.sampleRate*1.4;
+        var ir = this.ctx.createBuffer(2, irLen, this.ctx.sampleRate);
+        for (var c=0;c<2;c++){ var d=ir.getChannelData(c);
+          for (var k=0;k<irLen;k++) d[k]=(Math.random()*2-1)*Math.pow(1-k/irLen,2.6); }
+        conv.buffer = ir;
+        var wet = this.ctx.createGain(); wet.gain.value = 0.22;
+        this.master.connect(conv); conv.connect(wet); wet.connect(comp);
       }
       return this.ctx;
     },
@@ -97,17 +106,32 @@
           var horizon = ctx.currentTime - t0 + 2;
           while (idx < sorted.length && sorted[idx].t0 < horizon) {
             var n = sorted[idx++];
-            var osc = ctx.createOscillator(), g = ctx.createGain();
-            osc.type = n.ch === 9 ? 'square' : 'triangle';
-            osc.frequency.value = 440 * Math.pow(2, (n.note - 69) / 12);
-            var vol = (n.ch === 9 ? 0.06 : 0.11) * (n.vel / 127);
+            var g = ctx.createGain(); g.connect(self.master);
+            var dur = Math.max(0.08, n.t1 - n.t0);
+            var vol = (n.ch === 9 ? 0.05 : 0.13) * Math.pow(n.vel / 127, 1.4);
+            var atk = (n.prog >= 40 && n.prog < 56) ? 0.06 : 0.008; /* 弦樂慢起音 */
             g.gain.setValueAtTime(0, t0 + n.t0);
-            g.gain.linearRampToValueAtTime(vol, t0 + n.t0 + 0.01);
-            g.gain.setValueAtTime(vol, Math.max(t0 + n.t0 + 0.01, t0 + n.t1 - 0.03));
-            g.gain.linearRampToValueAtTime(0, t0 + n.t1);
-            osc.connect(g); g.connect(self.master);
-            osc.start(t0 + n.t0); osc.stop(t0 + n.t1 + 0.05);
-            self.nodes.push(osc);
+            g.gain.linearRampToValueAtTime(vol, t0 + n.t0 + atk);
+            g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol*0.55), t0 + n.t0 + Math.min(dur, atk+0.25));
+            g.gain.setValueAtTime(Math.max(0.001, vol*0.55), Math.max(t0+n.t0+atk, t0+n.t1-0.04));
+            g.gain.linearRampToValueAtTime(0, t0 + n.t1 + 0.06);
+            if (n.ch === 9) { /* 鼓組：噪音 */
+              var nb = ctx.createBuffer(1, ctx.sampleRate*0.15, ctx.sampleRate);
+              var nd = nb.getChannelData(0);
+              for (var q=0;q<nd.length;q++) nd[q]=(Math.random()*2-1)*(1-q/nd.length);
+              var src = ctx.createBufferSource(); src.buffer = nb;
+              var bp = ctx.createBiquadFilter(); bp.type='bandpass';
+              bp.frequency.value = n.note < 40 ? 120 : n.note < 50 ? 1800 : 6000;
+              src.connect(bp); bp.connect(g); src.start(t0+n.t0); self.nodes.push(src);
+            } else {
+              var f = 440 * Math.pow(2, (n.note - 69) / 12);
+              [[1,1,'triangle'],[2,0.35,'sine'],[3,0.12,'sine']].forEach(function(h){
+                var osc = ctx.createOscillator(), og = ctx.createGain();
+                osc.type = h[2]; osc.frequency.value = f*h[0];
+                og.gain.value = h[1]; osc.connect(og); og.connect(g);
+                osc.start(t0+n.t0); osc.stop(t0+n.t1+0.1); self.nodes.push(osc);
+              });
+            }
           }
           self.schedTimer = setTimeout(schedule, 500);
         }
