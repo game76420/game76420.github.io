@@ -52,3 +52,9 @@ table.record tr.hl td{background:#ffff00}
 
 .ver img{width:20px;height:20px;image-rendering:pixelated;display:block;margin:0 auto 2px}
 .ver img{width:32px!important;height:32px!important}
+
+/* Step79：防下拉重新整理/overscroll 導航把整局重載掉 */
+html,body{overscroll-behavior:none}
+#game{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#modalBody{overscroll-behavior:contain;touch-action:pan-y}
+button{touch-action:manipulation}

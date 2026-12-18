@@ -131,3 +131,10 @@ body.menu-open #railLeft::-webkit-scrollbar{display:none}
 #railLeft .pill.on,#railRight .pill.on{background:#1a7a3c!important}
 #railLeft .ver.on{background:#f5b301!important}
 #tNew{background:#000!important;color:#fff!important}
+
+/* Step79：防下拉重新整理/overscroll 導航把整局重載掉 */
+html,body{overscroll-behavior:none}
+#game{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#modalBody{overscroll-behavior:contain;touch-action:pan-y}
+button{touch-action:manipulation}
+body.menu-open #railLeft{overscroll-behavior:contain;touch-action:pan-y}
