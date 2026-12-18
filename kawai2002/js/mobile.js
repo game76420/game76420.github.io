@@ -16,13 +16,13 @@ var IMG = {};
 var IMG_FILES = [
   'v02_title','v02_bg0','v02_bg1','v02_bg2','v02_bg3','v02_bg4','v02_bg5','v02_bg6',
   'v02_data','v02_tiles','v02_explain','v02_author',
-  'v03_title','v03_select_random','v03_select_load','v03_rule','v03_author','v03_data','v03_tiles',
+  'v03_title','v03_select_random','v03_select_load','v03_rule','v03_author','v03_data',
   'v04_ui_title','v04_ui_game','v04_tiles','v04_title',
-  'v05_title','v05_ui','v05_tiles','v05_msg','v05_rule'
+  'v05_title','v05_ui','v05_tiles','v05_msg'
 ];
 var EXT = { v02_data:'gif', v02_explain:'gif', v03_rule:'gif', v03_author:'gif',
             v04_ui_title:'png', v04_ui_game:'png', v04_tiles:'png', v04_title:'png',
-            v05_tiles:'gif', v05_msg:'gif', v05_rule:'gif' };
+            v05_tiles:'gif', v05_msg:'gif' };
 IMG_FILES.forEach(function (name) {
   var im = new Image();
   im.src = 'image/' + name + '.' + (EXT[name] || 'jpg');
@@ -97,19 +97,17 @@ var mp3 = null;
 function startMusic() {
   if (!S.musicOn) return;
   if (cfg().musicMp3) {
-    if (window.KawaiMidi) KawaiMidi.stop();
+    if (window.KawaiMusic) KawaiMusic.stop();
     if (!mp3) { mp3 = new Audio(cfg().musicMp3); mp3.loop = true; }
     var p = mp3.play(); if (p && p.catch) p.catch(function(){});
-  } else if (window.KawaiMidi) {
+  } else if (window.KawaiMusic) {
     if (mp3) mp3.pause();
-    if (!KawaiMidi.playing) {
-      KawaiMidi.setFiles(cfg().music);
-      KawaiMidi.play(0);
-    }
+    KawaiMusic.setFiles(cfg().music); /* 同版保留曲目/位置，切版才從第一首 */
+    if (!KawaiMusic.playing) KawaiMusic.play();
   }
 }
-function stopMusic() {
-  if (window.KawaiMidi) KawaiMidi.stop();
+function stopMusic() { /* 暫停/切背景/關音樂：保留位置，繼續時接續播放 */
+  if (window.KawaiMusic) KawaiMusic.pause();
   if (mp3) mp3.pause();
 }
 function switchMusicForVersion() {
@@ -303,7 +301,7 @@ function tileSprite(icon, selected, hinted) {
   if (spriteCache[key]) return spriteCache[key];
   var cv, g, im;
   if (S.ver === '2002' || S.ver === '2003') {
-    im = IMG[S.ver === '2002' ? 'v02_tiles' : 'v03_tiles'];
+    im = IMG.v02_tiles /* Step77: v03_tiles 與 v02 相同已去重 */;
     if (!imgReady(im)) return null;
     cv = makeCanvas(46, 56); g = cv.getContext('2d');
     g.globalCompositeOperation = 'multiply';
@@ -1476,7 +1474,7 @@ function titleZones() {
       function () { showRecords(-1, false, 0, false); },
       function () { showMsg('功能設定', '背景音樂：' + (S.musicOn ? '開' : '關') +
         '\n音效：' + (S.soundOn ? '開' : '關') + '\n（用右邊音樂/音效按鈕切換）'); },
-      function () { showModal('遊戲說明', '<img src="image/v05_rule.gif" alt="遊戲說明">'); },
+      function () { showModal('遊戲說明', '<img src="image/v03_rule.gif" alt="遊戲說明">'); },
       function () { showMsg('製作團隊', 'KAWAI連連看2005  v1.00\n本程式為自由使用軟體(Freeware)\n製作群：   2005.02.19\n陳一進 (程式設計)\n希望本軟體可以為您帶來歡樂。\n陳暐霖 (程式測試)\n目前就讀小學一年級\n陳玟達 (程式測試)\n目前就讀幼稚園中班\nhttp://myweb.hinet.net/home4/cps-chen/'); },
       function () { showMsg('結束離開', '關閉這個分頁即可離開遊戲。'); }
     ];
@@ -1538,7 +1536,7 @@ canvas.addEventListener('pointerdown', function (e) {
   }
 
   S.started = true;
-  if (S.musicOn && window.KawaiMidi && !KawaiMidi.playing && !cfg().musicMp3) startMusic();
+  if (S.musicOn && window.KawaiMusic && !KawaiMusic.playing && !cfg().musicMp3) startMusic();
   if (S.ver === '2004' && S.panel2004) {
     if (e.button !== 0) return;
     var pr = canvas.getBoundingClientRect();
@@ -1748,7 +1746,7 @@ $('mRecord').addEventListener('click', function () {
 });
 $('mExplain').addEventListener('click', function () {
   var src = { '2002':'image/v02_explain.gif', '2003':'image/v03_rule.gif',
-              '2004':'image/v04_explain.png', '2005':'image/v05_rule.gif' }[S.ver];
+              '2004':'image/v04_explain.png', '2005':'image/v03_rule.gif' }[S.ver];
   showModal('遊戲說明', '<img src="' + src + '" alt="遊戲說明">');
 });
 $('mAuthor').addEventListener('click', function () {
