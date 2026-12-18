@@ -124,3 +124,10 @@ body.menu-open #railRight{top:calc(env(safe-area-inset-top) + 394px);gap:6px}
 .ver{width:52px!important;height:52px!important;border-radius:50%!important;font-size:0!important;padding:6px!important}
 .ver img{width:32px!important;height:32px!important;margin:0 auto!important}
 #railLeft .pill,#railRight .pill{width:72px!important;min-width:72px!important;max-width:72px!important;height:40px!important;border-radius:999px!important;text-align:center}
+/* Step58: merged menu column can exceed short/landscape screens; make it scrollable instead of clipping bottom buttons */
+body.menu-open #railLeft{max-height:calc(100dvh - env(safe-area-inset-top) - 62px);overflow-y:auto;overflow-x:hidden;padding-bottom:8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+body.menu-open #railLeft::-webkit-scrollbar{display:none}
+#railLeft .pill,#railRight .pill,#railLeft .ver{background:#000!important}
+#railLeft .pill.on,#railRight .pill.on{background:#1a7a3c!important}
+#railLeft .ver.on{background:#f5b301!important}
+#tNew{background:#f5b301!important}
