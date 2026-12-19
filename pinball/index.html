@@ -1,1 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>3D 彈珠台 — 太空軍校生</title>
+<link rel="stylesheet" href="style.css?v=107">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2242%22 fill=%22%23c0c8e8%22/></svg>">
+</head>
+<body>
+<div id="wrap">
+  <button id="btnMenu" type="button" aria-label="選單">☰</button>
+  <div id="toolbar">
+    <button id="btnNew" type="button">新局 (F2)</button>
+    <button id="btnPause" type="button">暫停 (F3)</button>
+    <label>玩家
+      <select id="selPlayers">
+        <option value="1">1 人</option><option value="2">2 人</option>
+        <option value="3">3 人</option><option value="4">4 人</option>
+      </select>
+    </label>
+    <button id="btnSound" type="button">音效：開</button>
+    <button id="btnMusic" type="button">音樂：開</button>
+    <button id="btnFull" type="button">全螢幕 (F4)</button>
+    <button id="btnDemo" type="button">演示</button>
+    <button id="btnFT" type="button">Full Tilt 多球：關</button>
+    <button id="btnScores" type="button">高分</button>
+    <button id="btnHelp" type="button">說明 (F1)</button>
+  </div>
+  <div id="mobileInfo"></div>
+  <div id="stage">
+    <canvas id="game" width="568" height="470"></canvas>
+    <div id="touchLeft" class="touchZone" aria-label="左擋板"></div>
+    <div id="touchRight" class="touchZone" aria-label="右擋板"></div>
 
+    <div id="overlay" hidden></div>
+  </div>
+  <div id="touchBar">
+    <button id="btnFlipL" type="button">◀ 左擋板</button>
+    <button id="btnNudgeL" type="button">撞桌</button>
+    <button id="btnNudgeB" type="button">▲</button>
+    <button id="btnNudgeR" type="button">撞桌</button>
+    <button id="btnFlipR" type="button">右擋板 ▶</button>
+    <button id="btnPlunger" type="button">蓄力<br>發射</button>
+  </div>
+  <div id="hint">左擋板 <b>Z</b>　右擋板 <b>/</b>　撞針 <b>Space</b>（按住蓄力）　撞桌 <b>X</b> / <b>.</b> / <b>↑</b>　手機：點左右半邊打擋板、按住右下按鈕蓄力</div>
+</div>
+<script src="data.js?v=107"></script>
+<script src="assets_data.js?v=107"></script>
+<script src="game.js?v=107"></script>
+</body>
+</html>

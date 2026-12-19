@@ -1,0 +1,83 @@
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#05060f;color:#e8e8f0;font-family:"Microsoft JhengHei","PingFang TC",system-ui,sans-serif;overscroll-behavior:none}
+#wrap{max-width:900px;margin:0 auto;padding:8px;display:flex;flex-direction:column;align-items:center;gap:6px}
+#toolbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
+#toolbar button,#toolbar select{background:#1b1e3a;color:#e8e8f0;border:1px solid #4a4f8a;border-radius:6px;padding:6px 10px;font-size:14px;cursor:pointer}
+#toolbar button:active{background:#2c3160}
+#stage{position:relative;line-height:0}
+canvas{width:min(96vw,max(280px,calc((100dvh - 130px)*568/470)));height:auto;image-rendering:pixelated;background:#000;border:2px solid #33365e;border-radius:4px;touch-action:none}
+.touchZone{position:absolute;top:0;bottom:0;width:50%;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#touchLeft{left:0}#touchRight{left:50%}
+@media (pointer:coarse),(max-width:900px){.touchZone{display:block}}
+#btnPlunger{position:absolute;right:6px;bottom:6px;display:none;background:rgba(180,30,40,.85);color:#fff;border:2px solid #ffb3ba;border-radius:50%;width:84px;height:84px;font-size:13px;line-height:1.3;touch-action:none}
+@media (pointer:coarse),(max-width:900px){#btnPlunger{display:block}}
+#overlay{position:absolute;inset:0;background:rgba(0,0,10,.82);color:#fff;line-height:1.6;padding:24px;overflow:auto;font-size:15px}
+#overlay h2{margin-top:0;color:#ffd75e}
+#overlay table{border-collapse:collapse}
+#overlay td{padding:2px 14px 2px 0}
+#hint{font-size:13px;color:#aab;text-align:center;line-height:1.5}
+#wrap:fullscreen{background:#05060f;justify-content:center;max-width:none}
+#wrap:fullscreen canvas{width:min(96vw,calc((100dvh - 110px)*568/470))}
+#overlay{touch-action:pan-y}
+
+.nudgeBtn{position:absolute;display:none;background:rgba(30,40,90,.75);color:#fff;border:2px solid #7a86d8;border-radius:12px;padding:12px 10px;font-size:14px;touch-action:none;user-select:none;-webkit-user-select:none;z-index:3}
+#btnNudgeL{left:6px;bottom:96px}
+#btnNudgeR{right:6px;bottom:96px}
+#btnNudgeB{left:50%;transform:translateX(-50%);bottom:6px}
+@media (pointer:coarse),(max-width:900px){.nudgeBtn{display:block}#btnPlunger{width:96px;height:96px;font-size:15px;z-index:3}
+#toolbar button,#toolbar select{padding:10px 12px;font-size:15px}
+#hint{font-size:14px}}
+
+#touchBar{display:none}
+@media (pointer:coarse),(max-width:900px){
+  #wrap{padding:4px;gap:4px}
+  #toolbar{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;width:100%;padding-bottom:2px;-webkit-overflow-scrolling:touch}
+  #toolbar button,#toolbar select{padding:6px 8px;font-size:13px;white-space:nowrap;flex:0 0 auto}
+  canvas{width:100vw;max-width:100vw}
+  #hint{display:none}
+  .nudgeBtn{display:none!important}
+  #touchBar{display:flex;width:100%;gap:6px;padding:6px 2px}
+  #touchBar button{flex:1;padding:18px 2px;font-size:15px;font-weight:bold;color:#fff;background:#23265a;border:2px solid #5a62b8;border-radius:14px;touch-action:none;user-select:none;-webkit-user-select:none}
+  #touchBar button:active{background:#3d44a8}
+  #btnPlunger{position:static;display:block;width:auto;height:auto;background:#b41e28;border-color:#ffb3ba;border-radius:14px}
+  #btnFlipL,#btnFlipR{flex:1.6}
+}
+
+#btnMenu{display:none}
+@media (pointer:coarse),(max-width:900px){
+  #btnMenu{display:block;align-self:flex-start;background:#1b1e3a;color:#fff;border:1px solid #4a4f8a;border-radius:8px;padding:8px 14px;font-size:20px;line-height:1}
+  #toolbar{display:none;flex-wrap:wrap;overflow:visible}
+  #toolbar.open{display:flex}
+}
+
+#mobileInfo{display:none}
+@media (pointer:coarse),(max-width:900px){
+  #mobileInfo{display:block;width:100%;background:#10122e;border:1px solid #4a4f8a;border-radius:8px;
+    padding:8px 12px;font-size:15px;line-height:1.5;color:#ffe9a8;white-space:pre-line}
+}
+
+@media (pointer:coarse),(max-width:900px){
+  canvas{width:min(100vw,calc((100dvh - 230px)*365/470));height:auto;aspect-ratio:365/470}
+  #touchBar button{padding:14px 2px}
+}
+
+@media (pointer:coarse),(max-width:900px){
+  #touchBar button{position:static;transform:none;min-width:0;overflow:hidden}
+}
+
+@media (pointer:coarse),(max-width:900px){
+  #mobileInfo{height:96px;overflow:hidden;flex:0 0 96px}
+}
+
+@media (pointer:coarse),(max-width:900px){
+  #mobileInfo{background:#000;border:3px solid #777;border-radius:0;color:#ffe9a8;
+    font-family:"Microsoft JhengHei",sans-serif;box-shadow:inset 0 0 0 2px #333}
+}
+
+.led{font-family:"Courier New",monospace;font-weight:bold;color:#b9a7ff;letter-spacing:3px;
+  text-shadow:0 0 6px #7a5cff,0 0 2px #d6ccff}
+
+@media (pointer:coarse),(max-width:900px){
+  #mobileInfo{padding:14px 18px;line-height:1.7}
+}
+.led{color:#c9b8ff;text-shadow:0 0 8px #8a6cff,0 0 3px #e6deff}
