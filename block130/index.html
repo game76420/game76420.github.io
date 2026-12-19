@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>BLOCK 版本 1.30（中文版 Step8 手機版）</title>
+<title>BLOCK 版本 1.30（中文版 Step9 手機版）</title>
 <style>
-  html,body{margin:0;padding:0;width:100%;height:100%;background:#fff;overflow:hidden;
+  html,body{margin:0;padding:0;width:100%;height:100%;background:#fff;overflow:hidden;cursor:none;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;
     font-family:sans-serif;}
   #wrap{position:fixed;inset:0;background:#fff;display:flex;align-items:center;justify-content:center;}
@@ -686,7 +686,8 @@ const G={
   clearAngle:0, clearDir:1, clearDepth:0, booDepth:0, booScatter:0,
   endingLine:0, endingT:0, endingScroll:0, endingX:1000, endingVel:0,
   fps:60, fpsScale:60, dtHist:[], blink:0,
-  sinkBtn:false, mouse:{x:320,y:240}, leftDown:false, leftPointerType:'mouse', clicks:[], activePointerId:null, stateEnteredAt:0
+  sinkBtn:false, mouse:{x:320,y:240}, leftDown:false, leftPointerType:'mouse', clicks:[], activePointerId:null, stateEnteredAt:0,
+  rightDown:false, launchBtnDown:false, launchHoldArmed:false, lastLaunchAt:0
 };
 const desiredRadius=()=>G.bigTimer>0?16:(G.smallTimer>0?4:8); // 0x41ce58 (B §3)
 const gravity=()=>G.reverseTimer>0?-0.085:0.017; // 0x498438; 170 / -850 px/s^2 (B §3)
@@ -726,7 +727,7 @@ function loadStage(idx){ // 0x4012d0: resets balls/items/pad and this stage's ti
   G.spare=10; G.padU=6; G.padX=256; G.padY=440; G.padVel=0; G.padVy=0;
   G.bigTimer=G.smallTimer=G.reverseTimer=G.mugenTimer=0;
 }
-function setState(s){G.state=s;G.stateT=0;G.stateEnteredAt=performance.now();document.body.classList.toggle('playing',s==='play'||s==='ready'||s==='clear'||s==='boo');}
+function setState(s){G.state=s;G.stateT=0;G.stateEnteredAt=performance.now();if(s!=='play')G.launchHoldArmed=false;document.body.classList.toggle('playing',s==='play'||s==='ready'||s==='clear'||s==='boo');}
 // Panel box animation (V1 #4-6): frame = centre +- half-size, target half = nominal/2-8
 // (frame inset 8px on every side). Open: half-width first, then half-height, each
 // cur += (target-cur)*min(1,dt*0.02) (60fps: 1/3 of remainder per frame).
@@ -767,11 +768,18 @@ function startReady(){ // READY/GO (0x404af0, C §2.5)
 }
 function startPlay(){
   setState('play'); closePanels();
-  G.mouse.x=G.padX; // SetCursorPos to pad (C §2.5)
+  G.mouse.x=G.padX; // SetCursorPos to pad (0x404d52-0x404d64, C §2.5)
+  if(typeof lastMouseClient!=='undefined')lastMouseClient=null; // Step9: re-baseline relative mouse, no jump
   musicForState();
 }
-function launchBall(){ // right click (0x409192, B §3)
+function launchBall(){ // WM_RBUTTONDOWN 0x204 -> 0x409192 (B §3). Original evidence (Step9):
+  // WndProc 0x409175 handles 0x201 left-down (sets sink flag 0x4290d0 at 0x4092ec),
+  // 0x202 left-up (clears it 0x40925c), 0x204 right-down (launch 0x409192); no 0x205
+  // right-up and no mouse polling (no GetAsyncKeyState import), so holding a button
+  // never repeated in the original. Step9 adds hold-to-repeat on the launch (right)
+  // button / mobile launch button as a labelled convenience; left hold stays sink.
   if(G.state!=='play')return false; // original does not check pause panel (0x409192, B2 E12)
+  G.lastLaunchAt=performance.now();
   if(G.balls.length>=500)return false;
   if(!(G.mugenTimer>0||G.spare>0))return false;
   const r=desiredRadius();
@@ -797,7 +805,8 @@ function padBounce(vx,vy,padVel,padVy,g){ // 0x403171 (B §2): rotate by padVel 
   nvx=clamp(nvx,-4,4);
   return {vx:nvx,vy:nvy};
 }
-// Brick hit resolution (0x4036b2, B §4). sector 0=top,1=TR,2=right,3=BR,4=bottom,5=BL,6=left,7=TL (推定 numbering)
+// Brick hit resolution (0x4036b2, B §4). sector 0=top,1=TR,2=right,3=BR,4=bottom,5=BL,6=left,7=TL
+// (numbering confirmed by bounce jump table 0x40465c, Step9)
 // returns {action:'break'|'transform'|'none'|'direction', newType, bounce:boolean, sound}
 function brickHit(type,r,sector){
   const top=(sector===0||sector===1||sector===7);
@@ -819,11 +828,12 @@ function brickHit(type,r,sector){
     case 10: return r===4?tr(11):br();
     case 11: return br();
     case 12: case 13: case 14: case 15: return {action:'direction',bounce:false,sound:null};
-    case 16: // class2: big ball penetrates any sector; top small->17, top normal breaks
-      if(!top)return {action:'none',bounce:r!==16,sound:'pad'};
+    case 16: // class2 (0x403f6d): non-top sector always bounces (jmp 0x4042f3, bypasses
+      // class penetrate check); top small->17, top normal breaks, top big breaks+penetrates
+      if(!top)return {action:'none',bounce:true,sound:'pad'};
       return r===4?tr(17):br();
-    case 17: // class3: normal/big penetrate any sector; top breaks, non-top small bounces
-      if(!top)return {action:'none',bounce:r===4,sound:'pad'};
+    case 17: // class3 (0x403f6d): non-top sector always bounces; top breaks (r=4 bounces)
+      if(!top)return {action:'none',bounce:true,sound:'pad'};
       return br();
     default: return none('pad');
   }
@@ -850,12 +860,20 @@ function sectorOf(ball,b){ // 0x403800: incoming velocity angle vs 8 boundary po
   if(b.flags&8){ if(sector===3)sector=2; else if(sector===5)sector=6; }
   return sector;
 }
-function circleBrick(ball,b){ // circle vs rect (0x403514, B §4)
-  const dx=ball.x-b.cx, dy=ball.y-b.cy, r=ball.size;
-  if(Math.abs(dy)<=8&&Math.abs(dx)<=16+r)return true;
-  if(Math.abs(dx)<=16&&Math.abs(dy)<=8+r)return true;
-  const qx=Math.abs(dx)-16, qy=Math.abs(dy)-8;
-  return qx>0&&qy>0&&(qx*qx+qy*qy)<=r*r;
+function circleBrick(ball,b){ // circle vs rect (0x403514-0x4036ae, B §4; Step9 strictness fix)
+  // Original three tests are ALL strict <: exactly tangent does NOT collide. The old <=
+  // version re-triggered sector+bounce every step on the tangent position a bounce had
+  // just snapped the ball to, so a direction tile's forced velocity oscillated the ball
+  // at the channel entrance instead of sliding it in along the brick face.
+  const r=ball.size, left=b.cx-16, right=b.cx+16, top=b.cy-8, bottom=b.cy+8;
+  if(ball.x>left-r&&ball.x<right+r&&ball.y>top&&ball.y<bottom)return true; // 0x403514
+  if(ball.x>left&&ball.x<right&&ball.y>top-r&&ball.y<bottom+r)return true; // 0x403585
+  // corners (0x4035ef): dist^2 < r^2, strict
+  for(const qx of [left,right])for(const qy of [top,bottom]){
+    const dx=qx-ball.x, dy=qy-ball.y;
+    if(dx*dx+dy*dy<r*r)return true;
+  }
+  return false;
 }
 
 // ---------------- Physics (0x4029f0, run twice per frame, B §1) ----------------
@@ -951,23 +969,24 @@ function physicsStep(){
     if(ball.y<16+r){const bnd=16+r,den=ball.y-prevY;
       ball.y=den!==0?bnd+(ball.y-bnd)*(-0.95*ball.vy)/den:bnd; ball.vy*=-0.95;}
     if(ball.y>480-r){G.balls.splice(bi,1);continue;} // dropped (0x4033d4), before bricks (B2 E9)
-    // bricks: 3x3 neighbourhood, centre recomputed per brick as in original (0x403444, B2 E13)
-    let forceVx=null,forceVy=null;
-    const visited=new Set();
+    // bricks: 3x3 neighbourhood, centre recomputed per brick as in original (0x403444, B2 E13).
+    // Step9: original index formula (0x40346b) truncates toward zero, does NOT clamp the
+    // centre cell and has NO visited set: after a bounce snap crosses a cell boundary the
+    // same brick can be processed again in the same step, exactly as the original does.
+    // Only the flat index range 0..389 is checked (0x4034ad/0x4034b3).
+    let forceVx=null,forceVy=null,forceTile=null;
     for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
-      const cc=clamp(Math.floor((ball.x-16)/32),0,COLS-1), rr=clamp(Math.floor((ball.y-16)/16),0,ROWS-1);
-      const row=rr+dr, col=cc+dc;
-      if(row<0||row>=ROWS||col<0||col>=COLS)continue;
-      const idx=row*COLS+col;
-      if(visited.has(idx))continue; visited.add(idx);
+      const cc=Math.trunc((ball.x-16)/32), rr=Math.trunc((ball.y-16)/16);
+      const idx=(rr+dr)*COLS+(cc+dc);
+      if(idx<0||idx>389)continue;
       const b=G.bricks[idx];
       if(!b||b.state!==2)continue;
       if(!circleBrick(ball,b))continue;
       const sector=sectorOf(ball,b);
       const hit=brickHit(b.type,r,sector);
-      if(hit.action==='direction'){ // forced velocity, 12/14 priority (0x40457a, B §4)
-        if(b.type===12)forceVy=-2; else if(b.type===13&&forceVy===null)forceVy=2;
-        if(b.type===14)forceVx=-2; else if(b.type===15&&forceVx===null)forceVx=2;
+      if(hit.action==='direction'){ // forced velocity, 12/14 priority (0x4037a2 bits, applied 0x40457a)
+        if(b.type===12){forceVy=-2;forceTile=b;} else if(b.type===13&&forceVy===null){forceVy=2;forceTile=b;}
+        if(b.type===14){forceVx=-2;forceTile=b;} else if(b.type===15&&forceVx===null){forceVx=2;forceTile=b;}
         continue;
       }
       if(hit.sound)playSfx(hit.sound);
@@ -978,17 +997,49 @@ function physicsStep(){
         else if(sector===4){ball.y=b.cy+8+r;ball.vy*=-0.95;}
         else if(sector===2){ball.x=b.cx+16+r;ball.vx*=-0.95;}
         else if(sector===6){ball.x=b.cx-16-r;ball.vx*=-0.95;}
-        else{ // corner: reflect about corner normal, decay 0.95 (0x40439b)
+        else{ // corner reflect (0x40439b-0x404547): only the NORMAL component is reversed
+          // and decayed 0.95, tangential component is preserved (Step9: old code decayed
+          // the whole velocity, bleeding the sideways speed that slides a ball into a
+          // direction channel). v' = v - 1.95*(v.n)n, n = outward corner normal.
           const qx=b.cx+(sector===1||sector===3?16:-16), qy=b.cy+(sector===3||sector===5?8:-8);
           let nx=ball.x-qx, ny=ball.y-qy; const d=Math.hypot(nx,ny)||1; nx/=d; ny/=d;
           const dot=ball.vx*nx+ball.vy*ny;
-          ball.vx=(ball.vx-2*dot*nx)*0.95; ball.vy=(ball.vy-2*dot*ny)*0.95;
+          ball.vx-=1.95*dot*nx; ball.vy-=1.95*dot*ny;
           ball.x=qx+nx*r; ball.y=qy+ny*r;
         }
       }
     }
     if(forceVx!==null)ball.vx=forceVx;
     if(forceVy!==null)ball.vy=forceVy;
+    // Step9 anti-stuck (labelled deviation, no original counterpart): the original itself
+    // can lock a ball at a direction-channel entrance when it grazes the direction tile
+    // while overlapping the unbreakable type5 flank with zero sideways velocity: every
+    // step the flank bounce snaps it back out and the direction force (0x40457a) sets the
+    // velocity straight back in, net displacement zero forever. Detect exactly that
+    // signature (direction force applied but end-of-step position repeats) and, after
+    // 20 physics steps, give the ball a sideways velocity toward the tile centre so it
+    // slides into the channel (or out of the graze). Normal direction travel moves
+    // ~2*k px/step and never triggers this.
+    if(forceTile&&(forceVx!==null||forceVy!==null)){
+      const p1=ball._dirPrev1, p2=ball._dirPrev2;
+      const repeats=(p1&&Math.abs(ball.x-p1[0])<0.01&&Math.abs(ball.y-p1[1])<0.01)||
+                    (p2&&Math.abs(ball.x-p2[0])<0.01&&Math.abs(ball.y-p2[1])<0.01);
+      ball._dirStuck=repeats?(ball._dirStuck||0)+1:0;
+      if(ball._dirStuck>=20){
+        ball._dirStuck=0;
+        if(forceVy!==null&&forceVx===null){
+          const s=Math.sign(forceTile.cx-ball.x);
+          ball.vx=(s!==0?s:1)*1.2;
+        }else if(forceVx!==null&&forceVy===null){
+          const s=Math.sign(forceTile.cy-ball.y);
+          ball.vy=(s!==0?s:1)*1.2;
+        }else{ // both axes forced: nudge perpendicular to the stronger blockage (x first)
+          const s=Math.sign(forceTile.cx-ball.x);
+          ball.vx=(s!==0?s:1)*1.2;
+        }
+      }
+    }else ball._dirStuck=0;
+    ball._dirPrev2=ball._dirPrev1; ball._dirPrev1=[ball.x,ball.y];
   }
 }
 // ---------------- Items / fragments / brick-ball spawn (0x401900, once per frame) ----------------
@@ -1591,6 +1642,10 @@ function update(dt){
       break;}
     case 'play':{
       if(G.panel)break; // frozen while paused (B §1)
+      // Step9 hold-to-launch repeat (convenience, see launchBall): right button or
+      // mobile launch button held from a press that began in play, every 120ms.
+      if(G.launchHoldArmed&&(G.rightDown||G.launchBtnDown)&&
+         performance.now()-G.lastLaunchAt>=120)launchBall();
       // timers + clocks (0x4080fd)
       const wasMugen=G.mugenTimer>0, wasReverse=G.reverseTimer>0;
       G.bigTimer=Math.max(0,G.bigTimer-dt);
@@ -1638,43 +1693,87 @@ function audioGate(){ // first interaction only starts audio (autoplay policy)
   if(audioReady)return false;
   initAudio(); musicForState(); return true;
 }
-cv.addEventListener('pointermove',e=>{
+// ---- Step9 mouse: whole window is the control surface ----
+// Original evidence: fullscreen 640x480, physics reads GetCursorPos every step and
+// SetCursorPos pulls x back into [16+8u,496-8u] (0x402a08-0x402a76), y preserved.
+// The old HTML only listened on the letterboxed canvas, so moving the mouse into the
+// side bars stopped pad tracking, showed the OS cursor and lost button presses
+// ("mouse too far to the side = not in the game"). Now: window-level handlers,
+// logical coords clamped to the field, and during play x is accumulated relatively
+// with excess travel discarded at the pad-range edge, emulating SetCursorPos.
+let touchMode=false, tLast=null, lastMouseClient=null;
+const TOUCH_GAIN=1.6;
+const relMode=()=>G.state==='play'&&!G.panel;
+const onField=p=>p.x>=0&&p.x<=640&&p.y>=0&&p.y<=480;
+function syncMouse(e){
+  const p=toLogical(e);
+  if(G.state==='play'){
+    // relative x (discard excess at the edge, like SetCursorPos), absolute clamped y.
+    // With a panel open the range widens to the full field so panel items stay reachable.
+    const lo=G.panel?0:16+8*G.padU, hi=G.panel?640:496-8*G.padU;
+    if(lastMouseClient){
+      const r=cv.getBoundingClientRect();
+      const scale=(r.width||640)/640;
+      G.mouse.x=clamp(G.mouse.x+(e.clientX-lastMouseClient.x)/scale,lo,hi);
+    }else G.mouse.x=clamp(G.mouse.x,lo,hi); // re-entry: no jump, just re-baseline
+    G.mouse.y=clamp(p.y,0,480);
+  }else{
+    G.mouse.x=clamp(p.x,0,640); G.mouse.y=clamp(p.y,0,480);
+  }
+  lastMouseClient={x:e.clientX,y:e.clientY};
+}
+window.addEventListener('pointermove',e=>{
   if(e.pointerType==='touch')return; // touch handled by document handlers below (Step8)
   if(touchMode&&e.pointerType==='mouse'){touchMode=false;document.body.classList.remove('touch');}
   if(G.activePointerId!==null&&e.pointerId!==G.activePointerId)return; // C2 E11: no hijack by 2nd finger
-  const p=toLogical(e); G.mouse.x=p.x; G.mouse.y=p.y;
+  syncMouse(e);
 });
-cv.addEventListener('pointerdown',e=>{
+window.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch')return;
+  if(e.target&&e.target.closest&&e.target.closest('.uibtn,input'))return; // HTML buttons keep their own handlers
   e.preventDefault();
-  if(e.pointerType==='touch'&&G.activePointerId!==null)return; // C2 E11: single touch tracked
-  const p=toLogical(e); G.mouse.x=p.x; G.mouse.y=p.y;
-  if(e.pointerType==='touch')document.body.classList.add('touch');
+  if(touchMode&&e.pointerType==='mouse'){touchMode=false;document.body.classList.remove('touch');}
+  syncMouse(e);
   if(audioGate())return; // swallow first click
-  try{cv.setPointerCapture(e.pointerId);}catch(err){}
-  if(e.button===2){launchBall();return;}
-  if(e.button===0){
+  if(e.button===2){ // right: launch, hold repeats (Step9, see launchBall evidence note)
+    G.rightDown=true;
+    G.launchHoldArmed=(G.state==='play'&&!G.panel);
+    launchBall(); return;
+  }
+  if(e.button===0){ // left: hold = sink pad in play (0x4092ec flag), click in menus
     G.leftDown=true; G.leftPointerType=e.pointerType||'mouse'; G.activePointerId=e.pointerId;
-    if(G.state==='play'&&!G.panel&&e.pointerType!=='touch'){
+    if(G.state==='play'&&!G.panel){
       // mouse left-hold sinks the pad; no menu click in play
-    }else G.clicks.push({x:p.x,y:p.y});
+    }else G.clicks.push({x:G.mouse.x,y:G.mouse.y});
   }
 });
 const endPointer=e=>{
   if(e.pointerType==='touch')return;
+  if(e.button===2){G.rightDown=false; if(!G.launchBtnDown)G.launchHoldArmed=false;}
   if(G.activePointerId!==null&&e.pointerId!==G.activePointerId)return; // C2 E11
-  if(e.button===0||e.pointerType==='touch'){
+  if(e.button===0){
     G.leftDown=false; G.activePointerId=null; if(G.sub==='volume')persist();
   }
 };
-window.addEventListener('blur',()=>{G.leftDown=false;G.activePointerId=null;}); // C2 E11
+const cancelPointer=e=>{
+  if(e.pointerType==='touch')return;
+  G.rightDown=false; G.launchHoldArmed=false;
+  if(G.activePointerId===null||e.pointerId===G.activePointerId){
+    G.leftDown=false; G.activePointerId=null;
+  }
+  lastMouseClient=null;
+};
+window.addEventListener('pointerup',endPointer);
+window.addEventListener('pointercancel',cancelPointer);
+document.addEventListener('mouseleave',()=>{lastMouseClient=null;});
+window.addEventListener('blur',()=>{ // C2 E11
+  G.leftDown=false; G.activePointerId=null;
+  G.rightDown=false; G.launchBtnDown=false; G.launchHoldArmed=false;
+  lastMouseClient=null;
+});
 // ---- Step8 mobile touch: whole screen is the control surface ----
 // play: one finger drags anywhere = RELATIVE pad movement (finger never covers the pad);
 // menus / name entry / clear etc: absolute tap with vertical slop. Buttons (發球/下沉) work with a 2nd finger.
-let touchMode=false, tLast=null;
-const TOUCH_GAIN=1.6;
-const relMode=()=>G.state==='play'&&!G.panel;
-const onField=p=>p.x>=0&&p.x<=640&&p.y>=0&&p.y<=480;
 document.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch'||e.target.closest('.uibtn'))return;
   e.preventDefault();
@@ -1701,9 +1800,7 @@ const endTouch=e=>{
 };
 document.addEventListener('pointerup',endTouch);
 document.addEventListener('pointercancel',endTouch);
-cv.addEventListener('pointerup',endPointer);
-cv.addEventListener('pointercancel',endPointer);
-cv.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('contextmenu',e=>e.preventDefault()); // right-hold launch must not open a menu anywhere in the window
 document.addEventListener('gesturestart',e=>e.preventDefault());
 window.addEventListener('keydown',e=>{
   if(audioGate()){e.preventDefault();return;}
@@ -1748,11 +1845,18 @@ const sinkSet=(v)=>{G.sinkBtn=v;sinkBtn.classList.toggle('on',v);};
 sinkBtn.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(audioGate())return;sinkSet(true);try{sinkBtn.setPointerCapture(e.pointerId);}catch(err){}});
 ['pointerup','pointercancel','lostpointercapture'].forEach(n=>sinkBtn.addEventListener(n,()=>sinkSet(false)));
 window.addEventListener('blur',()=>sinkSet(false));
-document.getElementById('launchBtn').addEventListener('pointerdown',e=>{
+const launchBtn=document.getElementById('launchBtn');
+launchBtn.addEventListener('pointerdown',e=>{ // Step9: hold repeats like right button
   e.preventDefault(); e.stopPropagation();
   if(audioGate())return;
+  G.launchBtnDown=true;
+  G.launchHoldArmed=(G.state==='play'&&!G.panel);
+  try{launchBtn.setPointerCapture(e.pointerId);}catch(err){}
   launchBall();
 });
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>launchBtn.addEventListener(n,()=>{
+  G.launchBtnDown=false; if(!G.rightDown)G.launchHoldArmed=false;
+}));
 // ---------------- Main loop (vsync frame, FPS ring ~100ms, B §1) ----------------
 let lastT=performance.now();
 function frame(now){
@@ -1794,7 +1898,7 @@ window.__block={
     G.stageTimes[G.stage]=0; setState('play'); musicForState();
   },
   startReadyStage(n,mode){G.mode=mode||1;loadStage(clamp(n-1,0,49));startReady();},
-  launch:launchBall,padBounce,brickHit,sectorOf,endingResultLines,endingScrollPhase,insertRank,fmtTime,parseStage,
+  launch:launchBall,padBounce,brickHit,sectorOf,circleBrick,physicsStep,endingResultLines,endingScrollPhase,insertRank,fmtTime,parseStage,
   buildPoints,panelTarget,panelHover,SCENE_DRAW,integerScale:()=>integerScale,
   atlasPixel(x,y){if(!atlas)return null;const d=atlas.getContext('2d').getImageData(x,y,1,1).data;return [d[0],d[1],d[2],d[3]];},
   sprCacheSize:()=>sprCache.size, // Step7 bleed-fix cache (reused, not per-frame)
