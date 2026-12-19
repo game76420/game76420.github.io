@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>BLOCK 版本 1.30（中文版 Step9 手機版）</title>
+<title>BLOCK 版本 1.30（中文版 Step11 手機版）</title>
 <style>
   html,body{margin:0;padding:0;width:100%;height:100%;background:#fff;overflow:hidden;cursor:none;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;
@@ -787,7 +787,7 @@ function launchBall(){ // WM_RBUTTONDOWN 0x204 -> 0x409192 (B §3). Original evi
   if(G.mugenTimer<=0)G.spare--;
   playSfx('ball'); return true;
 }
-function spawnBrickBall(b){ // type6/9 brick ball (0x401fd7, B §3)
+function spawnBrickBall(b){ // type6/9 brick ball (0x401fd7, B §3): vx=(5-rand%11)*0.3 (0->0.1), vy=(3-rand%11)*0.3
   if(G.balls.length>=500)return;
   let vx=(5-((Math.random()*11)|0))*0.3; if(vx===0)vx=0.1;
   const vy=(3-((Math.random()*11)|0))*0.3;
@@ -901,7 +901,7 @@ function breakBrick(b,ball){
   if(b.type===7||b.type===8){ // item drop rand%7 (0x404025, B §5)
     G.items.push({x:b.cx,y:b.cy,vx:0,vy:-1,type:(Math.random()*7)|0,state:1});
   }
-  if(b.type===6||b.type===9){ b.state=8; b.pendingSpawn=true; b.fragBall={x:ball.x,y:ball.y,vx:ball.vx,vy:ball.vy}; G.fragBricks.push(b); } // B2 E10: real ball speed // spawn in item update
+  if(b.type===6||b.type===9){ b.state=8; b.pendingSpawn=true; b.fragBall={x:ball.x,y:ball.y,vx:ball.vx,vy:ball.vy}; G.fragBricks.push(b); } // state8: type6 spawns once, type9 sprays every frame (0x401fca, Step10)
   else makeFragments(b,ball);
   if(b.type===10||b.type===11)b.deadMagnet=true;
 }
@@ -1078,14 +1078,21 @@ function itemUpdate(){
          (t===5&&G.reverseTimer<=0)||(t===6&&G.mugenTimer<=0))dropDocked(it);
     }else G.items.splice(i,1);
   }
-  // fragments + pending brick balls
+  // fragments + pending brick balls (0x401900, once per frame from play update 0x40816b)
   const g=gravity();
   for(let i=G.fragBricks.length-1;i>=0;i--){
     const b=G.fragBricks[i];
     if(b.pendingSpawn){
-      b.pendingSpawn=false; spawnBrickBall(b);
+      // Step10 fix, original 0x401fca-0x4020f2: state8 brick spawns one ball per frame
+      // (cap 500 at 0x401fd7; at cap it stays state8 and retries next frame). After
+      // spawning, ONLY type6 transitions to state4/fragments (0x4020d9 cmp type,6 /
+      // 0x4020e8 state=4); type9 (the blue ball) keeps state8 forever, so it sprays
+      // one ball every frame until the stage ends. Old HTML spawned once and removed it.
+      if(G.balls.length>=500)continue; // stay pending, retry next frame
+      spawnBrickBall(b);
+      if(b.type===9)continue; // stays state8 + pendingSpawn: spray again next frame
+      b.pendingSpawn=false;
       if(b.type===6)makeFragments(b,b.fragBall||{x:b.cx,y:b.cy,vx:0,vy:0}); // type6 -> fragments from real ball (B2 E10)
-      if(b.type===9){G.fragBricks.splice(i,1);continue;}
       if(b.state!==4){G.fragBricks.splice(i,1);continue;}
     }
     if(b.frags){
@@ -1488,8 +1495,9 @@ function nextAfterClear(){
 }
 function openPause(){ // any key in play states (0x4090c3, C §2.11)
   stopMusic(); playSfx('open');
-  if(G.mode===1)openPanel('pause');
-  else{G.previewStage=G.stage;openPanel('stageSelect');}
+  // Step11 (user-requested deviation): stage select / 跳關 open in BOTH modes.
+  // Original: TIME TRIAL pause had no stage select, FREE pause did (0x408673 panel).
+  G.previewStage=G.stage; openPanel('stageSelect');
 }
 function cancelPause(){
   if(G.panelBox&&G.panelBox.phase==='closing')return;
@@ -1528,8 +1536,10 @@ function handleClick(x,y){
     if(G.panel==='mode'&&inPanel('mode',x)){
       if(rowHover(y,208)){G.mode=1;playSfx('open');closePanels();setState('name');musicForState();}
       else if(rowHover(y,240)){
-        if(SAVE.cleared){G.mode=2;playSfx('open');closePanels();setState('name');musicForState();}
-        else{playSfx('error');openSub('message');} // overlay, mode panel stays (C2 E8)
+        // Step11 (user-requested deviation): FREE mode unlocked from the start.
+        // Original required clearing all 50 stages first (SAVE.cleared, message
+        // sub-panel '必須先全破所有關卡！！'); gate removed so 跳關 is open directly.
+        G.mode=2;playSfx('open');closePanels();setState('name');musicForState();
       }
       else if(rowHover(y,288)){playSfx('close');closePanelAnimated();}
     }else if(G.panel==='option'&&inPanel('option',x)){
