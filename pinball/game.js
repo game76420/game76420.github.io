@@ -2488,6 +2488,12 @@ bindTouch(document.getElementById('btnNudgeL'),()=>nudgeStart('left',2,1),()=>nu
 bindTouch(document.getElementById('btnNudgeR'),()=>nudgeStart('right',-2,1),()=>nudgeEnd('right'));
 bindTouch(document.getElementById('btnNudgeB'),()=>nudgeStart('bottom',0,1),()=>nudgeEnd('bottom'));
 document.addEventListener('contextmenu',e=>e.preventDefault()); // 鎖定右鍵選單
+/* 手機解鎖音訊：Android Chrome 的觸控要在 pointerup/touchend/click 才算「使用者手勢」，
+   pointerdown 不算；且擋板/撞針按鈕有 preventDefault，不會走到 canvas 或 btnNew，
+   所以 audioUnlocked 永遠是 false → 完全沒聲音。改成全域捕捉任何一次手勢來解鎖。 */
+['pointerup','touchend','click'].forEach(ev=>
+  window.addEventListener(ev,()=>{ audioUnlocked=true; ensureAudio(); },{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&audioUnlocked) ensureAudio(); });
 canvas.addEventListener('pointerdown',e=>{
   audioUnlocked=true; ensureAudio();
   if(e.pointerType==='touch') return; // 觸控走 touchZone
