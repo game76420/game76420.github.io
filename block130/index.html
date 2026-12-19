@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>BLOCK 版本 1.30（中文版 Step11 手機版）</title>
+<title>BLOCK 版本 1.30（中文版 Step13 手機版）</title>
 <style>
   html,body{margin:0;padding:0;width:100%;height:100%;background:#fff;overflow:hidden;cursor:none;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;
@@ -687,7 +687,8 @@ const G={
   endingLine:0, endingT:0, endingScroll:0, endingX:1000, endingVel:0,
   fps:60, fpsScale:60, dtHist:[], blink:0,
   sinkBtn:false, mouse:{x:320,y:240}, leftDown:false, leftPointerType:'mouse', clicks:[], activePointerId:null, stateEnteredAt:0,
-  rightDown:false, launchBtnDown:false, launchHoldArmed:false, lastLaunchAt:0
+  rightDown:false, launchBtnDown:false, launchHoldArmed:false, lastLaunchAt:0,
+  padLaunchDown:false, padSink:false
 };
 const desiredRadius=()=>G.bigTimer>0?16:(G.smallTimer>0?4:8); // 0x41ce58 (B §3)
 const gravity=()=>G.reverseTimer>0?-0.085:0.017; // 0x498438; 170 / -850 px/s^2 (B §3)
@@ -768,8 +769,21 @@ function startReady(){ // READY/GO (0x404af0, C §2.5)
 }
 function startPlay(){
   setState('play'); closePanels();
-  G.mouse.x=G.padX; // SetCursorPos to pad (0x404d52-0x404d64, C §2.5)
-  if(typeof lastMouseClient!=='undefined')lastMouseClient=null; // Step9: re-baseline relative mouse, no jump
+  // Step12 stage-start stuck fix. Original evidence: READY update (0x404af0) never
+  // reads the cursor and the pad stays at x=256; on entering play it calls
+  // SetCursorPos(padX,padY) (0x404d52-0x404d64), physically teleporting the OS
+  // cursor to the pad, so mouse travel during READY is discarded and full travel
+  // both ways is available immediately. A browser cannot move the OS cursor: the
+  // old HTML reset mouse.x to padX and cleared the relative baseline, so a player
+  // who had moved the mouse right during READY (often to the window edge) had no
+  // physical travel left and the pad appeared stuck, unable to move right.
+  // Equivalent end state: sync the pad target to the physical cursor position
+  // (clamped to pad range) and keep the relative baseline, so control is seamless.
+  if(typeof lastMouseClient!=='undefined'&&lastMouseClient&&!touchMode){
+    const p=toLogical({clientX:lastMouseClient.x,clientY:lastMouseClient.y});
+    G.mouse.x=clamp(p.x,16+8*G.padU,496-8*G.padU);
+    G.padX=G.mouse.x; G.padVel=0;
+  }else G.mouse.x=G.padX;
   musicForState();
 }
 function launchBall(){ // WM_RBUTTONDOWN 0x204 -> 0x409192 (B §3). Original evidence (Step9):
@@ -914,7 +928,7 @@ function physicsStep(){
   const targetX=clamp(G.mouse.x,lo,hi);
   G.padVel=((targetX-G.padX)+G.padVel)*0.5;
   G.padX=targetX; G.mouse.x=targetX;
-  const sinking=(G.leftDown&&G.leftPointerType==='mouse')||G.sinkBtn;
+  const sinking=(G.leftDown&&G.leftPointerType==='mouse')||G.sinkBtn||G.padSink;
   if(sinking){ if(G.padY<472){G.padVy=2;G.padY+=2*k;} else {G.padY=472;G.padVy=0;} } // overshoot then snap (B2 E14)
   else if(G.padY>440){G.padVy=-2;G.padY-=2*k; if(G.padY<440){G.padY=440;G.padVy=0;}}
   else G.padVy=0;
@@ -1604,6 +1618,7 @@ function backspaceName(){
 }
 // ---------------- Update ----------------
 function update(dt){
+  pollGamepad(dt); // Step13 joystick (no-op without a gamepad)
   G.stateT+=dt;
   if(G.panelBox){
     if(!stepPanelBox(G.panelBox,dt)){ // close animation finished (V1 #5)
@@ -1633,6 +1648,12 @@ function update(dt){
     case 'loading': if(G.stateT>1000){setState('title');musicForState();} break;
     case 'ready':{
       if(G.panel)break;
+      // Step12: pad tracks the mouse during READY (see startPlay evidence note).
+      // Original pad is frozen and the cursor is teleported at play start; in a
+      // browser, following the cursor gives the same ready-to-play end state
+      // without the ~2s of apparent stuckness at every stage start.
+      if(!touchMode&&typeof lastMouseClient!=='undefined'&&lastMouseClient)
+        G.padX=clamp(G.mouse.x,16+8*G.padU,496-8*G.padU);
       { // stage label spring (V2 #9, 0x404e58): accel 340/FPS toward 200, pos+=vel*100/FPS,
         // crossing target vel*=0.3 (GO exit segment vel*=3.3), settle snap at 200
         const prev=G.labelX, dir=G.labelX<200?1:-1;
@@ -1654,7 +1675,7 @@ function update(dt){
       if(G.panel)break; // frozen while paused (B §1)
       // Step9 hold-to-launch repeat (convenience, see launchBall): right button or
       // mobile launch button held from a press that began in play, every 120ms.
-      if(G.launchHoldArmed&&(G.rightDown||G.launchBtnDown)&&
+      if(G.launchHoldArmed&&(G.rightDown||G.launchBtnDown||G.padLaunchDown)&&
          performance.now()-G.lastLaunchAt>=120)launchBall();
       // timers + clocks (0x4080fd)
       const wasMugen=G.mugenTimer>0, wasReverse=G.reverseTimer>0;
@@ -1716,6 +1737,17 @@ const TOUCH_GAIN=1.6;
 const relMode=()=>G.state==='play'&&!G.panel;
 const onField=p=>p.x>=0&&p.x<=640&&p.y>=0&&p.y<=480;
 function syncMouse(e){
+  if(document.pointerLockElement){ // Step13 pointer lock: cursor cannot leave the window
+    const r=cv.getBoundingClientRect(), scale=(r.width||640)/640;
+    if(G.state==='play'&&!G.panel){
+      G.mouse.x=clamp(G.mouse.x+(e.movementX||0)/scale,16+8*G.padU,496-8*G.padU);
+    }else{
+      G.mouse.x=clamp(G.mouse.x+(e.movementX||0)/scale,0,640);
+      G.mouse.y=clamp(G.mouse.y+(e.movementY||0)/scale,0,480);
+    }
+    lastMouseClient={x:e.clientX,y:e.clientY};
+    return;
+  }
   const p=toLogical(e);
   if(G.state==='play'){
     // relative x (discard excess at the edge, like SetCursorPos), absolute clamped y.
@@ -1780,6 +1812,70 @@ window.addEventListener('blur',()=>{ // C2 E11
   G.leftDown=false; G.activePointerId=null;
   G.rightDown=false; G.launchBtnDown=false; G.launchHoldArmed=false;
   lastMouseClient=null;
+});
+
+// ---- Step13 gamepad / joystick (user request: mouse cursor keeps leaving) ----
+// Left stick / D-pad: move pad (analog speed, quadratic for fine control).
+// A/Y/RB/RT: launch (hold repeats). B/X/LB/LT: sink (hold). Start/Back: pause.
+// Menus: stick/D-pad up-down moves the cursor row, A confirms, B goes back.
+// Original had no gamepad support; this is a labelled convenience addition.
+let padPrevButtons=[], padPrevAxisY=0;
+function pollGamepad(dt){
+  if(!navigator.getGamepads)return;
+  let gp=null;
+  try{ for(const g of navigator.getGamepads()){ if(g&&g.connected){gp=g;break;} } }catch(err){ return; }
+  if(!gp){ G.padSink=false; G.padLaunchDown=false; padPrevButtons=[]; return; }
+  const btn=i=>!!(gp.buttons[i]&&(gp.buttons[i].pressed||gp.buttons[i].value>0.5));
+  const edge=i=>btn(i)&&!padPrevButtons[i];
+  const ax=gp.axes[0]||0, ay=gp.axes[1]||0;
+  const dead=v=>Math.abs(v)<0.15?0:(v-Math.sign(v)*0.15)/0.85;
+  const sx=dead(ax), sy=dead(ay);
+  const dpadX=(btn(15)?1:0)-(btn(14)?1:0), dpadY=(btn(13)?1:0)-(btn(12)?1:0);
+  const moveX=sx!==0?sx:dpadX;
+  if(moveX!==0){
+    const speed=900*moveX*Math.abs(moveX); // px/s, full tilt crosses the field in ~0.45s
+    if(G.state==='play'&&!G.panel)G.mouse.x=clamp(G.mouse.x+speed*dt/1000,16+8*G.padU,496-8*G.padU);
+    else if(G.state==='ready')G.mouse.x=clamp(G.mouse.x+speed*dt/1000,16+8*G.padU,496-8*G.padU);
+    else G.mouse.x=clamp(G.mouse.x+speed*dt/1000,0,640);
+    lastMouseClient=null; // next mouse move re-baselines, no jump
+  }
+  // menu row navigation: edge-triggered on stick Y / D-pad Y
+  const dirY=dpadY!==0?dpadY:(sy>0.5?1:(sy<-0.5?-1:0));
+  if(dirY!==0&&dirY!==padPrevAxisY&&!(G.state==='play'&&!G.panel))
+    G.mouse.y=clamp(G.mouse.y+dirY*32,0,479);
+  padPrevAxisY=dirY;
+  const launchBtns=[0,3,5,7], sinkBtns=[1,2,4,6];
+  G.padSink=sinkBtns.some(btn);
+  const launchHeld=launchBtns.some(btn);
+  if(launchBtns.some(edge)){
+    if(!audioGate()){
+      if(G.state==='play'&&!G.panel){ G.launchHoldArmed=true; launchBall(); }
+      else G.clicks.push({x:G.mouse.x,y:G.mouse.y}); // A = confirm in menus/panels
+    }
+  }
+  if(!launchHeld&&G.padLaunchDown&&!G.rightDown&&!G.launchBtnDown)G.launchHoldArmed=false;
+  G.padLaunchDown=launchHeld;
+  if(edge(1)&&!(G.state==='play'&&!G.panel)&&!audioGate()){ // B = back in menus
+    if(G.sub){closeSub();playSfx('close');}
+    else if(G.panel&&(G.panel==='pause'||G.panel==='stageSelect'))cancelPause();
+    else if(G.panel){closePanelAnimated();playSfx('close');}
+    else if(G.state!=='title'&&G.state!=='loading')goTitle();
+  }
+  if((edge(9)||edge(8))&&!audioGate()){ // Start / Back = pause toggle
+    if(G.panel&&(G.panel==='pause'||G.panel==='stageSelect'))cancelPause();
+    else if(['play','ready','clear','boo'].includes(G.state)&&!G.panel)openPause();
+  }
+  padPrevButtons=gp.buttons.map(b=>!!(b&&(b.pressed||b.value>0.5)));
+}
+window.addEventListener('gamepadconnected',e=>{
+  showSoundToast('搖桿已連接：左搖桿移動、A 發射（按住連發）、B 下沉、Start 暫停/選關',6000);
+});
+// Step13 pointer lock: double-click toggles, cursor physically cannot leave.
+// (Browsers require a user gesture; Esc exits lock, as usual.)
+window.addEventListener('dblclick',e=>{
+  if(e.target&&e.target.closest&&e.target.closest('.uibtn,input'))return;
+  if(document.pointerLockElement)document.exitPointerLock();
+  else if(cv.requestPointerLock)cv.requestPointerLock();
 });
 // ---- Step8 mobile touch: whole screen is the control surface ----
 // play: one finger drags anywhere = RELATIVE pad movement (finger never covers the pad);
