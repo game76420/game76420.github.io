@@ -1,4 +1,4 @@
-3D 彈珠台 — 太空軍校生（Space Cadet）HTML 重製 Step107
+3D 彈珠台 — 太空軍校生（Space Cadet）HTML 重製 Step108
 ====================================================
 
 開啟方式：用瀏覽器開 index.html（建議用本機伺服器或直接開檔；
@@ -459,7 +459,7 @@ console 警告；F5 音效/F6 音樂（原版）；高分表按鈕；FT/演示�
 
 【Step55】反編譯證據修正：
 - 宇宙災難進 Part Two 熄 flag 燈（control.cpp:3188）。
-- 機密使命接受保留蟲洞目的地（control.cpp:4125）。
+- 機密使命接受保留蟲洞目的地（control.cpp:4125）。【Step108 更正：此宣稱錯誤，接受時清 wormholeColor，見 Step108】
 - 作弊模式（hidden test/easy mode）跨局保留（pb.cpp:38）。
 - Sink 吐球 spawn 被佔據時延 0.5s（TSink.cpp:77）。
 
@@ -528,7 +528,7 @@ flashLights 與到期閃爍改用每燈週期。
 【Step65】補齊缺失音效（Full Tilt CADET/SOUND 來源）：
 - SOUND52.WAV 真檔補上（使命目標無使命時），移除替代音。
 - FT 音樂 TABA1/TABA2 MIDI 補上：FT 模式播 TABA1、
-  接受使命切 TABA2（TABA3 與 TABA2 同檔）。
+  接受使命切 TABA2（TABA3 暫以 TABA2 同檔替代，未驗證推定，見 Step111）。
 - 其餘缺檔 SOUND2/37/44/59/62 FT 版也沒有，維持替代。
 
 【Step66】外道 rollover（紅框 lite17/18 位置）觸發修正：
@@ -665,3 +665,404 @@ lite29/30保持亮（control.cpp:1000-1007、1265-1303）。
 TILT旗幟不推進蟲洞。
 
 【Step107】旗幟階段結束熄燈計分；最後5秒閃燈相位先滅。
+
+【Step108】開源反編譯（SpaceCadetPinball，lrusso 網頁版引擎）稽核修正
+證據（decomp 檔案:行號）：
+- 物理：FT 多球撞針蓄力/發射道活球直接射出（TPlunger.cpp:69-76,124-137）；
+  tilt 球壓撞針全力 boost、ready 觸發 tilt 自動彈出（TPlunger.cpp:49-55）；
+  kickback tilt 接觸即踢、0.7s 後 hot 持續到踢出、兩路徑 vx*=0.7
+  （TKickback.cpp:38-42,56-72）；旗幟方向依穿越法線、多鏈並行、drain 不清鏈、
+  間隔衰減後 1/speed（TFlagSpinner.cpp:24-37,68-111）；rollover 進/出 toggle、
+  離開 0.1s 重武裝、無方向過濾（TRollover.cpp:38-61）；kickout 佔據 pass-through、
+  吐出停用 0.05s、重力井 tilt 清 gravityOn（TKickout.cpp:75-78,98-169）；
+  flipper 固定 MoveSpeed（extend travel/0.04、retract travel/0.08）且不查 tilt
+  （TFlipperEdge.cpp:57-64,169,254-259）；滑鼠側鍵登記/釋放、中鍵 leave 放開撞針。
+- 規則：jackpot/bonus 燈（Lit）與累積旗標（On）分離，drain/return lane 只清 Lit、
+  多人真換人清 On（control.cpp:1595,1848-1920,2846-2848；TPinballTable.cpp:551-552）；
+  redeploy spawn 武裝、gate1 非 tilt 一律 +10s（control.cpp:2198-2213,2748-2762）；
+  FT 多球逐顆 drain 依 unlimited→redeploy→replay 立即補球（control.cpp:2735-2777）；
+  使命選定 missionBits 獨立、==7 選第4候選（control.cpp:2012-2040,4198-4201）；
+  acceptAward 6-14=20k（control.cpp:809-828）；接受機密使命清 wormholeColor
+  （control.cpp:4121-4148；更正 Step55「保留目的地」宣稱）；bmax drain 不清除、
+  sink3 立即補球、tilt/一般 feed 才清除（control.cpp:2601,2735-2739,2906）；
+  燃料計時 ready/between 亦遞減（TLightBargraph.cpp:36-52）；Time Warp 第二階段
+  坡道不給 5000（control.cpp:1369-1410）；FT 完成使命那擊先計裝置分/組效果後
+  missionEvent（control.cpp:892-901,1143-1165）；tilt 清 gravityOn；
+  hyperspace someFlag（lite25/26/130）與 reflex25 時長（control.cpp:2507-2589）；
+  FT 多人 jackpotPool 只玩家1 500k（TPinballTable.cpp:434,463）；
+  主動清 lit 同步刪 soloClearAt。
+- 流程/輸入/燈號/音效：暫停/TILT 訊息佇列先清（pb.cpp:486-520）；
+  demo 擋玩家 releaseCharge（pb.cpp:533,578）；feed 等待（新局燈光秀約5s+0.96s、
+  drain 後 1.82+0.96s，F2 跳過燈光秀）（TPinballTable.cpp:382-456,687-692；
+  TPlunger.cpp:95-97）；FT 鎖球 2s 後滿 charge 自動發射（control.cpp:1071-1089）；
+  GameOver 3s 遊戲時間排程、窗口內新局先同步高分（TPinballTable.cpp:382-388,557-562）；
+  hidden 子鍵 ready/between 可用（pb.cpp:578,618-652）；作弊 prefix guard 豁免
+  hidden 子鍵與改綁動作鍵；overlay 擋觸控/手把/工具列暫停、onClose 串接不遺失、
+  remapHandler 清除、高分 Esc/關閉續跑不孤兒化；手把斷線釋放並遍歷所有手把；
+  flashLight 取消機制（TLight.cpp:212-215）；Music 軌道切換（新局 Track1 重啟、
+  FT 接受使命 Track2、FT 多球 Track3、使命結束/gameover/tilt/replay Track1 同軌不重啟）；
+  輸入來源 refcount；touchZone 不吃滑鼠；GameOver 燈光秀每步直接設 29% 亮
+  （TLightGroup.cpp:145-160）；lite200 ready 亦亮、燃料條 gate1 前全亮、trek 狀態旗標。
+- 低項/程式 bug：demo 關閉重置、暫停放開清 charge、改鍵保留 Tab/F9 與載入查重複、
+  GameOver 窗口作弊 buffer、多人高分重算、select/input 聚焦檢查移最前、
+  最後5秒閃爍先亮、燃料 index0 底格閃爍、蟲洞箭頭閃爍顏色、暫停 audio suspend、
+  燃料航道「船舶重新加油」訊息、MIDI program/CC7/10/91 解析與依 program 選音色
+  （TABA2 ch4/5/6 不再全木琴）；bumperLockUntil/world.now 新局清除；
+  手機資訊列高度不裁切、版號 Step108、內容未變不重寫、發射鈕 visibility 保留版面。
+推定（無直接證據，標明）：
+- 重力井彈出方向：405 ThrowBallAngleMult=0、angle always 0（maths.cpp RotateVector
+  註明）為證據；但 data.js 未含 kicker 404 向量，固定方向取正上 (0,-1)*45 為推定。
+- 燃料 index0 底格閃爍相位、trek 於接受重返訓練/外星人時啟動、FT 多球補球位置
+  （發射道）與 replay 後 redeploy 武裝時長，為依稽核敘述之實作推定。
+- 未做瀏覽器實機驗證；以 headless harness（stub DOM/canvas/audio、window/global
+  分離、依 index.html 順序載入）跑 demo 120 秒模擬 + 針對性回歸 111 項全過。
+
+【Step109】原版 XP 包核對 + 兩批邏輯修正
+原版核對結論（證據）：
+- XP.exe 為 WinRAR SFX，解出 PINBALL.DAT 共 541 groups，
+  以此核對 DAT 參數與資源引用。
+- 重力井 kicker509：boost 45、403=5（±5%）、404=(0,-1,0)、
+  405=1.256637。throw_ball 以 angle=(1-2r)*405 隨機角 ±1.256637
+  旋轉吐出向量；RotateVector 原版 bug 用更新後 X 算 Y，
+  對 (0,-1) 得 (sinθ, sin²θ−cosθ)*45±5%，vy 可為正。
+  Step108「固定正上吐出」為誤判，已改回隨機角+bug 公式。
+- KICKERS[99]：DAT 401=5、402=4，boost 為 4（原 15 為誤），已修正。
+- 缺音效 2/37/44/52/59/62：原版 XP 包本身就沒有這些檔
+  （DAT 有引用但缺檔），原版即為靜音；現行 fallback 替代音
+  與已補的 sound52 保留，屬刻意偏離原版（有聲優於靜音）。
+- 原版另有 19 個 WAV 無任何引用，不播放，維持不播。
+- PINBALL2.MID 是點陣字型資料，不是音樂，不當音樂軌使用。
+- EXE 內字串為簡中版；軍銜/使命命名保留現行繁中用詞，
+  不改回簡中。
+- 現行 WAV 41 檔與 PINBALL.MID 的 hash 與原版一致，
+  資源未損壞、未被改寫。
+跳過項：
+- sprite z-map 無資料來源，球被遮擋時保留半透明 fallback，
+  不臆造深度資料。
+- 多餘檔案不刪除（備份註明：保留備查，需要時再清理）。
+第一批修正（物理/感測器，對照反編譯與 DAT）：
+- 重力井吐出改回 405 隨機角 + RotateVector bug 公式（見上）。
+- 旗幟改 per-flag 共享單一狀態（speed/dir/frame），
+  下行 dir=-1、上行 dir=+1（與 Step108 相反），
+  同幀重複碰撞去重、不再多鏈並行。
+- rollover 改邊橫越制：只由進/出邊橫越驅動 toggle，
+  傳送入區/區內停留不計分，離開後 0.1s 重新武裝，
+  多球共享同一 flag；sprite 顯示反轉（一般 rollover
+  區內隱藏、a_roll9 區內顯示+出區 0.15s 尾巴）。
+- 撞針輸入改來源 refcount：多來源（鍵盤/觸控/滑鼠/手把）
+  任一按住即 held，全部放開才 release，重複來源不重觸發；
+  滑鼠中鍵 leave 只釋放 mouse 來源。
+- FT multiball 補球改 live 由撞針自動全力射出，
+  不再塞 plunger 狀態；補球後 drain 一顆仍維持多球，
+  剩 1 顆才結束 multiball。
+第二批修正（訊息/燈號/音效/入口）：
+- 雙文字框：info/mission 各獨立 FIFO 無上限，入列即定到期，
+  輪到顯示時逾期 >2s 跳過、逾期 ≤2s 顯示 max(剩餘,0.25s)，
+  去重只比最後一則並刷新；mission 框到期重顯常駐階段指示。
+- 永久訊息（-1）：單獨顯示時新訊息先清全佇列；
+  佇列中排在定時訊息後面的永久訊息被跳過。
+  玩家/遊戲結束/暫停/TILT/重新部署等改永久顯示。
+- 階段指示：常駐指示依使命階段切換（接受後、階段推進、
+  燃料不足、等待部署、選定未接受等），missionMsg 與
+  currentMission() 同步。
+- 燈號：lite110 僅蟲洞由關轉開時 ThenStayOn 閃 3s 後常亮，
+  已開時重打不重閃，sink 時取消 flash；
+  trek 已跑不重錨，redeploy/replay/FT 鎖球 feed 不重啟 trek。
+  收尾 harness 另抓到 spawn 時 resetBallState 清掉
+  scheduleFeed 啟動的 trek，已修（trek 由 drain/oneway4 停止）。
+- 坡道選音依 flag：reflex=33、TimeWarp2=31、
+  已選定使命=35、無 flag=41；無 flag 才給坡道 5000 分。
+- overlay 擋入口：canvas、觸控區、觸控列按鈕、工具列按鈕、
+  玩家數選單、手把邊緣觸發在 overlay 開啟時一律不作用。
+推定（無直接證據，標明）：
+- 缺音效 fallback 對應與 sound52 補檔為偏離原版的選擇，
+  非原版行為（原版靜音）。
+- sprite 半透明遮擋 fallback 為推定呈現，非原版 z-map。
+- 驗證：headless harness_step109（stub DOM/canvas/audio，
+  依 index.html 順序載入）demo 120 秒模擬無 NaN/例外，
+  全套 216 項斷言全過（含第二批 targeted 70+ 項：
+  雙框佇列、永久訊息、階段指示、lite110/trek 不重啟、
+  坡道選音、rollover sprite 反轉狀態、overlay 擋入口、
+  撞針 refcount）；Playwright Chromium 截圖目視確認台面/
+  面板/訊息框正常。未做真機（手機觸控、實體手把）與
+  長時間實玩驗證。
+
+【Step110】第三輪稽核修正（對照 decomp SpaceCadetPinball 與原版 XP 包 PINBALL.DAT）
+證據（decomp 檔案:行號 / DAT 原始欄位）：
+- 音樂軌道：FT Track1=TABA1、Track2=TABA2、Track3=TABA3（暫以 TABA2 同檔替代，未驗證推定）、
+  非 FT Track1=PINBALL（midi.cpp:73-87）；loadedTrack 鍵含 ftMode。
+  音樂 bus 直連 destination 不經 masterGain，音量獨立（midi.cpp:104-109）。
+  MIDI 循環總長改 EOT、TABA2 ch3 預設 program 0。
+- 失焦凍結：hasFocus 旗標凍結 update、清 nudges 反衝回正、停音效/音樂、
+  退全螢幕；focus/visibility 音樂恢復統一 musicOn&&!paused
+  （winmain.cpp:325,1007-1015）。dt 固定 120UPS accumulator、單幀最多補
+  2 步、hitch 丟棄時間（winmain.cpp:441）、lastTs 模組變數。
+- 撞桌桌面位移事件式 offset：左(+2,-1)/右(-2,-1)/底(0,-1)px、保持 0.4s
+  或放開瞬間回正，移除衰減（nudge.cpp:38-62,82）。
+- table 外牆 Boost 改回 15：DAT kicker99 為 401=5/402=4，但
+  TTableLayer.cpp:72-73 硬編 Boost=15 覆寫 402（Step109 改 4 為誤判，更正）。
+- GameOver 輸入門控以 EndGame（顯示後 3 秒）為界：此前仍 InGame 可作弊
+  buffer；此後 Space/中鍵/手把 A/觸控不重開、擋板不動不播音不 lane
+  change、作弊 buffer 不進（pb.cpp:572-578, TPinballTable.cpp:557-562）。
+  between/feedwait 擋板維持可用。
+- 高分流程：作弊/無人入榜不強制彈表（pb.cpp:695-721）；gameover 3 秒
+  窗口按演示先同步結算；清除高分加確認（high_score.cpp:210-224）；
+  demo 燈光秀期間 F2 退出 demo；高分表表頭名次/姓名/得分、永遠 5 列、
+  Esc=跳過不保存、空名可存（high_score.cpp:145-200）。
+  HIGH SCORE 時機：drain 只存資格旗標，gameOver clearMission 後顯示+播音，
+  只擋 demo 不擋作弊（control.cpp:2716-2726, pb.cpp:735-744）。
+- Waiting 三態：redeploy/replay 保留 awaitingDeploy 原值；一般 drain 清
+  mission 框+awaitingDeploy=true；newGame 只清框、玩家訊息延燈光秀結束、
+  等待部署延 spawn；oneway4 離開 Waiting 不被 skillArmed 擋；暫停恢復
+  feedwait/between 不誤顯 Re-Fuel。Select 燃料：警告非 Waiting 就顯示
+  （control.cpp:2323-2327）、耗盡非 active 切 Re-Fuel、燃料補滿 toggle
+  呼叫 updateMissionMsg。
+- 滿階進度滿格一律抑制完成訊息、僅 rank<8 顯示晉升播音
+  （control.cpp:1170-1193 AddRankProgress）；TimeWarp sound55 只未滿格播、
+  滿階 Forward 不顯示完成金額。Rescue 指示改
+  ((flagUp&&!flagScoreOff)||flagLights)，不改 stage。
+- GameOver 輪播改狀態機逐步即時讀表（control.cpp:3274-3360）、暫停恢復
+  前進一項、demo 關閉清排程。quote/credits：FT 非 demo 閒置 60s 自動
+  credits（pb.cpp:292-297）、任何 InputDown 清 low+重置閒置、
+  clearMission(true) 只刪隊首連續 low（TTextBox.cpp:74-103）、作弊
+  buffer 每鍵移入（control.cpp:902-906）。
+- FT 大獎訊息多球插獎分保留與重力井之間（control.cpp:2521-2541）；
+  蟲洞已開啟獨立 wormholeOpen 旗標（lite110, control.cpp:2120-2129），
+  蟲洞箭頭 per-light 顏色僅 activeState===16。
+- data.js 補原始欄位：每物件 iattrs（DAT ShortArray 原始值，如
+  attack_bumpers [1027,372,380,388,396]、launch_bumpers
+  [1027,405,413,421]，舊 pairs 拆對會遺失尾值）、tableObjects 全 541
+  group 索引、info/mission textbox 1500 尺寸（165x44 / 165x88）；
+  game.js textbox 寬/行數改讀 data（位置維持面板相對座標，見推定）。
+- DAT 消費：v_sink7 吐出 ±5%（kicker343 403=5）；黑洞 a_kout3
+  ejectSound=0（kicker513 無 406，捕捉 soft57）；a_targ4 soft53 /
+  a_targ7 soft30 弱擊播 soft（304）；wall/post 音門檻用各物件 kicker401，
+  projSpeed>Threshold 播 hard、>0.2 播 soft
+  （TCollisionComponent.cpp:56-75）；s_onewy9/10 音改阻擋側播 63 無冷卻
+  （TOneway.cpp:38-49）；408 捕捉 z 寫入 ball.z（a_kout2/3 z=0、
+  ramp_hole 0.3258，吐出還原）；plunger spawn 由 601 點
+  (-7.0209,10.0849) 落下至 11.675 餵球動畫（TPlunger.cpp:41,87）。
+- 中低批次：TILT 排水時切 Track1（非 tilt 當下，control.cpp:2742-2746）、
+  replay 排水不切 Track1；demo 五邊改有向橫越判定
+  （TDemo.cpp:43-56,96-136, DAT demo 1400-1404/407）、demo 重開跳燈光秀
+  約 0.96s 餵球+起蓄力音 59+訊息「演示/玩家 1」；高分鈕 demo disabled、
+  between/feedwait 開高分暫停；音效 pending 同步佔位 token、
+  stopAllSounds 取消 pending、逐音效音量全改 1；旗幟停轉幀保留；
+  分數 >1e9 凍結顯示不回繞（score.cpp:126）；Exit Esc/手把 Back 確認、
+  改鍵 hint 即時更新、M/S/F11 保留不可綁、滑鼠面板區有效、keyup
+  preventDefault 防工具列 Space 誤觸；sound45 fallback 補上一致性。
+- 說明文字：鎖球註明僅 FT、按鍵表由 KEYMAP 即時產生+補 F5/F6/F9、
+  重力滑桿標預設 125、Full Tilt 標籤改「Full Tilt 模式」；About 段
+  （Cinematronics / Maxis）；改鍵加預設還原鈕+code 顯示名對照
+  （KeyZ→Z 等）；改鍵保留鍵訊息不污染 info 框；暫停/TILT 不雙重顯示
+  （照原版僅 info 框）。
+- 玩家數/F9 工具列顯示持久化（settings players/showMenu 還原），
+  同值重選玩家數重開新局。
+刻意偏離原版（標明）：
+- 音樂預設仍開（原版 options.cpp:123-124 Music=false 預設關）；玩家可
+  用 M/F6 關閉並持久化。
+- 暫停按住處理保留現行防卡鍵（暫停放開清 charge、恢復補觸發按住鍵），
+  與原版 single_step 行為不同，保留避免卡鍵。
+- 缺音效 fallback（含 sound45）與 textbox 位置面板相對座標為呈現選擇，
+  非原版行為（原版缺檔靜音、textbox 絕對座標 405,239/405,303）。
+推定（無直接證據，標明）：
+- demo 邊座標取自 DAT demo group 原始值；1404 offset -0.3 依
+  TDemo.cpp:56 CollisionCompOffset。textbox 行數以高度/18px 換算。
+跳過項：
+- sprite z-map 補資料（無資料來源，保留半透明 fallback）、timer 每幀
+  至多 2 個、physical code vs keysym（維持 e.code）。
+驗證：node --check 通過；headless harness_step110（stub DOM/canvas/
+audio，依 index.html 順序載入）demo 120 秒模擬無 NaN、全套 267 項
+斷言全過（含 Step110 targeted 50+ 項）；harness_step109 僅 2 項
+clear-low 舊斷言因語意更正而失效（已在 110 更新）。Playwright
+Chromium 截圖目視確認燈光秀後與遊玩中畫面。未做真機（手機觸控、
+實體手把、失焦/全螢幕實機）與長時間實玩驗證。
+
+
+【Step111】第四輪稽核修正（對照 decomp SpaceCadetPinball 與原版 PINBALL.DAT）
+證據（decomp/DAT 直接查證）：
+- z-map 方案A：DAT 541 groups 中 Bitmap16bit 302 張，497/498 零表頭
+  跳過（partman.cpp 明記），有效 300 張翻列（zdrv FlipZMapHorizontally
+  列序交換）後 delta(列內 prev=0xFFFF zigzag)+plane-split+deflate
+  base64 內嵌 assets_data.js（PINBALL_ZMAPS + 索引 g->[w,h,offset]），
+  取代 PINBALL_TABLE_Z。抽取腳本 pinball-work/extract_zmaps.py
+  round-trip 逐值相等、table g=107 段與舊 PINBALL_TABLE_Z 相等。
+  game.js 非同步 DecompressionStream('deflate-raw') 解壓，就緒前/失敗
+  fallback 無 z 遮擋直接畫球。球繪製 table z 為底合併本幀 drawnSprites
+  相交 sprite 逐像素 min，sceneZ>ballDepth 才畫（zdrv paint_flat），
+  ballDepth trunc+clamp（proj NormalizeDepth）。移除 false&& 停用與
+  vis<40 半透明幽靈球（原版全隱）。offset=0 索引項正常處理。
+  像素差驗證（有球/無球 canvas 對照）：開放區 101-147px、擋板停球
+  99/147（下緣被裁）、緩衝器接觸下方 0（全遮）、發射道頂隧道 0（全隱）。
+- FT 多球 drain 不立即補球（TDrain.cpp:31-41 只在 MultiballCount<=0
+  設 timer；control.cpp:2748-2776 ControlCollision 每顆跑）：redeploy
+  只刷新 armed（ResetAndTurnOn）、replay 只清 replayBall 設 redeploy
+  armed，不 spawn/不切軌/不熄 lite38-40（_mbLiteCount 只在一般 drain
+  分支遞減），最後一顆才 onDrain feed。oneway4 離開 Waiting 切
+  Track1（:4595）、接受使命 Track2 重啟（:4193）、多球 Track3 重啟
+  （table_set_multiball :1067）。鎖球跳過蟲洞燈 flash（sink 對色且
+  MultiballCount==1 提前 return :1785-1793）；鎖球/grand 守衛改未鎖定
+  球數 <=1（:1057,1073）；grand 已多球仍補 soundwave41（:2534）。
+  FT 文字框置中；FT 開關殘留清理（關 pool cap 5M、重算 multiball；
+  開墊當前玩家、多球中切 Track3）；locked 球不繪；FT 撞針最小 boost
+  0.78125=50/64 increment。
+- 作弊：Tab preventDefault（hidden<Tab>test）；hidden h 插入
+  Player 1/10億第 2 名繞 cheatUsed（pb.cpp:627-633）；子鍵門控放寬
+  （gameover 前 3 秒/between/feedwait 可用，b 限 playing/ready）；
+  between 作弊歸屬下一位玩家；gmax gravityOn 全域僅一般 drain 清
+  （tilt/重力井吐出不清）；quote 不被輸入清除（CreditsActive 只由
+  credits 設 :991-998）、credits 清除門控僅 InGame（pb.cpp:578-584）、
+  gameOver 清 credits/quote/idle；cheatBuf static 跨局保留（:906）；
+  easy 開啟 lite196/195 flash 5s（gate disable :1282,1296）、blocker
+  音、tilt 中啟用 blocker；rmax/hidden r 新階燈 flash 2s
+  （cheat_bump_rank ResetAndTurnOn 2.0）；hidden b 上限 20 球、ready
+  活球排水結算不進 onDrain；Shift+1/數字鍵盤編碼為 '1'。
+- 選項：ShowMenu 狀態變數為真相（☰ 清 inline 同步 save、手機不自動
+  撐開工具列）；玩家數真相來源（overlay 被擋還原 select、F2/新局鈕
+  同步存）；FT 開關持久化進頁套用；工具列加改鍵鈕、改鍵 Esc 只取消
+  等待、Cancel 快照還原；說明加還原所有設定鈕。
+- 資產：PNG 索引 255 改純白 (255,255,255)：DAT palette[255]=(252,252,252)
+  原轉 252 灰，132 檔 1791 像素逐一改白並驗證（含 table/background
+  不透明版與球圖內嵌同步）。MIDI prog 72-95 lead/pad 家族（方波/鋸齒
+  慢起音）。訊息框文字改白色（TextBoxColor 白）。
+- 一致性：等寬 flex 與底部 safe-area CSS 回寫 style.css；harness
+  進頁斷言改 ready+1 球（進頁立即開局）。單檔 build_single.py regex
+  修正：舊版 data\.js 誤吃 assets_data 標籤，Step110 單檔實際缺
+  assets_data（音效/MIDI/z 未內嵌）；Step111 單檔真正全內嵌。
+推定（無直接證據，標明）：
+- TABA2/TABA3 同檔降格未驗證推定：TABA3 內部曲名 TABA3A.MID，
+  手邊無 FT 原檔可比對，Track3 暫以 TABA2 替代。
+- MIDI lead/pad 音色參數、FT 文字框置中呈現為近似。
+刻意偏離原版（標明）：
+- 手機調整保留：進頁立即開局（跳燈光秀）、蓄力鈕 ready 顯示/發射
+  display:none 剩餘按鈕平均寬、狀態格固定 144px。
+- 缺失音效 fallback 維持（原版缺檔靜音）。
+跳過項：
+- FT 台面/解析度/CADET.DAT（無資產）；F12 除錯層省略（原版
+  port_draw 除錯繪製，非遊戲邏輯）；z-map 方案B 全場景合成
+  （邊際約 0.64% 像素，方案A 已涵蓋球遮擋）。
+驗證：node --check 通過；extract_zmaps.py round-trip 300 張逐值相等；
+headless harness_step111 全套 293 項斷言全過（demo 120 秒無 NaN；
+P4 公式斷言偶發數值容差 flaky，重跑通過）。Playwright Chromium
+截圖：桌面遊玩、手機進頁（ready/蓄力鈕顯示/狀態格 144px）、擋板
+停球遮擋裁切。未做真機（手機觸控、實體手把、失焦/全螢幕實機、
+長時間實玩、FT 多球實機節奏）驗證。
+
+Step112（第五輪核對：物理/使命/渲染方案B）
+證據與修正：
+- 物理：坡道 facet 邊牆（TRamp.cpp:79-117，18 facet 每邊 mask2 有向牆，
+  portal 邊依 1301/1302，移除中心線 guidance 與 s_ramp9/mask4 導引，
+  facet 力保留）；stepBall 改原版距離子步（pb.cpp:394-462 stale rayMask、
+  MaxDistance 不扣減、not_again/already_hit 跨幀、line MinDistance=0.002
+  無 penetration push-out），s_ramp9 出口為原版離散碰撞稀有路徑
+  （受控 gravScale=1.0 掃描 0/150→1/150；預設 1.25 近入口隨機
+  0/1000→1/1000，未自創導引掩蓋）。主坡道入口 32 組成功 13→16、
+  困球 0；demo 120s 困球 0。
+- 擋板 boost dot（TFlipperEdge.cpp:150-176 正面線 dot=1、圓
+  PerpC·法線）、line offset 錐形 0.611→0.4933、反衝
+  CurrentAngle-=delta/(|MoveSpeed|*5)（TFlipper.cpp:170-182）；
+  靜置球 maxV 尖峰 72.3→56.5，連續 boost 超 MAXV 消除。
+- 球-球 swept TOI（pb.cpp:787-806，2R、等質量彈性交換、
+  CollisionDisabledFlag）；最小球心距 0.600→0.673-0.762。
+- sink/kickback 移除 proximity 自創半徑，改 offset 有向線橫越；
+  already_hit 同邊每步只碰一次。
+- 使命：Alien/BlackHole 完成與燃料中止不歸零 bumper 等級；
+  FT 一般 drain 切 Track1（redeploy/replay 不切）；Waiting 不可
+  選定使命（bits 照累積）；非 FT 事件順序 pending（裝置/組效果後
+  才 missionEvent，accept ramp 不計入 Launch）；SpaceRadiation
+  中止熄蟲洞箭頭保留 wormholeColor。
+- 渲染方案B：全場景逐像素 z 合成（zdrv::paint dstZ>=srcZ 後畫贏，
+  sprite lazy 像素快取、table 預填 scene/sceneZ、putImageData、
+  球讀 sceneZ、簽名快取跳未變幀）；移除 shadowBlur 光暈；
+  手機 skipPanel、wrapText 快取、kickback 幀 G.anim 0.1s、
+  FT 文字框垂直置中、DOM 狀態變化才寫、燈光秀清單預建。
+  合成差異：典型幀 742px(0.433%)、全燈 993px(0.579%)；
+  render 成本桌面 1.82-2.02→0.35-0.37ms/幀、手機
+  3.06-3.17→0.253ms/幀、靜態幀 ~0.023ms。
+推定/限制：
+- zip 版 file:// 外部 PNG 污染 canvas，方案B 自動 fallback 方案A
+  painter（仍無光暈）；單檔 data URI/http 方案B 生效。
+- FT 垂直置中以可見框高 54/98 計，非 DAT 框高 44/88。
+- s_ramp9 出口成功率極低為原版幾何+離散碰撞結果；要可靠
+  hyperspace 槽需另行批准刻意偏離。
+刻意偏離原版（標明）：
+- gravScale 預設維持 1.25（用戶原版設計）：重力 14.98 vs 原版
+  11.99（+25%），終端速度 74.9 vs 59.9（MAXV=60 先綁），
+  自由落體 0.5s 位移 1.81 vs 1.45；設定可調回 1.0。
+- 手機調整保留：進頁立即開局、蓄力鈕 ready 顯示/發射
+  display:none 剩餘平均寬、狀態格固定 144px。
+驗證：node --check 通過；harness_step112 PASS 293 FAIL 0；
+物理量化腳本 quant_step112.js/unit_step112.js（12/12）；
+Playwright 截圖桌面/手機/坡道。未做真機驗證（手機觸控、
+實體手把、長時間實玩、FT 多球實機節奏）。
+
+Step113（第六輪反編譯核對，2026-12-20）：
+原則：用戶明說「必須跟原版相同不能自創」。
+- 【高】重力井捕捉消耗：a_kout1 捕捉當下清 gravityOn（全玩家）
+  +lite62 熄（control.cpp:2164-2172），不可重複刷 50,000。
+- 超空間 s_ramp9：trigger Line1 實體邊 mask2 只播音、
+  triggerMask 改 2；kickout/hole 圓邊納入 stepBall TOI 搜尋
+  迴圈（already_hit、captureActive 閘門），移除 post-step 鄰近
+  捕捉；field box 照 TRamp 原版公式（含 Sic bug：yMin/xMax/
+  yMax 對演進中 xMin 取 min/max）grid 量化判定；移除 mask2
+  防護邏輯（y>6 重置/y<-13 鉗制/邊界重置），一般逃逸守衛
+  （x<-11/x>11/y<-16 救援等）保留並標明為非原版保險。
+- gravScale 預設 1.25 改回 1.0（原版 25*sin(0.5)=11.986，
+  用戶最新原則覆蓋舊設計；滑桿仍可調，說明文字改預設 100=原版）。
+- grid A/B 模擬（入口 100 組、gravScale=1.0）：all-segs
+  sawMask2=46、exitMask1=39、kickout 捕捉 8-11；原版 grid
+  候選集 sawMask2=46、exit=20-21、捕捉 9-10。grid 反而降低
+  出口率，未啟用（world.useGrid=false，程式保留可切換）；
+  主坡道入口 32 組 mask4=16、sawMask2=19。不加導引、
+  不改 flag/kickout mask。
+- 擋板 already_hit：同 tick 擋板邊只碰一次（搜尋排除，
+  不只擋 boost；先前重複碰撞反覆扣速）。靜置球峰值速度
+  frac .25/.5/.75/.95 = 31.2/40.6/53.3/59.5（單次 boost 量級，
+  無 79.7 多次疊加）。
+- 元件：sink 捕捉球隱藏（kickout/hole 可見）；shake 偏移
+  洩漏修；creditsActive/quoteActive 外部 clearMission 同步清、
+  gameover idle credits 門控（pb.cpp:292-297）；popup 弱擊
+  不播 soft（更正 Step110 誤判）；oneway4/10 tilt 無副作用；
+  ramp hole 佔據第二顆反彈；吐出佔據僅 sink 矩形
+  |dx|,|dy|<=0.6；燃料 tilt 殺計時、耗盡不重觸發；kickback
+  hot 音效/精靈每 0.1s 重複；bumper 升降級每顆播音；
+  a_roll9 出區延遲再入不重設；THole z 漸落不還原。
+- 疑似兩項查證：按住跨排水失效——證據支持、已修（spawn 不
+  無條件清 pressed，僅多人換玩家清來源）；hidden 重打關閉
+  ——證據不支持改（原版 modal 亦擋作弊緩衝、緩衝保留），
+  不改。
+- demo/輸入：FT demo 多球撞針蓄力（plungerCanCharge 不綁
+  ready）；demo 燈光秀 F2 開正常新局跳秀；demo Esc 有效；
+  1400 邊 x=2.0339；demo 橫越 ball.path 逐段+mask 檢查；
+  排水重置 demoFlip/demoChargeAt；repeat 檢查移到 Esc/
+  noteInput 前；滑鼠 window 有效（排除工具列/overlay/按鈕）、
+  coarse touchZone mouse 轉發；撞桌門控放寬 between/
+  feedwait/gameover 前 3 秒；gamepad hasFocus 閘門、
+  overlay Start/Back。
+- 電腦版進頁不能控制（用戶實機）：canvas tabindex=0、進頁
+  window.focus()+canvas.focus({preventScroll})、pointerdown
+  任意處（非按鈕/select/input/overlay）focus canvas，不搶
+  overlay/改鍵/hsName。Playwright 桌面不點任何東西 Space
+  蓄力 24.7 發射、Z 擋板舉起；iframe 嵌入模擬進頁 active=
+  game、Space 直接蓄力發射。
+- 滑鼠左右鍵擋板卡住（用戶實機）：根因 pointerup 在 iframe
+  外放開收不到 + chord（左鍵按住按右鍵 Chromium 只送
+  contextmenu 不送 pointerdown，實測）。修：pointermove/
+  pointerdown/contextmenu 以 e.buttons bitmask 校正（bit 清
+  釋放該鍵、buttons=0 全釋放、缺失左右 bit 補登記）、
+  window blur/pointercancel 釋放。Playwright：左/右單按舉起
+  放下、左右同時按 [1.22,-1.22] 依序放開各自獨立、拖出
+  canvas 外放開落下、遺失 pointerup 後 pointermove buttons=0
+  校正落下，皆通過。
+- 音訊：savedFT 進頁首局正確軌；TABA2 ch3 program 預設 28、
+  跨軌/跨圈保留 chanProg/chanCC；失焦 suspend/resume 不殺
+  音效；pending 同步佔聲道（8 聲道偷最舊）；暫停開音樂立即；
+  lead/pad 起音實作；flashLight 同子步相位錯開
+  floor(i/2)*8.33ms（goal/trek 不錯開）；呈現離屏 drawImage
+  取代 putImageData 直貼+面板未變快取 blit。
+保留：進頁立即新局直接玩不用按新局、蓄力鈕邏輯、狀態格
+固定高 144px（手機實測 ready/144px）。
+驗證：node --check 通過；harness_step113 PASS 293 FAIL 0；
+quant_step113 grid A/B/坡道/擋板；Playwright 桌面/手機/
+iframe/滑鼠。未實機驗證：手機觸控手感、實體手把、長時間
+實玩、FT 多球節奏、真實音訊輸出、用戶實際嵌入環境焦點。

@@ -57,7 +57,7 @@ canvas{width:min(96vw,max(280px,calc((100dvh - 130px)*568/470)));height:auto;ima
 }
 
 @media (pointer:coarse),(max-width:900px){
-  canvas{width:min(100vw,calc((100dvh - 230px)*365/470));height:auto;aspect-ratio:365/470}
+  canvas{width:min(100vw,calc((100dvh - 270px)*365/470));height:auto;aspect-ratio:365/470}
   #touchBar button{padding:14px 2px}
 }
 
@@ -66,7 +66,7 @@ canvas{width:min(96vw,max(280px,calc((100dvh - 130px)*568/470)));height:auto;ima
 }
 
 @media (pointer:coarse),(max-width:900px){
-  #mobileInfo{height:96px;overflow:hidden;flex:0 0 96px}
+  #mobileInfo{height:auto;min-height:96px;overflow:visible;flex:0 0 auto}
 }
 
 @media (pointer:coarse),(max-width:900px){
@@ -81,3 +81,22 @@ canvas{width:min(96vw,max(280px,calc((100dvh - 130px)*568/470)));height:auto;ima
   #mobileInfo{padding:14px 18px;line-height:1.7}
 }
 .led{color:#c9b8ff;text-shadow:0 0 8px #8a6cff,0 0 3px #e6deff}
+
+/* ML2: touchZone 不吃滑鼠（mouse 走 canvas 映射） */
+.touchZone{pointer-events:none}
+@media (pointer:coarse){.touchZone{pointer-events:auto}}
+
+/* 手機上方狀態格固定高度，文字多寡不跳版 */
+@media (pointer:coarse),(max-width:900px){
+  #mobileInfo{height:144px;min-height:144px;max-height:144px;line-height:1.45;overflow:hidden;flex:0 0 144px}
+  canvas{width:min(100vw,calc((100dvh - 304px)*365/470))}
+}
+
+/* Step111 一致性回寫: 觸控列等寬 flex + 底部 safe-area (原部署版覆寫) */
+@media (pointer:coarse),(max-width:900px){
+  #touchBar button{flex:1 1 0}
+  #btnFlipL,#btnFlipR{flex:1 1 0}
+  #wrap{padding-bottom:max(env(safe-area-inset-bottom),var(--bottom-padding,0px))}
+  canvas{width:min(100vw,calc((100dvh - 304px - max(env(safe-area-inset-bottom),var(--bottom-padding,0px)))*365/470))}
+  #mobileInfo{color:#ffffff}
+}

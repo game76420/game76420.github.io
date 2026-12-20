@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>3D 彈珠台 — 太空軍校生</title>
-<link rel="stylesheet" href="style.css?v=107">
+<link rel="stylesheet" href="style.css?v=113">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2242%22 fill=%22%23c0c8e8%22/></svg>">
 </head>
 <body>
@@ -23,13 +23,14 @@
     <button id="btnMusic" type="button">音樂：開</button>
     <button id="btnFull" type="button">全螢幕 (F4)</button>
     <button id="btnDemo" type="button">演示</button>
-    <button id="btnFT" type="button">Full Tilt 多球：關</button>
+    <button id="btnFT" type="button">Full Tilt 模式：關</button>
     <button id="btnScores" type="button">高分</button>
+    <button id="btnRemap" type="button">改鍵 (F8)</button>
     <button id="btnHelp" type="button">說明 (F1)</button>
   </div>
   <div id="mobileInfo"></div>
   <div id="stage">
-    <canvas id="game" width="568" height="470"></canvas>
+    <canvas id="game" width="568" height="470" tabindex="0"></canvas>
     <div id="touchLeft" class="touchZone" aria-label="左擋板"></div>
     <div id="touchRight" class="touchZone" aria-label="右擋板"></div>
 
@@ -45,8 +46,8 @@
   </div>
   <div id="hint">左擋板 <b>Z</b>　右擋板 <b>/</b>　撞針 <b>Space</b>（按住蓄力）　撞桌 <b>X</b> / <b>.</b> / <b>↑</b>　手機：點左右半邊打擋板、按住右下按鈕蓄力</div>
 </div>
-<script src="data.js?v=107"></script>
-<script src="assets_data.js?v=107"></script>
-<script src="game.js?v=107"></script>
+<script src="data.js?v=113"></script>
+<script src="assets_data.js?v=113"></script>
+<script src="game.js?v=113"></script>
 </body>
 </html>
