@@ -118,11 +118,13 @@ body {
   min-height: 0;
 }
 #gameCanvas {
+  touch-action: none; /* 蓄力拖曳不被瀏覽器捲動/縮放手勢接管 */
+  overscroll-behavior: none;
   width: 100%;
   max-width: 1600px;
   max-height: 100vh;
   height: auto;
-  aspect-ratio: 16/9;
+  aspect-ratio: 592/320;
   display: block;
   margin: 0 auto;
   background: #eaf6ff;
@@ -152,7 +154,7 @@ body {
     max-height: 100vh;
     height: 100vh;
     width: auto;
-    aspect-ratio: 16/9;
+    aspect-ratio: 592/320;
     margin: 0;
   }
   
@@ -459,11 +461,11 @@ body {
     width: auto !important;
     height: 100vh !important;
     height: 100dvh !important;
-    max-width: calc(100vh * 16 / 9) !important;
-    max-width: calc(100dvh * 16 / 9) !important;
+    max-width: calc(100vh * 592 / 320) !important;
+    max-width: calc(100dvh * 592 / 320) !important;
     max-height: 100vh !important;
     max-height: 100dvh !important;
-    aspect-ratio: 16/9 !important;
+    aspect-ratio: 592/320 !important;
     object-fit: contain !important;
     display: block !important;
     margin: 0 auto !important;
@@ -900,11 +902,11 @@ body {
     width: auto !important;
     height: 100vh !important;
     height: 100dvh !important;
-    max-width: calc(100vh * 16 / 9) !important;
-    max-width: calc(100dvh * 16 / 9) !important;
+    max-width: calc(100vh * 592 / 320) !important;
+    max-width: calc(100dvh * 592 / 320) !important;
     max-height: 100vh !important;
     max-height: 100dvh !important;
-    aspect-ratio: 16/9 !important;
+    aspect-ratio: 592/320 !important;
     object-fit: contain !important;
     display: block !important;
     margin: 0 auto !important;
@@ -958,11 +960,11 @@ body {
     width: auto !important;
     height: 100vh !important;
     height: 100dvh !important;
-    max-width: calc(100vh * 16 / 9) !important;
-    max-width: calc(100dvh * 16 / 9) !important;
+    max-width: calc(100vh * 592 / 320) !important;
+    max-width: calc(100dvh * 592 / 320) !important;
     max-height: 100vh !important;
     max-height: 100dvh !important;
-    aspect-ratio: 16/9 !important;
+    aspect-ratio: 592/320 !important;
     object-fit: contain !important;
     box-sizing: border-box !important;
     /* 防止裁切 */
@@ -1038,8 +1040,8 @@ body {
       height: 100vh !important;
       height: 100dvh !important;
       /* 確保16:9比例 */
-      max-width: calc(100vh * 16 / 9) !important;
-      max-width: calc(100dvh * 16 / 9) !important;
+      max-width: calc(100vh * 592 / 320) !important;
+      max-width: calc(100dvh * 592 / 320) !important;
     }
   }
 }
@@ -1050,8 +1052,8 @@ body {
     /* 完全沒有上下間距，填滿整個視口 */
     height: 100vh !important;
     height: 100dvh !important;
-    max-width: calc(100vh * 16 / 9) !important;
-    max-width: calc(100dvh * 16 / 9) !important;
+    max-width: calc(100vh * 592 / 320) !important;
+    max-width: calc(100dvh * 592 / 320) !important;
     max-height: 100vh !important;
     max-height: 100dvh !important;
     /* 強制居中且不超出邊界 */
@@ -1132,10 +1134,10 @@ body {
     height: 100dvh !important;
     max-height: 100vh !important;
     max-height: 100dvh !important;
-    max-width: calc(100vh * 16 / 9) !important;
-    max-width: calc(100dvh * 16 / 9) !important;
+    max-width: calc(100vh * 592 / 320) !important;
+    max-width: calc(100dvh * 592 / 320) !important;
     width: auto !important;
-    aspect-ratio: 16/9 !important;
+    aspect-ratio: 592/320 !important;
     object-fit: contain !important;
     display: block !important;
     margin: 0 auto !important;
@@ -1195,5 +1197,130 @@ body {
     -webkit-transform: none !important;
     align-self: center !important;
     justify-self: center !important;
+  }
+}
+/* === 手機場地填滿修正 (2026-12-22) ===
+   原因: 直版功能表 position:static 全寬佔高208px把場地擠到畫面中間,
+   且場地用16:9而非原版592x320。改: UI疊加精簡不佔版面,
+   直版場地寬100%高度依原版比例, 橫版場地填滿高度。 */
+@media (max-width: 900px) {
+  #container { position: relative !important; }
+  #gameInfo {
+    position: absolute !important;
+    top: 8px !important; left: 8px !important;
+    width: auto !important; max-width: 150px !important;
+    padding: 6px 10px !important;
+  }
+  #gameInfo .score-info { font-size: 15px !important; }
+  #gameInfo .level-info { font-size: 13px !important; margin-bottom: 6px !important; }
+  #menuButtons { gap: 6px !important; }
+  #showLeaderboardBtn, #skipToLevelBtn, #showDescBtn {
+    min-width: 0 !important; min-height: 32px !important;
+    padding: 6px 8px !important; font-size: 13px !important;
+  }
+  #result {
+    position: absolute !important; left: 0; right: 0; bottom: 8px;
+    margin: 0 !important; min-height: 0 !important;
+    pointer-events: none; z-index: 999;
+  }
+  #canvasWrap { flex: 1 !important; width: 100% !important; height: 100% !important; }
+  #gameCanvas {
+    aspect-ratio: 592/320 !important;
+    border: none !important; border-radius: 0 !important; box-shadow: none !important;
+  }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  #gameCanvas {
+    width: min(100vw, calc(100dvh * 592 / 320)) !important;
+    height: auto !important;
+    max-width: 100vw !important; max-height: 100dvh !important;
+  }
+}
+@media (max-width: 900px) and (orientation: landscape) {
+  #gameCanvas {
+    height: min(100dvh, calc(100vw * 320 / 592)) !important;
+    width: auto !important;
+    max-width: 100vw !important; max-height: 100dvh !important;
+  }
+}
+/* === 桌機場地不裁切修正 (稽核50): 高度100vh在窄視窗會溢出左右裁切 === */
+@media (min-width: 901px) {
+  #gameCanvas {
+    width: min(100vw, calc(100dvh * 592 / 320)) !important;
+    height: auto !important;
+    max-width: 100vw !important; max-height: 100dvh !important;
+  }
+}
+
+/* 手機觸控: 功能表面板不擋場地觸控, 只有按鈕可點 */
+#gameInfo { pointer-events: none; }
+#gameInfo button { pointer-events: auto; }
+html, body { overscroll-behavior: none; }
+
+/* 手機場地版面: 豎版場地滿寬 / 橫版填滿高度 (控制改回最初版拖曳) */
+@media (orientation: portrait) {
+  body.mobile-mode #container { display: flex !important; flex-direction: column !important; justify-content: flex-start !important; }
+  body.mobile-mode #canvasWrap {
+    flex: 1 1 auto !important; width: 100% !important; height: auto !important;
+    display: flex !important; justify-content: center !important; align-items: center !important;
+  }
+  body.mobile-mode #gameCanvas {
+    width: min(100vw, calc(100dvh * 592 / 320)) !important; height: auto !important;
+  }
+}
+@media (orientation: landscape) {
+  body.mobile-mode #container { display: flex !important; flex-direction: column !important; position: relative !important; }
+  body.mobile-mode #canvasWrap {
+    flex: 1 1 auto !important; width: 100% !important; height: 100% !important;
+    display: flex !important; justify-content: center !important; align-items: center !important;
+  }
+  body.mobile-mode #gameCanvas {
+    width: min(100vw, calc(100dvh * 592 / 320)) !important;
+    height: auto !important; max-width: 100vw !important; max-height: 100dvh !important;
+  }
+}
+
+/* === 手機選單不擋場地 (2026-12-22) ===
+   原面板疊在場地左側約1/3寬擋人物。改: 直版=場地上方一排細條(靜態佔列,
+   不疊場地); 橫版=右上角小面板。
+   手機不再需要收合鈕, collapsed 狀態也強制顯示細條內容。桌機(>900px)不變。 */
+@media (max-width: 900px) {
+  #toggleMenuBtn { display: none !important; }
+  #gameInfo.collapsed .score-info,
+  #gameInfo.collapsed .level-info { display: block !important; }
+  #gameInfo.collapsed #menuButtons { display: flex !important; }
+  #gameInfo .score-info { font-size: 14px !important; white-space: nowrap; }
+  #gameInfo .level-info { font-size: 13px !important; margin: 0 !important; white-space: nowrap; }
+  #menuButtons { flex-direction: row !important; gap: 4px !important; }
+  #showLeaderboardBtn, #skipToLevelBtn, #showDescBtn {
+    min-width: 0 !important; min-height: 30px !important;
+    padding: 4px 7px !important; font-size: 12px !important; white-space: nowrap;
+  }
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  #gameInfo {
+    position: static !important; flex: none !important; order: -1;
+    display: flex !important; flex-direction: row !important; align-items: center !important;
+    gap: 8px !important; width: 100% !important; max-width: none !important;
+    box-sizing: border-box !important; padding: 4px 8px !important;
+    border-radius: 0 !important; box-shadow: none !important;
+    background: rgba(255,255,255,0.92) !important;
+  }
+  #gameInfo > div:first-child { margin: 0 !important; }
+  #menuButtons { margin-left: auto !important; }
+}
+@media (max-width: 900px) and (orientation: landscape) {
+  body.mobile-mode #gameInfo {
+    position: absolute !important; top: 6px !important; right: 6px !important; left: auto !important;
+    width: auto !important; max-width: 46vw !important;
+    box-sizing: border-box !important; padding: 4px 8px !important; z-index: 1001 !important;
+    display: flex !important; flex-direction: row !important; flex-wrap: wrap !important;
+    align-items: center !important; gap: 4px 8px !important;
+  }
+  body.mobile-mode #gameInfo > div:first-child { margin: 0 !important; }
+  body.mobile-mode #menuButtons { flex: 1 1 100% !important; }
+  body.mobile-mode #menuButtons button {
+    flex: 1 1 0 !important; min-width: 0 !important;
+    padding: 4px 2px !important; font-size: 11px !important;
   }
 }
