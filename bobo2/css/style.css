@@ -16,15 +16,15 @@ body{position:fixed;inset:0} /* 防手機捲動/橡皮筋（Step16 全螢幕版�
 canvas#game{width:100%;height:100%;display:block;image-rendering:pixelated}
 #foot{display:none} /* 全螢幕模式隱藏頁尾說明 */
 
-.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:14px;background:rgba(0,0,20,.18);z-index:5}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:10px;padding:14px;background:rgba(0,0,20,.18);z-index:7} /* Step43:蓋過topBtns(z6)，選單開著時上層按鈕不可點 */
 .overlay.hidden{display:none}
 #jumpMenu{justify-content:flex-start;background:rgba(8,10,30,.92);overflow-y:auto;touch-action:pan-y}
-#btnJumpTest{position:absolute;left:6px;bottom:6px;z-index:6;font:inherit;font-size:12px;font-weight:700;
+#btnJumpTest{position:absolute;left:6px;bottom:6px;z-index:21; /* Step43:觸控層z20之上，4:3畫面不被搖桿擋 */font:inherit;font-size:12px;font-weight:700;
   padding:6px 10px;border-radius:999px;border:2px solid rgba(255,255,255,.7);
   background:rgba(0,0,0,.45);color:#fff;cursor:pointer}
 #btnJumpTest.hidden{display:none}
 /* 小遊戲測試入口（非原版）：BEGIN 右下角小按鈕列，與左下跳關測試對稱、不遮選單項目 */
-#compTestBar{position:absolute;right:6px;bottom:6px;z-index:6;display:flex;align-items:center;gap:5px;
+#compTestBar{position:absolute;right:6px;bottom:6px;z-index:21;display:flex;align-items:center;gap:5px;
   font-size:12px;font-weight:700}
 #compTestBar.hidden{display:none}
 .compTestLabel{padding:6px 4px;border-radius:999px;background:rgba(0,0,0,.45);color:#ffd94d;
@@ -165,3 +165,10 @@ body.p2 .tBtn.jump{margin-bottom:26px}
   .bigBtn{font-size:13px;padding:5px 18px;border-width:2px}
   #pauseMenu p{font-size:11px!important}
 }
+
+#keyMenu{justify-content:flex-start;background:rgba(0,0,20,.55);overflow-y:auto;touch-action:pan-y} /* Step43:小舞台可捲動不裁切 */
+#keyRows{display:flex;flex-direction:column;gap:6px}
+.keyRow{display:flex;align-items:center;gap:10px;font-size:15px;text-shadow:1px 1px 0 #000}
+.keyRow .kName{width:110px;text-align:right}
+.keyBind{min-width:110px;font:inherit;font-weight:700;padding:6px 14px;border-radius:8px;border:2px solid #93c5fd;background:#1d4ed8;color:#fff;cursor:pointer}
+.keyBind.waiting{background:#e63946;border-color:#ffd94d}
