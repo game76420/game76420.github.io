@@ -1,0 +1,23 @@
+name: Unpack bobo2 step61
+on:
+  push:
+    paths:
+      - 'bobo2/bobo2_step61_upload.zip'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract original bobo2 package over bobo2/
+        run: |
+          unzip -o bobo2/bobo2_step61_upload.zip
+          rm bobo2/bobo2_step61_upload.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bobo2
+          git diff --cached --stat
+          git commit -m "Upload bobo2 original step61 files (extracted)"
+          git push
