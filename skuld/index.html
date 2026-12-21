@@ -256,7 +256,14 @@
       z-index:1;
     }
     #game{ width:100% !important; height:auto !important; }
-    #joystick, #screenButtons{ display:none !important; }
+    #screenButtons{ display:none !important; }
+    /* 第一版原搖桿原封搬入 GB 布局左側：尺寸與第一版豎版相同 130px/65px */
+    #joystick{
+      display:block !important;
+      position:relative; left:auto; bottom:auto; transform:none;
+      width:130px; height:130px; flex:0 0 auto;
+    }
+    #joystick-knob{ width:65px; height:65px; left:32.5px; top:32.5px; }
 
     #gameboyControls{
       flex:1 1 auto; min-height:0; width:100%; max-width:100vw; overflow:hidden;
@@ -278,51 +285,6 @@
     .gb-main{
       display:flex; justify-content:space-between; align-items:center;
       gap:12px; margin-top:clamp(6px, 6dvh, 56px);
-    }
-    /* 圓形搖桿（左）：圓形底座 + 搖桿頭，拖動方向控制 */
-    .gb-stick{
-      position:relative; flex:0 0 auto;
-      width:clamp(144px, 42vw, 168px); height:clamp(144px, 42vw, 168px);
-      border-radius:50%;
-      background:radial-gradient(circle at 50% 42%, #efe9da 0%, #d8d1bd 62%, #b7ae94 100%);
-      box-shadow:inset 0 4px 12px rgba(70,62,40,0.45), inset 0 -2px 4px rgba(255,255,255,0.65), 0 3px 8px rgba(0,0,0,0.28);
-      touch-action:none; -webkit-tap-highlight-color:transparent;
-      cursor:pointer;
-    }
-    .gb-stick-ring{
-      position:absolute; inset:11px; border-radius:50%;
-      border:2px dashed rgba(90,84,68,0.35);
-      pointer-events:none;
-    }
-    .gb-stick-arrow{
-      position:absolute; color:rgba(90,84,68,0.55); font-size:15px; line-height:1;
-      transform:translate(-50%,-50%); pointer-events:none;
-      transition:color 0.08s, text-shadow 0.08s;
-    }
-    .gb-stick-arrow.up{ left:50%; top:17px; }
-    .gb-stick-arrow.down{ left:50%; bottom:9px; }
-    .gb-stick-arrow.left{ left:17px; top:50%; }
-    .gb-stick-arrow.right{ right:9px; top:50%; transform:translate(50%,-50%); }
-    .gb-stick-arrow.gb-on{ color:#3c4a8a; text-shadow:0 0 8px rgba(60,74,138,0.65); }
-    .gb-stick-knob{
-      position:absolute; left:50%; top:50%;
-      width:44%; height:44%; border-radius:50%;
-      transform:translate(-50%,-50%);
-      background:radial-gradient(circle at 34% 28%, #6b6b76, #33333b 58%, #1d1d23);
-      box-shadow:0 7px 14px rgba(0,0,0,0.45), inset 0 2px 3px rgba(255,255,255,0.4), inset 0 -6px 10px rgba(0,0,0,0.5);
-      pointer-events:none;
-      transition:transform 0.12s ease-out, box-shadow 0.1s;
-      will-change:transform;
-    }
-    .gb-stick-knob::after{
-      content:""; position:absolute; left:50%; top:50%;
-      width:34%; height:34%; border-radius:50%;
-      transform:translate(-50%,-50%);
-      background:radial-gradient(circle at 40% 32%, rgba(255,255,255,0.35), rgba(255,255,255,0) 70%);
-    }
-    .gb-stick.gb-active .gb-stick-knob{
-      transition:box-shadow 0.1s;
-      box-shadow:0 4px 9px rgba(0,0,0,0.5), 0 0 0 3px rgba(60,74,138,0.35), inset 0 2px 3px rgba(255,255,255,0.45), inset 0 -6px 10px rgba(0,0,0,0.5);
     }
     /* 大打擊圓鈕：右邊一顆大 A 揮擊鈕（跳躍靠搖桿上推，不設跳躍鈕） */
     .gb-ab{
@@ -420,14 +382,7 @@
 <div id="gameboyControls" aria-label="GameBoy 控制區">
   <div class="gb-brand">SKULD <small>BUG BASH</small></div>
   <div class="gb-main">
-    <div class="gb-stick" id="gbStick" role="application" aria-label="圓形搖桿：左右移動、上跳、下蹲">
-      <div class="gb-stick-ring"></div>
-      <span class="gb-stick-arrow up" data-gb-arrow="ArrowUp">▲</span>
-      <span class="gb-stick-arrow left" data-gb-arrow="ArrowLeft">◀</span>
-      <span class="gb-stick-arrow right" data-gb-arrow="ArrowRight">▶</span>
-      <span class="gb-stick-arrow down" data-gb-arrow="ArrowDown">▼</span>
-      <div class="gb-stick-knob" id="gbStickKnob"></div>
-    </div>
+    <div id="gbStickSlot"></div>
     <div class="gb-ab">
       <button type="button" class="gb-ab-btn gb-a" id="gbBtnA" aria-label="A 揮擊">A<small>揮擊</small></button>
       <span class="gb-ab-label for-a">打擊</span>
@@ -2198,15 +2153,22 @@ function draw(){
     const joystick = document.getElementById("joystick");
     const screenButtons = document.getElementById("screenButtons");
     const gameboyControls = document.getElementById("gameboyControls");
+    const gbStickSlot = document.getElementById("gbStickSlot");
     if(joystick && screenButtons){
+      // 第一版原搖桿元素整體搬移：豎版放進 GB 布局左側，橫版放回 body 原位置
+      if(isPortrait && isMobile && gbStickSlot){
+        if(joystick.parentNode !== gbStickSlot) gbStickSlot.appendChild(joystick);
+      } else if(joystick.parentNode !== document.body){
+        document.body.appendChild(joystick);
+      }
       if(isLandscape && window.innerWidth <= 900){
         // 橫版手機：維持原有搖桿＋揮槌鈕布局
         joystick.style.display = "block";
         screenButtons.style.display = "block";
         if(gameboyControls) gameboyControls.style.display = "none";
       } else if(isPortrait && isMobile){
-        // 豎版手機：GameBoy 布局（圓形搖桿＋大打擊鈕），不用橫版浮動搖桿
-        joystick.style.display = "none";
+        // 豎版手機：GameBoy 布局，左側為第一版原搖桿（已搬入 gbStickSlot）
+        joystick.style.display = "block";
         screenButtons.style.display = "none";
         if(gameboyControls) gameboyControls.style.display = "flex";
       } else {
@@ -2360,16 +2322,12 @@ function draw(){
   /* ===== GameBoy 布局輸入（手機豎版）=====
      圓形搖桿=方向（左右移動、上=跳、下=蹲），A=揮擊（Space），
      SELECT=設定面板，START=開始／暫停。跳躍靠搖桿上推，不設跳躍鈕。
-     用 Pointer Events + 每顆按鈕獨立追蹤 pointerId，支援多點觸控
-     （同時按搖桿＋A）。
-     搖桿控制邏輯還原第一版（原網站版）參數：固定底座中心為原點、
-     手指按下立刻跟隨、最大行程 = 底座半徑 - 搖桿頭寬/4、
-     四方向門檻一律 0.2（joyDX/joyDY 正規化後判定）。 */
+     搖桿為第一版原搖桿元素整體搬入（HTML/CSS/touch 事件原封不動，
+     見上方虛擬搖桿段）；按鈕用 Pointer Events 獨立追蹤 pointerId，
+     與搖桿 touch 事件多點共存（同第一版搖桿+揮槌鈕共存方式）。 */
   const gbControls = document.getElementById("gameboyControls");
   if(gbControls){
     gbControls.addEventListener("contextmenu", function(e){ e.preventDefault(); });
-    gbControls.addEventListener("touchstart", function(e){ e.preventDefault(); }, {passive:false});
-    gbControls.addEventListener("touchmove", function(e){ e.preventDefault(); }, {passive:false});
 
     // 同一顆鍵可能被多根手指同時按，用計數避免放開一根就斷掉
     const gbKeyCount = {};
@@ -2383,85 +2341,6 @@ function draw(){
     }
     function gbPressVisual(btn, on){
       if(btn) btn.classList.toggle("gb-active", !!on);
-    }
-
-    // --- 圓形搖桿：還原第一版控制邏輯（固定中心、門檻 0.2、按下立刻跟隨）---
-    const gbStick = document.getElementById("gbStick");
-    const gbStickKnob = document.getElementById("gbStickKnob");
-    const gbStickArrows = gbStick ? gbStick.querySelectorAll("[data-gb-arrow]") : [];
-    let stickPointerId = null;
-    const stickCodes = new Set(); // 目前搖桿按住的方向鍵
-    function stickSetCodes(desired){
-      desired.forEach(function(code){
-        if(!stickCodes.has(code)){
-          stickCodes.add(code);
-          gbKeyDown(code);
-          if(code === "ArrowUp") bufferedJump = true; // 短推跳躍不被吃掉
-        }
-      });
-      Array.from(stickCodes).forEach(function(code){
-        if(!desired.has(code)){ stickCodes.delete(code); gbKeyUp(code); }
-      });
-      gbStickArrows.forEach(function(el){
-        el.classList.toggle("gb-on", stickCodes.has(el.dataset.gbArrow));
-      });
-    }
-    function stickReset(){
-      stickPointerId = null;
-      stickSetCodes(new Set());
-      if(gbStick) gbStick.classList.remove("gb-active");
-      if(gbStickKnob) gbStickKnob.style.transform = "translate(-50%,-50%)";
-    }
-    function stickMove(clientX, clientY){
-      // 第一版 moveKnobTo：原點固定為底座中心（非手指落點），
-      // 最大行程 knobMaxDist = max(20, 底座寬/2 - 搖桿頭寬/4)，
-      // 位移正規化 joyDX/joyDY = dx/maxDist，四方向門檻一律 0.2。
-      const rect = gbStick.getBoundingClientRect();
-      const startX = rect.left + rect.width / 2;
-      const startY = rect.top + rect.height / 2;
-      const knobSize = gbStickKnob ? gbStickKnob.offsetWidth : rect.width * 0.44;
-      const maxDist = Math.max(20, rect.width / 2 - knobSize / 4);
-      let dx = clientX - startX;
-      let dy = clientY - startY;
-      const dist = Math.sqrt(dx*dx + dy*dy);
-      if(dist > maxDist){
-        dx = dx * maxDist / dist;
-        dy = dy * maxDist / dist;
-      }
-      if(gbStickKnob){
-        gbStickKnob.style.transform =
-          "translate(calc(-50% + " + dx.toFixed(1) + "px), calc(-50% + " + dy.toFixed(1) + "px))";
-      }
-      const joyDX = dx / maxDist;
-      const joyDY = dy / maxDist;
-      const desired = new Set();
-      if(joyDX < -0.2) desired.add("ArrowLeft");
-      if(joyDX >  0.2) desired.add("ArrowRight");
-      if(joyDY < -0.2) desired.add("ArrowUp");
-      if(joyDY >  0.2) desired.add("ArrowDown");
-      stickSetCodes(desired);
-    }
-    if(gbStick){
-      gbStick.addEventListener("pointerdown", function(e){
-        e.preventDefault();
-        if(stickPointerId !== null) return; // 搖桿只認第一根手指
-        stickPointerId = e.pointerId;
-        try{ gbStick.setPointerCapture(e.pointerId); }catch(err){}
-        gbStick.classList.add("gb-active");
-        stickMove(e.clientX, e.clientY);
-        if(canStartFromInput()) startGame();
-      }, {passive:false});
-      gbStick.addEventListener("pointermove", function(e){
-        if(e.pointerId !== stickPointerId) return;
-        e.preventDefault();
-        stickMove(e.clientX, e.clientY);
-      }, {passive:false});
-      ["pointerup","pointercancel","lostpointercapture"].forEach(function(type){
-        gbStick.addEventListener(type, function(e){
-          if(e.pointerId === stickPointerId) stickReset();
-        });
-      });
-      gbStick.addEventListener("contextmenu", function(e){ e.preventDefault(); });
     }
 
     // --- 大打擊圓鈕 ---
