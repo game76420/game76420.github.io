@@ -519,6 +519,13 @@ const IMG = {
   pWalk2:    img("player_walk_2.png"),
   pSwing1:   img("player_swing_1.png"),
   pSwing2:   img("player_swing_2.png"),
+  // 原版空中揮擊 sprite113/114（146x120/148x120，CHR metadata），無烘焙陰影；
+  // 地面揮擊 sprite103/104（146x128/148x128）圖內含腳下陰影。
+  pSwingAir1: img("unused_player_swing_alt_1.png"),
+  pSwingAir2: img("unused_player_swing_alt_2.png"),
+  // 原版玩家影子 type13（0x40a810）：sprite112（90x17，anchor44,9），
+  // 玩家在空中（sprite111跳躍/113/114空中揮擊）時影子留在地面 y=370 正下方。
+  pShadow:   img("unused_shadow_2.png"),
   pJump:     img("player_jump.png"),
   pRise:     img("player_rise.png"),
   pHurt:     img("player_hurt.png"),
@@ -870,40 +877,65 @@ const player = {
    ============================================================ */
 const keys = {};
 let bufferedJump = false, bufferedSwing = false; // 短按（keydown+keyup 在兩 update 間）不被吃掉
-let windowPaused = false;
+let windowPaused = false; // blur暫停
+let manualPaused = false; // GB START手動暫停，與blur分開(原版失活旗標單一來源0x40ff34)
+let pendingGameOver = false; // 過關/前置期死亡延後檢查(0x4080d1)
+const inputBits = {left:false,right:false,down:false,jump:false,swing:false}; // 原版功能bit:keyup無條件清bit、下鍵清上鍵bit
+let lastPollJump = false;
 const KEY_LEFT=["ArrowLeft","Numpad4","KeyD","KeyH"], KEY_RIGHT=["ArrowRight","Numpad6","KeyG","KeyK"],
       KEY_DOWN=["ArrowDown","Numpad2","Numpad5","KeyV","KeyM"],
       KEY_JUMP=["ArrowUp","Numpad8","KeyR","KeyU"], KEY_SWING=["Space","Enter","KeyF","KeyJ"];
 function anyKey(list){ return list.some(c=>keys[c]); }
 function pollInput(){
-  const inp={left:anyKey(KEY_LEFT),right:anyKey(KEY_RIGHT),down:anyKey(KEY_DOWN),
-             jump:anyKey(KEY_JUMP)||bufferedJump, swing:anyKey(KEY_SWING)||bufferedSwing};
+  const inp={left:inputBits.left||keys["ArrowLeft"],right:inputBits.right||keys["ArrowRight"],down:inputBits.down||keys["ArrowDown"],
+             jump:inputBits.jump||keys["ArrowUp"]||bufferedJump, swing:inputBits.swing||keys["Space"]||bufferedSwing};
   try{
     const pads=navigator.getGamepads?navigator.getGamepads():[];
     for(const gp of pads){ if(!gp) continue;
-      if(gp.axes[0]<-0.5) inp.left=true; if(gp.axes[0]>0.5) inp.right=true;
-      if(gp.axes[1]<-0.5) inp.jump=true; if(gp.axes[1]>0.5) inp.down=true;
-      if(gp.buttons[0]&&gp.buttons[0].pressed) inp.swing=true; // 搖桿按鈕1=揮擊
-      if(gp.buttons[1]&&gp.buttons[1].pressed) inp.jump=true;  // 搖桿按鈕2=跳
+      // 原版搖桿(0x401de0):X非中立時不判Y;按鈕1揮優先於按鈕2跳
+      if(gp.axes[0]<-0.5) inp.left=true;
+      else if(gp.axes[0]>0.5) inp.right=true;
+      else if(gp.axes[1]<-0.5) inp.jump=true;
+      else if(gp.axes[1]>0.5) inp.down=true;
+      if(gp.buttons[0]&&gp.buttons[0].pressed) inp.swing=true;
+      else if(gp.buttons[1]&&gp.buttons[1].pressed) inp.jump=true;
     }
   }catch(e){}
+  lastPollJump = inp.jump;
   bufferedJump=false; bufferedSwing=false;
   return inp;
+}
+function gamepadStartPressed(){
+  try{ const pads=navigator.getGamepads?navigator.getGamepads():[];
+    for(const gp of pads){ if(gp&&((gp.buttons[0]&&gp.buttons[0].pressed)||(gp.buttons[1]&&gp.buttons[1].pressed))) return true; }
+  }catch(e){} return false;
 }
 window.addEventListener("keydown", e=>{
   if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(e.code)) e.preventDefault();
   if(e.repeat){ keys[e.code]=true; return; }
   keys[e.code]=true;
+  if(KEY_LEFT.includes(e.code)) inputBits.left=true;
+  if(KEY_RIGHT.includes(e.code)) inputBits.right=true;
+  if(KEY_DOWN.includes(e.code)){ inputBits.down=true; inputBits.jump=false; } // 原版下鍵清上鍵bit(0x401778)
+  if(KEY_JUMP.includes(e.code)) inputBits.jump=true;
+  if(KEY_SWING.includes(e.code)) inputBits.swing=true;
   const isJump=KEY_JUMP.includes(e.code), isSwing=KEY_SWING.includes(e.code);
   if((isJump||isSwing) && canStartFromInput()){ bufferedJump=bufferedSwing=false; startGame(); return; }
   if(isJump) bufferedJump=true;
   if(isSwing) bufferedSwing=true;
 }, {passive:false});
-window.addEventListener("keyup", e=>{ keys[e.code]=false; });
+window.addEventListener("keyup", e=>{ keys[e.code]=false;
+  // 原版keyup無條件清功能bit(0x401960)，同功能另一鍵仍按住也清
+  if(KEY_LEFT.includes(e.code)) inputBits.left=false;
+  if(KEY_RIGHT.includes(e.code)) inputBits.right=false;
+  if(KEY_DOWN.includes(e.code)) inputBits.down=false;
+  if(KEY_JUMP.includes(e.code)) inputBits.jump=false;
+  if(KEY_SWING.includes(e.code)) inputBits.swing=false;
+});
 canvas.addEventListener("pointerdown", ()=>{
   if(canStartFromInput()) startGame();
 });
-window.addEventListener("blur", ()=>{ windowPaused=true; for(const k in keys) keys[k]=false; });
+window.addEventListener("blur", ()=>{ windowPaused=true; for(const k in keys) keys[k]=false; for(const k in inputBits) inputBits[k]=false; bufferedJump=bufferedSwing=false; });
 window.addEventListener("focus", ()=>{ windowPaused=false; });
 
 /* ============================================================
@@ -934,7 +966,7 @@ let infiniteLives = false; // 無限命模式（新增功能，非原版）：�
 
 // 歷史最高分：存在 localStorage，重新整理頁面或關掉瀏覽器後依然記得
 const HIGH_SCORE_KEY = "skuldBugBash_highScore";
-let highScore = parseInt(localStorage.getItem(HIGH_SCORE_KEY), 10) || 0;
+let highScore = 0; try{ highScore = parseInt(localStorage.getItem(HIGH_SCORE_KEY), 10) || 0; }catch(e){}
 
 // 遊戲結束後，需要等待這麼多「更新影格」（60 影格＝1 秒）才能按空白鍵/點擊重開一局，
 // 讓玩家有時間看清楚這局的分數，避免不小心太快按到又重開
@@ -970,7 +1002,7 @@ const STAGES = [
 ];
 const KING_BY_KIND = {110:{hp:10,crouch:24,track:128,cap:10,grav:0.5,vyMin:10,vyMax:14},
 111:{hp:10,crouch:124,track:0,cap:16,grav:0.5,vyMin:10,vyMax:14},
-100:{hp:15,crouch:24,track:128,cap:10,grav:0.5,vyMin:10,vyMax:14},
+100:{hp:15,crouch:20,track:128,cap:16,grav:0.5,vyMin:10,vyMax:14},
 102:{hp:20,crouch:13,track:256,cap:16,grav:0.5,vyMin:5,vyMax:14},
 103:{hp:30,crouch:9,track:64,cap:16,grav:0.5,vyMin:15,vyMax:19},
 104:{hp:40,crouch:27,track:64,cap:32,grav:2,vyMin:30,vyMax:30}};
@@ -978,7 +1010,7 @@ function addComboScore(){ score += combo; combo = (combo < 256) ? combo*2 : comb
 function spawnHole(entry){
   holes.push({id: nextHoleId++, x: entry[1], y: entry[2], kind: entry[3],
     interval: entry[4], remaining: entry[5], timer: 0, spawned: false,
-    scale: 0, phase: "open", openElapsed: 0}); // 原版洞口狀態機(0x408410):開洞9幀變大→生成期維持全尺寸→生完才關洞縮小
+    scale: 0, phase: "init", openElapsed: 0, born: true}); // 新物件次幀才更新(0x403020) // 原版洞口狀態機(0x408410):開洞9幀變大→生成期維持全尺寸→生完才關洞縮小
 }
 
 function spawnBunnyFromHole(h){
@@ -987,7 +1019,7 @@ function spawnBunnyFromHole(h){
     x: h.x, y: h.y, vx: 0, vy: 0, kind: h.kind,
     dir: (h.x > 320 ? -1 : 1), // 原版:出生朝向畫面中央,不隨機轉向
     state: "emerge", frame: 0, frameTimer: 0, stateTimer: 0, scale: 0,
-    hopTimer: 0, hopPrepTimer: 0, w: 40, h: 40
+    hopTimer: 0, hopPrepTimer: 0, w: 40, h: 40, born: true, hitAge: 0
   });
 }
 
@@ -1008,7 +1040,7 @@ function spawnLifeItem(){ lifeItems.push({x: 20 + Math.floor(Math.random()*600),
 function updateLifeItems(){
   for(let i = lifeItems.length-1; i >= 0; i--){
     const it = lifeItems[i];
-    if(it.rising){ it.y += it.vy; it.vy += 0.8; if(++it.landTimer >= 21) lifeItems.splice(i,1); continue; }
+    if(it.rising){ it.y += it.vy; it.vy *= 3/4; /*原版vy-=vy/4 0x40a469*/ if(++it.landTimer >= 21) lifeItems.splice(i,1); continue; }
     if(it.landed){ if(--it.landTimer <= 0) lifeItems.splice(i,1); continue; }
     it.y += GAME_PARAMS.itemFallSpeed;
     const pcx = player.x + player.w/2;
@@ -1045,90 +1077,105 @@ function spawnKingRabbit(spot, holeId, kind){
   kingRabbit = { x: spot.x, y: spot.y, kind: kind, cfg: cfg, dir: (spot.x > 320 ? -1 : 1),
     state: "emerge", stateTimer: 0, emergeScale: 0, holeId: holeId,
     hp: cfg.hp, hitFlash: 0, snapshotX: 320, frame: 0, frameTimer: 0, hopTimer: 0, hopPrepTimer: 0, hoverTimer: 0, resumeState: null,
-    vx: 0, vy: 0, w: 40, h: 40 };
+    vx: 0, vy: 0, w: 40, h: 40, born: true, hitAge: 0, vulnerable: true };
 }
 
 // 原版第4關兔王(kind102,subtype2,0x4092e1):每幀比較兔王朝向(+0x4c)與玩家朝向,
 // 相同才把可打旗標(+0x14)設1;相反設0。揮擊(0x406c80)/踩踏與受傷接觸(0x406aa0)
 // 都只認 +0x14==1 的目標,所以正面(朝向相反)打不到也碰不到,背後(朝向相同)才可打。
 function kingVulnerable(k){
-  return !k || k.kind !== 102 || player.facing === k.dir;
+  return !k || k.kind !== 102 || k.vulnerable !== false; // 延遲一幀旗標
 }
-function kingHittableState(k){ return k && (k.state === "fall" || k.state === "run" || k.state === "hover" || k.state === "slam" || k.state === "pause"); }
+function kingHittableState(k){ return k && (k.state === "fall" || k.state === "run" || k.state === "hover" || k.state === "slam" || k.state === "pause" || k.state === "prejump"); }
 
 function updateKingRabbit(){
   if(!kingRabbit) return;
   const k = kingRabbit, pcx = player.x + player.w/2;
+  if(k.born){ k.born = false; return; } // 生成幀不更新，次幀emerge
+  if(k.vy < 0 && k.y < 50) k.vy = Math.trunc(k.vy/2); // 天花板減速在handler開頭(0x408d40)
   if(k.hitFlash > 0) k.hitFlash--;
   k.frameTimer++;
   if(k.frameTimer > CONST.bunnyFrameInterval){ k.frame = (k.frame+1)%5; k.frameTimer = 0; }
-  const wall=()=>{ if(k.x<16){k.x=16;k.vx=-k.vx/2;} if(k.x>624){k.x=624;k.vx=-k.vx/2;} };
+  const wall=()=>{ if(k.x<16){k.x=16;k.vx=-Math.trunc(k.vx/2);} if(k.x>624){k.x=624;k.vx=-Math.trunc(k.vx/2);} };
   const jump=()=>{
-    k.y -= 30; k.x += k.dir*20; k.vx = k.dir*6;
+    k.y -= 30; k.x += k.dir*20; k.vx += k.dir*6; // 原版vx+=dir*6，蹲伏累積帶入
     k.vy = -(k.cfg.vyMin + Math.floor(Math.random()*(k.cfg.vyMax-k.cfg.vyMin+1)));
     k.snapshotX = pcx; k.state = "fall"; play("pyon");
+    k.x += k.vx; k.y += k.vy; wall(); // 跳躍幀尾段同幀整合
   };
-  if(k.state === "emerge"){
+  if(k.state === "emerge") {
     k.stateTimer++; k.emergeScale = Math.min(1, k.stateTimer/9);
-    if(k.stateTimer >= 9){ k.emergeScale = 1; k.state = "prejump"; k.stateTimer = 0; }
+    if(k.stateTimer >= 9){ k.emergeScale = 1; k.state = "prejump"; k.stateTimer = 0; k.vulnerable = true; }
   } else if(k.state === "prejump"){ jump(); }
   else if(k.state === "pause"){
-    if(++k.stateTimer >= 12){ k.state = "prejump"; k.stateTimer = 0; k.hopTimer = 0; }
+    if(++k.stateTimer >= 12){ k.state = "prejump"; k.stateTimer = 0; k.hopTimer = 0; k.vulnerable = true; }
   } else if(k.state === "hit"){
-    k.stateTimer++;
+    k.stateTimer++; k.hitAge = (k.hitAge||0)+1;
     if(k.hp > 0){
-      if(k.stateTimer >= 2){ k.state = k.resumeState || "fall"; if(k.state==="hover") k.vx=0; k.resumeState=null; k.stateTimer=0; }
+      if(k.hitAge >= 2){
+        k.state = (k.resumeState === "pause") ? "prejump" : (k.resumeState || "fall");
+        if(k.state==="hover") k.vx=0;
+        k.resumeState=null; k.stateTimer=0; k.vulnerable = true;
+        k.x += k.vx; k.y += k.vy; wall(); // 恢復幀尾段移動(0x409891)
+      }
     } else {
-      k.vx *= 0.75; k.x += k.vx; k.y += k.vy;
-      if(k.y > GAME_PARAMS.floorY) k.vy = -k.vy/2; else k.vy += 2;
+      if(k.hitAge === 1){ k.x += k.vx; k.y += k.vy; } // 屍體第一幀只移動
+      else {
+        if(k.y > GAME_PARAMS.floorY) k.vy = -Math.ceil(k.vy/2); else k.vy += 2;
+        k.vx -= Math.trunc(k.vx/4); k.x += k.vx; k.y += k.vy;
+      }
       wall();
-      if(k.stateTimer >= 20) kingRabbit = null;
+      if(k.hitAge >= 20) kingRabbit = null;
     }
   } else if(k.state === "hover"){
     k.vx = 0; k.vy = 0;
-    if(--k.hoverTimer < 0){ k.state = "slam"; k.vy = 0; }
+    if(--k.hoverTimer < 0){ k.state = "slam"; k.vy += 5; k.y += k.vy; } // 結束幀直接砸地(0x40950b)
   } else if(k.state === "slam"){
-    k.vx = 0; k.vy += 5; k.y += k.vy;
-    if(k.y >= GAME_PARAMS.floorY){ k.y = GAME_PARAMS.floorY; k.vy = 0; k.vx = 0; k.state = "run"; k.hopTimer = 0; }
+    if(k.y > GAME_PARAMS.floorY){ k.y = GAME_PARAMS.floorY; k.vy = 0; k.vx = 0; k.state = "run"; k.hopTimer = 0; }
+    else { k.vx = 0; k.vy += 5; k.y += k.vy; }
   } else if(k.state === "run"){
     k.y = GAME_PARAMS.floorY; k.vy = 0;
-    if(k.kind === 111) k.vx += (pcx-k.x)/128;
-    else if(k.kind === 104) k.vx += (pcx-k.x)/64;
-    else if(k.kind === 102 || k.kind === 103) k.vx /= 2;
-    else k.vx *= 3/4;
+    // 蹲伏累積/衰減只在序列中段(首幀與跳躍幀不執行)
+    if(k.hopTimer >= 1 && k.hopTimer <= k.cfg.crouch){
+      if(k.kind === 111) k.vx += (pcx-k.x)/128;
+      else if(k.kind === 104) k.vx += (pcx-k.x)/64;
+      else if(k.kind === 102 || k.kind === 103) k.vx /= 2;
+      else k.vx *= 3/4;
+    }
+    if(k.kind === 111 && k.vx !== 0) k.dir = k.vx < 0 ? -1 : 1; // 第2關蹲伏依vx更新朝向(0x409731)
     k.x += k.vx; wall();
     if(++k.hopTimer > k.cfg.crouch){ k.hopTimer = 0; jump(); }
   } else { // fall
     k.state = "fall";
-    if(k.kind === 110 || k.kind === 100) k.vx += (k.snapshotX-k.x)/k.cfg.track;
-    else if(k.kind === 104) k.vx = k.vx - k.vx/8 + (pcx-k.x)/64;
-    else if(k.cfg.track) k.vx += (pcx-k.x)/k.cfg.track;
-    if(k.kind === 111 && Math.abs(k.vx) > 16) k.vx /= 2;
-    k.vx = Math.max(-k.cfg.cap, Math.min(k.cfg.cap, k.vx));
-    k.dir = k.vx <= 0 ? -1 : 1;
-    k.x += k.vx; k.y += k.vy; k.vy += k.cfg.grav;
-    if(k.vy < 0 && k.y < 50) k.vy /= 2;
-    wall();
-    if(k.y >= GAME_PARAMS.floorY && k.vy > 0){
+    if(k.kind === 103 && k.y < GAME_PARAMS.floorY && Math.abs(pcx-k.x) < 10){
+      k.state = "hover"; k.vx = 0; k.vy = 0; k.hoverTimer = Math.floor(k.hp/4); // 移動前x判定(0x409461)
+    } else if(k.y >= GAME_PARAMS.floorY && k.vy > 0){
       k.y = GAME_PARAMS.floorY; k.vy = 0;
       if(k.kind === 110 || k.kind === 111 || k.kind === 100) k.vx = 0;
       k.state = "run"; k.hopTimer = 0;
-    } else if(k.kind === 103 && k.y < GAME_PARAMS.floorY && Math.abs(pcx-k.x) < 10){
-      k.state = "hover"; k.vx = 0; k.vy = 0; k.hoverTimer = Math.floor(k.hp/4);
+    } else {
+      if(k.kind === 110) k.vx += (k.snapshotX-k.x)/k.cfg.track;
+      else if(k.kind === 104) k.vx = k.vx - k.vx/8 + (pcx-k.x)/64;
+      else if(k.cfg.track) k.vx += (pcx-k.x)/k.cfg.track;
+      if(k.kind === 111){ if(Math.abs(k.vx) > 16) k.vx /= 2; } // 無硬cap
+      else k.vx = Math.max(-k.cfg.cap, Math.min(k.cfg.cap, k.vx));
+      k.dir = k.vx <= 0 ? -1 : 1;
+      k.vy += k.cfg.grav; k.x += k.vx; k.y += k.vy; wall();
     }
   }
+  // 第4關可打旗標在兔王更新尾段寫入，次幀玩家才讀到(0x4092e1)
+  if(kingRabbit && k.kind === 102 && (k.state==="fall"||k.state==="run"))
+    k.vulnerable = (player.facing === k.dir);
 }
 
-// 兔子王被打中一次（揮槌或踩踏都會呼叫）：視同扣一命 + 向後擊退，並播放死亡動畫，
-// 命歸零才真正消失，否則動畫播完後在原地復活繼續追玩家。
 function hitKingRabbit(viaStomp){
   const k = kingRabbit;
-  if(!k || k.state === "hit" || k.state === "emerge" || k.state === "prejump") return;
+  if(!k || k.state === "hit" || k.state === "emerge") return; // prejump可打(0x408dda)
   if(!kingVulnerable(k)) return;
   k.resumeState = k.state;
-  k.hp--; k.state = "hit"; k.frame = 0; k.frameTimer = 0; k.stateTimer = 0; k.hitFlash = 1;
+  k.hp--; k.state = "hit"; k.frame = 0; k.frameTimer = 0; k.stateTimer = 0; k.hitAge = 0; k.hitFlash = 1; k.vulnerable = false;
   if(!viaStomp) k.vx = (k.x - (player.x + player.w/2)) / 4;
-  if(k.hp <= 0){ k.vy = 20; stageClearTimer = (stageIndex >= 5 ? 240 : 120); }
+  if(k.hp <= 0){ k.vy = 20; stageClearTimer = (stageIndex >= 5 ? 243 : 123); /*含導演延遲3幀*/ }
   addComboScore();
   if(!viaStomp){ hammerHitCount++; if(hammerHitCount % 64 === 0) spawnLifeItem(); }
   play("pon");
@@ -1148,7 +1195,7 @@ function startGame(){
   player.w = GAME_PARAMS.playerWidth; player.h = GAME_PARAMS.playerHeight;
   player.x = 320 - GAME_PARAMS.playerWidth/2; player.y = GAME_PARAMS.floorY; player.facing = 1;
   player.vx = 0; player.vy = 0;
-  player.state = "idle"; player.stateTimer = 0; player.hurtTimer = 0; player.hurtGroundTimer = 0; player.onGround = true; player.invuln = 30; player.swingLatch = false; player.jumpLatch = false; player.swingJustEnded = false; combo = 1; hammerHitCount = 0; stageIndex = 0; stageTimer = -51; stageClearTimer = 0;
+  player.state = "idle"; player.stateTimer = 0; player.hurtTimer = 0; player.hurtGroundTimer = 0; player.onGround = true; player.invuln = 30; player.invulnSkip = true; player.swingLatch = true; player.jumpLatch = true; player.swingJustEnded = false; combo = 1; hammerHitCount = 0; stageIndex = 0; stageTimer = -51; stageClearTimer = 0; bufferedJump=bufferedSwing=false; manualPaused=false; pendingGameOver=false; // 原版初始化latch=1(0x409d92)，按住開始鍵不立即跳/揮
   holes = []; bunnies = []; spawnQueue = [];
   lifeItems = [];
   resetItemSpawnTimer();
@@ -1177,8 +1224,8 @@ function jumpToStage(n){
   combo = 1;
   player.x = 320 - GAME_PARAMS.playerWidth/2; player.y = GAME_PARAMS.floorY; player.facing = 1;
   player.vx = 0; player.vy = 0;
-  player.state = "idle"; player.hurtTimer = 0; player.hurtGroundTimer = 0; player.onGround = true; player.invuln = 30;
-  player.swingLatch = false; player.jumpLatch = false;
+  player.state = "idle"; player.hurtTimer = 0; player.hurtGroundTimer = 0; player.onGround = true; player.invuln = 30; player.invulnSkip = true;
+  player.swingLatch = true; player.jumpLatch = true; bufferedJump=bufferedSwing=false; manualPaused=false; pendingGameOver=false;
   gameState = "playing";
 }
 
@@ -1187,7 +1234,7 @@ function gameOver(withArn){
   gameOverTimer = 0;
   if(score > highScore){
     highScore = score;
-    localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+    try{ localStorage.setItem(HIGH_SCORE_KEY, String(highScore)); }catch(e){}
   }
   if(withArn !== false) play("kya"); // ARN；全破流程不播
 }
@@ -1220,39 +1267,66 @@ function updatePlayer(){
   player.w = GAME_PARAMS.playerWidth; player.h = GAME_PARAMS.playerHeight;
   const inp = pollInput();
   player.swingJustEnded = false;
-  if(player.state !== "swing" && !inp.swing) player.swingLatch = false;
-  if(!inp.jump) player.jumpLatch = false;
-  if(player.state !== "hurt" && player.invuln > 0 && player.vy <= 0) player.invuln--;
+  if(player.state !== "hurt"){
+    if(player.state !== "swing" && !inp.swing) player.swingLatch = false;
+    if(!inp.jump) player.jumpLatch = false;
+  }
   if(player.state === "hurt"){
     player.hurtTimer++;
-    if(player.hurtTimer > 11){ player.x += player.vx; player.vx *= 7/8; }
-    player.x = Math.max(32-player.w/2, Math.min(608-player.w/2, player.x));
-    player.y += player.vy;
-    if(player.y > GAME_PARAMS.floorY){ player.y = GAME_PARAMS.floorY; player.vy = 0; player.onGround = true; }
-    else if(player.y < GAME_PARAMS.floorY){ player.onGround = false; player.vy += GAME_PARAMS.gravity; }
-    else player.onGround = player.vy <= 0;
-    if(player.hurtTimer > 11 && player.onGround && player.y >= GAME_PARAMS.floorY){
-      if(++player.hurtGroundTimer > 20){
-        player.hurtTimer = 0; player.hurtGroundTimer = 0;
-        if(!infiniteLives && player.lives <= 1){ player.lives = 0; player.state = "idle"; gameOver(true); }
-        else{
-          if(!infiniteLives) player.lives--;
-          combo = 1; player.invuln = GAME_PARAMS.invulnDuration; player.state = "idle";
-          play("kuyashi"); // KONO：僵直結束才扣命/無敵/重置連擊
+    // 原版state30+31前12次update凍結不移動(0x409ebd/0x409ed8)，之後才下落/滑行
+    if(player.hurtTimer > 12){
+      player.x += player.vx; player.vx *= 7/8;
+      player.x = Math.max(32-player.w/2, Math.min(608-player.w/2, player.x));
+      const wasAir = player.y < GAME_PARAMS.floorY;
+      player.y += player.vy;
+      if(player.y > GAME_PARAMS.floorY){ player.y = GAME_PARAMS.floorY; player.vy = 0; player.onGround = true; }
+      else if(player.y < GAME_PARAMS.floorY){ player.onGround = false; player.vy += GAME_PARAMS.gravity; }
+      else player.onGround = player.vy <= 0;
+      // 地面計時21幀，落地幀不計
+      if(player.onGround && player.y >= GAME_PARAMS.floorY && !wasAir){
+        if(++player.hurtGroundTimer > 20){
+          player.hurtTimer = 0; player.hurtGroundTimer = 0;
+          if(!infiniteLives && player.lives <= 1 && stageClearTimer <= 0 && stageTimer >= 0){
+            player.lives = 0; player.state = "idle"; gameOver(true);
+          } else {
+            if(!infiniteLives){
+              if(player.lives <= 1){ player.lives = 0; if(stageIndex < 5) pendingGameOver = true; }
+              else player.lives--;
+            }
+            combo = 1; player.invuln = GAME_PARAMS.invulnDuration; player.invulnSkip = true; player.state = "idle";
+            play("kuyashi");
+          }
         }
       }
     }
+    player.spriteHalf = [20,30];
     return;
   }
   const wasSwing = player.state === "swing";
   let moving = false;
   player.crouching = false;
+  // 揮擊判定在玩家本幀位移前(priority順序0x40a132-0x40a197)
   if(wasSwing){
-    if(player.onGround) player.vx *= 7/8; // 地面揮擊滑行；空中 vx/朝向凍結
-  } else if(player.onGround){
-    if(inp.down){ player.vx = 0; player.crouching = true; }
-    else if(inp.left && !inp.right){ player.vx = -GAME_PARAMS.playerSpeed; player.facing = -1; moving = true; }
-    else if(inp.right && !inp.left){ player.vx = GAME_PARAMS.playerSpeed; player.facing = 1; moving = true; }
+    player.stateTimer++;
+    if(player.stateTimer === GAME_PARAMS.swingDuration && player.y >= GAME_PARAMS.floorY) combo = 1; // timer6先重置再判定
+    if(player.stateTimer >= 1 && player.stateTimer <= GAME_PARAMS.hammerActiveDuration) resolveHammerHit();
+    if(player.stateTimer >= GAME_PARAMS.swingDuration){
+      player.state = "idle"; player.swingJustEnded = true;
+      if(player.y >= GAME_PARAMS.floorY) combo = 1;
+    }
+  } else if(inp.swing && !player.swingLatch){
+    player.swingLatch = true; player.state = "swing"; player.stateTimer = 0;
+    player.swingHitBunnies.clear();
+    play("ei");
+  }
+  const groundLike = player.y >= GAME_PARAMS.floorY; // y==370也算地面輸入(0x409fe3)
+  if(player.state === "swing"){
+    if(groundLike) player.vx *= 7/8;
+  } else if(groundLike){
+    if(inp.left && !inp.right){ player.facing = -1; moving = true; }
+    else if(inp.right && !inp.left){ player.facing = 1; moving = true; }
+    if(inp.down){ player.vx = 0; player.crouching = true; moving = false; } // 先轉向再蹲
+    else if(moving) player.vx = player.facing * GAME_PARAMS.playerSpeed;
     else player.vx = 0;
   } else {
     player.vx -= player.vx/32;
@@ -1262,13 +1336,13 @@ function updatePlayer(){
   player.vx = Math.max(-10, Math.min(10, player.vx));
   player.x += player.vx;
   player.x = Math.max(32-player.w/2, Math.min(608-player.w/2, player.x));
-  if(inp.jump && player.onGround){
-    player.vy = GAME_PARAMS.jumpVelocity; player.onGround = false; player.jumpLatch = true;
+  if(inp.jump && player.y === GAME_PARAMS.floorY && !player.jumpLatch){
+    player.vy += GAME_PARAMS.jumpVelocity; player.onGround = false; player.jumpLatch = true; // vy-=35(0x40a1b8)
     play("pyon");
-  } else if(inp.jump && !player.onGround && !player.jumpLatch){
+  } else if(inp.jump && player.y < GAME_PARAMS.floorY && !player.jumpLatch){
     player.vy -= 0.5;
   }
-  const wasAir = !player.onGround;
+  const wasAir = player.y < GAME_PARAMS.floorY;
   player.y += player.vy;
   if(player.y > GAME_PARAMS.floorY){
     player.y = GAME_PARAMS.floorY;
@@ -1278,42 +1352,45 @@ function updatePlayer(){
     player.onGround = false; player.vy += GAME_PARAMS.gravity;
   } else if(player.vy > 0){ player.onGround = false; player.vy += GAME_PARAMS.gravity; }
   else player.onGround = true;
-  if(wasSwing){
-    player.stateTimer++;
-    if(player.stateTimer >= 1 && player.stateTimer <= GAME_PARAMS.hammerActiveDuration) resolveHammerHit();
-    if(player.stateTimer >= GAME_PARAMS.swingDuration){
-      player.state = "idle"; player.swingJustEnded = true;
-      if(player.onGround) combo = 1;
-    }
-  } else if(inp.swing && !player.swingLatch){
-    player.swingLatch = true; player.state = "swing"; player.stateTimer = 0;
-    player.swingHitBunnies.clear();
-    play("ei"); // 起手幀：播 EI、不判定
-  } else if(!player.onGround) player.state = "jump";
+  if(player.state === "swing"){}
+  else if(player.y < GAME_PARAMS.floorY) player.state = "jump";
   else if(moving) player.state = "walk";
   else player.state = "idle";
   if(player.state === "walk"){
     if(++player.walkFrameTimer >= CONST.playerWalkFrameInterval){
       player.walkFrameTimer = 0; player.walkFrame = (player.walkFrame+1)%2;
     }
-  } else { player.walkFrameTimer = 0; player.walkFrame = 0; }
+  } // walk timer非walk時保留(原版延續)
+  // 本幀sprite half:揮擊起手/蹲20/20、走路24/35或22/32、其餘20/30
+  if(player.crouching || (player.state === "swing" && player.stateTimer === 0)) player.spriteHalf = [20,20];
+  else if(player.state === "walk") player.spriteHalf = player.walkFrame === 0 ? [24,35] : [22,32];
+  else player.spriteHalf = [20,30];
 }
 
+function enemyHalf(e, isKing){
+  // 最後蹲伏幀sprite206/0xd8 half=0/0(0x40880f)
+  if(e.state === "run"){
+    if(isKing){ if(e.hopTimer >= e.cfg.crouch) return [0,0]; }
+    else if(e.frame >= 5) return [0,0];
+  }
+  return [20,20];
+}
 function resolveHammerHit(){
   const pcx = player.x + player.w/2;
-  const inRange = e => Math.abs((e.x-pcx) - player.facing*50) < 80 && (e.y-player.y) > -80 && (e.y-player.y) < 110;
+  const inRange = (e,isKing) => { const eh = enemyHalf(e,isKing);
+    return Math.abs((e.x-pcx) - player.facing*50) < 60+eh[0] && (e.y-player.y) > -(60+eh[0]) && (e.y-player.y) < 90+eh[1]; };
   for(const b of bunnies){
-    if(b.state !== "run" && b.state !== "fall" && b.state !== "vanish") continue;
+    if(b.state !== "run" && b.state !== "fall" && b.state !== "vanish" && b.state !== "prejump") continue;
     if(player.swingHitBunnies.has(b)) continue;
-    if(inRange(b)){ hitBunny(b); player.swingHitBunnies.add(b); }
+    if(inRange(b,false)){ hitBunny(b); player.swingHitBunnies.add(b); }
   }
-  if(kingHittableState(kingRabbit) && kingVulnerable(kingRabbit) && inRange(kingRabbit)){
+  if(kingHittableState(kingRabbit) && kingVulnerable(kingRabbit) && inRange(kingRabbit,true)){
     hitKingRabbit(false); // 兔王同一揮擊恢復後可連打，不加入 swingHitBunnies
   }
 }
 
 function hitBunny(b, viaStomp){
-  b.state = "hit"; b.frame = 0; b.frameTimer = 0; b.stateTimer = 0; b.hitLanded = false;
+  b.state = "hit"; b.frame = 0; b.frameTimer = 0; b.stateTimer = 0; b.hitAge = 0; b.hitLanded = false;
   b.vy = 20;
   b.vx = viaStomp ? b.vx : (b.x - (player.x + player.w/2)) / 4;
   addComboScore();
@@ -1325,25 +1402,30 @@ function hitBunny(b, viaStomp){
 // 兩者的碰撞箱都是 entity.w / entity.h，不會另外放大，唯一差別在呼叫方要各自處理命中效果）
 function stompCheck(){
   if(player.state === "hurt") return;
-  if(player.vy <= 0 && player.invuln > 0) return; // 無敵中不判定、不殺兔
+  if(player.vy <= 0 && player.invuln > 0){
+    if(player.invulnSkip) player.invulnSkip = false; else player.invuln--;
+    return; // 無敵中不判定；遞減在接觸處(0x40a2d1)
+  }
   const pcx = player.x + player.w/2;
-  const overlapE = e => Math.abs(e.x-pcx) < 40 && (e.y-player.y) > -40 && (e.y-player.y) < 50;
+  const ph = player.spriteHalf || [20,30], phw = ph[0], phh = ph[1];
+  const overlapE = (e,isKing) => { const eh = enemyHalf(e,isKing);
+    return Math.abs(e.x-pcx) < phw+eh[0] && (e.y-player.y) > -(phw+eh[0]) && (e.y-player.y) < eh[1]+phh; };
   const hits = [];
-  for(const b of bunnies) if((b.state==="run"||b.state==="fall") && overlapE(b)) hits.push({e:b,king:false});
-  if(kingHittableState(kingRabbit) && kingVulnerable(kingRabbit) && overlapE(kingRabbit)) hits.push({e:kingRabbit,king:true});
+  for(const b of bunnies) if((b.state==="run"||b.state==="fall"||b.state==="vanish"||b.state==="prejump") && overlapE(b,false)) hits.push({e:b,king:false});
+  if(kingHittableState(kingRabbit) && kingVulnerable(kingRabbit) && overlapE(kingRabbit,true)) hits.push({e:kingRabbit,king:true});
   if(!hits.length) return;
   if(player.vy > 0){
     for(const h of hits){ player.vy -= h.e.vy; if(h.king) hitKingRabbit(true); else hitBunny(h.e,true); }
-    const jumpHeld = anyKey(KEY_JUMP);
     let bonus = 10;
-    if(jumpHeld && !player.jumpLatch){ bonus = 20; player.jumpLatch = true; }
-    else if(jumpHeld && player.jumpLatch){ bonus = 10; player.jumpLatch = false; }
+    if(lastPollJump && !player.jumpLatch){ bonus = 20; player.jumpLatch = true; }
+    else if(lastPollJump && player.jumpLatch){ bonus = 10; player.jumpLatch = false; }
     player.vy = -Math.abs(player.vy)/2 - bonus;
     player.onGround = false;
     play("sore");
   } else {
     for(const h of hits){
-      if(player.y < h.e.y){ // 上方接觸：計分殺兔/兔王扣HP，玩家照樣受傷
+      if(player.y < h.e.y){
+        player.vy -= h.e.vy; // 上方接觸先扣敵vy(0x406c06)再受傷減半
         if(h.king) hitKingRabbit(true); else hitBunny(h.e,true);
       } else if(h.king){
         h.e.state = "pause"; h.e.stateTimer = 0; h.e.vx = 0; h.e.vy = 0;
@@ -1366,28 +1448,27 @@ function playerHurtByBunny(){
 function updateHoles(){
   for(let i = holes.length-1; i >= 0; i--){
     const h = holes[i];
+    if(h.born){ h.born = false; continue; }
+    if(h.phase === "init"){ h.phase = "open"; continue; } // 建立後次幀init
     if(h.phase === "close"){
-      // 原版狀態3(0x4085be):計數8→0逐幀縮小,到0刪除物件
       h.timer--;
       h.scale = Math.max(0, h.timer / Math.max(1, GAME_PARAMS.holeOpenDuration));
       if(h.timer < 0) holes.splice(i,1);
       continue;
     }
     if(h.phase === "open"){
-      // 開洞9幀由小變大(縮放進度維持稽核前線性);滿後進生成期
       h.scale = Math.min(1, h.scale + 1/Math.max(1, GAME_PARAMS.holeOpenDuration));
       if(++h.openElapsed >= GAME_PARAMS.holeOpenDuration){ h.phase = "spawn"; h.scale = 1; h.timer = 0; }
       continue;
     }
-    // 生成期(原版狀態2,0x408486)不碰縮放——維持全尺寸大洞口
     h.scale = 1;
     if(--h.timer > 0) continue;
     if(h.remaining > 0){
       spawnBunnyFromHole(h);
       h.remaining--;
-      h.timer = h.interval + 1; // 原版週期 interval+1 幀
+      h.timer = h.interval + 1;
     } else {
-      h.phase = "close"; // 隻數生完才進關洞縮小(原版0x4084a2)
+      h.phase = "close";
       h.timer = GAME_PARAMS.holeOpenDuration - 1;
       h.scale = h.timer / Math.max(1, GAME_PARAMS.holeOpenDuration);
     }
@@ -1398,20 +1479,25 @@ function updateBunnies(){
   const pcx = player.x + player.w/2;
   for(let i = bunnies.length-1; i >= 0; i--){
     const b = bunnies[i];
+    if(b.born){ b.born = false; continue; }
     b.frameTimer++;
     if(b.state === "emerge"){
-      b.stateTimer++; b.scale = Math.min(1, b.stateTimer / Math.max(1, GAME_PARAMS.bunnyEmergeDuration)); // 稽核前線性放大
+      b.stateTimer++; b.scale = Math.min(1, b.stateTimer / Math.max(1, GAME_PARAMS.bunnyEmergeDuration));
       if(b.stateTimer >= GAME_PARAMS.bunnyEmergeDuration){ b.scale = 1; b.state = b.kind===3 ? "prejump" : (b.kind===2 ? "run" : "fall"); b.stateTimer = 0; }
     } else if(b.state === "prejump"){
       b.y -= 30; b.x += b.dir*20; b.vx = b.dir*6; b.vy = -15; b.state = "fall"; play("pyon");
+      b.x += b.vx; b.y += b.vy; // 跳躍幀尾段整合
     } else if(b.state === "vanish"){
       if(++b.stateTimer >= 11) bunnies.splice(i,1);
     } else if(b.state === "hit"){
-      b.stateTimer++;
-      b.vx *= 0.75; b.x += b.vx; b.y += b.vy;
-      if(b.y > GAME_PARAMS.floorY) b.vy = -b.vy/2; else b.vy += 2;
+      b.stateTimer++; b.hitAge = (b.hitAge||0)+1;
+      if(b.hitAge === 1){ b.x += b.vx; b.y += b.vy; } // 屍體第一幀只移動(vy=20)
+      else {
+        if(b.y > GAME_PARAMS.floorY) b.vy = -Math.ceil(b.vy/2); else b.vy += 2;
+        b.vx -= Math.trunc(b.vx/4); b.x += b.vx; b.y += b.vy;
+      }
       if(b.frameTimer > CONST.bunnyHitFrameInterval){ b.frame = Math.min(b.frame+1, 5); b.frameTimer = 0; }
-      if(b.x < -48 || b.x > 688 || b.stateTimer >= GAME_PARAMS.bunnyHitDuration) bunnies.splice(i,1);
+      if(b.x < -48 || b.x > 688 || b.hitAge >= GAME_PARAMS.bunnyHitDuration) bunnies.splice(i,1);
     } else if(b.kind === 2){
       b.state = "run";
       b.vx += b.dir;
@@ -1425,20 +1511,24 @@ function updateBunnies(){
       if(++b.hopTimer > (b.kind===3 ? 20 : 22)){
         b.hopTimer = 0; b.y -= 30; b.x += b.dir*20; b.vx = b.dir*6; b.vy = -15;
         b.state = "fall"; play("pyon");
+        b.x += b.vx; b.y += b.vy;
       }
       if(b.x < -48 || b.x > 688) bunnies.splice(i,1);
     } else {
       b.state = "fall";
-      if(b.kind === 3){
-        b.vx += Math.trunc((pcx - b.x)/128) + ((pcx-b.x)%128)/128;
-        b.vx = Math.max(-16, Math.min(16, b.vx));
-        b.dir = b.vx <= 0 ? -1 : 1;
+      if(b.y >= GAME_PARAMS.floorY && b.vy > 0){
+        b.y = GAME_PARAMS.floorY; b.vy = 0; b.vx = 0; b.state = "run"; b.hopTimer = 0; // 落地在fall開頭檢查
+      } else {
+        if(b.kind === 3){
+          b.vx += (pcx - b.x)/128;
+          b.vx = Math.max(-16, Math.min(16, b.vx));
+          b.dir = b.vx <= 0 ? -1 : 1;
+        }
+        b.vy += 1;
+        if(b.kind === 1 && b.vx === 0 && b.vy > 16) b.vy = 16; // 初始落下上限
+        b.frame = b.vy < 0 ? 6 : 7;
+        b.x += b.vx; b.y += b.vy;
       }
-      b.x += b.vx; b.y += b.vy;
-      b.vy += 1; // kind1 初始落下上限16僅限 timer0 段；空中跳躍 vy 無上限
-      if(b.kind === 1 && b.hopTimer === 0 && b.vy > 16 && b.y < GAME_PARAMS.floorY && b.vx === 0) b.vy = 16;
-      b.frame = b.vy < 0 ? 6 : 7;
-      if(b.y >= GAME_PARAMS.floorY && b.vy > 0){ b.y = GAME_PARAMS.floorY; b.vy = 0; b.vx = 0; b.state = "run"; b.hopTimer = 0; }
       if(b.x < -48 || b.x > 688) bunnies.splice(i,1);
     }
   }
@@ -1448,38 +1538,40 @@ function updateSpawning(){
   if(stageClearTimer > 0){
     if(--stageClearTimer === 0){
       if(stageIndex >= 5){ gameOver(false); return; }
-      stageIndex++; stageTimer = -51; combo = 1; player.invuln = Math.max(player.invuln,20);
+      stageIndex++; stageTimer = -51; // 轉關不給無敵、不重置combo(慶祝狀態死碼)
     }
     return;
   }
   stageTimer++;
+  if(pendingGameOver && stageTimer >= 0){ pendingGameOver = false; gameOver(true); return; }
   for(const e of STAGES[stageIndex]) if(e[0] === stageTimer) spawnHole(e);
 }
 
 function update(){
-  frameMaxSfxId = -1; // 音效 ID 閘門每邏輯幀重置
+  frameMaxSfxId = -1;
   if(gameState === "title"){
     titleBlink++;
+    if(gamepadStartPressed()) startGame();
     return;
   }
   if(gameState === "gameover"){
     titleBlink++;
     if(gameOverTimer < GAMEOVER_RESTART_DELAY) gameOverTimer++;
+    else if(inputBits.jump || inputBits.swing || keys["ArrowUp"] || keys["Space"] || gamepadStartPressed()) startGame(); // 按住滿100幀自動重開
     return;
   }
-  updatePlayer();
+  // priority:導演0→洞口10→玩家30→接觸→兔/兔王60→冰淇淋70
+  updateSpawning();
+  if(gameState !== "playing") return;
   updateHoles();
-  updateSpawnQueue();
+  updatePlayer();
+  if(gameState !== "playing") return;
+  stompCheck();
   updateBunnies();
   updateKingRabbit();
-  stompCheck();
   updateLifeItems();
-  updateSpawning();
 }
 
-/* ============================================================
-   繪製
-   ============================================================ */
 function drawBG(){
   if(IMG.bg.complete && IMG.bg.naturalWidth) ctx.drawImage(IMG.bg, 0, 0, NATIVE_W, NATIVE_H);
   else { ctx.fillStyle = "#c9a86a"; ctx.fillRect(0,0,NATIVE_W,NATIVE_H); }
@@ -1563,8 +1655,12 @@ function drawHoles(){
     ctx.globalAlpha = GAME_PARAMS.holeOpacity;
     ctx.fillStyle = "#000000";
     const r = GAME_PARAMS.holeRadiusStart + s*GAME_PARAMS.holeRadiusMax;
+    // EXE實測(第五關截圖量測)+sprite255 60x57 anchor(30,49)：洞口是黑色圓盤，
+    // 牆面/空中/地面同一 sprite 不分形狀，全尺寸寬60高57、中心在物件點上方約20.5px。
+    // 地面扁橢圓是兔子/玩家影子(type13)，不是洞口本身。
+    const sc = r/24; // r全尺寸=24
     ctx.beginPath();
-    ctx.arc(h.x, h.y, r, 0, Math.PI*2);
+    ctx.ellipse(h.x, h.y - 20.5*sc, 30*sc, 28.5*sc, 0, 0, Math.PI*2);
     ctx.fill();
     ctx.restore();
   }
@@ -1659,6 +1755,15 @@ function drawLifeItems(){
 }
 
 function drawPlayer(){
+  // 原版影子 type13（0x40a810）：玩家在空中時，影子 sprite112（90x17，anchor44,9）
+  // 留在地面 y=370、玩家正下方，不黏腳上；落地後影子消失（地面圖自帶陰影）。
+  if(gameState === "playing" && player.y < GAME_PARAMS.floorY &&
+     (player.state === "jump" || player.state === "swing")){
+    const sh = IMG.pShadow;
+    if(sh && sh.complete && sh.naturalWidth){
+      ctx.drawImage(sh, player.x + player.w/2 - 44, GAME_PARAMS.floorY - 9);
+    }
+  }
   ctx.save();
   // 原版受傷外觀（EXE 玩家狀態30→31→32；使用者原版截圖確認）：
   // 受傷僵直32幀是「坐下哭泣」姿勢，sprite 106/107 每4幀交替
@@ -1678,7 +1783,14 @@ function drawPlayer(){
     switch(player.state){
       case "walk": im = (player.walkFrame === 0) ? IMG.pWalk1 : IMG.pWalk2; break;
       case "jump": im = player.vy < 0 ? IMG.pRise : IMG.pJump; break;
-      case "swing": im = player.stateTimer < GAME_PARAMS.swingDuration*0.5 ? IMG.pSwing1 : IMG.pSwing2; break;
+      case "swing": {
+        // 空中揮擊用原版 sprite113/114（無腳下陰影），地面用 103/104（含陰影）
+        const air = player.y < GAME_PARAMS.floorY;
+        const first = player.stateTimer < GAME_PARAMS.swingDuration*0.5;
+        im = air ? (first ? IMG.pSwingAir1 : IMG.pSwingAir2)
+                 : (first ? IMG.pSwing1 : IMG.pSwing2);
+        break;
+      }
       default: im = IMG.pIdle;
     }
   }
@@ -2099,8 +2211,15 @@ function draw(){
           if(!Object.prototype.hasOwnProperty.call(GAME_PARAMS, key)) return;
           const incoming = parsed[key];
           const current = GAME_PARAMS[key];
-          if(typeof incoming === "number" && typeof current === "number"){
-            GAME_PARAMS[key] = incoming;
+          if(typeof incoming === "number" && typeof current === "number" && isFinite(incoming)){
+            const meta = GAME_PARAMS_META.find(function(m){ return m[1]===key; });
+            let v = incoming;
+            if(meta && meta[5] !== "text"){
+              let lo = meta[2], hi = meta[3];
+              if(meta[5] === "sec"){ lo = Math.round(lo*FPS); hi = Math.round(hi*FPS); }
+              if(hi > lo) v = Math.max(lo, Math.min(hi, v));
+            }
+            GAME_PARAMS[key] = v;
           }else if(typeof incoming === "string" && typeof current === "string" && incoming.trim()){
             GAME_PARAMS[key] = incoming.trim();
             const sndKey = FILE_KEY_TO_SND_KEY[key];
@@ -2244,7 +2363,9 @@ function draw(){
     joyDY = dy / maxDist;
     keys["ArrowLeft"]  = joyDX < -0.2;
     keys["ArrowRight"] = joyDX > 0.2;
-    keys["ArrowUp"]    = joyDY < -0.2;
+    const upNow = joyDY < -0.2;
+    if(upNow && !keys["ArrowUp"]) bufferedJump = true; // 短推上不被40ms幀吃掉
+    keys["ArrowUp"]    = upNow;
     keys["ArrowDown"]  = joyDY > 0.2;
     updateDirectionIndicators();
   }
@@ -2380,12 +2501,12 @@ function draw(){
     }, function(){});
     bindGbButton(document.getElementById("gbStart"), function(){
       if(canStartFromInput()){
-        windowPaused = false;
+        manualPaused = false;
         startGame();
         if(gbStartSub) gbStartSub.textContent = "暫停";
       } else if(gameState === "playing"){
-        windowPaused = !windowPaused;
-        if(gbStartSub) gbStartSub.textContent = windowPaused ? "繼續" : "暫停";
+        manualPaused = !manualPaused;
+        if(gbStartSub) gbStartSub.textContent = manualPaused ? "繼續" : "暫停";
       }
     }, function(){});
   }
@@ -2409,7 +2530,7 @@ let lastTime = null;
 let accumulator = 0;
 
 function loop(now){
-  if(windowPaused){ lastTime = now; accumulator = 0; draw(); requestAnimationFrame(loop); return; }
+  if(windowPaused || manualPaused){ lastTime = now; accumulator = 0; draw(); requestAnimationFrame(loop); return; }
   if(lastTime === null) lastTime = now;
   let delta = now - lastTime;
   lastTime = now;
