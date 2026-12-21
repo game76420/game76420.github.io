@@ -797,6 +797,46 @@
                 歡迎來到我的遊戲世界！這裡有各種有趣的遊戲，讓您在忙碌之餘放鬆心情。
             </p>
             <div class="games-grid">
+                <div class="game-card" onclick="openPinball()">
+                    <i class="fas fa-rocket" style="font-size:56px;color:var(--accent-light);margin:0 auto 1rem auto;display:block"></i>
+                    <h3>3D 彈珠台 — 太空軍校生</h3>
+                    <p>經典 3D 彈珠台復刻，左擋板 Z、右擋板 /、Space 蓄力發射，手機也能玩！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
+                <div class="game-card" onclick="openBlock130()">
+                    <i class="fas fa-cubes" style="font-size:56px;color:var(--accent-light);margin:0 auto 1rem auto;display:block"></i>
+                    <h3>BLOCK 打磚塊</h3>
+                    <p>經典打磚塊遊戲，移動板子反彈球擊碎磚塊，支援手機滑動操作！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
+                <div class="game-card" onclick="openKawai2002()">
+                    <i class="fas fa-link" style="font-size:56px;color:var(--accent-light);margin:0 auto 1rem auto;display:block"></i>
+                    <h3>KAWAI 連連看 2002–2005</h3>
+                    <p>經典 KAWAI 連連看復刻，含 2002–2005 四個版本，連起相同圖案消除，挑戰 7 個關卡！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
+                <div class="game-card" onclick="openScreenDestroy()">
+                    <i class="fas fa-desktop" style="font-size:56px;color:var(--accent-light);margin:0 auto 1rem auto;display:block"></i>
+                    <h3>破壞螢幕</h3>
+                    <p>Desktop Games 破壞螢幕，在 XP 假系統桌面上盡情破壞，紓壓小遊戲！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
+                <div class="game-card" onclick="openSwatGame()">
+                    <i class="fas fa-crosshairs" style="font-size:56px;color:var(--accent-light);margin:0 auto 1rem auto;display:block"></i>
+                    <h3>史瓦特大進擊</h3>
+                    <p>經典射擊遊戲復刻，瞄準敵人開火，挑戰你的反應與準度！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
                 <div class="game-card" onclick="openPikachu()">
                     <img class="game-icon" src="icon/pikachu.png" alt="皮卡丘打排球">
                     <h3>皮卡丘打排球</h3>
@@ -1220,6 +1260,31 @@
         // Hexxagon 遊戲
         function openHexxagon() {
             window.open("hexxagon.html", "_blank");
+        }
+
+        // 3D 彈珠台遊戲
+        function openPinball() {
+            window.open("pinball/", "_blank");
+        }
+
+        // BLOCK 打磚塊遊戲
+        function openBlock130() {
+            window.open("block130/", "_blank");
+        }
+
+        // KAWAI 連連看遊戲
+        function openKawai2002() {
+            window.open("kawai2002/", "_blank");
+        }
+
+        // 破壞螢幕遊戲
+        function openScreenDestroy() {
+            window.open("screen_destroy/", "_blank");
+        }
+
+        // 史瓦特大進擊遊戲
+        function openSwatGame() {
+            window.open("swat_game/", "_blank");
         }
 
         // 皮卡丘打排球遊戲
