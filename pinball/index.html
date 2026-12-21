@@ -4,12 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>3D 彈珠台 — 太空軍校生</title>
-<link rel="stylesheet" href="style.css?v=113">
+<link rel="stylesheet" href="style.css?v=120">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2242%22 fill=%22%23c0c8e8%22/></svg>">
 </head>
 <body>
 <div id="wrap">
-  <button id="btnMenu" type="button" aria-label="選單">☰</button>
+  <div id="topRow">
+    <button id="btnMenu" type="button" aria-label="選單">☰</button>
+    <button id="btnNewM" class="topBtnM" type="button">新局</button>
+    <button id="btnPauseM" class="topBtnM" type="button">暫停</button>
+    <span id="cheatWrap">
+      <button id="btnCheat" type="button" aria-haspopup="true" aria-expanded="false">密技 ▾</button>
+      <div id="cheatMenu" hidden></div>
+    </span>
+  </div>
   <div id="toolbar">
     <button id="btnNew" type="button">新局 (F2)</button>
     <button id="btnPause" type="button">暫停 (F3)</button>
@@ -46,8 +54,8 @@
   </div>
   <div id="hint">左擋板 <b>Z</b>　右擋板 <b>/</b>　撞針 <b>Space</b>（按住蓄力）　撞桌 <b>X</b> / <b>.</b> / <b>↑</b>　手機：點左右半邊打擋板、按住右下按鈕蓄力</div>
 </div>
-<script src="data.js?v=113"></script>
-<script src="assets_data.js?v=113"></script>
-<script src="game.js?v=113"></script>
+<script src="data.js?v=120"></script>
+<script src="assets_data.js?v=120"></script>
+<script src="game.js?v=120"></script>
 </body>
 </html>

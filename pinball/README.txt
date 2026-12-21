@@ -1066,3 +1066,227 @@ Step113（第六輪反編譯核對，2026-12-20）：
 quant_step113 grid A/B/坡道/擋板；Playwright 桌面/手機/
 iframe/滑鼠。未實機驗證：手機觸控手感、實體手把、長時間
 實玩、FT 多球節奏、真實音訊輸出、用戶實際嵌入環境焦點。
+
+Step114（密技全做完，2026-12-20）：
+稽核結論：字串密技 8 組原已全實作（hidden test/gmax/1max/
+bmax/rmax/easy mode/quote/credits，control.cpp:902-990
+尾綴比對），本步補 hidden test 子功能（pb.cpp:618-647、
+winmain.cpp:334,907-978）：
+- hidden test 滑鼠拖球：cheat_mode 左鍵按住每幀 ballset
+  （pb.cpp:268-280 sensitivity=7000，dx=(lastX-x)/視窗寬、
+  dy=(y-lastY)/視窗高；x 向左為正故滑鼠右移球往畫面右），
+  左鍵不打擋板（noInput），放開/失焦恢復。手機台面觸控
+  拖球同理不打擋板（HTML 對應，觸控列按鈕仍打擋板）。
+  Playwright 桌面/手機實測球跟隨拖曳、擋板不舉。
+- y FPS 顯示（Updates/sec、Frames/sec 寫標題+畫面頂欄，
+  winmain.cpp:306-320,933-937）；g frame time 圖表
+  （target=1000/120ms、yMax=2*target、avg/dev，
+  RenderFrameTimeDialog）；o 調色盤測試圖（plt 生成公式
+  winmain.cpp:915-932，前 10 系統色灰階示意）；F12
+  port_draw 碰撞邊除錯繪製（segs 依 mask 青/洋紅/黃、
+  circles 綠/橙、擋板紅線；decomp TEdgeSegment::port_draw
+  本身為空殼，此為 HTML 視覺化）；F10 single_step（凍結
+  自動 frame、擋動作鍵與作弊 buffer/子鍵 pb.cpp:578，
+  F2/F3 解除 winmain end_pause/pause）；cheat_mode 時 F1
+  單步 frame(10ms) 優先於說明（winmain.cpp:938-940）。
+  y/g/o 打字觸發同原版（打 gmax 的 g 亦切換圖表）。
+- 密技命中後不清 buffer，對齊 decomp 尾綴比對
+  （buffer 恆 11 字元移位，control.cpp:902-906）。
+- 手機密技輸入 UI（HTML 額外功能，桌面亦可用）：說明
+  overlay「密技」區按鈕列，8 組字串密技 + hidden 子鍵
+  b/h/r/s/i/j/y，點按關 overlay 後逐字 dispatch
+  keydown/keyup 走同鍵盤路徑（對應 PushCheat）；子鍵未開
+  hidden test 時提示不觸發。Playwright 手機實測
+  hidden test 按鈕開啟、子鍵 b 加球。
+- 不做網路傳聞無證據密技：hmax/omax 等在 decomp
+  pbctrl_bdoor_controller 與 winmain cheat 鍵查無此字串，
+  輸入無效果（harness 斷言）。
+保留：進頁立即新局直接玩不用按新局、進頁焦點、滑鼠
+左右鍵不卡、蓄力鈕邏輯、狀態格固定高 144px。
+驗證：node --check 通過；harness_step114 PASS 333 FAIL 0
+（每項密技觸發斷言）；Playwright 桌面拖球/F12 截圖、
+y/g/o 切換、手機密技按鈕/觸控拖球，無 pageerror。
+未實機驗證：真手機觸控手感、實體手把。
+
+Step115（撞柱沒反應 + 左鍵擋板 + 密技選單，2026-12-20）：
+- 撞柱 bug 根因證實：stepBall 碰撞當下先設 bumperLockUntil
+  =now+0.1，事件 handleHit 再查 lockUntil 必為 true，
+  G.anim 閃爍與 playSound(26) 永遠不觸發（分數/boost 正常，
+  故看起來「沒反應」）。對照原版 TBumper.cpp:104-125：
+  首次 DefaultCollision projSpeed>Threshold(401=2.5) 才
+  Fire（閃爍+Threshold 拉到 1e9 鎖 TimerTime 407=0.1s）；
+  TCollisionComponent.cpp:56-75 鎖定期 projSpeed>0.2 仍播
+  SoftHit（1101 同為 26），不 Fire 不計分，boost d=0
+  （attack 17/launch 12，鎖定期抑制）。修法：事件帶碰撞前
+  鎖定狀態 ev.locked，鎖只擋重複觸發不擋首次；tilt 不
+  Fire 不設鎖。同型「先設鎖再查鎖」全專案僅此一處
+  （cooled() 首次回 false 正常，其餘 Until 皆非此型）。
+- 滑鼠左鍵不觸發左擋板根因：hidden test 開啟後左鍵改
+  拖球（原版 noInput），但無狀態指示、跨局保留，且再打
+  hidden test 關閉時首字 h 子鍵開高分 overlay，後續字被
+  overlay 門控擋掉、buffer 永遠湊不滿，cheat_mode 卡死
+  只能重載。修法：overlay 開啟時 hiddenTest 開著仍餵
+  cheat buffer（逃生門）；toggle 關閉時自動關 h 開的
+  高分 overlay 並回焦點、釋放拖球；hint 列顯示
+  「hidden test 開啟」指示（HTML 額外）。
+- 密技選單（HTML 額外功能，用戶要求）：工具列上方
+  「密技 ▾」按鈕（手機在 ☰ 旁），下拉選單點選觸發
+  8 組字串密技 + hidden 子鍵 b/h/r/s/i/j/y/F12/F10，
+  顯示開關狀態（hidden test/gmax/bmax/easy mode/y/
+  F12/F10 ●開○關，quote/credits 標 FT 限定），子鍵未開
+  hidden test 時提示不觸發；點選走同鍵盤路徑、關選單、
+  焦點回遊戲；選單 max-height 70dvh 可捲動不擠版面。
+  說明頁密技區保留。Esc 只關選單不跳離開確認。
+保留：進頁立即新局直接玩不用按新局、進頁焦點、滑鼠
+左右鍵不卡、蓄力鈕邏輯、狀態格固定高 144px。
+驗證：node --check 通過；harness_step115 PASS 357 FAIL 0
+（撞柱 anim/音效26/計分500/boost/鎖定期不重複/弱擊
+soft 音、滑鼠左右鍵、hidden test 開關死結、密技選單
+17 項點選與狀態）；Playwright 桌面左/右/同時按、選單
+點選開關 hidden test 與拖球/恢復、撞柱閃爍截圖（分數
+500），手機密技按鈕/選單/gmax 點選，無 pageerror。
+未實機驗證：真手機觸控手感、實體手把。
+
+Step116（密技選單補 g/o，2026-12-20）：
+- CHEAT_MENU_ITEMS 新增 hidden test 子鍵 g（frame time
+  圖表，state=dbg.gr）與 o（調色盤，state=dbg.palette），
+  顯示 ●開/○關，點選 sendCheatKeys 走同鍵盤路徑；
+  未開 hidden test 時同其他子鍵提示不觸發。選單共
+  19 項（8 字串密技 + 11 子鍵）。
+- 說明頁密技區子鍵按鈕新增 g/o（y/g/o 皆顯示開關
+  狀態），點按關 overlay 後逐字 dispatch 同鍵盤路徑。
+- 版號 ?v=116、手機狀態列 Step116。
+驗證：node --check 通過；harness_step116 PASS 371 FAIL 0
+（選單 19 項、g/o 未開 hidden test 擋下、點選開/關與
+狀態顯示、說明頁 g/o 按鈕與狀態）；Playwright 桌面
+選單點 g（gr=true、圖表顯示）/o（palette=true）、說明頁
+點 g 關閉，無 pageerror；選單截圖
+pinball-step116-cheatmenu.png。
+未實機驗證：真手機觸控手感、實體手把。
+
+Step117（手機觸控擋板感應修復，2026-12-20）：
+用戶回報 Step116 手機直接觸碰畫面左右側擋板很難按、
+之前很好感應。比對 Step112：touchZone 尺寸/位置/
+pointer-events 未變，版面量測 stage 390x502 相同；
+變差來源為 Step113 後新增干擾：每次 pointerdown
+capture 階段 canvas.focus()（觸控也 focus，易捲動/
+pointercancel）、window pointerup 觸控誤釋放滑鼠
+來源、長按 contextmenu 全釋放。
+修法：
+- bindTouch 改 pointer+touch 雙路徑（touchstart/end/
+  cancel，identifier 各計 key，down 只觸發一次、兩路
+  都放開才 up，多點同時左右、滑動 capture 不失效）。
+- 觸控 pointerdown 不 focus canvas（滑鼠/鍵盤焦點
+  行為保留）；window pointerup/cancel 忽略 touch；
+  台面/觸控列 contextmenu 不釋放。
+- 感應區擴大：coarse pointer 時 touchZone 上延
+  146px 覆蓋狀態格、下延 88px 覆蓋觸控列間隙
+  （按鈕/工具列/密技選單 z-index 在上仍可點）；
+  -webkit-touch-callout/tap-highlight 關閉。
+- 版號 ?v=117、手機狀態列 Step117。
+驗證：node --check 通過；harness_step117 PASS 371
+FAIL 0（首跑 P4 偶發容差 1 項，重跑全過）；Playwright
+手機 CDP 多點觸控左右半邊 10 位置（含邊緣/狀態格/
+下方）全感應、同時左右、放左留右、滑動、快速連點
+10/10、觸控列按鈕與密技選單可點、截圖雙擋板舉起；
+桌面滑鼠左右鍵回歸正常，無 pageerror。
+未實機驗證：真手機觸控手感（需用戶實機確認）、
+實體手把。
+
+Step118（Chrome 525x738 台面超小+無聲、Frame Times 圖表誤開、拖球沒反應，2026-12-21）：
+用戶 Chrome DevTools responsive 525x738 公開連結截圖：
+台面超小、沒聲音；按密技出現 Frame Times 圖表；
+拖球密技沒反應。
+根因與修法：
+- 版面：canvas 舊公式 width:min(100vw,(100dvh-304px)
+  *365/470) 固定預留 304px，iframe 內 dvh=iframe 高
+  (約445) 時台面只剩約110px。改 #wrap height:100dvh
+  flex、#stage 吃剩餘高度、JS fitCanvas 依 stage 實際
+  尺寸等比填滿 (ResizeObserver/visualViewport/旋轉/
+  全螢幕)；狀態格固定高 clamp(80px,19dvh,144px)
+  不隨文字跳版，短高 (<=560px) 狀態64/觸控列52；
+  觸控列固定高，蓄力鈕隱藏不跳動。量測：525x738
+  canvas 364x469、390x844 382x491、1280x800
+  772x639、iframe445 220x284 (舊約110x141)。
+- 聲音：ensureAudio resume 被 hasFocus 擋，DevTools/
+  iframe 點擊不一定送 focus 事件，hasFocus 卡 false
+  永久無聲，blur 後音樂 stop 也無人補啟。改
+  unlockAudio：任一手勢 (pointerdown/up、touchstart/
+  end、click、keydown capture) 手勢內建立/resume
+  context+靜音 buffer 解鎖+補啟音樂+hasFocus 拉回；
+  ensureAudio 已解鎖後只擋暫停/隱藏；statechange
+  轉 running 補啟音樂。實測點擊後 context running、
+  blur+click 恢復 running+音樂。
+- Frame Times：y/g/o/F12/F10 只在 hiddenTest 開啟
+  且非字串密技輸入中觸發 (選單/說明派送標記字串
+  vs 子鍵；手打前綴如 gmax 的 g、quote 的 o、easy
+  mode 的 y 皆抑制)，選單點 g 仍可開關；除錯
+  overlay 預設關、新局/關 hidden test 清除不殘留。
+- 拖球：ready 球 state='plunger'，ballset 只動
+  live 球故沒反應。改含 plunger 球，拖動轉
+  live/playing；上方密技鈕顯示「●拖球中」、hint
+  明示左鍵/觸控按住台面拖曳。實測選單開 hidden
+  test 後桌面 525/1280 與手機觸控拖 ready 球
+  y 11.7->約5-8、state playing。
+- 版號 ?v=118、手機狀態列 Step118。
+驗證：node --check 通過；harness_step118 PASS 379
+FAIL 0；Playwright 三尺寸+iframe 截圖、音訊狀態
+斷言、選單 gmax 不開圖表/選單 g 開圖表/手打 gmax
+不切換/F2 清除、拖球前後位置，無 pageerror。
+未實機驗證：真手機/Chrome 實機聲音與觸控手感。
+
+Step119（手機實機卡頓優化，2026-12-21）：
+用戶手機玩起來很卡。量測 (Playwright 手機 viewport
+390x844/525x738、DPR 2.625、CPU throttling 4x/6x、
+球 live 實玩 10s)：canvas 內部已是 365x470 (CSS
+382x491)，非解析度過高；主因逐幀全幅 z 合成
+(table 複製 686KB+sceneZ 343KB+sprite 逐像素) +
+putImageData 全幅上傳 + drawImage 放大，6x throttle
+update 2.64ms/幀 + render 2.87ms/幀 (合成 1.01)，
+真機 CPU/GPU 較弱再疊 iframe 合成即卡。優化不改
+規則/速度語意 (120UPS、物理判定不變)：
+- base 場景快取：sprite 清單 hash 未變只 blit base
+  離屏 + 球小圖 z overlay (sceneZ>ballDepth 同規則)，
+  不再逐幀全幅複製/合成/上傳；清單變化走髒區
+  重合成 (diff bbox 內 table 預填+sprite z，結果同
+  全幅) + putImageData 髒區上傳，髒區>60% 才全幅。
+- 場景簽名 join 字串改 FNV hash；mobileInfo 原始值
+  未變不建 html；canvas context alpha:false+
+  desynchronized 且快取不逐幀 getContext。
+- 碰撞 AABB 預篩 (精確拒絕，邊距 0.5>子步位移
+  0.15+offset 0.3+容差，判定不變)；oneway 邊預篩
+  清單；Object.entries/values、Set、GOAL_LIGHTS 等
+  逐幀/逐 tick 配置改 for-in/小陣列/預建常數。
+- MIDI 聲道輸出節點 (gain/pan/send/chorus) 依
+  聲道+CC 快取重用，不逐音符建節點；殘響脈衝
+  1.6->1.0s 降音訊執行緒成本 (音色微差)。
+- 新增 __pinball.perf 計數 (upd/ren/comp/present
+  ms、base hit/miss) 供實機量測。
+量測前後 (6x throttle)：390x844 update+render
+5.51->4.27ms/幀、合成 1.01->0.27ms，p95 16.8->
+16.7ms；525x738 5.58->4.83ms、合成 1.02->0.44，
+p95 16.8->16.7ms (headless 主機快，真機收益以
+全幅上傳消除為主)。base hit 約半數幀，其餘髒區。
+版號 ?v=119、手機狀態列 Step119。
+驗證：node --check 通過；harness_step119 PASS 379
+FAIL 0；Playwright 手機雙指觸控雙擋板、密技選單
+19 項點 gmax、點擊後 audio running、桌面 Space
+發射 playing，截圖畫質不劣化，無 pageerror。
+未實機驗證：真手機幀率/手感需用戶實機確認。
+
+Step120（手機上排新局/暫停直接顯示，2026-12-21）：
+用戶要求手機版「新局」「暫停」直接顯示在上排
+（原藏在 ☰ 選單，上排只有 ☰ 與密技）。上排新增
+手機專用「新局」「暫停」按鈕（pointer:coarse 或
+寬<=900px 才顯示，桌面隱藏、工具列不變），與 ☰、
+密技同排；暫停鈕顯示狀態（暫停/繼續），與工具列
+暫停鈕同步（syncPauseBtns，新局/stopDemo 亦同步）。
+點按走同工具列 handler，blur 不搶擋板觸控感應。
+版號 ?v=120、手機狀態列 Step120。
+驗證：node --check 通過；harness_step120 PASS 379
+FAIL 0；Playwright 390x844 上排 ☰/新局/暫停/密技
+同排（canvas 382x491 同 Step119 不壓台面）、
+525x738 同排（canvas 364x469）、點暫停變「繼續」
+再點恢復、點新局開新局、桌面上排按鈕隱藏且
+Space 發射回歸正常，無 pageerror。
+未實機驗證：真手機觸控手感。

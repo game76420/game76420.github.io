@@ -405,11 +405,11 @@ function flipperCapsule(f,angle){
    穿出。原版即靠上述子步/stale mask/穿透/already_hit, 非導引或 portal
    offset。 */
 function stepBall(ball,world,flippers,events,dt,others){ ball.now=world.now||0;
-  ball.boostedThisStep=false; const hitFlippers=new Set(); if(ball.flipperCd>0)ball.flipperCd--;
+  ball.boostedThisStep=false; const hitFlippers=[]; // Step119 小陣列免 Set 配置 if(ball.flipperCd>0)ball.flipperCd--;
   ball.collisionDisabled=false; // pb.cpp:377 每幀重置 CollisionDisabledFlag
   if(!ball._collisions) ball._collisions=[]; // TBall::Collisions[16] 跨幀保留
   if(ball._resetFlag===undefined) ball._resetFlag=false;
-  const kickHit=new Set(); // kickback 感應事件同幀只發一次 (非 already_hit)
+  const kickHit=[]; // kickback 感應事件同幀只發一次 (非 already_hit)
   const notAgain=edge=>{ // TBall::not_again (TBall.cpp:93-108)
     const c=ball._collisions;
     if(c.length<16) c.push(edge);
@@ -454,6 +454,10 @@ function stepBall(ball,world,flippers,events,dt,others){ ball.now=world.now||0;
       }
       if(s.name==='v_bloc1'&&!world.blockerOn) continue;
       if(s.front&&(ball.vx*s.front[0]+ball.vy*s.front[1])>=0) continue; // 單側邊背面穿過
+      // Step119 AABB 預篩 (精確拒絕: 子步位移<=0.15+offset 0.3+穿透容差 <0.5 邊距, 不改判定)
+      if(s._bb===undefined) s._bb=s.name==='table'?null:
+        [Math.min(s.a[0],s.b[0]),Math.max(s.a[0],s.b[0]),Math.min(s.a[1],s.b[1]),Math.max(s.a[1],s.b[1])];
+      if(s._bb&&(ball.x<s._bb[0]-0.5||ball.x>s._bb[1]+0.5||ball.y<s._bb[2]-0.5||ball.y>s._bb[3]+0.5)) continue;
       const h=s.name==='table'
         ? rayDirectedSeg(ball.x,ball.y,ball.vx,ball.vy,s.b,s.a,0)
         : (s.kind==='rampfacet'||s.kind==='rampportal'||s.kind==='ramptrigger')
@@ -467,6 +471,7 @@ function stepBall(ball,world,flippers,events,dt,others){ ball.now=world.now||0;
       if(!(c.mask&bmask)) continue;
       if(world.disabledNames&&world.disabledNames.has(c.name)) continue;
       if(c.name==='v_bloc1'&&!world.blockerOn) continue;
+      if(Math.abs(ball.x-c.x)>BALL_R+c.r+0.5||Math.abs(ball.y-c.y)>BALL_R+c.r+0.5) continue; // Step119 AABB 預篩
       const h=rayCircle(ball.x,ball.y,ball.vx,ball.vy,c.x,c.y,BALL_R+c.r);
       if(h&&c.kind==='bumper'&&world.bumperLockUntil&&world.bumperLockUntil[c.name]>(ball.now||0)) h.d=0;
       if(h&&h.t<=remaining&&(!best||h.t<best.t)) best={...h,circle:c};
@@ -476,7 +481,7 @@ function stepBall(ball,world,flippers,events,dt,others){ ball.now=world.now||0;
     // LineA 正面 tip->pivot, offset tip 0.4933 (0.1933+R) -> base 0.611
     // (0.311+R); LineB 背面 pivot->tip, offset base 0.611 -> tip 0.4933。
     for(const f of flippers){
-      if(hitFlippers.has(f)) continue; // already_hit: 同 tick 擋板邊只碰一次 (not_again)
+      if(hitFlippers.includes(f)) continue; // already_hit: 同 tick 擋板邊只碰一次 (not_again)
       if(!(bmask&1)) continue; // TFlipperEdge CollisionGroup=1, 用 stale rayMask
       const retracting=f.omega!==0&&((f.side==='L')===(f.omega<0));
       const cap0=flipperCapsule(f,flipperAngleAt(f,elapsed));
@@ -552,6 +557,7 @@ function stepBall(ball,world,flippers,events,dt,others){ ball.now=world.now||0;
       if(!(sn.mask&bmask)) continue;
       if(ball._collisions.includes(sn)) continue; // already_hit
       if(world.captureActive&&!world.captureActive(sn)) continue;
+      if(Math.abs(ball.x-sn.x)>sn.capR+0.5||Math.abs(ball.y-sn.y)>sn.capR+0.5) continue; // Step119 AABB 預篩
       const h=rayCircle(ball.x,ball.y,ball.vx,ball.vy,sn.x,sn.y,sn.capR);
       if(h&&h.t<=remaining&&(!best||h.t<best.t)) best={...h,sensor:sn};
     }
@@ -624,10 +630,10 @@ function stepBall(ball,world,flippers,events,dt,others){ ball.now=world.now||0;
       }
     }else if(best.seg){
       const s=best.seg;
-      if(s.kind==='kickbackwall'&&events&&!kickHit.has(s)){
+      if(s.kind==='kickbackwall'&&events&&!kickHit.includes(s)){
         // TKickback 邊本身即感應邊: 接觸 (含靜置壓邊) 觸發 Collision,
         // 非 proximity 半徑 (TKickback.cpp:36-54, install_wall offset R)
-        kickHit.add(s);
+        kickHit.push(s);
         events.push({type:'kickbackContact',name:s.name,ball,dirx:ball.vx,diry:ball.vy});
       }
       if(s.kind==='plunger'&&world.tilt){ // P3: tilt 球壓撞針全力射出，不套 tilt 抑制 (TPlunger.cpp:49-55)
@@ -638,14 +644,18 @@ function stepBall(ball,world,flippers,events,dt,others){ ball.now=world.now||0;
       if(events&&impact>0.2) events.push({type:'hit',kind:s.kind,name:s.name,speed:impact,x:ball.x,y:ball.y,obj:s.obj});
     }else if(best.circle){
       const c=best.circle;
+      // Step115: 鎖定狀態須在碰撞前判定。原版 TBumper::Fire 在首次
+      // DefaultCollision 成功 (projSpeed>Threshold=2.5) 後才把 Threshold
+      // 拉到 1e9 鎖 TimerTime=407=0.1s (TBumper.cpp:104-125); 若事件處理
+      // 再查 lockUntil, 首次觸發會被自己剛設的鎖擋掉 (anim/音效永不觸發)。
+      const wasLocked=c.kind==='bumper'&&world.bumperLockUntil&&world.bumperLockUntil[c.name]>(ball.now||0);
       impact=applyCollision(ball,best.nx,best.ny,c.rest,c.tang,c.c,best.d!==undefined?best.d:c.d,world.tilt,best.t<=0);
-      if(c.kind==='bumper'&&impact>c.c){ world.bumperLockUntil=world.bumperLockUntil||{};
-        if(!(world.bumperLockUntil[c.name]>(ball.now||0)))
-          world.bumperLockUntil[c.name]=(ball.now||0)+0.1; } // 鎖定期間不延長
-      if(events&&c.kind==='bumper'&&impact>0.2) events.push({type:'bumper',name:c.name,speed:impact,x:ball.x,y:ball.y,obj:c.obj});
+      if(c.kind==='bumper'&&impact>c.c&&!wasLocked&&!world.tilt){ world.bumperLockUntil=world.bumperLockUntil||{};
+        world.bumperLockUntil[c.name]=(ball.now||0)+0.1; } // Fire 鎖 0.1s, 鎖定期間不延長; tilt 不 Fire
+      if(events&&c.kind==='bumper'&&impact>0.2) events.push({type:'bumper',name:c.name,speed:impact,x:ball.x,y:ball.y,obj:c.obj,locked:!!wasLocked});
       else if(events&&impact>0.2) events.push({type:'hit',kind:c.kind,name:c.name,speed:impact,x:ball.x,y:ball.y,obj:c.obj});
     }else if(best.flipper){
-      const f=best.flipper; hitFlippers.add(f); // already_hit
+      const f=best.flipper; hitFlippers.push(f); // already_hit
       // 材質354 切向0.5/彈性0.75；boost=803*max(0,面法線·法線)*|omega|*r/DistanceDiv
       const distDiv=f.length+BALL_R+f.r1;
       let d=0,c=Infinity,restF=0.75;
@@ -661,7 +671,7 @@ function stepBall(ball,world,flippers,events,dt,others){ ball.now=world.now||0;
         if(dot>0){ // P8: 固定 MoveSpeed extend=travel/0.04、retract=travel/0.08 (TFlipperEdge.cpp:57-64)
           const moveSpeed=Math.abs(f.up-f.rest)/(retracting?0.08:0.04);
           d=0.9*dot*moveSpeed*r/distDiv;
-          if(d>0){ c=-1; ball.boostedThisStep=true; hitFlippers.add(f); }
+          if(d>0){ c=-1; ball.boostedThisStep=true; hitFlippers.push(f); }
         }
       }
       if(!front){ d=0; c=Infinity; }
@@ -689,20 +699,126 @@ function focusCanvas(){ try{ window.focus(); }catch(e){}
   try{ canvas.focus({preventScroll:true}); }catch(e){ try{canvas.focus();}catch(_){} } }
 focusCanvas();
 document.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch') return; // Step117: 觸控不 focus canvas, 避免捲動/pointercancel 干擾擋板感應
   const t=e.target;
   if(t&&t.closest&&t.closest('button,select,input,textarea,#overlay')) return; // 不搶 overlay/改鍵/hsName
   if(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
   focusCanvas();
 },true);
-let ctx=canvas.getContext('2d');
+/* Step114 hidden test 子功能 (winmain.cpp:334,907-978 / pb.cpp:618-647):
+   dbg 為 winmain 靜態旗標, 跨局保留; drag 為 cheat_mode 左鍵/觸控拖球。 */
+const dbg={fps:false,gr:false,palette:false,port:false,single:false};
+let _cheatStringDispatch=0,_cheatSubDispatch=0; // Step118 選單/說明派送區分字串密技 vs 子鍵
+function _clearDbg(){ dbg.fps=dbg.gr=dbg.palette=dbg.port=dbg.single=false;
+  document.title='3D 彈珠台 — 太空軍校生'; } // 除錯 overlay 預設關、不跨局/關 hidden test 殘留
+const _CHEAT_STRINGS=['hidden test','hidden\ttest','easy mode','gmax','1max','bmax','rmax','quote','credits'];
+function _inCheatStringInput(){ // 字串密技輸入中 (選單派送或手打前綴) 不觸發 y/g/o/F12/F10
+  if(_cheatSubDispatch>0) return false;
+  if(_cheatStringDispatch>0) return true;
+  const buf=(typeof G!=='undefined'&&G&&G.cheatBuf)||'';
+  for(let len=1;len<=Math.min(11,buf.length);len++){
+    const suf=buf.slice(-len);
+    if(_CHEAT_STRINGS.some(c=>c.length>=len&&c.startsWith(suf))) return true; }
+  return false; }
+const dragBall={active:false,id:null,lastX:0,lastY:0,x:0,y:0};
+const _fpsStat={frames:0,updates:0,prev:0,text:''};
+const _grData=[]; // frame time ms 歷史 (gfrWindow=5s x 120UPS=600)
+function ballset(dx,dy){ // pb::ballset (pb.cpp:268-280): sensitivity=7000, 全部 Active 球
+  if(!G) return;
+  for(const ball of G.balls) if((ball.state==='live'||ball.state==='plunger')&&!ball.locked){
+    // Step118: ready 撞針球 (state='plunger') 也可拖, 拖動即轉 live/playing (原版 Active 球含撞針球)
+    if(ball.state==='plunger'&&(dx||dy)){ ball.state='live'; if(G.state==='ready') G.state='playing'; }
+    ball.vx=dx*7000; ball.vy=dy*7000; } // x 向左為正: 滑鼠右移 dx=(last-x)/w<0 -> vx<0 畫面右行
+}
+function dragBallStep(){ // winmain MainLoop mouse_down: 每幀以位移/視窗尺寸 ballset
+  if(!dragBall.active) return;
+  const w=innerWidth||canvas.width, h=innerHeight||canvas.height;
+  ballset((dragBall.lastX-dragBall.x)/w,(dragBall.y-dragBall.lastY)/h);
+  dragBall.lastX=dragBall.x; dragBall.lastY=dragBall.y;
+}
+function drawDebugOverlay(){
+  if(!dbg.fps&&!dbg.gr&&!dbg.palette&&!dbg.port&&!dbg.single) return;
+  const W=canvas.width,H=canvas.height;
+  ctx.save(); ctx.textAlign='left'; ctx.textBaseline='top';
+  if(dbg.port){ // F12 port_draw 碰撞邊除錯繪製 (decomp TEdgeSegment::port_draw 為空殼, HTML 視覺化)
+    ctx.lineWidth=1;
+    for(const sg of world.segs){ const a=proj(sg.a[0],sg.a[1]),b=proj(sg.b[0],sg.b[1]);
+      ctx.strokeStyle=sg.mask===1?'rgba(0,255,255,.8)':sg.mask===2?'rgba(255,0,255,.8)':sg.mask===4?'rgba(255,255,0,.8)':'rgba(255,255,255,.8)';
+      ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
+    for(const c of world.circles){ const a=proj(c.x,c.y),e=proj(c.x+c.r+BALL_R,c.y);
+      ctx.strokeStyle=c.mask===1?'rgba(0,255,0,.8)':'rgba(255,128,0,.8)';
+      ctx.beginPath(); ctx.arc(a[0],a[1],Math.max(1,Math.abs(e[0]-a[0])),0,7); ctx.stroke(); }
+    for(const f of flippers){ const a=proj(f.px,f.py),
+        b=proj(f.px+Math.cos(f.angle)*f.length,f.py+Math.sin(f.angle)*f.length);
+      ctx.strokeStyle='#ff4040'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); ctx.lineWidth=1; }
+  }
+  if(dbg.palette){ // o 調色盤測試圖 (winmain.cpp:915-932 plt 生成公式)
+    const cell=Math.max(8,Math.floor(Math.min(W,320)/16));
+    for(let i=0;i<256;i++){ let r,g,b;
+      if(i<10){ r=g=b=i*25; } // 前10系統色 (display_palette 硬編, 此處灰階示意)
+      else { const i1=i-10,i2=i1*8; let blue=i2,redGreen=i2;
+        if(i2>255){ blue=255; redGreen=i1; } r=g=redGreen; b=blue; }
+      ctx.fillStyle=`rgb(${r},${g},${b})`;
+      ctx.fillRect(4+(i%16)*cell,24+Math.floor(i/16)*cell,cell,cell); }
+    ctx.fillStyle='#fff'; ctx.font='12px monospace'; ctx.fillText('palette test (o)',4,4);
+  }
+  if(dbg.gr){ // g frame time 圖表 (winmain RenderFrameTimeDialog: target=1000/120, yMax=target*2)
+    const gw=Math.min(300,W-8),gh=70,gx=4,gy=H-gh-4,target=1000/120,yMax=target*2;
+    ctx.fillStyle='rgba(0,0,20,.85)'; ctx.fillRect(gx,gy,gw,gh);
+    ctx.strokeStyle='#4a4f8a'; ctx.strokeRect(gx,gy,gw,gh);
+    let avg=0,dev=0; for(const v of _grData){ avg+=v; dev+=Math.abs(target-v); }
+    if(_grData.length){ avg/=_grData.length; dev/=_grData.length; }
+    ctx.fillStyle='#fff'; ctx.font='11px monospace';
+    ctx.fillText(`Frame Times avg ${avg.toFixed(3)}ms dev ${dev.toFixed(3)}ms target ${target.toFixed(3)}ms`,gx+4,gy+3);
+    ctx.strokeStyle='#0f0'; ctx.beginPath();
+    _grData.forEach((v,i)=>{ const x=gx+gw*i/Math.max(1,_grData.length-1),
+      y=gy+gh-4-Math.min(v,yMax)/yMax*(gh-20); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+    ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,0,.6)'; ctx.beginPath();
+    const ty=gy+gh-4-target/yMax*(gh-20); ctx.moveTo(gx,ty); ctx.lineTo(gx+gw,ty); ctx.stroke();
+  }
+  if(dbg.fps){ ctx.fillStyle='rgba(0,0,20,.85)'; ctx.fillRect(0,0,W,20);
+    ctx.fillStyle='#fff'; ctx.font='13px monospace';
+    ctx.fillText(_fpsStat.text||'Updates/sec = -- Frames/sec = --',6,3); }
+  if(dbg.single){ ctx.fillStyle='rgba(120,0,0,.85)'; ctx.fillRect(W-150,20,150,20);
+    ctx.fillStyle='#fff'; ctx.font='12px monospace'; ctx.fillText('single_step F1/F10',W-144,23); }
+  ctx.restore();
+}
+const _canvasCtx=canvas.getContext('2d',{alpha:false,desynchronized:true}); // Step119 alpha:false 減少合成成本
+let ctx=_canvasCtx;
+const _perf={upd:0,ren:0,comp:0,present:0,frames:0,compFrames:0,baseHits:0,baseMiss:0}; // Step119 效能計數 (ms 累計)
 let _mobileLayout=false;
 const _mqCoarse=typeof matchMedia==='function'?matchMedia('(pointer:coarse)'):null;
 const _mqNarrow=typeof matchMedia==='function'?matchMedia('(max-width:900px)'):null;
 const _sceneSigCache=new Map(); // canvas -> 上一幀場景簽名 (方案B/ fallback 共用跳幀)
+let _baseHash=null,_prevSprites=null; // Step119 base 快取/髒區 diff (宣告須在 _checkMobile 呼叫前)
 function _checkMobile(){ const m=((_mqCoarse&&_mqCoarse.matches)||(_mqNarrow&&_mqNarrow.matches))||(typeof innerWidth==='number'&&innerWidth<=900);
   if(m!==_mobileLayout){ _mobileLayout=m; canvas.width=m?365:568; canvas.height=470;
-    _sceneSigCache.delete(canvas); } } // resize 清空畫布, 簽名快取失效
-_checkMobile();
+    _sceneSigCache.delete(canvas); _baseHash=null; _prevSprites=null; fitCanvas(true); } } // resize 清空畫布, 簽名/base 快取失效
+/* Step118: canvas 依 stage 實際可用尺寸等比填滿 (取代 100dvh-304 固定預留;
+   iframe/DevTools responsive 短高時舊公式把台面壓到 ~110px) */
+let _fitW=0,_fitH=0;
+function fitCanvas(force){
+  const stage=document.getElementById('stage'); if(!stage) return;
+  const sw=stage.clientWidth, sh=stage.clientHeight;
+  if(!sw||!sh) return;
+  const aspect=(_mobileLayout?365:568)/470;
+  let w=Math.min(sw,sh*aspect), h=w/aspect;
+  w=Math.floor(w); h=Math.floor(h);
+  if(!force&&w===_fitW&&h===_fitH) return;
+  _fitW=w; _fitH=h;
+  canvas.style.width=w+'px'; canvas.style.height=h+'px';
+}
+if(typeof addEventListener==='function'){
+  addEventListener('resize',()=>{ _checkMobile(); fitCanvas(); });
+  addEventListener('orientationchange',()=>setTimeout(()=>{ _checkMobile(); fitCanvas(true); },50));
+  if(window.visualViewport) visualViewport.addEventListener('resize',()=>fitCanvas());
+  document.addEventListener('fullscreenchange',()=>setTimeout(()=>fitCanvas(true),50));
+  if(typeof ResizeObserver==='function'){ const st=document.getElementById('stage');
+    if(st) new ResizeObserver(()=>fitCanvas()).observe(st); } // 工具列開合/iframe 尺寸變化
+}
+_checkMobile(); fitCanvas(true);
 
 ctx.imageSmoothingEnabled=false;
 if(!DATA){ const ov=document.getElementById('overlay');
@@ -755,12 +871,32 @@ function preloadSounds(){
   for(const g of Object.keys(DATA.sounds)) loadSound(g);
 }
 function ensureAudio(){
-  if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
-  if(audioCtx && audioCtx.state!=='running'&&hasFocus&&!(typeof G!=='undefined'&&G&&G.paused))
-    audioCtx.resume().catch(()=>{}); // 低項 暫停中不 resume; Step113 失焦 suspend 中亦不 resume
+  if(!audioCtx){ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
+    if(audioCtx&&audioCtx.addEventListener) audioCtx.addEventListener('statechange',()=>{
+      // Step118: context 轉 running 後補啟音樂 (autoplay 解鎖/失焦恢復)
+      if(audioCtx.state==='running'&&audioUnlocked&&musicOn&&typeof Music!=='undefined'&&!Music.playing&&
+         !(typeof G!=='undefined'&&G&&G.paused)&&!document.hidden) Music.start(); }); }
+  // Step118: 已解鎖手勢後不再以 hasFocus 擋 resume (DevTools/iframe 點擊不一定送 focus 事件,
+  // hasFocus 卡 false 會永久無聲); 暫停/隱藏才不 resume
+  if(audioCtx && audioCtx.state!=='running'&&audioUnlocked&&!document.hidden&&
+     !(typeof G!=='undefined'&&G&&G.paused))
+    audioCtx.resume().catch(()=>{});
   if(_master&&!(typeof G!=='undefined'&&G&&G.paused)) _master.gain.value=soundVol; // 防靜音卡住
   preloadSounds();
   return audioCtx;
+}
+/* Step118 首次手勢必出聲: 手勢內建立/resume context + 靜音 buffer 解鎖 + 補啟音樂;
+   同時把 hasFocus 拉回 (點擊即代表使用者在操作, DevTools responsive 下 focus 事件可能不送達) */
+function unlockAudio(){
+  const first=!audioUnlocked;
+  audioUnlocked=true; hasFocus=true;
+  ensureAudio(); if(!audioCtx) return;
+  if(audioCtx.state!=='running'&&!(typeof G!=='undefined'&&G&&G.paused))
+    audioCtx.resume().catch(()=>{});
+  if(first){ try{ const b=audioCtx.createBuffer(1,1,22050);
+    const s=audioCtx.createBufferSource(); s.buffer=b; s.connect(audioCtx.destination); s.start(0); }catch(e){} }
+  if(musicOn&&typeof Music!=='undefined'&&!Music.playing&&
+     !(typeof G!=='undefined'&&G&&G.paused)) Music.start();
 }
 const soundPromises={};
 function loadSound(groupIdx){
@@ -843,13 +979,14 @@ const Music={
     return this.notes.length>0;
   },
   makeBus(){
+    this._chanCache=new Map(); // Step119 聲道輸出節點快取 (bus 重建時失效)
     const ctx=audioCtx;
     this.bus=ctx.createGain(); this.bus.gain.value=musicVol;
     const comp=ctx.createDynamicsCompressor();
     comp.threshold.value=-18; comp.ratio.value=4;
     this.bus.connect(comp); comp.connect(audioCtx.destination); // 音樂音量獨立，不經 masterGain (midi.cpp:104-109 Mix_VolumeMusic)
     // 殘響：指數衰減噪聲脈衝
-    const len=Math.floor(ctx.sampleRate*1.6);
+    const len=Math.floor(ctx.sampleRate*1.0); // Step119 殘響脈衝 1.6->1.0s 降手機音訊執行緒成本
     const imp=ctx.createBuffer(2,len,ctx.sampleRate);
     for(let c=0;c<2;c++){ const d=imp.getChannelData(c);
       for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6); }
@@ -869,6 +1006,9 @@ const Music={
       cfg=[note.cc7!==undefined?note.cc7/127:cfg[0],
            note.cc10!==undefined?(note.cc10-64)/64:cfg[1],
            note.cc91!==undefined?note.cc91/127*0.8:cfg[2]];
+    // Step119 同聲道/CC 組合重用 gain/pan/send/chorus 節點, 不逐音符建節點
+    const _ck=ch+'|'+cfg[0]+'|'+cfg[1]+'|'+cfg[2]+'|'+((note&&note.cc93)||0);
+    if(this._chanCache&&this._chanCache.has(_ck)) return this._chanCache.get(_ck);
     const ctx=audioCtx, g=ctx.createGain(); g.gain.value=cfg[0];
     let out=g;
     if(ctx.createStereoPanner){ const pan=ctx.createStereoPanner(); pan.pan.value=cfg[1];
@@ -883,8 +1023,9 @@ const Music={
       const lg=ctx.createGain(); lg.gain.value=0.004;
       lfo.connect(lg); lg.connect(dly.delayTime);
       out.connect(dly); dly.connect(cg); cg.connect(this.bus);
-      const t0=t||ctx.currentTime; lfo.start(t0); lfo.stop(t0+(note.dur||0.5)+0.6);
+      const t0=t||ctx.currentTime; lfo.start(t0); // Step119 快取節點 LFO 常駐, 不逐音符啟停
     }
+    if(this._chanCache) this._chanCache.set(_ck,g);
     return g;
   },
   env(g,t,peak,dec,hold,atk){
@@ -1171,7 +1312,8 @@ function scheduleFeed(phaseDelay,kind,feedDur){ // F3: feed 音在 feed-wait 開
   }
   if(phaseDelay<=0||kind==='ftlock'){ G.feedSoundPlayed=true; playSound(21); } // RelaunchBall 立即播 feed 音
 }
-function requestNewGame(n){ // F3 燈光秀中 F2 跳過；F6 gameover 窗口先同步高分
+function requestNewGame(n){ _clearDbg(); // Step118 除錯 overlay 不跨局殘留 (含 single_step, winmain.cpp:1266-1272)
+  // F3 燈光秀中 F2 跳過；F6 gameover 窗口先同步高分
   if(G&&G.state==='between'&&G.pendingNext==='gameover') gameOver(); // F2 先結算
   if(G&&G.state==='feedwait'&&G.time<(G.lightShowUntil||0)){
     if(G.demo){ G.demo=false; // winmain new_game=replay_level(false): demo 燈光秀 F2 開正常新局跳秀，不 stopDemo 停 gameover
@@ -1209,7 +1351,7 @@ function newGame(numPlayers,instant){ // instant: 首次進頁立即開局（用
      _plungerHeld:false,_plungerSources:new Set(),clearBmaxAtFeed:false,blockerExtendUntil:0,easyGateLatch:{L:false,R:false}};
   const ov=document.getElementById('overlay'); if(ov) ov.hidden=true;
   if(_master) _master.gain.value=soundVol;
-  const bp=document.getElementById('btnPause'); if(bp) bp.textContent='暫停 (F3)';
+  const bp=document.getElementById('btnPause'); if(bp) bp.textContent='暫停 (F3)'; const bpm=document.getElementById('btnPauseM'); if(bpm) bpm.textContent='暫停';
   const bf=document.getElementById('btnFT'); if(bf) bf.textContent='Full Tilt 模式：'+(keepFT?'開':'關');
   G.hiddenTest=!!keepHidden; G.easyMode=!!keepEasy; G.ftMode=!!keepFT; G.cheatBuf=keepCheatBuf||'';
   if(G.ftMode){ G.players[0].jackpotPool=500000; // R16: 只玩家1墊 500k，P2-P4 為 20k (TPinballTable.cpp:434,463)
@@ -1562,9 +1704,14 @@ function handleHitInner(ev,ball){
   const p=P(), name=ev.name||'';
   if(ev.type==='bumper'){
     const num=parseInt(name.slice(6),10);
-    const _bLocked=world.bumperLockUntil&&world.bumperLockUntil[name]>(world.now||0);
-    if(ev.speed>2.5&&!G.tilt&&!_bLocked){ G.anim[name]=G.time; playSound(26); } // 鎖定期不播26
-    if(G.tilt||ev.speed<=2.5||cooled(name,0.1)) return;
+    // Step115: 用碰撞前鎖定狀態 (ev.locked), 不重查 lockUntil (首次已設鎖)。
+    // 原版 DefaultCollision (TCollisionComponent.cpp:56-75): projSpeed>
+    // Threshold(2.5) 播 HardHit(26) 且 Fire 閃爍+計分; 鎖定期 Threshold=1e9,
+    // projSpeed>0.2 仍播 SoftHit (1101 同為 26), 但不 Fire 不計分。
+    const _bLocked=ev.locked===true;
+    if(!G.tilt&&ev.speed>0.2) playSound(26); // hard/soft 同為 26
+    if(ev.speed>2.5&&!G.tilt&&!_bLocked) G.anim[name]=G.time; // Fire 閃爍 0.1s
+    if(G.tilt||ev.speed<=2.5||_bLocked||cooled(name,0.1)) return;
     world.bumperLockUntil=world.bumperLockUntil||{}; world.bumperLockUntil[name]=(world.now||0)+0.1;
     if(num<=4){
       const pts=addScore([500,1000,1500,2000][p.attackLvl]);
@@ -2283,8 +2430,8 @@ function plungerCanCharge(){
 function update(dt){
   if(!G||G.paused) return;
   G.time+=dt;
-  if(G.rollState) for(const st of Object.values(G.rollState))
-    if(st.inside) for(const b of [...st.inside]) if(!G.balls.includes(b)) st.inside.delete(b);
+  if(G.rollState) for(const _rk in G.rollState){ const st=G.rollState[_rk];
+    if(st.inside&&st.inside.size) for(const b of st.inside) if(!G.balls.includes(b)) st.inside.delete(b); } // Step119 免 Object.values/spread
   world.now=G.time;
   for(const b of G.balls) b.collisionDisabled=false; // pb.cpp:377
   world.tilt=G.tilt;
@@ -2382,7 +2529,7 @@ function update(dt){
   decay('medalTimer',()=>{ if(p.medalStage>0){ p.medalStage--; if(p.medalStage>0)p.medalTimer=30; } });
   decay('centerPostTimer',()=>{ p.centerPostOn=false; syncWorldFlags(); });
   // 目標 re-enable 計時
-  for(const [n,until] of Object.entries(G.kickTimers)){
+  for(const n in G.kickTimers){ const until=G.kickTimers[n]; // Step119 for-in 免 entries 配置
     // kickback hot 只由感測器碰撞踢出 (TKickback Collision)，不做區域判定:
     // 區域判定過寬會踢到外道/排水附近未接觸 kickback 邊的球。
     if(typeof until==='number'&&G.time>=until&&/^a_kick[12]$/.test(n)&&G.time>=(G.kickTimers[n+'snd']||0)){
@@ -2391,11 +2538,11 @@ function update(dt){
       world.disabledNames.delete(n); if(n==='a_targ4')playSound(53); if(n==='a_targ7')playSound(30); delete G.kickTimers[n];
     }
   }
-  for(const [g0,until] of Object.entries(p.soloClearAt||{})){
+  for(const g0 in (p.soloClearAt||{})){ const until=p.soloClearAt[g0];
     if(G.time>=until){ for(let n=+g0;n<+g0+3;n++) p.litTargets.delete(n);
       delete p.soloClearAt[g0]; } }
   // 旗幟旋轉: per-flag 共享 speed/dir/frame，間隔=衰減後 1/speed (TFlagSpinner.cpp:68-112)
-  for(const [n,fs] of Object.entries(G.flagSpin)){
+  for(const n in G.flagSpin){ const fs=G.flagSpin[n];
     let guard=0;
     while(fs.speed>=5&&G.time>=fs.next&&guard++<1000){
       fs.frame=(fs.frame+(fs.dir||1)+8)%8;
@@ -2568,9 +2715,10 @@ function update(dt){
     // 不再 post-step segCross 切換 mask。
     // 1303 trigger Line1 已在 stepBall 實體邊處理 (ramptrigger 事件)
     // oneway 觸發：s_onewy1 gate1、s_onewy4 技能計分、s_onewy10 取消
-    for(const sg of world.segs){
-      if(sg.kind!=='oneway'||!(sg.mask&prevMask)) continue;
-      if(!['s_onewy1','s_onewy4','s_onewy9','s_onewy10'].includes(sg.name)) continue;
+    if(!world._onewaySegs) world._onewaySegs=world.segs.filter(sg=>sg.kind==='oneway'&&
+      (sg.name==='s_onewy1'||sg.name==='s_onewy4'||sg.name==='s_onewy9'||sg.name==='s_onewy10')); // Step119 預篩
+    for(const sg of world._onewaySegs){
+      if(!(sg.mask&prevMask)) continue;
       // TOneway 觸發邊 Line(pt1->pt2) Offset(-0.8*BALL_R): 以 poly 方向計
       // 觸發線沿 passDir 偏移 +0.24 (TOneway.cpp:18-36)；牆邊 offset 已在 stepBall。
       const oa=[sg.a[0]+sg.passDir[0]*0.24,sg.a[1]+sg.passDir[1]*0.24];
@@ -2867,6 +3015,7 @@ const _SCENE_W=365,_SCENE_H=470;
 const _spritePixCache=new Map(); // g -> {w,h,rel:Int32Array,z:Uint16Array|null,rgba:Uint32Array}
 let _sceneBDisabled=false,_tablePix=null,_sceneImg=null,_scene32=null;
 let _sceneCv=null,_sceneCvCtx=null,_panelCv=null,_panelCvCtx=null; // Step113 離屏呈現/面板快取
+let _ballCv=null,_ballCvCtx=null,_ballImg=null,_ballImgW=0,_ballImgH=0; // Step119 base 場景快取
 const _sceneZ=new Uint16Array(_SCENE_W*_SCENE_H);
 let _pixCv=null;
 function _readImagePixels(im){ // 丟例外 = canvas 被污染 (file:// 外部圖)
@@ -2920,7 +3069,8 @@ function _sceneBReady(){
   }
   return true;
 }
-function _compositeSceneB(balls){ // 成功回 true; 任一 sprite 像素讀取污染回 false 走 fallback
+function _compositeSceneB(balls){ const _pt=performance.now(); const _r=_compositeSceneBInner(balls); _perf.comp+=performance.now()-_pt; _perf.compFrames++; return _r; }
+function _compositeSceneBInner(balls){ // 成功回 true; 任一 sprite 像素讀取污染回 false 走 fallback
   const tIdx=_zIndex[107]; if(!tIdx) return false;
   _sceneImg.data.set(_tablePix); // table 預填 scene
   _sceneZ.set(_zStream.subarray(tIdx[2],tIdx[2]+_SCENE_W*_SCENE_H)); // table 預填 sceneZ
@@ -2941,7 +3091,7 @@ function _compositeSceneB(balls){ // 成功回 true; 任一 sprite 像素讀取�
         if(_sceneZ[d]>=z[i]){ _sceneZ[d]=z[i]; _scene32[d]=rgba[i]; } }
     }
   }
-  for(const b of balls){ // paint_flat: sceneZ>ballDepth 才畫, 不更新 sceneZ
+  for(const b of (balls||[])){ // paint_flat: sceneZ>ballDepth 才畫, 不更新 sceneZ (Step119 base 合成傳 null)
     if(!b.pix) continue;
     const {rel,rgba}=b.pix;
     for(let i=0;i<rel.length;i++){
@@ -2954,16 +3104,102 @@ function _compositeSceneB(balls){ // 成功回 true; 任一 sprite 像素讀取�
   }
   return true;
 }
-function _presentSceneB(shakeX,shakeY){ // Step113 離屏 canvas drawImage 取代 putImageData 直貼主畫布
-  // 結構: putImageData 只寫 365x470 離屏 (CPU z 合成結果上傳一次), 主畫布以 drawImage blit
-  // (可走 GPU 紋理/合成器路徑, shake 偏移由 drawImage 承擔, imageSmoothing 已關 1:1 不糊);
-  // 直貼 putImageData 繞過合成器, 每幀全幅 CPU->GPU 同步上傳到可見畫布且不吃 transform。
+function _ensureSceneCv(){
   if(!_sceneCv){ _sceneCv=document.createElement('canvas');
     _sceneCv.width=_SCENE_W; _sceneCv.height=_SCENE_H;
-    _sceneCvCtx=_sceneCv.getContext('2d'); _sceneCvCtx.imageSmoothingEnabled=false; }
-  _sceneCvCtx.putImageData(_sceneImg,0,0);
+    _sceneCvCtx=_sceneCv.getContext('2d'); _sceneCvCtx.imageSmoothingEnabled=false; } }
+function _dirtyRect(){ // Step119 與上一幀 sprite 清單 diff, 回髒區或 null=全幅
+  if(!_prevSprites) return null;
+  if(_prevSprites.length===drawnSprites.length){ // 快路徑: 順序穩定逐項比, 免 Map 配置
+    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,changed=0;
+    const add=(g,x,y)=>{ const im=spriteImgs[g];
+      if(!im||!im.complete||!im.naturalWidth) return false;
+      const ox=x-137,oy=y-2; changed++;
+      if(ox<x0)x0=ox; if(oy<y0)y0=oy;
+      if(ox+im.naturalWidth>x1)x1=ox+im.naturalWidth;
+      if(oy+im.naturalHeight>y1)y1=oy+im.naturalHeight; return true; };
+    for(let i=0;i<drawnSprites.length;i++){ const a=_prevSprites[i],b=drawnSprites[i];
+      if(a[0]!==b.g||a[1]!==b.x||a[2]!==b.y){
+        if(!add(a[0],a[1],a[2])||!add(b.g,b.x,b.y)) return null; } }
+    if(!changed) return null;
+    x0=Math.max(0,x0); y0=Math.max(0,y0);
+    x1=Math.min(_SCENE_W,x1); y1=Math.min(_SCENE_H,y1);
+    if(x1<=x0||y1<=y0) return null;
+    if((x1-x0)*(y1-y0)>_SCENE_W*_SCENE_H*0.6) return null;
+    return [x0,y0,x1-x0,y1-y0]; }
+  const prev=new Map(), cur=new Map();
+  for(const [g,x,y] of _prevSprites){ const k=g+'@'+x+','+y; prev.set(k,(prev.get(k)||0)+1); }
+  for(const sp of drawnSprites){ const k=sp.g+'@'+sp.x+','+sp.y; cur.set(k,(cur.get(k)||0)+1); }
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,changed=0;
+  const add=(g,x,y)=>{ const im=spriteImgs[g];
+    if(!im||!im.complete||!im.naturalWidth) return false;
+    const ox=x-137,oy=y-2; changed++;
+    if(ox<x0)x0=ox; if(oy<y0)y0=oy;
+    if(ox+im.naturalWidth>x1)x1=ox+im.naturalWidth;
+    if(oy+im.naturalHeight>y1)y1=oy+im.naturalHeight; return true; };
+  for(const [k,c] of prev){ const d=c-(cur.get(k)||0);
+    if(d>0){ const [g,xy]=k.split('@'); const [x,y]=xy.split(',').map(Number);
+      if(!add(+g,x,y)) return null; } }
+  for(const [k,c] of cur){ const d=c-(prev.get(k)||0);
+    if(d>0){ const [g,xy]=k.split('@'); const [x,y]=xy.split(',').map(Number);
+      if(!add(+g,x,y)) return null; } }
+  if(!changed) return null;
+  x0=Math.max(0,x0); y0=Math.max(0,y0);
+  x1=Math.min(_SCENE_W,x1); y1=Math.min(_SCENE_H,y1);
+  if(x1<=x0||y1<=y0) return null;
+  if((x1-x0)*(y1-y0)>_SCENE_W*_SCENE_H*0.6) return null; // 髒區過大走全幅
+  return [x0,y0,x1-x0,y1-y0]; }
+function _compositeRegion(r){ // Step119 只重合成髒區 (table 預填+sprite z, 結果同全幅)
+  const tIdx=_zIndex[107]; if(!tIdx) return false;
+  const [rx,ry,rw,rh]=r;
+  for(let y=ry;y<ry+rh;y++){ const off=y*_SCENE_W+rx;
+    _sceneImg.data.set(_tablePix.subarray(off*4,(off+rw)*4),off*4);
+    _sceneZ.set(_zStream.subarray(tIdx[2]+off,tIdx[2]+off+rw),off); }
+  for(const sp of drawnSprites){
+    const pix=_spritePixels(sp.g);
+    if(!pix||!pix.z){ if(_sceneBDisabled) return false; continue; }
+    const ox=sp.x-137, oy=sp.y-2;
+    if(ox+pix.w<=rx||ox>=rx+rw||oy+pix.h<=ry||oy>=ry+rh) continue;
+    const {rel,z,rgba}=pix;
+    for(let i=0;i<rel.length;i++){
+      const dx=rel[i]%_SCENE_W, dy=(rel[i]/_SCENE_W)|0;
+      const X=ox+dx, Y=oy+dy;
+      if(X<rx||X>=rx+rw||Y<ry||Y>=ry+rh) continue;
+      const d=Y*_SCENE_W+X;
+      if(_sceneZ[d]>=z[i]){ _sceneZ[d]=z[i]; _scene32[d]=rgba[i]; } }
+  }
+  return true; }
+function _uploadBase(rect){ // Step119 base 合成結果上傳離屏 (髒區只上傳髒區)
+  _ensureSceneCv();
+  const _pt=performance.now();
+  if(rect) _sceneCvCtx.putImageData(_sceneImg,0,0,rect[0],rect[1],rect[2],rect[3]);
+  else _sceneCvCtx.putImageData(_sceneImg,0,0);
+  _perf.present+=performance.now()-_pt; }
+function _presentBase(balls,shakeX,shakeY){ // Step119 每幀只 blit base + 球小圖 overlay
+  _ensureSceneCv();
+  const _pt=performance.now();
   ctx.drawImage(_sceneCv,shakeX,shakeY);
-}
+  for(const b of balls){
+    if(!b.ready){ ctx.fillStyle='#ddd'; ctx.beginPath();
+      ctx.arc(b.sx+shakeX,b.sy+shakeY,6,0,7); ctx.fill(); continue; }
+    if(!b.pix){ ctx.drawImage(b.im,b.bx+shakeX,b.by+shakeY); continue; }
+    const w=b.pix.w,h=b.pix.h;
+    if(!_ballCv){ _ballCv=document.createElement('canvas');
+      _ballCvCtx=_ballCv.getContext('2d'); }
+    if(_ballImgW!==w||_ballImgH!==h){ _ballCv.width=w; _ballCv.height=h;
+      _ballImg=_ballCvCtx.createImageData(w,h); _ballImgW=w; _ballImgH=h; }
+    const dst32=new Uint32Array(_ballImg.data.buffer,_ballImg.data.byteOffset,w*h);
+    dst32.fill(0);
+    const {rel,rgba}=b.pix;
+    for(let i=0;i<rel.length;i++){
+      const dx=rel[i]%_SCENE_W, dy=(rel[i]/_SCENE_W)|0;
+      const X=b.bx+dx, Y=b.by+dy;
+      if(X<0||X>=_SCENE_W||Y<0||Y>=_SCENE_H) continue;
+      if(_sceneZ[Y*_SCENE_W+X]>b.ballDepth) dst32[dy*w+dx]=rgba[i]; }
+    _ballCvCtx.putImageData(_ballImg,0,0);
+    ctx.drawImage(_ballCv,b.bx+shakeX,b.by+shakeY);
+  }
+  _perf.present+=performance.now()-_pt; }
 const LIGHT_DELAY={};
 for(const o of DATA.objects) if(o.name&&o.name.startsWith('lite')){
   const a=Object.fromEntries(o.attrs); LIGHT_DELAY[o.name]=[a[900]||0.1,a[901]||0.1]; }
@@ -2972,6 +3208,12 @@ function blinkPhase(name,elapsed,wasOn){ const d=LIGHT_DELAY[name]||[0.1,0.1];
   return wasOn? ph>=d[0] : ph<d[1]; } // TLight flasher 先翻轉: 底層亮先滅900, 底層滅先亮901 (TLight.cpp:319-338)
 function blinkOn(name,t){ return blinkPhase(name,t,false); }
 const _showLights=[...DATA.lights,{name:'lite192'}]; // 燈光秀清單預建, 不逐幀配置
+  const _GOAL_LIGHTS={2:[[308,311]],3:[[317]],4:[[307]],5:[[303,309,315]],
+    6:[[306],[304]],7:[[316],[314]],8:[[313],[]],9:[[306,308,310,313,319]],
+    10:[[307],[308,311]],11:[[303],[304]],12:[[308]],13:[[301,302,307,316,320,321]],
+    14:[[301,320]],15:[[305,312],[310]],16:[[],[],[]],17:[[300,322],[55,26,304,317]],
+    18:[[303,309,315],[306,308,310,313,319],[301,302,307,316,320,321],[318],[317],[305,312],[],[304]]};
+const _GROUP_LIGHT_ENTRIES=[[10,'top_circle_tgt_lights'],[13,'ramp_tgt_lights'],[16,'lchute_tgt_lights'],[19,'bpr_solotgt_lights']];
 function computeLights(){
   if(G.tilt) return new Set(blinkPhase('lite77',t0(),false)?['lite77']:[]); function t0(){return G.time-(G.tiltAt||0);} // tilt 時刻先亮0.8 // TILT 全燈熄滅
   const lit=new Set(), p=P(), t=G.time;
@@ -3039,8 +3281,7 @@ function computeLights(){
   grp('hyperspace_lights').forEach((n,i)=>{ if(i<p.hyperLevel) lit.add(n); });
   // 目標組燈（正確映射）
   grp('bumper_target_lights').forEach((n,i)=>{ if(i<p.medalStage) lit.add(n); }); // medal 等級燈
-  const groupLights={10:'top_circle_tgt_lights',13:'ramp_tgt_lights',16:'lchute_tgt_lights',19:'bpr_solotgt_lights'};
-  for(const [start,lg] of Object.entries(groupLights)){
+  for(const [start,lg] of _GROUP_LIGHT_ENTRIES){ // Step119 預建 entries
     const names=grp(lg);
     const flashing=p.soloClearAt[start]&&t<p.soloClearAt[start];
     for(let i=0;i<3;i++) if(p.litTargets.has(+start+i)&&names[i]&&(!flashing||blinkPhase(names[i],t-(p.soloClearAt[start]-2),true))) lit.add(names[i]); // 組滿 ThenStayOff 2 先滅
@@ -3076,11 +3317,7 @@ function computeLights(){
     if(ln)lit.add(ln); if(rn)lit.add(rn);
   }
   // goal 燈依 (state,stage) 查表, FlasherStartTimed 0 無限閃 0.1/0.1 (control.cpp 各 controller)
-  const GOAL_LIGHTS={2:[[308,311]],3:[[317]],4:[[307]],5:[[303,309,315]],
-    6:[[306],[304]],7:[[316],[314]],8:[[313],[]],9:[[306,308,310,313,319]],
-    10:[[307],[308,311]],11:[[303],[304]],12:[[308]],13:[[301,302,307,316,320,321]],
-    14:[[301,320]],15:[[305,312],[310]],16:[[],[],[]],17:[[300,322],[55,26,304,317]],
-    18:[[303,309,315],[306,308,310,313,319],[301,302,307,316,320,321],[318],[317],[305,312],[],[304]]};
+  const GOAL_LIGHTS=_GOAL_LIGHTS; // Step119 預建不逐幀配置
   if(p.activeState){ const stages=GOAL_LIGHTS[p.activeState]||[[]];
     const arr=stages[Math.min(p.missionStage,stages.length-1)]||[];
     const _gk=p.activeState+'/'+p.missionStage;
@@ -3163,17 +3400,19 @@ function wrapText(text,x,y,maxW,lineH,align,maxLines,boxH){
 let _btnPlungerEl=null,_btnPlungerShow=null,_mobileInfoEl=null;
 function render(){
   _checkMobile();
-  ctx=canvas.getContext('2d'); ctx.imageSmoothingEnabled=false;
+  ctx=_canvasCtx; ctx.imageSmoothingEnabled=false;
   if(_mobileLayout){
     renderScene(true); // 手機跳過面板渲染, 場景直接畫 365 寬畫布 (免離屏 blit)
     // 只顯示桌面，右側面板隱藏
     if(!_mobileInfoEl) _mobileInfoEl=document.getElementById('mobileInfo');
     const mi=_mobileInfoEl;
     if(mi){ const p=P(), info=currentInfo(), miss=currentMission();
-      const html=`Step113　玩家 <span class="led">${G.cur+1}</span>　球 <span class="led">${p.ball}</span>　分數 <span class="led">${((G._shownScore&&G._shownScore[G.cur]!==undefined)?G._shownScore[G.cur]:Math.min(p.score,1000000000)).toLocaleString()}</span><br>${escHtml(info||'').replace(/\n/g,'<br>')}${miss?'<br><span style="color:#ffffff">'+escHtml(miss).replace(/\n/g,'<br>')+'</span>':''}`;
-      if(mi._lastHtml!==html){ mi._lastHtml=html; mi.innerHTML=html; } } // 內容未變不重寫
-    return; }
-  renderScene(false);
+      const _mk=G.cur+'|'+p.ball+'|'+p.score+'|'+info+'|'+miss;
+      if(mi._lastKey!==_mk){ mi._lastKey=_mk;
+      const html=`Step120　玩家 <span class="led">${G.cur+1}</span>　球 <span class="led">${p.ball}</span>　分數 <span class="led">${((G._shownScore&&G._shownScore[G.cur]!==undefined)?G._shownScore[G.cur]:Math.min(p.score,1000000000)).toLocaleString()}</span><br>${escHtml(info||'').replace(/\n/g,'<br>')}${miss?'<br><span style="color:#ffffff">'+escHtml(miss).replace(/\n/g,'<br>')+'</span>':''}`;
+      mi.innerHTML=html; } } // Step119 原始值未變不建 html/不重寫 DOM
+    drawDebugOverlay(); return; }
+  renderScene(false); drawDebugOverlay();
 }
 function renderScene(skipPanel){
   if(!_btnPlungerEl) _btnPlungerEl=document.getElementById('btnPlunger');
@@ -3286,21 +3525,39 @@ function renderScene(skipPanel){
   }
   // 場景簽名: sprite 清單+載入位、球位置/深度、shake、lite192、蓄力條、z/table 就緒
   // 未變則跳過合成與 putImageData/drawImage (面板仍照常更新)
-  const sigParts=[shakeX,shakeY,lite192?1:0,_zStream?1:0,_sceneBDisabled?1:0,
-    (images.table.complete&&images.table.naturalWidth)?1:0,
-    chargeBar?Math.round(60*chargeBar.frac):-1];
+  // Step119 base hash (sprite 清單) 與全幀 sig 分開: base 未變只 blit+球 overlay,
+  // 不再逐幀全幅 table 複製+z 合成+putImageData 上傳 (手機卡頓主因)
+  let _bh=2166136261>>>0;
+  const _mix=v=>{ _bh^=(v|0)+0x9e3779b9; _bh=Math.imul(_bh,16777619)>>>0; };
+  _mix(_zStream?1:0); _mix(_sceneBDisabled?1:0);
+  _mix((images.table.complete&&images.table.naturalWidth)?1:0);
   for(const sp of drawnSprites){ const im=spriteImgs[sp.g];
-    sigParts.push(sp.g,sp.x,sp.y,(im&&im.complete&&im.naturalWidth)?1:0); }
-  for(const b of balls) sigParts.push(b.g,b.bx,b.by,b.ballDepth,b.ready?1:0,b.pix?1:0);
-  const sig=sigParts.join(',');
+    _mix(sp.g); _mix(sp.x); _mix(sp.y); _mix((im&&im.complete&&im.naturalWidth)?1:0); }
+  const baseHash=_bh;
+  let _sh=baseHash;
+  const _mix2=v=>{ _sh^=(v|0)+0x9e3779b9; _sh=Math.imul(_sh,16777619)>>>0; };
+  _mix2(shakeX); _mix2(shakeY); _mix2(lite192?1:0);
+  _mix2(chargeBar?Math.round(60*chargeBar.frac):-1);
+  for(const b of balls){ _mix2(b.g); _mix2(b.bx); _mix2(b.by);
+    _mix2(b.ballDepth); _mix2(b.ready?1:0); _mix2(b.pix?1:0); }
+  const sig=_sh+((dbg.fps||dbg.gr||dbg.palette||dbg.port||dbg.single)?'/'+performance.now():'');
   const scenePainted=_sceneSigCache.get(ctx.canvas)!==sig;
   if(scenePainted){
     _sceneSigCache.set(ctx.canvas,sig);
     ctx.fillStyle='#000'; ctx.fillRect(0,0,365,470); // Step113 只清場景區; 面板區由面板快取 blit 覆蓋 (桌面) / 不存在 (手機 365 寬)
     let paintedB=false;
-    if(_sceneBReady()&&_compositeSceneB(balls)){
-      _presentSceneB(shakeX,shakeY); // Step113 離屏 putImageData + drawImage blit (見 _presentSceneB)
-      paintedB=true;
+    if(_sceneBReady()){
+      if(_baseHash===baseHash){ _perf.baseHits++; _presentBase(balls,shakeX,shakeY); paintedB=true; }
+      else { const _dr=_dirtyRect(); const _pt=performance.now();
+        const _ok=_dr?_compositeRegion(_dr):_compositeSceneB(null);
+        if(_dr){ _perf.comp+=performance.now()-_pt; _perf.compFrames++; }
+        if(_ok){ _baseHash=baseHash; _perf.baseMiss++;
+          if(!_prevSprites||_prevSprites.length!==drawnSprites.length)
+            _prevSprites=drawnSprites.map(sp=>[sp.g,sp.x,sp.y]);
+          else for(let i=0;i<drawnSprites.length;i++){ const a=_prevSprites[i],b=drawnSprites[i];
+            a[0]=b.g; a[1]=b.x; a[2]=b.y; } // Step119 重用陣列
+          _uploadBase(_dr); _presentBase(balls,shakeX,shakeY); paintedB=true; }
+        else { _baseHash=null; _prevSprites=null; } }
     }
     if(!paintedB){
       // fallback 方案A: painter 順序 drawImage + 球近鄰 sprite z 遮擋
@@ -3457,7 +3714,10 @@ function keyName(code){ return ({Space:'Space',Slash:'/',Period:'.',Comma:',',Ar
   AltLeft:'Alt',AltRight:'Alt',Enter:'Enter',Tab:'Tab',Escape:'Esc'}[code])||
   code.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num'); }
 function updateHint(){ const h=document.getElementById('hint'); if(!h) return;
-  h.innerHTML=`左擋板 <b>${escHtml(keyName(KEYMAP.left))}</b>　右擋板 <b>${escHtml(keyName(KEYMAP.right))}</b>　撞針 <b>${escHtml(keyName(KEYMAP.plunger))}</b>（按住蓄力）　撞桌 <b>${escHtml(keyName(KEYMAP.nudgeL))}</b> / <b>${escHtml(keyName(KEYMAP.nudgeR))}</b> / <b>${escHtml(keyName(KEYMAP.nudgeB))}</b>　手機：點左右半邊打擋板、按住右下按鈕蓄力`; }
+  const _ht=(typeof G!=='undefined'&&G&&G.hiddenTest);
+  const _bc=document.getElementById('btnCheat'); if(_bc) _bc.textContent=_ht?'密技 ●拖球中':'密技 ▾'; // 手機 hint 隱藏時上方按鈕指示
+  const cheatTag=_ht?'<b style="color:#ffd75e">【hidden test 開啟：左鍵/觸控按住台面拖曳即可拖球（含撞針球），再打 hidden test 或選單關閉】</b>　':'';
+  h.innerHTML=cheatTag+`左擋板 <b>${escHtml(keyName(KEYMAP.left))}</b>　右擋板 <b>${escHtml(keyName(KEYMAP.right))}</b>　撞針 <b>${escHtml(keyName(KEYMAP.plunger))}</b>（按住蓄力）　撞桌 <b>${escHtml(keyName(KEYMAP.nudgeL))}</b> / <b>${escHtml(keyName(KEYMAP.nudgeR))}</b> / <b>${escHtml(keyName(KEYMAP.nudgeB))}</b>　手機：點左右半邊打擋板、按住右下按鈕蓄力`; }
 let remapHandler=null;
 let remapPausedGame=false;
 let _remapSnapshot=null;
@@ -3548,19 +3808,17 @@ document.addEventListener('keydown',e=>{
   if(e.repeat){ if([KEYMAP.plunger,'ArrowUp','Space','Tab'].includes(e.code)) e.preventDefault(); return; } // repeat 不觸發 Escape/noteInput，Space 防捲動保留
   noteInput(); // 任何 InputDown 清 low + 重置閒置
   const ovEl=document.getElementById('overlay');
-  if(e.code==='Escape'&&(!ovEl||ovEl.hidden)){ e.preventDefault(); showExitConfirm(); return; } // demo Esc 有效，與手把 Back 一致
-  if(ovEl&&!ovEl.hidden){
-    if(e.code==='Escape'){ e.preventDefault();
-      const bc=document.getElementById('btnOverlayClose'); if(bc)bc.onclick&&bc.onclick(); else ovEl.hidden=true; return; }
-    if(!['F1','F2','F3','F8'].includes(e.code)) return;
-  }
-  if(!G.paused&&!G.demo&&!(G.state==='gameover'&&G.endGameDone)&&e.key){ // EndGame 前3秒仍可作弊 buffer，之後擋
+  if(e.code==='Escape'&&(!ovEl||ovEl.hidden)){ e.preventDefault();
+    const _cm=document.getElementById('cheatMenu');
+    if(_cm&&!_cm.hidden){ closeCheatMenu(); focusCanvas(); return; } // 密技選單開著 Esc 只關選單
+    showExitConfirm(); return; } // demo Esc 有效，與手把 Back 一致
+  if(!G.paused&&!G.demo&&!dbg.single&&!(G.state==='gameover'&&G.endGameDone)&&e.key&&(!ovEl||ovEl.hidden||G.hiddenTest)){ // Step115: overlay 開啟時僅 hiddenTest 開著才餵 buffer, 否則 h 子鍵開高分 overlay 後後續字被擋, hidden test 永遠關不掉、左鍵卡在拖球
     const _ck=(e.code==='Digit1'||e.code==='Numpad1')?'1':(e.key==='Tab'?'\t':e.key.length===1?e.key.toLowerCase():'\0'); // Shift+1/數字鍵盤皆 '1'
     G.cheatBuf=(G.cheatBuf+_ck).slice(-11); // 每鍵移入 (control.cpp:902-906)
     const p=(G.state==='between'&&G.pendingNext==='nextPlayer')?G.players[Math.min(G.cur+1,G.players.length-1)]
       :(G.state==='between'&&G.pendingNext==='nextRound')?G.players[0]:P(); // between 作弊歸屬下一位玩家
-    const cheat=(name,fn)=>{ if(G.cheatBuf.endsWith(name)){ G.cheatUsed=true; fn(); G.cheatBuf=''; } };
-    cheat('hidden\ttest',()=>{ G.hiddenTest=!G.hiddenTest; }); cheat('hidden test',()=>{ G.hiddenTest=!G.hiddenTest; }); // 作弊無回饋訊息
+    const cheat=(name,fn)=>{ if(G.cheatBuf.endsWith(name)){ G.cheatUsed=true; fn(); } }; // Step114 命中不清 buffer, 對齊 decomp 尾綴比對 (control.cpp:902-990)
+    const _toggleHidden=()=>{ G.hiddenTest=!G.hiddenTest; if(!G.hiddenTest){ _clearDbg(); dragBall.active=false; dragBall.id=null; if(canvas._mouseSides&&canvas._mouseSides[0]==='drag') delete canvas._mouseSides[0]; if(G._hsCheatOverlay){ G._hsCheatOverlay=false; const _bc=document.getElementById('btnOverlayClose'); if(_bc&&_bc.onclick)_bc.onclick(); focusCanvas(); } } updateHint(); }; cheat('hidden\ttest',_toggleHidden); cheat('hidden test',_toggleHidden); // 作弊無回饋訊息 (hint 指示為 HTML 額外)
     cheat('gmax',()=>{ G.gravityOn=true; for(const pl of G.players) pl.gravityOn=true; setInfo('重力井',2); }); // 全域, 僅一般 drain 清
     cheat('1max',()=>{ if(p!==P()){ p.extraBalls++; setInfo('加分球',2); playSound(39); } else awardExtraBall(); });
     cheat('bmax',()=>{ G.infiniteBalls=!G.infiniteBalls; });
@@ -3573,15 +3831,28 @@ document.addEventListener('keydown',e=>{
              // (control.cpp:1000-1011 只在開啟時 Disable，關閉只走 blocker 延長期)
         G.blockerExtendUntil=G.time+5; G.easyGateLatch={L:true,R:true}; }
       syncWorldFlags(); });
-    if(G.ftMode&&G.cheatBuf.endsWith('quote')){ showQuote(); G.cheatBuf=''; }
-    if(G.ftMode&&G.cheatBuf.endsWith('credits')){ showCredits(); G.cheatBuf=''; }
+    if(G.ftMode&&G.cheatBuf.endsWith('quote')){ showQuote(); }
+    if(G.ftMode&&G.cheatBuf.endsWith('credits')){ showCredits(); }
+  }
+  if(ovEl&&!ovEl.hidden){
+    if(e.code==='Escape'){ e.preventDefault();
+      const bc=document.getElementById('btnOverlayClose'); if(bc)bc.onclick&&bc.onclick(); else ovEl.hidden=true; return; }
+    if(!['F1','F2','F3','F8'].includes(e.code)) return;
   }
   // F8 prefix guard 不吞 hidden 子鍵第一下、不吞改綁到作弊字首的動作鍵
-  const hiddenSub=G.hiddenTest&&['KeyB','KeyH','KeyI','KeyJ','KeyR','KeyS'].includes(e.code);
+  const hiddenSub=G.hiddenTest&&['KeyB','KeyH','KeyI','KeyJ','KeyR','KeyS','KeyY','KeyG','KeyO'].includes(e.code);
+  // winmain cheat 鍵 (winmain.cpp:907-947): InputDown 後處理, 不受 single_step/demo 門控
+  // Step118: y/g/o/F10 只在 hiddenTest 開啟且非字串密技輸入中觸發 (打 gmax 的 g 不開圖表; 選單子鍵走 _cheatSubDispatch 可開關)
+  if(G.hiddenTest&&!e.repeat&&!_inCheatStringInput()){
+    if(e.code==='KeyY'){ dbg.fps=!dbg.fps; if(!dbg.fps)document.title='3D 彈珠台 — 太空軍校生'; }
+    else if(e.code==='KeyG') dbg.gr=!dbg.gr;
+    else if(e.code==='KeyO') dbg.palette=!dbg.palette;
+    else if(e.code==='F10'){ e.preventDefault(); dbg.single=!dbg.single; _acc=0; return; }
+  }
   const actionKey=Object.values(KEYMAP).includes(e.code);
   if(G.cheatBuf&&['hidden test','easy mode','gmax','1max','bmax','rmax','quote','credits'].some(c=>c.startsWith(G.cheatBuf))&&
      e.key&&/[a-z]/i.test(e.key)&&!hiddenSub&&!actionKey) return;
-  if(G.hiddenTest&&!G.paused&&!G.demo&&!(G.state==='gameover'&&G.endGameDone)){ // 子鍵: gameover前3秒/between/feedwait 可用
+  if(G.hiddenTest&&!G.paused&&!G.demo&&!dbg.single&&!(G.state==='gameover'&&G.endGameDone)){ // 子鍵: gameover前3秒/between/feedwait 可用; single_step 擋 (pb.cpp:578)
     const p=(G.state==='between'&&G.pendingNext==='nextPlayer')?G.players[Math.min(G.cur+1,G.players.length-1)]
       :(G.state==='between'&&G.pendingNext==='nextRound')?G.players[0]:P();
     if(e.code==='KeyB'){ if(G.state!=='playing'&&G.state!=='ready') return; // b 限合理狀態
@@ -3589,12 +3860,14 @@ document.addEventListener('keydown',e=>{
     if(e.code==='KeyH'){ // 插入 Player 1 / 10億 第2名, 繞 cheatUsed (pb.cpp:627-633)
       const hs=loadHighScores(); hs.splice(1,0,{name:'Player 1',score:1000000000}); hs.length=Math.min(hs.length,5);
       try{ localStorage.setItem('pinball_highscores',JSON.stringify(hs)); }catch(err){}
-      showHighScores(); return; }
+      showHighScores(); G._hsCheatOverlay=true; return; } // Step115 標記: 打 hidden test 關閉時自動關此 overlay, 不擋滑鼠
     if(e.code==='KeyI'){ G.lightOverride={on:true,until:G.time+1}; return; } // TLightFtTmpOverrideOn 1s
     if(e.code==='KeyJ'){ G.lightOverride={on:false,until:G.time+1}; return; }
     if(e.code==='KeyR'){ cheatBumpRank(p); return; }
+    if(e.code==='F12'){ e.preventDefault(); if(!_inCheatStringInput()) dbg.port=!dbg.port; return; } // port_draw (pb.cpp:642-644); Step118 字串輸入中不觸發
     if(e.code==='KeyS'){ const _pts=Math.floor(Math.random()*1000000); if(p!==P()) p.score+=_pts*MULTIPLIERS[p.multLevel]; else addScore(_pts); return; } // AddScore乘倍率, between 歸下一位
   }
+  if(dbg.single&&[KEYMAP.left,KEYMAP.right,KEYMAP.plunger,KEYMAP.nudgeL,KEYMAP.nudgeR,KEYMAP.nudgeB].includes(e.code)) return; // single_step 擋動作鍵 (pb.cpp:578)
   if(e.code===KEYMAP.left) pressFlipper('L',true,'key');
   else if(e.code===KEYMAP.right){ pressFlipper('R',true,'key'); e.preventDefault(); }
   else if(e.code===KEYMAP.plunger){ if(!/hidden $|easy $/.test(G.cheatBuf||'')) startCharge(); e.preventDefault(); }
@@ -3607,7 +3880,9 @@ document.addEventListener('keydown',e=>{
     case 'F4': e.preventDefault(); toggleFull(); break;
     case 'F8': e.preventDefault(); remapKeys(); break;
     case 'F9': e.preventDefault(); savedShowMenu=!savedShowMenu; applyShowMenu(); saveSettings(); break;
-    case 'F1': e.preventDefault(); { const was=G.paused; if(!was) togglePause(); showHelp(()=>{ if(!was&&G.paused) togglePause(); }); } break;
+    case 'F1': e.preventDefault();
+      if(G.hiddenTest){ const was=G.paused; G.paused=false; update(0.01); G.paused=was; } // cheat_mode F1=pb::frame(10) 單步, 優先於說明 (winmain.cpp:938-940)
+      else { const was=G.paused; if(!was) togglePause(); showHelp(()=>{ if(!was&&G.paused) togglePause(); }); } break;
     case 'F5': e.preventDefault(); toggleSound(); break;
     case 'F6': e.preventDefault(); toggleMusic(); break;
     case 'KeyM': if(!/(bm|gm|rm|1m)$/.test(G.cheatBuf||'')) toggleMusic(); break; // 作弊序列後綴不誤觸
@@ -3626,20 +3901,45 @@ document.addEventListener('keyup',e=>{
 });
 function bindTouch(el,down,up,opts){
   if(!el) return;
-  const active=new Set();
+  const active=new Set(); // Step117: pointer+touch 雙路徑, 各自 key 計數防重複觸發/提前釋放
+  const press=key=>{ if(active.size===0) down(); active.add(key); };
+  const release=key=>{ active.delete(key); if(active.size===0) up(); };
   el.addEventListener('pointerdown',e=>{
     if(opts&&opts.noMouse&&e.pointerType==='mouse') return; // ML2 touchZone 不吃滑鼠
     if(overlayOpen()) return; // F9 overlay 擋觸控列
     e.preventDefault();
+    if(opts&&opts.drag&&G.hiddenTest&&!G.demo&&!dragBall.active){ // cheat_mode 台面觸控拖球不打擋板 (HTML 對應滑鼠拖球)
+      dragBall.active=true; dragBall.id=e.pointerId;
+      dragBall.lastX=dragBall.x=e.clientX; dragBall.lastY=dragBall.y=e.clientY;
+      try{el.setPointerCapture(e.pointerId);}catch(err){}
+      const mv=ev=>{ if(ev.pointerId===dragBall.id){ dragBall.x=ev.clientX; dragBall.y=ev.clientY; } };
+      const en=ev=>{ if(ev.pointerId!==dragBall.id) return;
+        dragBall.active=false; dragBall.id=null;
+        el.removeEventListener('pointermove',mv); el.removeEventListener('pointerup',en);
+        el.removeEventListener('pointercancel',en); };
+      el.addEventListener('pointermove',mv); el.addEventListener('pointerup',en);
+      el.addEventListener('pointercancel',en); return; }
     try{el.setPointerCapture(e.pointerId);}catch(err){}
-    if(active.size===0) down(); active.add(e.pointerId); });
+    press('p'+e.pointerId); });
   const end=e=>{ if(opts&&opts.noMouse&&e.pointerType==='mouse') return;
-    e.preventDefault(); active.delete(e.pointerId); if(active.size===0) up(); };
+    e.preventDefault(); release('p'+e.pointerId); };
   el.addEventListener('pointerup',end);
   el.addEventListener('pointercancel',end);
+  // Step117 touch 雙路徑: 部分 Android/WebView pointer 事件遲到或被取消時 touch 仍感應;
+  // 與 pointer 同一指各計一 key, down 只觸發一次, 兩路都放開才 up, 多點各自 identifier。
+  el.addEventListener('touchstart',e=>{
+    if(overlayOpen()) return;
+    e.preventDefault();
+    if(opts&&opts.drag&&G.hiddenTest&&!G.demo) return; // 拖球走 pointer 路徑
+    for(const t of e.changedTouches) press('t'+t.identifier);
+  },{passive:false});
+  const touchEnd=e=>{ e.preventDefault();
+    for(const t of e.changedTouches) release('t'+t.identifier); };
+  el.addEventListener('touchend',touchEnd,{passive:false});
+  el.addEventListener('touchcancel',touchEnd,{passive:false});
 }
-bindTouch(document.getElementById('touchLeft'),()=>pressFlipper('L',true,'touchLeft'),()=>pressFlipper('L',false,'touchLeft'),{noMouse:true});
-bindTouch(document.getElementById('touchRight'),()=>pressFlipper('R',true,'touchRight'),()=>pressFlipper('R',false,'touchRight'),{noMouse:true});
+bindTouch(document.getElementById('touchLeft'),()=>pressFlipper('L',true,'touchLeft'),()=>pressFlipper('L',false,'touchLeft'),{noMouse:true,drag:true});
+bindTouch(document.getElementById('touchRight'),()=>pressFlipper('R',true,'touchRight'),()=>pressFlipper('R',false,'touchRight'),{noMouse:true,drag:true});
 bindTouch(document.getElementById('btnPlunger'),()=>startCharge('touch'),()=>releaseCharge(false,'touch'));
 bindTouch(document.getElementById('btnFlipL'),()=>pressFlipper('L',true,'btnFlipL'),()=>pressFlipper('L',false,'btnFlipL'));
 bindTouch(document.getElementById('btnFlipR'),()=>pressFlipper('R',true,'btnFlipR'),()=>pressFlipper('R',false,'btnFlipR'));
@@ -3650,8 +3950,8 @@ document.addEventListener('contextmenu',e=>e.preventDefault()); // 鎖定右鍵�
 /* 手機解鎖音訊：Android Chrome 的觸控要在 pointerup/touchend/click 才算「使用者手勢」，
    pointerdown 不算；且擋板/撞針按鈕有 preventDefault，不會走到 canvas 或 btnNew，
    所以 audioUnlocked 永遠是 false → 完全沒聲音。改成全域捕捉任何一次手勢來解鎖。 */
-['pointerup','touchend','click'].forEach(ev=>
-  window.addEventListener(ev,()=>{ audioUnlocked=true; ensureAudio(); },{capture:true,passive:true}));
+['pointerdown','pointerup','touchstart','touchend','click','keydown'].forEach(ev=>
+  window.addEventListener(ev,()=>unlockAudio(),{capture:true,passive:true})); // Step118 任一手勢解鎖+補啟音樂
 window.addEventListener('pointerdown',e=>{ syncMouseButtons(e); // 先校正殘留來源再登記新鍵
   // 滑鼠 window 有效 (含 coarse touchZone 上 mouse 轉發，不吃掉)
   if(overlayOpen()) return; // overlay 擋滑鼠入口
@@ -3659,8 +3959,12 @@ window.addEventListener('pointerdown',e=>{ syncMouseButtons(e); // 先校正殘�
   audioUnlocked=true; ensureAudio();
   if(e.pointerType==='touch') return; // 觸控走 touchZone
   e.preventDefault();
-  // 滑鼠左鍵=左擋板、右鍵=右擋板
   canvas._mouseSides=canvas._mouseSides||{};
+  if(e.button===0&&G.hiddenTest&&!G.demo){ // cheat_mode 左鍵拖球, 不打擋板 (winmain.cpp:954-962 noInput)
+    dragBall.active=true; dragBall.id=e.pointerId;
+    dragBall.lastX=dragBall.x=e.clientX; dragBall.lastY=dragBall.y=e.clientY;
+    canvas._mouseSides[0]='drag'; return; }
+  // 滑鼠左鍵=左擋板、右鍵=右擋板
   if(e.button===1){ startCharge('mouse'); canvas._mouseSides[1]='plunger'; return; } // 中鍵撞針
   if(e.button===3){ canvas._mouseSides[3]='nudgeL'; nudgeStart('left',2,1,'mouse3'); return; } // P9 側鍵登記
   if(e.button===4){ canvas._mouseSides[4]='nudgeR'; nudgeStart('right',-2,1,'mouse4'); return; }
@@ -3671,13 +3975,15 @@ window.addEventListener('pointerdown',e=>{ syncMouseButtons(e); // 先校正殘�
 function mouseRelease(button){
   const sides=canvas._mouseSides||{}; const v=sides[button]; if(!v) return;
   delete sides[button];
-  if(v==='plunger') releaseCharge(false,'mouse'); // P9 中鍵 releaseCharge
+  if(v==='drag'){ dragBall.active=false; dragBall.id=null; } // 放開恢復 (winmain mouse_down=0)
+  else if(v==='plunger') releaseCharge(false,'mouse'); // P9 中鍵 releaseCharge
   else if(v==='nudgeL') nudgeEnd('left','mouse3');
   else if(v==='nudgeR') nudgeEnd('right','mouse4');
   else pressFlipper(v,false,'mouse'+button);
 }
 for(const ev of ['pointerup','pointercancel'])
-  window.addEventListener(ev,e=>{ mouseRelease(e.button); syncMouseButtons(e); }); // window 放開; iframe 外放開靠 buttons 校正
+  window.addEventListener(ev,e=>{ if(e.pointerType==='touch') return; // Step117: 觸控放開不誤釋放滑鼠來源
+    mouseRelease(e.button); syncMouseButtons(e); }); // window 放開; iframe 外放開靠 buttons 校正
 // Step113 滑鼠擋板卡住修正: pointerup 在 iframe 外放開收不到 -> 以 e.buttons bitmask 校正
 const MOUSE_BIT={0:1,1:4,2:2,3:8,4:16};
 function syncMouseButtons(e){
@@ -3690,14 +3996,79 @@ function syncMouseButtons(e){
   if(e.target&&e.target.closest&&e.target.closest('#toolbar,#overlay,button,select,input')) return;
   canvas._mouseSides=canvas._mouseSides||{};
   for(const [btn,side] of [[0,'L'],[2,'R']])
-    if((e.buttons&MOUSE_BIT[btn])&&!canvas._mouseSides[btn]&&e.type!=='pointerdown'){
+    if((e.buttons&MOUSE_BIT[btn])&&!canvas._mouseSides[btn]&&e.type!=='pointerdown'&&!(btn===0&&G.hiddenTest)){ // cheat 拖球中不補登記左擋板
       canvas._mouseSides[btn]=side; pressFlipper(side,true,'mouse'+btn); }
 }
 function releaseAllMouse(){ for(const btn of Object.keys(canvas._mouseSides||{})) mouseRelease(+btn); }
-window.addEventListener('pointermove',syncMouseButtons,{passive:true});
-window.addEventListener('blur',releaseAllMouse);
-document.addEventListener('contextmenu',e=>{ // 右鍵選單: buttons 校正+chord 補登記, 全清才全釋放
+window.addEventListener('pointermove',e=>{ syncMouseButtons(e);
+  if(dragBall.active&&e.pointerId===dragBall.id){ dragBall.x=e.clientX; dragBall.y=e.clientY; } },{passive:true});
+window.addEventListener('blur',()=>{ releaseAllMouse(); dragBall.active=false; dragBall.id=null; });
+document.addEventListener('contextmenu',e=>{ if(e.target&&e.target.closest&&e.target.closest('.touchZone,#touchBar')) return; // Step117: 手機長按台面不釋放
+  // 右鍵選單: buttons 校正+chord 補登記, 全清才全釋放
   if(typeof e.buttons==='number'&&e.buttons) syncMouseButtons(e); else releaseAllMouse(); });
+
+/* ---------- Step115 密技選單 (HTML 額外功能): 點選走同鍵盤路徑 ---------- */
+function sendCheatKeys(str,sub){ // 逐字 dispatch keydown/keyup, 同說明頁密技按鈕; sub=子鍵派送 (可觸發 y/g/o)
+  if(sub)_cheatSubDispatch++; else _cheatStringDispatch++;
+  try{ for(const ch of str){ const code=ch===' '?'Space':ch==='1'?'Digit1':'Key'+ch.toUpperCase();
+    document.dispatchEvent(new KeyboardEvent('keydown',{code,key:ch,bubbles:true}));
+    document.dispatchEvent(new KeyboardEvent('keyup',{code,key:ch,bubbles:true})); } }
+  finally{ if(sub)_cheatSubDispatch--; else _cheatStringDispatch--; } }
+function sendCheatKey(code){ _cheatSubDispatch++; // F12/F10 子鍵派送
+  try{ document.dispatchEvent(new KeyboardEvent('keydown',{code,key:code,bubbles:true}));
+    document.dispatchEvent(new KeyboardEvent('keyup',{code,key:code,bubbles:true})); }
+  finally{ _cheatSubDispatch--; } }
+const CHEAT_MENU_ITEMS=[
+  {head:'字串密技'},
+  {label:'hidden test（拖球）',send:'hidden test',state:()=>G.hiddenTest},
+  {label:'gmax（重力井）',send:'gmax',state:()=>G.gravityOn},
+  {label:'1max（加一球）',send:'1max'},
+  {label:'bmax（無限球）',send:'bmax',state:()=>G.infiniteBalls},
+  {label:'rmax（晉升一階）',send:'rmax'},
+  {label:'easy mode（簡單模式）',send:'easy mode',state:()=>G.easyMode},
+  {label:'quote（語錄）',send:'quote',note:()=>G.ftMode?'':'FT 限定'},
+  {label:'credits（製作名單）',send:'credits',note:()=>G.ftMode?'':'FT 限定'},
+  {head:'hidden test 子鍵（需先開啟）'},
+  {label:'b（加一顆球）',send:'b',sub:true},
+  {label:'h（高分 10 億）',send:'h',sub:true},
+  {label:'r（晉升一階）',send:'r',sub:true},
+  {label:'s（隨機加分）',send:'s',sub:true},
+  {label:'i（燈全亮 1 秒）',send:'i',sub:true},
+  {label:'j（燈全滅 1 秒）',send:'j',sub:true},
+  {label:'y（FPS 顯示）',send:'y',sub:true,state:()=>dbg.fps},
+  {label:'g（frame time 圖表）',send:'g',sub:true,state:()=>dbg.gr},
+  {label:'o（調色盤）',send:'o',sub:true,state:()=>dbg.palette},
+  {label:'F12（碰撞邊）',key:'F12',sub:true,state:()=>dbg.port},
+  {label:'F10（single_step）',key:'F10',sub:true,state:()=>dbg.single},
+];
+function closeCheatMenu(){ const m=document.getElementById('cheatMenu');
+  if(m) m.hidden=true;
+  const b=document.getElementById('btnCheat'); if(b) b.setAttribute('aria-expanded','false'); }
+function buildCheatMenu(){ const m=document.getElementById('cheatMenu'); if(!m) return;
+  m.innerHTML='';
+  for(const it of CHEAT_MENU_ITEMS){
+    if(it.head){ const d=document.createElement('div'); d.className='cheatHead'; d.textContent=it.head; m.appendChild(d); continue; }
+    const b=document.createElement('button'); b.type='button';
+    const st=it.state?(it.state()?'● 開':'○ 關'):(it.note?it.note():'');
+    if(it.sub&&!G.hiddenTest) b.className='off';
+    b.innerHTML=`<span>${escHtml(it.label)}</span><span class="st${it.state&&it.state()?' on':''}">${escHtml(st)}</span>`;
+    b.onclick=()=>{ if(it.sub&&!G.hiddenTest){ const msg=m.querySelector('.cheatMsg');
+        if(msg) msg.textContent='先開啟 hidden test'; return; }
+      closeCheatMenu();
+      if(it.key) sendCheatKey(it.key); else sendCheatKeys(it.send,!!it.sub);
+      focusCanvas(); };
+    m.appendChild(b);
+  }
+  const msg=document.createElement('div'); msg.className='cheatMsg'; m.appendChild(msg);
+}
+{ const bc=document.getElementById('btnCheat');
+  if(bc) bc.onclick=e=>{ e.stopPropagation();
+    const m=document.getElementById('cheatMenu'); if(!m) return;
+    if(m.hidden){ buildCheatMenu(); m.hidden=false; bc.setAttribute('aria-expanded','true'); }
+    else closeCheatMenu(); };
+  document.addEventListener('pointerdown',e=>{ const w=document.getElementById('cheatWrap');
+    if(w&&e.target&&!w.contains(e.target)) closeCheatMenu(); },true);
+}
 
 /* ---------- 工具列 ---------- */
 function rebuildHeldSources(){ // 按住輸入跨狀態重建 sources
@@ -3721,8 +4092,12 @@ function showExitConfirm(){ // Exit (Esc/手把 Back) 確認 (options.cpp Exit b
     G.gameOverCarouselAt=0; G.gameOverScoresAt=0; clearMission(); setInfo('按 F2 開始新局',-1); };
   if(no) no.onclick=()=>{ const bc=document.getElementById('btnOverlayClose'); if(bc&&bc.onclick)bc.onclick(); };
 }
+function syncPauseBtns(){ const t=G.paused?'繼續':'暫停';
+  const bp=document.getElementById('btnPause'); if(bp) bp.textContent=t+' (F3)';
+  const bm=document.getElementById('btnPauseM'); if(bm) bm.textContent=t; } // Step120 手機上排暫停狀態同步
 function togglePause(){
   if(!G) return;
+  if(dbg.single){ dbg.single=false; _acc=0; if(!G.paused) return; } // F3 解 single_step (winmain pause->pause_continue)
   G.paused=!G.paused;
   if(G.paused){ clearInfo(); clearMission(); setInfo('遊戲暫停\n按 F3 繼續',-1); } // pb.cpp:494-495
   else { clearInfo(); clearMission();
@@ -3736,7 +4111,7 @@ function togglePause(){
   else { if(musicOn&&hasFocus) Music.start(); // Step113 失焦中不啟動音樂, onFocusGain 補啟
     // 暫停中按住的鍵恢復後補觸發
     rebuildHeldSources(); }
-  document.getElementById('btnPause').textContent=G.paused?'繼續 (F3)':'暫停 (F3)';
+  syncPauseBtns();
 }
 function toggleFull(){
   if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
@@ -3768,6 +4143,12 @@ function showHelp(onClose){
   <tr><td>工具列顯示</td><td>F9</td><td>音樂/音效</td><td>M / S</td></tr>
   <tr><td>離開</td><td>Esc</td><td>演示</td><td>工具列</td></tr>
   </table>
+  <h3>密技（HTML 額外功能，點按同鍵盤輸入）</h3>
+  <p>字串密技：${['hidden test','gmax','1max','bmax','rmax','easy mode','quote','credits'].map(c=>`<button type="button" data-cheat="${c}">${c}</button>`).join(' ')}</p>
+  <p>hidden test 子鍵（需先開啟 hidden test）：${['b','h','r','s','i','j'].map(c=>`<button type="button" data-cheatsub="${c}">${c}</button>`).join(' ')}
+  ${[['y','FPS',dbg.fps],['g','frame time 圖表',dbg.gr],['o','調色盤',dbg.palette]].map(([c,label,on])=>`<button type="button" data-cheatsub="${c}">${c}（${label}）${on?'● 開':'○ 關'}</button>`).join(' ')}
+  <span id="cheatMsg"></span></p>
+  <p>hidden test 開啟後：滑鼠左鍵/觸控台面拖曳控制球、y FPS、g frame time 圖、o 調色盤、F12 碰撞邊、F10 single_step、F1 單步。quote/credits 僅 Full Tilt 模式。</p>
   <p>音效音量 <input id="volSound" type="range" min="0" max="100" value="${Math.round(soundVol*100)}">
      音樂音量 <input id="volMusic" type="range" min="0" max="100" value="${Math.round(musicVol*100)}"><br>
      重力手感 <input id="gravScale" type="range" min="80" max="180" value="${Math.round(gravScale*100)}">（預設 100=原版）</p>
@@ -3780,6 +4161,16 @@ function showHelp(onClose){
   <p>3D Pinball for Windows - Space Cadet<br>
   Original game by Cinematronics, Microsoft<br>
   Full Tilt! was created by Cinematronics for Maxis.</p>`,onClose);
+  // 密技按鈕: 關 overlay 後逐字 dispatch keydown/keyup, 走同鍵盤路徑 (PushCheat 對應)
+  const sendCheat=(str,sub)=>{ const bc=document.getElementById('btnOverlayClose');
+    if(bc&&bc.onclick) bc.onclick();
+    sendCheatKeys(str,sub); // Step118 字串/子鍵派送標記, gmax 的 g 不開圖表
+    focusCanvas(); };
+  document.querySelectorAll('[data-cheat]').forEach(b=>{ b.onclick=()=>sendCheat(b.dataset.cheat,false); });
+  document.querySelectorAll('[data-cheatsub]').forEach(b=>{ b.onclick=()=>{
+    if(!G.hiddenTest){ const m=document.getElementById('cheatMsg');
+      if(m)m.textContent='（先開啟 hidden test）'; return; }
+    sendCheat(b.dataset.cheatsub,true); }; });
   const vs=document.getElementById('volSound'), vm=document.getElementById('volMusic');
   if(vs) vs.oninput=()=>{ soundVol=vs.value/100; if(_master)_master.gain.value=G.paused?0:soundVol; saveSettings(); }; // 低項 滑桿檢查 paused
   if(vm) vm.oninput=()=>{ musicVol=vm.value/100; if(Music.bus)Music.bus.gain.value=musicVol; saveSettings(); };
@@ -3809,6 +4200,9 @@ document.getElementById('btnNew').onclick=()=>{ if(overlayOpen()) return; audioU
   savedPlayers=parseInt(document.getElementById('selPlayers').value,10)||savedPlayers; saveSettings();
   requestNewGame(savedPlayers); };
 document.getElementById('btnPause').onclick=()=>{ if(overlayOpen()) return; togglePause(); }; // F9
+{ const bnM=document.getElementById('btnNewM'), bpM=document.getElementById('btnPauseM');
+  if(bnM) bnM.onclick=e=>{ document.getElementById('btnNew').onclick(); e.currentTarget.blur(); };
+  if(bpM) bpM.onclick=e=>{ document.getElementById('btnPause').onclick(); e.currentTarget.blur(); }; } // Step120 手機上排新局/暫停, blur 不搶擋板觸控
 document.getElementById('btnFull').onclick=()=>{ if(!overlayOpen()) toggleFull(); };
 document.getElementById('btnSound').onclick=()=>{ if(!overlayOpen()) toggleSound(); };
 document.getElementById('btnSound').textContent='音效：'+(soundOn?'開':'關');
@@ -3857,7 +4251,7 @@ function stopDemo(){ if(!G.demo) return;
     if(audioCtx&&audioCtx.resume) audioCtx.resume().catch(()=>{});
     if(musicOn) Music.start(); }
   for(const f of flippers){ f.pressed=false; f.sources=new Set(); }
-  const bp2=document.getElementById('btnPause'); if(bp2) bp2.textContent='暫停 (F3)';
+  const bp2=document.getElementById('btnPause'); if(bp2) bp2.textContent='暫停 (F3)'; const bp2m=document.getElementById('btnPauseM'); if(bp2m) bp2m.textContent='暫停';
   const bs=document.getElementById('btnScores'); if(bs) bs.disabled=false;
   clearMission(); setInfo('按 F2 開始新局',-1); } // pb.cpp:243-256
 function startDemo(){ newGame(savedPlayers); G.demo=true;
@@ -3901,12 +4295,22 @@ function frame(ts){
   requestAnimationFrame(frame); // 先排下一幀，例外不凍結
   if(!lastTs) lastTs=ts;
   const dt=(ts-lastTs)/1000; lastTs=ts; // lastTs 模組變數
+  _fpsStat.frames++;
+  if(dbg.gr&&dt>0){ _grData.push(Math.min(dt*1000,1000/60)); if(_grData.length>600)_grData.shift(); }
+  if(dbg.fps){ if(!_fpsStat.prev)_fpsStat.prev=ts;
+    if(ts-_fpsStat.prev>1000){ const el=(ts-_fpsStat.prev)/1000;
+      _fpsStat.text=`Updates/sec = ${(_fpsStat.updates/el).toFixed(2).padStart(5,'0')} Frames/sec = ${(_fpsStat.frames/el).toFixed(2).padStart(5,'0')} `;
+      document.title=_fpsStat.text; // winmain DispFrameRate 寫視窗標題
+      _fpsStat.frames=0; _fpsStat.updates=0; _fpsStat.prev=ts; } }
   if(hasFocus&&!document.hidden){ // 失焦凍結 update (winmain has_focus)
-    _acc+=dt; let steps=0;
-    while(_acc>=1/120&&steps<2){ update(1/120); _acc-=1/120; steps++; } // 固定 120UPS、單幀最多補 2 步
-    if(_acc>=1/120) _acc=0; // hitch 丟棄時間 (winmain.cpp:441 frameDuration 上限 2*target)
+    dragBallStep(); // cheat 拖球每幀 ballset (winmain.cpp:334-352, single_step 亦然)
+    if(dbg.single){ _acc=0; } // F10 single_step: 不自動 frame, F1 單步 frame(10)
+    else { _acc+=dt; let steps=0; const _pt=performance.now();
+      while(_acc>=1/120&&steps<2){ update(1/120); _acc-=1/120; steps++; _fpsStat.updates++; } // 固定 120UPS、單幀最多補 2 步
+      _perf.upd+=performance.now()-_pt;
+      if(_acc>=1/120) _acc=0; } // hitch 丟棄時間 (winmain.cpp:441 frameDuration 上限 2*target)
   } else _acc=0;
-  render();
+  const _rt=performance.now(); render(); _perf.ren+=performance.now()-_rt; _perf.frames++;
 }
 requestAnimationFrame(frame);
 window.__pinball={get G(){return G;},newGame,requestNewGame,launchBall,nudge,nudgeStart,nudgeEnd,
@@ -3914,5 +4318,6 @@ window.__pinball={get G(){return G;},newGame,requestNewGame,launchBall,nudge,nud
   acceptMission,completeMission,targetGroupComplete,rampControl,hyperspaceKickout,onDrain,
   computeLights,flashLight,cancelFlash,setMusicTrack,Music,flippers,P,addScore,collect,
   togglePause,showOverlay,overlayOpen,gameOver,gameOverScores,showHighScores,spawnBallInPlunger,setInfo,setMission,currentInfo,currentMission,clearInfo,clearMission,
-  scheduleFeed,acceptAward,resetBallState,syncWorldFlags,stopDemo,startDemo,showCredits,showQuote,keyName,updateHint,showExitConfirm};
+  get audioCtx(){return audioCtx;},get audioUnlocked(){return audioUnlocked;},get hasFocus(){return hasFocus;},unlockAudio,playSound,fitCanvas,
+  perf:_perf,scheduleFeed,acceptAward,resetBallState,syncWorldFlags,stopDemo,startDemo,showCredits,showQuote,keyName,updateHint,showExitConfirm,dbg,dragBall,ballset,showHelp};
 }
