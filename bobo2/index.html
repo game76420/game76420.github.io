@@ -6,8 +6,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>勇者泡泡龍2 復刻 Step26</title>
-<link rel="preload" as="audio" type="audio/mpeg" href="sound/01.mp3">
+<title>勇者泡泡龍2 復刻 Step61</title>
+<link rel="preload" as="audio" type="audio/ogg" href="sound/01.opus">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -49,12 +49,23 @@
       </div>
     </div>
 
+    <div id="keyMenu" class="overlay hidden">
+      <h2>自訂按鍵</h2>
+      <p style="margin:0;font-size:13px;text-shadow:1px 1px 0 #000">點按鈕後按任意鍵綁定（Esc 取消）</p>
+      <div id="keyRows"></div>
+      <div style="display:flex;gap:8px">
+        <button id="btnKeysReset" class="bigBtn alt" style="font-size:15px;padding:8px 22px">恢復預設</button>
+        <button id="btnKeysBack" class="bigBtn" style="font-size:15px;padding:8px 22px">返回</button>
+      </div>
+    </div>
+
     <div id="topBtns">
       <button id="btnPause" title="暫停">❚❚</button>
       <button id="btnSound" title="音效開關">🔊</button>
       <button id="btnMusic" title="音樂開關（原版 CD 音軌 MP3）">♪</button>
       <button id="btnFullscreen" title="全螢幕">⛶</button>
       <button id="btnTouch" title="手機操作（虛擬搖桿）開關">🎮</button>
+      <button id="btnKeys" title="自訂按鍵">⌨</button>
     </div>
   </div>
 
@@ -71,7 +82,7 @@
     </div>
     <div class="joyBase p2only" data-p="2" aria-label="P2搖桿"><div class="joyKnob"></div><span class="joyLabel">移動</span></div>
   </div>
-  <p id="foot">勇者泡泡龍2 專案版 Step26 · 第二輪稽核修正 + Game Boy 直版版面 · 原版素材 · 見 README.txt</p>
+  <p id="foot">勇者泡泡龍2 專案版 Step61 · 四路反編譯稽核修復 + Game Boy 直版版面 · 原版素材 · 見 README.txt</p>
 </div>
 <script src="js/data.js"></script>
 <script src="js/game.js"></script>
