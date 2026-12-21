@@ -24,12 +24,6 @@
     image-rendering:-moz-crisp-edges;
     image-rendering:crisp-edges;
   }
-  #hint{
-    position:fixed; left:0; right:0; bottom:6px;
-    text-align:center; color:#999; font-size:12px;
-    pointer-events:none; user-select:none;
-    text-shadow:0 1px 2px #000;
-  }
 
   /* ===== 設定按鈕 ===== */
   #settingsBtn{
@@ -154,6 +148,28 @@
   .param-status{
     min-height:1.2em; font-size:0.8em; color:#0a0; margin-top:8px; text-align:center;
   }
+  /* ===== 跳關（新增功能，非原版）===== */
+  .stage-jump{
+    margin-bottom:14px; border:1px solid #f0d9a8; border-radius:10px;
+    background:#fffaf0; padding:12px;
+  }
+  .stage-jump h3{ margin:0 0 4px 0; font-size:0.9em; color:#b97a1a; }
+  .stage-jump p{ margin:0 0 10px 0; font-size:0.78em; color:#777; line-height:1.5; }
+  .stage-jump-btns{ display:flex; gap:6px; flex-wrap:wrap; }
+  .stage-jump-btns button{
+    flex:1 1 0; min-width:44px; padding:9px 0; font-size:0.9em; font-weight:700;
+    border:1.5px solid #e2984a; border-radius:6px; cursor:pointer;
+    background:#fff; color:#b97a1a; transition:background 0.2s,color 0.2s;
+  }
+  .stage-jump-btns button:hover{ background:#fdf0dc; }
+  .stage-jump-btns button.active{ background:#e2984a; color:#fff; }
+  .infinite-lives-row{
+    display:flex; align-items:center; gap:8px; margin-top:12px;
+    padding-top:12px; border-top:1px dashed #f0d9a8;
+    font-size:0.88em; font-weight:700; color:#b97a1a; cursor:pointer;
+  }
+  .infinite-lives-row input{ width:18px; height:18px; accent-color:#e2984a; cursor:pointer; }
+  .infinite-lives-row small{ font-weight:400; color:#999; }
   @media (max-width:600px){
     .param-side-panel{ width:92vw; padding:16px 12px 12px 12px; }
   }
@@ -218,22 +234,156 @@
   @media (orientation:landscape) and (max-width:900px){
     #joystick, #screenButtons{ display:block !important; }
   }
+
+  /* ===== GameBoy 布局（手機豎版專用，JS 切換顯示）===== */
+  #gameboyControls{ display:none; }
   @media (orientation:portrait) and (max-width:768px){
-    #joystick{
-      display:block !important;
-      left:30%; bottom:max(36px, env(safe-area-inset-bottom, 0px) + 24px);
-      transform:translateX(-50%);
-      width:130px; height:130px;
+    html,body{ height:100dvh; max-width:100vw; overflow-x:hidden; overscroll-behavior:none; }
+    body{
+      display:flex; flex-direction:column;
+      background:#b9b3a4;
+      touch-action:none;
+      -webkit-user-select:none; user-select:none;
+      -webkit-touch-callout:none;
+      -webkit-tap-highlight-color:transparent;
     }
-    #joystick-knob{ width:65px; height:65px; left:32.5px; top:32.5px; }
-    #screenButtons{
-      display:block !important;
-      right:28px; bottom:max(48px, env(safe-area-inset-bottom, 0px) + 36px);
-      gap:12px;
+    /* 畫面在上方：滿寬等比（640x400），下方留給控制區 */
+    #stage-wrap{
+      position:relative; inset:auto; flex:0 0 auto;
+      width:100%; padding-top:env(safe-area-inset-top, 0px);
+      background:#22252a;
+      box-shadow:0 4px 14px rgba(0,0,0,0.45);
+      z-index:1;
     }
-    #screenButtons button{
-      width:96px; height:96px; font-size:1.25em; font-weight:700;
-      box-shadow:0 4px 14px rgba(0,0,0,0.35);
+    #game{ width:100% !important; height:auto !important; }
+    #joystick, #screenButtons{ display:none !important; }
+
+    #gameboyControls{
+      flex:1 1 auto; min-height:0; width:100%; max-width:100vw; overflow:hidden;
+      display:flex; flex-direction:column;
+      padding:18px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+      box-sizing:border-box;
+      background:linear-gradient(180deg,#ddd8ca 0%,#cfc9b8 55%,#c2bba6 100%);
+      border-radius:0 0 36px 36px;
+      touch-action:none;
+      -webkit-user-select:none; user-select:none;
+      -webkit-touch-callout:none;
+    }
+    .gb-brand{
+      text-align:center; color:#3c4a8a; font-weight:800; font-style:italic;
+      letter-spacing:2px; font-size:15px; margin-bottom:14px;
+      text-shadow:0 1px 0 rgba(255,255,255,0.6);
+    }
+    .gb-brand small{ color:#8a2a5a; font-size:11px; letter-spacing:1px; }
+    .gb-main{
+      display:flex; justify-content:space-between; align-items:center;
+      gap:12px; margin-top:clamp(6px, 6dvh, 56px);
+    }
+    /* 圓形搖桿（左）：圓形底座 + 搖桿頭，拖動方向控制 */
+    .gb-stick{
+      position:relative; flex:0 0 auto;
+      width:clamp(144px, 42vw, 168px); height:clamp(144px, 42vw, 168px);
+      border-radius:50%;
+      background:radial-gradient(circle at 50% 42%, #efe9da 0%, #d8d1bd 62%, #b7ae94 100%);
+      box-shadow:inset 0 4px 12px rgba(70,62,40,0.45), inset 0 -2px 4px rgba(255,255,255,0.65), 0 3px 8px rgba(0,0,0,0.28);
+      touch-action:none; -webkit-tap-highlight-color:transparent;
+      cursor:pointer;
+    }
+    .gb-stick-ring{
+      position:absolute; inset:11px; border-radius:50%;
+      border:2px dashed rgba(90,84,68,0.35);
+      pointer-events:none;
+    }
+    .gb-stick-arrow{
+      position:absolute; color:rgba(90,84,68,0.55); font-size:15px; line-height:1;
+      transform:translate(-50%,-50%); pointer-events:none;
+      transition:color 0.08s, text-shadow 0.08s;
+    }
+    .gb-stick-arrow.up{ left:50%; top:17px; }
+    .gb-stick-arrow.down{ left:50%; bottom:9px; }
+    .gb-stick-arrow.left{ left:17px; top:50%; }
+    .gb-stick-arrow.right{ right:9px; top:50%; transform:translate(50%,-50%); }
+    .gb-stick-arrow.gb-on{ color:#3c4a8a; text-shadow:0 0 8px rgba(60,74,138,0.65); }
+    .gb-stick-knob{
+      position:absolute; left:50%; top:50%;
+      width:44%; height:44%; border-radius:50%;
+      transform:translate(-50%,-50%);
+      background:radial-gradient(circle at 34% 28%, #6b6b76, #33333b 58%, #1d1d23);
+      box-shadow:0 7px 14px rgba(0,0,0,0.45), inset 0 2px 3px rgba(255,255,255,0.4), inset 0 -6px 10px rgba(0,0,0,0.5);
+      pointer-events:none;
+      transition:transform 0.12s ease-out, box-shadow 0.1s;
+      will-change:transform;
+    }
+    .gb-stick-knob::after{
+      content:""; position:absolute; left:50%; top:50%;
+      width:34%; height:34%; border-radius:50%;
+      transform:translate(-50%,-50%);
+      background:radial-gradient(circle at 40% 32%, rgba(255,255,255,0.35), rgba(255,255,255,0) 70%);
+    }
+    .gb-stick.gb-active .gb-stick-knob{
+      transition:box-shadow 0.1s;
+      box-shadow:0 4px 9px rgba(0,0,0,0.5), 0 0 0 3px rgba(60,74,138,0.35), inset 0 2px 3px rgba(255,255,255,0.45), inset 0 -6px 10px rgba(0,0,0,0.5);
+    }
+    /* 大打擊圓鈕：右邊一顆大 A 揮擊鈕（跳躍靠搖桿上推，不設跳躍鈕） */
+    .gb-ab{
+      position:relative; flex:0 0 auto;
+      width:clamp(128px, 36vw, 152px); height:clamp(128px, 36vw, 152px);
+    }
+    .gb-ab-btn{
+      position:absolute; inset:0; width:100%; height:100%;
+      margin:0; padding:0; border:none; border-radius:50%; cursor:pointer;
+      background:radial-gradient(circle at 34% 28%, #c94f7c, #9e1b4d 58%, #7d123c);
+      color:#fff; font-size:40px; font-weight:800; line-height:1.05;
+      box-shadow:0 6px 14px rgba(0,0,0,0.42), inset 0 2px 3px rgba(255,255,255,0.45);
+      touch-action:none; -webkit-tap-highlight-color:transparent;
+      font-family:inherit;
+    }
+    .gb-ab-btn small{ display:block; font-size:17px; font-weight:700; letter-spacing:2px; }
+    .gb-ab-btn.gb-active{
+      background:radial-gradient(circle at 34% 28%, #e87ba3, #b8255f 58%, #8f1747);
+      transform:scale(0.93);
+      box-shadow:0 2px 5px rgba(0,0,0,0.45), inset 0 3px 8px rgba(0,0,0,0.45);
+    }
+    .gb-ab-label{
+      position:absolute; color:#3c4a8a; font-weight:800; font-style:italic;
+      font-size:13px; letter-spacing:1px; pointer-events:none;
+    }
+    .gb-ab-label.for-a{ left:50%; transform:translateX(-50%); bottom:-26px; white-space:nowrap; }
+    /* SELECT / START */
+    .gb-meta{
+      margin-top:auto; padding-top:26px;
+      display:flex; justify-content:center; gap:34px;
+    }
+    .gb-meta-btn{
+      width:74px; margin:0; padding:0; border:none; background:none; cursor:pointer;
+      display:flex; flex-direction:column; align-items:center; gap:5px;
+      touch-action:none; -webkit-tap-highlight-color:transparent;
+      font-family:inherit;
+    }
+    .gb-meta-pill{
+      display:block; width:58px; height:15px; border-radius:9px;
+      background:linear-gradient(180deg,#8f8b7e,#6f6b5f);
+      box-shadow:0 3px 6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.5);
+      transform:rotate(-18deg);
+    }
+    .gb-meta-btn.gb-active .gb-meta-pill{
+      background:linear-gradient(180deg,#a8a494,#85816f);
+      box-shadow:0 1px 3px rgba(0,0,0,0.45), inset 0 2px 5px rgba(0,0,0,0.4);
+    }
+    .gb-meta-name{
+      color:#3c4a8a; font-weight:800; font-style:italic;
+      font-size:12px; letter-spacing:1.5px;
+    }
+    .gb-meta-sub{ color:#6d6757; font-size:11px; margin-top:-3px; }
+    /* 喇叭孔裝飾 */
+    .gb-speaker{
+      align-self:flex-end; margin-top:16px; margin-right:2px;
+      display:flex; gap:7px; transform:rotate(-18deg);
+    }
+    .gb-speaker i{
+      display:block; width:6px; height:44px; border-radius:3px;
+      background:rgba(90,84,68,0.55);
+      box-shadow:inset 0 2px 3px rgba(0,0,0,0.45), 0 1px 0 rgba(255,255,255,0.45);
     }
   }
 </style>
@@ -242,7 +392,6 @@
 <div id="stage-wrap">
   <canvas id="game" width="640" height="400"></canvas>
 </div>
-<div id="hint">← → 移動　↑ 跳躍　空白鍵 揮槌　跳到兔子頭上可直接踩踏</div>
 
 <button id="settingsBtn" title="遊戲參數設定">⚙️</button>
 <button id="restartGameBtn" title="重新開始遊戲">🔄</button>
@@ -267,6 +416,38 @@
   <button id="actionBtn">揮槌</button>
 </div>
 
+<!-- GameBoy 布局：手機豎版專用（圓形搖桿 + 大打擊鈕 + SELECT/START），橫版與桌面不顯示 -->
+<div id="gameboyControls" aria-label="GameBoy 控制區">
+  <div class="gb-brand">SKULD <small>BUG BASH</small></div>
+  <div class="gb-main">
+    <div class="gb-stick" id="gbStick" role="application" aria-label="圓形搖桿：左右移動、上跳、下蹲">
+      <div class="gb-stick-ring"></div>
+      <span class="gb-stick-arrow up" data-gb-arrow="ArrowUp">▲</span>
+      <span class="gb-stick-arrow left" data-gb-arrow="ArrowLeft">◀</span>
+      <span class="gb-stick-arrow right" data-gb-arrow="ArrowRight">▶</span>
+      <span class="gb-stick-arrow down" data-gb-arrow="ArrowDown">▼</span>
+      <div class="gb-stick-knob" id="gbStickKnob"></div>
+    </div>
+    <div class="gb-ab">
+      <button type="button" class="gb-ab-btn gb-a" id="gbBtnA" aria-label="A 揮擊">A<small>揮擊</small></button>
+      <span class="gb-ab-label for-a">打擊</span>
+    </div>
+  </div>
+  <div class="gb-meta">
+    <button type="button" class="gb-meta-btn" id="gbSelect" aria-label="SELECT 設定">
+      <span class="gb-meta-pill"></span>
+      <span class="gb-meta-name">SELECT</span>
+      <span class="gb-meta-sub">設定</span>
+    </button>
+    <button type="button" class="gb-meta-btn" id="gbStart" aria-label="START 開始／暫停">
+      <span class="gb-meta-pill"></span>
+      <span class="gb-meta-name">START</span>
+      <span class="gb-meta-sub" id="gbStartSub">開始</span>
+    </button>
+  </div>
+  <div class="gb-speaker" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+
 <!-- 設定面板：靠右側的側邊面板（不是全螢幕遮罩），開啟時遊戲仍會繼續運作，
      方便玩家一邊調整一邊實際測試手感 -->
 <div id="paramPanel" style="display:none;">
@@ -274,6 +455,22 @@
     <button id="closeParamPanel" class="modal-close-x" title="關閉">×</button>
     <h2>遊戲參數設定</h2>
     <p class="param-hint">面板開啟時遊戲照常運作，可以邊調邊玩測試手感。覺得太快，先拉低「玩家移動速度」「兔子奔跑速度」「兔子生成間隔」試試看。<br>面板開啟中，畫面上會用彩色邊框顯示所有碰撞判定範圍（玩家/兔子/踩踏區/揮槌攻擊區/道具），關閉面板後邊框會自動消失，方便對照「🧩 碰撞箱尺寸」分類調整數值。</p>
+    <div class="stage-jump">
+      <h3>⏭️ 跳關</h3>
+      <p>立即跳到所選關卡重新開始該關（生成時間表與兔王依該關）。遊戲進行中跳關會保留目前分數與命數；在標題或結束畫面跳關，則以該關開始新的一局。</p>
+      <div class="stage-jump-btns" id="stageJumpBtns">
+        <button type="button" data-stage="0">第1關</button>
+        <button type="button" data-stage="1">第2關</button>
+        <button type="button" data-stage="2">第3關</button>
+        <button type="button" data-stage="3">第4關</button>
+        <button type="button" data-stage="4">第5關</button>
+        <button type="button" data-stage="5">第6關</button>
+      </div>
+      <label class="infinite-lives-row">
+        <input type="checkbox" id="infiniteLivesToggle">
+        無限命模式 <small>受傷不扣命、不會 Game Over</small>
+      </label>
+    </div>
     <div id="paramSliders" class="param-sliders"></div>
     <div class="param-json-row">
       <label for="paramTextArea">參數總表（JSON，可複製 / 貼上）：</label>
@@ -298,12 +495,18 @@
 const NATIVE_W = 640, NATIVE_H = 400;
 // 遊戲主迴圈以 requestAnimationFrame 驅動，約為每秒 60 影格，
 // 設定面板顯示「秒」時以此換算成內部使用的影格數
-const FPS = 60;
+const FPS = 25; // 原版 EXE: frame interval 40ms (0x40ff30=40) = 25fps
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 ctx.imageSmoothingEnabled = false;
 
 function resize(){
+  // 手機豎版 GameBoy 布局：畫面在上方滿寬等比，下方留給控制區
+  if(window.innerWidth <= window.innerHeight && window.innerWidth <= 768){
+    canvas.style.width  = window.innerWidth + "px";
+    canvas.style.height = Math.floor(window.innerWidth * NATIVE_H / NATIVE_W) + "px";
+    return;
+  }
   const scale = Math.min(window.innerWidth / NATIVE_W, window.innerHeight / NATIVE_H);
   canvas.style.width  = Math.floor(NATIVE_W * scale) + "px";
   canvas.style.height = Math.floor(NATIVE_H * scale) + "px";
@@ -332,7 +535,6 @@ const IMG = {
 
   // 素材檔名已依實際圖案內容重新命名，檔名與用途一致，方便對照
   lifeIcon:  img("ui_life_icon.png"),        // 生命頭像圖示，用在畫面右上角生命值
-  digit0Alt: img("ui_digit_0_alt.png"),      // 數字「0」的備用版（目前未使用，保留載入）
   lifeItemFalling: img("ui_life_icecream_falling.png"), // 掉落式加命道具（冰淇淋，掉落中、尚未落地的樣子）
   lifeItemLanded:  img("ui_life_icecream_landed.png"),  // 掉落式加命道具（冰淇淋，掉到地上之後的樣子）
 
@@ -349,7 +551,6 @@ const IMG = {
     9: img("ui_digit_9.png")
   },
   zero:      img("ui_digit_0.png"),        // 分數前導的"0"
-  decimalPt: img("unused_decimal_point.png"), // 小數點（目前分數顯示用不到，保留供未來使用）
 
   titleLogo: img("ui_title_logo.png"),
   banner27:  img("ui_banner_1.png"),
@@ -389,11 +590,6 @@ const IMG = {
     img("bunny_hit_5.png"),
     img("bunny_hit_6.png")
   ],
-  bunPop: [
-    img("bunny_pop_1.png"),
-    img("bunny_pop_2.png")
-  ],
-
   // 兔子王專屬跑步/跳躍動畫幀（用法跟 bunRun 完全相同，只是換成兔子王的圖）
   bunKingRun: [
     img("bunny_king_run_1.png"),
@@ -409,7 +605,7 @@ const IMG = {
 };
 
 // 所有音效統一使用固定音量（不再開放個別調整，簡化參數）
-const SFX_VOLUME = 0.8;
+const SFX_VOLUME = 1.0; // 稽核:原版 DirectSound 原始音量
 // 每個音效對應的「檔案名稱」參數名稱（放進 GAME_PARAMS，可在設定面板調整，
 // 對應的檔案要放在 sound/ 資料夾底下，例如 Data_1.wav）
 const SND_FILE_KEY = {
@@ -417,14 +613,16 @@ const SND_FILE_KEY = {
   ei:    "sfxFileSwing",       // 揮槌
   kono:  "sfxFileBunnyAppear", // 兔子出現
   kya:   "sfxFileGameOver",    // 遊戲結束
-  sore:  "sfxFileJump",        // 玩家跳躍
-  pyon:  "sfxFileBunnyHop",    // 兔子跳動
-  popin: "sfxFileHoleOpen",    // 洞口開啟
+  sore:  "sfxFileStomp",       // 踩踏反彈（原版 SORE=Data_8，0x40a292）
+  pyon:  "sfxFileBunnyHop",    // 玩家/兔子跳躍
+  popin: "sfxFileHoleOpen",    // 洞口開啟（原版從未呼叫）
   pon:   "sfxFileHit",         // 打中兔子
-  fumi:  "sfxFileStomp",       // 踩踏兔子
   life:  "sfxFileLifeUp",      // 撿到加命道具
   kuyashi: "sfxFileAngry"      // 玩家受傷後延遲播放的「可惡！」語音
 };
+// 原版音效優先權（0x401580）：每邏輯幀重置，只播 ID 大於本幀已播最大 ID 者
+const SFX_ID = {pon:1000, ei:1010, kuyashi:1020, sore:1030, pyon:1040, arn:1060, kya:1070};
+let frameMaxSfxId = -1;
 // 反查表：GAME_PARAMS 的檔名鍵 -> SND 的音效鍵，設定面板改檔名時用來重新載入該音效
 const FILE_KEY_TO_SND_KEY = {};
 Object.keys(SND_FILE_KEY).forEach(function(k){ FILE_KEY_TO_SND_KEY[SND_FILE_KEY[k]] = k; });
@@ -440,6 +638,8 @@ function reloadSound(key){
   SND[key] = snd(filename);
 }
 function play(key){
+  const id = SFX_ID[key];
+  if(id !== undefined){ if(id <= frameMaxSfxId) return; frameMaxSfxId = id; }
   const a = SND[key];
   if(!a) return;
   try{
@@ -464,12 +664,12 @@ const CONST = {
   hurtKnockbackFriction: 0.9,  // 受傷擊退速度的摩擦力衰減（越小停得越快）
 
   bunnyFrameInterval: 6,       // 兔子跑步動畫換幀的間隔
-  playerWalkFrameInterval: 8,  // 玩家走路動畫換幀的間隔（player_walk_1 / player_walk_2 交替）
+  playerWalkFrameInterval: 4,  // 玩家走路動畫換幀的間隔（player_walk_1 / player_walk_2 交替）
   playerCryFrameInterval: 15,  // 遊戲結束時玩家哭泣動畫換幀的間隔（player_cry_1 / player_cry_2 交替）
-  bunnyFallGravity: 0.05,      // 兔子從洞口掉落到地面的重力加速度
+  bunnyFallGravity: 1,      // 兔子從洞口掉落到地面的重力加速度
   bunnyPushApartSpeed: 2,      // 兔子撞到玩家時，被推開的速度
   bunnyHitFrameInterval: 4,    // 兔子被打中動畫的換幀間隔
-  bunnyHopPrepDuration: 10,    // 兔子起跳前「準備跳」姿勢要停留幾格
+  bunnyHopPrepDuration: 0,    // 兔子起跳前「準備跳」姿勢要停留幾格
 
   spawnIntervalRandomExtra: 40,// 每次生成間隔額外加上的隨機時間上限
 
@@ -478,28 +678,28 @@ const CONST = {
 
 let GAME_PARAMS = {
   // --- 場地與版面 ---
-  floorY: 380,                 // 玩家與兔子站立的地面 y 座標(腳底)
-  startingLives: 5,            // 開始遊戲時的生命數
+  floorY: 370,                 // 玩家與兔子站立的地面 y 座標(腳底)
+  startingLives: 3,            // 開始遊戲時的生命數
 
   // --- 玩家移動與攻擊 ---
-  playerSpeed: 3.3,            // 玩家左右移動速度
-  jumpVelocity: -12,           // 跳躍瞬間的初速（負值，絕對值越大跳越高）
-  stompBounceVelocity: -12,    // 踩踏兔子（一般兔子或兔子王）後彈起的初速（負值，絕對值越大彈越高）
-  gravity: 0.4,                // 玩家與兔子共用的重力加速度
-  swingDuration: 22,           // 揮槌動作總長度（影響格數，數值越大攻擊動作越慢）
-  hammerActiveDuration: 12,    // 揮槌攻擊判定持續時間（預設 12 影格＝0.2 秒 @60fps；攻擊判定會在這段時間內持續有效，而非只判定一瞬間）
+  playerSpeed: 8,            // 玩家左右移動速度
+  jumpVelocity: -35,           // 跳躍瞬間的初速（負值，絕對值越大跳越高）
+  stompBounceVelocity: -10,    // 踩踏兔子（一般兔子或兔子王）後彈起的初速（負值，絕對值越大彈越高）
+  gravity: 4,                // 玩家與兔子共用的重力加速度
+  swingDuration: 6,           // 揮槌動作總長度（影響格數，數值越大攻擊動作越慢）
+  hammerActiveDuration: 6,    // 揮槌攻擊判定持續時間（預設 12 影格＝0.2 秒 @60fps；攻擊判定會在這段時間內持續有效，而非只判定一瞬間）
   playerSwingDrawOffsetX: 0,   // 揮槌時圖片額外的左右位移修正（用來修正揮槌圖檔跟站立/走路圖檔沒對齊、看起來像自動後退的問題；正值＝往面向方向往前移，負值＝往後移，只影響畫面顯示，不影響碰撞判定）
 
   // --- 碰撞箱尺寸（設定面板開啟時，遊戲畫面會用邊框顯示這些碰撞範圍，方便測試）---
-  playerWidth: 66,             // 玩家碰撞箱寬度
-  playerHeight: 118,           // 玩家碰撞箱高度
+  playerWidth: 40,             // 玩家碰撞箱寬度
+  playerHeight: 60,           // 玩家碰撞箱高度
   playerHitboxOffsetX: 0,      // 玩家碰撞箱左右偏移（正值往右移，負值往左移，圖像位置不受影響）
   bunnyWidth: 62,              // 兔子碰撞箱寬度
   bunnyHeight: 46,             // 兔子碰撞箱高度
   bunnyHitboxOffsetX: 0,       // 兔子碰撞箱左右偏移（正值往右移，負值往左移，圖像位置不受影響）
-  hammerReach: 76,             // 揮槌的攻擊判定寬度
-  hammerHitboxHeight: 132,     // 揮槌的攻擊判定高度
-  hammerHitboxYOffset: 132,    // 揮槌判定範圍往上偏移多少（以玩家腳底為基準）
+  hammerReach: 120,             // 揮槌的攻擊判定寬度
+  hammerHitboxHeight: 150,     // 揮槌的攻擊判定高度
+  hammerHitboxYOffset: 120,    // 揮槌判定範圍往上偏移多少（以玩家腳底為基準）
   hammerHitboxOffsetX: 0,      // 揮槌攻擊判定左右偏移（正值往右移，負值往左移，不受朝向影響，方便微調攻擊框跟角色圖像的對齊）
   stompHitboxScale: 0.5,       // 跳到兔子頭上踩踏判定的高度比例（相對於兔子碰撞箱高度；0.5=兔子上半身都算踩踏範圍）
   playerStompHitboxHeight: 26, // 玩家腳底的踩踏判定箱高度（從腳底往上延伸多高都算「腳」，箱子越高，踩踏越好按）
@@ -509,27 +709,27 @@ let GAME_PARAMS = {
   itemLandedHeight: 22,        // 加命道具落地後碰撞箱高度（同時也是繪製高度）
 
   // --- 玩家受傷狀態 ---
-  hurtDuration: 46,            // 玩家受傷後僵直/無法操作的時間長度
-  invulnDuration: 90,          // 玩家受傷後的無敵閃爍時間長度
-  hurtKnockbackSpeed: 4,       // 玩家受傷當下被擊退的初速
+  hurtDuration: 32,            // 玩家受傷後僵直/無法操作的時間長度
+  invulnDuration: 20,          // 玩家受傷後的無敵閃爍時間長度
+  hurtKnockbackSpeed: 0,       // 玩家受傷當下被擊退的初速
 
   // --- 兔子移動與動畫 ---
-  bunnyRunSpeedMin: 0.7,       // 兔子奔跑速度下限
-  bunnyRunSpeedMax: 1.3,       // 兔子奔跑速度上限
-  bunnyHopVelocity: -12.5,     // 兔子起跳瞬間的初速（負值，絕對值越大跳越高）
-  bunnyHopGravity: 0.35,       // 兔子跳躍時的重力加速度（越大跳得越快落地）
-  bunnyHopInterval: 40,        // 兔子落地後，等多久再跳下一次（影格數，越小跳越頻繁）
-  bunnyDirChangeChance: 0.35,  // 兔子每次落地起跳前，隨機換方向（左跳/右跳）的機率
+  bunnyRunSpeedMin: 6,       // 兔子奔跑速度下限
+  bunnyRunSpeedMax: 6,       // 兔子奔跑速度上限
+  bunnyHopVelocity: -15,     // 兔子起跳瞬間的初速（負值，絕對值越大跳越高）
+  bunnyHopGravity: 1,       // 兔子跳躍時的重力加速度（越大跳得越快落地）
+  bunnyHopInterval: 22,        // 兔子落地後，等多久再跳下一次（影格數，越小跳越頻繁）
+  bunnyDirChangeChance: 0,  // 兔子每次落地起跳前，隨機換方向（左跳/右跳）的機率
 
   // --- 兔子被打中效果 ---
-  bunnyHitKnockbackVX: 3,      // 兔子被打中時的水平擊退速度
-  bunnyHitKnockbackVY: -6,     // 兔子被打中時的垂直彈起初速
-  bunnyHitGravity: 0.5,        // 兔子被打中彈起後的下墜重力
-  bunnyHitDuration: 65,        // 兔子被打中後，維持多久才從畫面上消失（需夠長，讓空中掉落動畫+落地動畫都播得完）
+  bunnyHitKnockbackVX: 0,      // 兔子被打中時的水平擊退速度
+  bunnyHitKnockbackVY: 20,     // 兔子被打中時的垂直彈起初速
+  bunnyHitGravity: 1,        // 兔子被打中彈起後的下墜重力
+  bunnyHitDuration: 20,        // 兔子被打中後，維持多久才從畫面上消失（需夠長，讓空中掉落動畫+落地動畫都播得完）
 
   // --- 洞口與生成節奏 ---
-  bunnyEmergeDuration: 30,     // 兔子從洞口冒出時，由小放大到正常大小所需的時間（預設 30 影格 = 0.5 秒）
-  holeOpenDuration: 26,        // 洞口從出現到兔子跳出來的時間
+  bunnyEmergeDuration: 9,     // 兔子從洞口冒出時，由小放大到正常大小所需的時間（預設 30 影格 = 0.5 秒）
+  holeOpenDuration: 9,        // 洞口從出現到兔子跳出來的時間
   holeRadiusStart: 6,          // 洞口圓形的起始半徑（剛出現時）
   holeRadiusMax: 18,           // 洞口圓形隨時間增長到的最大半徑
   holeOpacity: 1,              // 洞口的不透明度（1=全黑不透光，數值越小越透明）
@@ -544,13 +744,13 @@ let GAME_PARAMS = {
 
   // --- 加命道具（隨機時間從畫面上方掉落，接住可以加一命）---
   itemDropIntervalMin: 3600,       // 加命道具生成間隔下限（影格數）
-  itemFallSpeed: 3.2,              // 加命道具掉落速度
-  itemLandDuration: 90,            // 加命道具落地後，停留幾影格讓玩家還能撿（超過就消失）
+  itemFallSpeed: 3,              // 加命道具掉落速度
+  itemLandDuration: 21,            // 加命道具落地後，停留幾影格讓玩家還能撿（超過就消失）
 
   // --- 兔子王（隨機出現的強化版兔子，外型跟一般兔子相同、頭上戴皇冠，跳起後朝玩家方向緩慢滑行下降）---
   kingSpawnIntervalMin: 1200,      // 兔子王出現間隔下限（影格數，1200影格=20秒 @60fps）
   kingSpawnIntervalMax: 1800,      // 兔子王出現間隔上限（1800影格=30秒 @60fps）
-  kingHP: 3,                       // 兔子王需要被打中幾次才會消滅
+  kingHP: 10,                       // 兔子王需要被打中幾次才會消滅
   kingGlideDurationStart: 40,      // 第1隻兔子王：從最高點滑行到落地所需的時間（影格數，越小落地越快，難度越低）
   kingGlideDurationIncrease: 20,   // 每出現一隻兔子王，下一隻的滑行時間增加多少（讓越後面的兔子王滑得越久）
   kingGlideDurationMax: 220,       // 滑行時間上限，避免無限增加
@@ -561,7 +761,7 @@ let GAME_PARAMS = {
 
   // --- 音效檔案名稱（檔案要放在 sound/ 資料夾底下，例如 Data_1.wav）---
   sfxFileHurt: "Data_4.wav",         // 玩家受傷
-  sfxFileSwing: "Data_6.wav",        // 揮槌
+  sfxFileSwing: "Data_2.wav",        // 揮槌
   sfxFileBunnyAppear: "Data_5.wav",  // 兔子出現
   sfxFileGameOver: "Data_1.wav",     // 遊戲結束
   sfxFileJump: "Data_7.wav",         // 玩家跳躍
@@ -569,7 +769,7 @@ let GAME_PARAMS = {
   sfxFileHoleOpen: "Data_7.wav",     // 洞口開啟
   sfxFileHit: "Data_5.wav",          // 打中兔子
   sfxFileStomp: "Data_8.wav",        // 踩踏兔子
-  sfxFileLifeUp: "Data_9.wav",       // 撿到加命道具
+  sfxFileLifeUp: "",       // 撿到加命道具
   sfxFileAngry: "Data_3.wav"         // 玩家受傷後延遲播放的「可惡！」語音
 };
 // 保留一份原始預設值，供設定面板的「還原預設值」使用
@@ -583,10 +783,10 @@ const GAME_PARAMS_META = [
   ["地面高度 floorY", "floorY", 200, 380, 2],
   ["初始生命數 startingLives", "startingLives", 1, 9, 1],
 
-  ["移動速度 playerSpeed", "playerSpeed", 0.5, 6, 0.1],
-  ["跳躍力道 jumpVelocity", "jumpVelocity", -16, -3, 0.2],
+  ["移動速度 playerSpeed", "playerSpeed", 0.5, 16, 0.1],
+  ["跳躍力道 jumpVelocity", "jumpVelocity", -50, -3, 0.2],
   ["踩踏彈跳力道 stompBounceVelocity", "stompBounceVelocity", -16, -1, 0.2],
-  ["重力 gravity", "gravity", 0.1, 1.2, 0.05],
+  ["重力 gravity", "gravity", 0.1, 8, 0.05],
   ["揮槌動作長度 swingDuration", "swingDuration", 0.1, 0.7, 0.02, "sec"],
   ["揮槌攻擊判定持續時間 hammerActiveDuration", "hammerActiveDuration", 0.02, 1, 0.02, "sec"],
   ["揮槌圖像位移修正 playerSwingDrawOffsetX", "playerSwingDrawOffsetX", -40, 40, 1, "free"],
@@ -597,9 +797,9 @@ const GAME_PARAMS_META = [
   ["兔子碰撞箱寬度 bunnyWidth", "bunnyWidth", 20, 120, 2, "free"],
   ["兔子碰撞箱高度 bunnyHeight", "bunnyHeight", 20, 100, 2, "free"],
   ["兔子碰撞箱左右偏移 bunnyHitboxOffsetX", "bunnyHitboxOffsetX", -40, 40, 2, "free"],
-  ["揮槌攻擊寬度 hammerReach", "hammerReach", 20, 90, 2, "free"],
-  ["揮槌攻擊高度 hammerHitboxHeight", "hammerHitboxHeight", 20, 120, 2, "free"],
-  ["揮槌判定上偏移 hammerHitboxYOffset", "hammerHitboxYOffset", 0, 80, 2, "free"],
+  ["揮槌攻擊寬度 hammerReach", "hammerReach", 20, 200, 2, "free"],
+  ["揮槌攻擊高度 hammerHitboxHeight", "hammerHitboxHeight", 20, 240, 2, "free"],
+  ["揮槌判定上偏移 hammerHitboxYOffset", "hammerHitboxYOffset", 0, 200, 2, "free"],
   ["揮槌攻擊左右偏移 hammerHitboxOffsetX", "hammerHitboxOffsetX", -40, 40, 2, "free"],
   ["踩踏判定比例 stompHitboxScale", "stompHitboxScale", 0.2, 1, 0.05, "free"],
   ["玩家踩踏箱高度 playerStompHitboxHeight", "playerStompHitboxHeight", 4, 60, 1, "free"],
@@ -613,16 +813,16 @@ const GAME_PARAMS_META = [
   ["受傷擊退速度 hurtKnockbackSpeed", "hurtKnockbackSpeed", 0, 12, 0.5],
 
   ["兔子速度下限 bunnyRunSpeedMin", "bunnyRunSpeedMin", 0.2, 4, 0.1],
-  ["兔子速度上限 bunnyRunSpeedMax", "bunnyRunSpeedMax", 0.5, 6, 0.1],
-  ["兔子跳躍力道 bunnyHopVelocity", "bunnyHopVelocity", -14, -1, 0.5],
-  ["兔子跳躍重力 bunnyHopGravity", "bunnyHopGravity", 0.1, 1.5, 0.05],
+  ["兔子速度上限 bunnyRunSpeedMax", "bunnyRunSpeedMax", 0.5, 16, 0.1],
+  ["兔子跳躍力道 bunnyHopVelocity", "bunnyHopVelocity", -30, -1, 0.5],
+  ["兔子跳躍重力 bunnyHopGravity", "bunnyHopGravity", 0.1, 4, 0.05],
   ["兔子跳躍間隔 bunnyHopInterval", "bunnyHopInterval", 0.15, 2, 0.1, "sec"],
   ["兔子跳躍轉向機率 bunnyDirChangeChance", "bunnyDirChangeChance", 0, 1, 0.05],
 
   ["被打水平擊退 bunnyHitKnockbackVX", "bunnyHitKnockbackVX", 0, 10, 0.5],
-  ["被打垂直彈起 bunnyHitKnockbackVY", "bunnyHitKnockbackVY", -12, 0, 0.5],
+  ["被打垂直彈起 bunnyHitKnockbackVY", "bunnyHitKnockbackVY", -12, 30, 0.5],
   ["被打彈起重力 bunnyHitGravity", "bunnyHitGravity", 0.05, 1.5, 0.05],
-  ["被打消失時間 bunnyHitDuration", "bunnyHitDuration", 0.15, 1.7, 0.1, "sec"],
+  ["被打消失時間 bunnyHitDuration", "bunnyHitDuration", 0.15, 12, 0.1, "sec"],
 
   ["兔子冒出放大時間 bunnyEmergeDuration", "bunnyEmergeDuration", 0.05, 1.5, 0.02, "sec"],
   ["洞口開啟時間 holeOpenDuration", "holeOpenDuration", 0.08, 1.35, 0.02, "sec"],
@@ -644,7 +844,7 @@ const GAME_PARAMS_META = [
 
   ["兔子王出現間隔(下限) kingSpawnIntervalMin", "kingSpawnIntervalMin", 5, 60, 1, "sec"],
   ["兔子王出現間隔(上限) kingSpawnIntervalMax", "kingSpawnIntervalMax", 5, 90, 1, "sec"],
-  ["兔子王血量(第1隻) kingHP", "kingHP", 1, 10, 1],
+  ["兔子王血量(第1隻) kingHP", "kingHP", 1, 40, 1],
   ["兔子王滑行時間(初始) kingGlideDurationStart", "kingGlideDurationStart", 0.2, 3, 0.05, "sec"],
   ["兔子王滑行時間增量 kingGlideDurationIncrease", "kingGlideDurationIncrease", 0, 2, 0.05, "sec"],
   ["兔子王滑行時間上限 kingGlideDurationMax", "kingGlideDurationMax", 0.5, 6, 0.05, "sec"],
@@ -704,7 +904,8 @@ const player = {
   walkFrame: 0,           // 走路動畫目前顯示第幾張（0=player_walk_1.png, 1=player_walk_2.png）
   walkFrameTimer: 0,      // 走路動畫換幀計時
   swingHitBunnies: new Set(), // 這次揮槌攻擊判定期間，已經打中過的兔子（避免同一次揮槌重複打中同一隻）
-  hurtTimer: 0,
+  hurtTimer: 0, hurtGroundTimer: 0, swingJustEnded: false, crouching: false,
+  hurtFrom: "idle",       // 受傷瞬間的姿勢（原版狀態31凍結原 sprite 閃爍11幀）
   lives: GAME_PARAMS.startingLives,
   invuln: 0
 };
@@ -713,16 +914,42 @@ const player = {
    輸入
    ============================================================ */
 const keys = {};
+let bufferedJump = false, bufferedSwing = false; // 短按（keydown+keyup 在兩 update 間）不被吃掉
+let windowPaused = false;
+const KEY_LEFT=["ArrowLeft","Numpad4","KeyD","KeyH"], KEY_RIGHT=["ArrowRight","Numpad6","KeyG","KeyK"],
+      KEY_DOWN=["ArrowDown","Numpad2","Numpad5","KeyV","KeyM"],
+      KEY_JUMP=["ArrowUp","Numpad8","KeyR","KeyU"], KEY_SWING=["Space","Enter","KeyF","KeyJ"];
+function anyKey(list){ return list.some(c=>keys[c]); }
+function pollInput(){
+  const inp={left:anyKey(KEY_LEFT),right:anyKey(KEY_RIGHT),down:anyKey(KEY_DOWN),
+             jump:anyKey(KEY_JUMP)||bufferedJump, swing:anyKey(KEY_SWING)||bufferedSwing};
+  try{
+    const pads=navigator.getGamepads?navigator.getGamepads():[];
+    for(const gp of pads){ if(!gp) continue;
+      if(gp.axes[0]<-0.5) inp.left=true; if(gp.axes[0]>0.5) inp.right=true;
+      if(gp.axes[1]<-0.5) inp.jump=true; if(gp.axes[1]>0.5) inp.down=true;
+      if(gp.buttons[0]&&gp.buttons[0].pressed) inp.swing=true; // 搖桿按鈕1=揮擊
+      if(gp.buttons[1]&&gp.buttons[1].pressed) inp.jump=true;  // 搖桿按鈕2=跳
+    }
+  }catch(e){}
+  bufferedJump=false; bufferedSwing=false;
+  return inp;
+}
 window.addEventListener("keydown", e=>{
   if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(e.code)) e.preventDefault();
-  keys[e.code] = true;
-  if(e.code === "Space") tryAttack();
-  if((e.code === "Enter" || e.code === "Space") && canStartFromInput()) startGame();
+  if(e.repeat){ keys[e.code]=true; return; }
+  keys[e.code]=true;
+  const isJump=KEY_JUMP.includes(e.code), isSwing=KEY_SWING.includes(e.code);
+  if((isJump||isSwing) && canStartFromInput()){ bufferedJump=bufferedSwing=false; startGame(); return; }
+  if(isJump) bufferedJump=true;
+  if(isSwing) bufferedSwing=true;
 }, {passive:false});
-window.addEventListener("keyup", e=>{ keys[e.code] = false; });
+window.addEventListener("keyup", e=>{ keys[e.code]=false; });
 canvas.addEventListener("pointerdown", ()=>{
   if(canStartFromInput()) startGame();
 });
+window.addEventListener("blur", ()=>{ windowPaused=true; for(const k in keys) keys[k]=false; });
+window.addEventListener("focus", ()=>{ windowPaused=false; });
 
 /* ============================================================
    洞口與兔子
@@ -745,6 +972,10 @@ let spawnTimer = 60;
 let lifeItems = [];  // 畫面上正在掉落的加命道具 {x,y,vy}
 let itemSpawnTimer = 0;
 let score = 0;
+let combo = 1; // 原版連擊值:命中 score+=combo; combo<256?*=2:+=1,落地/揮擊結束重置
+let hammerHitCount = 0; // 揮擊命中累計,每64次掉加命道具
+let stageIndex = 0, stageTimer = 0, stageClearTimer = 0;
+let infiniteLives = false; // 無限命模式（新增功能，非原版）：受傷不扣命
 
 // 歷史最高分：存在 localStorage，重新整理頁面或關掉瀏覽器後依然記得
 const HIGH_SCORE_KEY = "skuldBugBash_highScore";
@@ -752,7 +983,7 @@ let highScore = parseInt(localStorage.getItem(HIGH_SCORE_KEY), 10) || 0;
 
 // 遊戲結束後，需要等待這麼多「更新影格」（60 影格＝1 秒）才能按空白鍵/點擊重開一局，
 // 讓玩家有時間看清楚這局的分數，避免不小心太快按到又重開
-const GAMEOVER_RESTART_DELAY = 5 * 60; // 5 秒 @60fps
+const GAMEOVER_RESTART_DELAY = 100; // 原版 game over 橫幅約100幀後可按鍵
 let gameOverTimer = 0; // 進入 gameover 狀態後經過的影格數
 
 // 判斷目前是否允許用「重開」相關輸入（空白鍵/Enter/點擊/觸控按鈕）開始新的一局：
@@ -771,129 +1002,65 @@ let kingSpawnTimer = 0;    // 距離下一次兔子王出現還要多久（影�
 let kingAppearCount = 0;   // 已經出現過幾隻兔子王，用來讓越後面的兔子王滑行越久（難度遞增）
 let kingHoleWait = null;   // 兔子王專屬的洞口正在開啟中，還沒正式冒出來：{holeId}，null代表沒有在等待
 
-function spawnHole(){
-  const spot = HOLE_SPOTS[Math.floor(Math.random()*HOLE_SPOTS.length)];
-  holes.push({id: nextHoleId++, x: spot.x, y: spot.y, timer: GAME_PARAMS.holeOpenDuration, spawned: false});
-  play("popin");
+
+// 原版 EXE 導演(0x4071d0)六關固定時間表: [t幀, x, y, kind, interval, count]
+// 座標為顯示座標(邏輯320x200 x2);kind 1=跳躍兔 2=奔跑兔 3=追蹤兔, >=100 為兔王
+const STAGES = [
+ [[100,90,120,1,60,5],[400,550,120,1,50,8],[800,200,270,1,50,7],[1001,440,270,1,50,3],[1300,320,170,110,60,1]],
+ [[100,90,270,1,50,3],[200,620,270,1,20,10],[600,550,270,1,50,5],[700,20,270,1,10,20],[1100,30,370,2,20,10],[1400,320,170,111,60,1]],
+ [[100,90,270,1,50,10],[200,570,170,1,50,10],[600,64,370,2,60,8],[800,590,370,2,20,10],[1100,30,70,1,10,10],[1101,610,70,1,10,10],[1400,320,170,100,60,1]],
+ [[50,90,70,1,20,10],[51,550,70,1,20,10],[200,20,170,1,50,10],[201,620,170,1,50,10],[500,410,270,1,10,10],[501,230,270,1,10,10],[800,100,70,1,100,4],[800,300,70,1,100,4],[800,500,70,1,100,4],[850,0,70,1,100,4],[850,200,70,1,100,4],[850,400,70,1,100,4],[850,600,70,1,100,4],[1300,320,170,102,60,1]],
+ [[50,30,270,2,20,8],[60,30,170,2,20,8],[200,600,370,2,20,8],[210,600,270,2,20,8],[220,600,170,2,20,8],[400,30,370,2,20,5],[410,600,320,2,20,5],[420,30,270,2,20,5],[430,600,220,2,20,5],[440,30,170,2,20,5],[600,30,370,2,20,8],[610,600,340,2,20,8],[620,30,310,2,20,8],[630,600,280,2,20,8],[640,30,250,2,20,8],[650,600,220,2,20,8],[660,30,190,2,20,8],[900,90,270,3,20,10],[910,550,270,3,20,10],[1200,320,170,3,10,10],[1500,320,70,103,60,1]],
+ [[50,130,70,3,50,3],[50,320,70,3,50,3],[50,510,70,3,50,3],[50,130,170,3,50,3],[50,320,170,3,50,3],[50,510,170,3,50,3],[50,130,270,3,50,3],[50,320,270,3,50,3],[50,510,270,3,50,3],[300,50,370,1,10,8],[300,150,370,1,10,8],[300,250,370,1,10,8],[500,590,370,1,10,8],[500,490,370,1,10,8],[500,390,370,1,10,8],[700,50,370,1,10,8],[700,150,370,1,10,8],[700,250,370,1,10,8],[700,390,370,1,10,8],[700,490,370,1,10,8],[700,590,370,1,10,8],[1000,50,70,1,10,8],[1000,150,170,1,10,8],[1000,250,270,1,10,8],[1000,590,70,1,10,8],[1000,490,170,1,10,8],[1000,390,270,1,10,8],[1300,320,170,104,60,1]]
+];
+const KING_BY_KIND = {110:{hp:10,crouch:24,track:128,cap:10,grav:0.5,vyMin:10,vyMax:14},
+111:{hp:10,crouch:124,track:0,cap:16,grav:0.5,vyMin:10,vyMax:14},
+100:{hp:15,crouch:24,track:128,cap:10,grav:0.5,vyMin:10,vyMax:14},
+102:{hp:20,crouch:13,track:256,cap:16,grav:0.5,vyMin:5,vyMax:14},
+103:{hp:30,crouch:9,track:64,cap:16,grav:0.5,vyMin:15,vyMax:19},
+104:{hp:40,crouch:27,track:64,cap:32,grav:2,vyMin:30,vyMax:30}};
+function addComboScore(){ score += combo; combo = (combo < 256) ? combo*2 : combo+1; }
+function spawnHole(entry){
+  holes.push({id: nextHoleId++, x: entry[1], y: entry[2], kind: entry[3],
+    interval: entry[4], remaining: entry[5], timer: 0, spawned: false,
+    scale: 0, phase: "open", openElapsed: 0}); // 原版洞口狀態機(0x408410):開洞9幀變大→生成期維持全尺寸→生完才關洞縮小
 }
 
-function spawnBunnyFromHole(h, playSound){
+function spawnBunnyFromHole(h){
+  if(h.kind >= 100){ spawnKingRabbit({x:h.x,y:h.y}, h.id, h.kind); return; }
   bunnies.push({
-    x: h.x + (Math.random()-0.5)*16, // 位置稍微錯開一點，避免整群兔子完全疊在一起
-    y: h.y,
-    vx: 0, vy: 0,
-    dir: (Math.random() < 0.5 ? 1 : -1),
-    state: "emerge",     // emerge -> fall -> run -> hit -> gone
-    frame: 0, frameTimer: 0,
-    stateTimer: 0,
-    scale: 0,             // emerge 狀態時，兔子由小(0)放大到正常(1)的縮放比例
-    hopTimer: Math.floor(Math.random()*20), // 讓每隻兔子的跳躍節奏錯開，看起來更自然
-    hopPrepTimer: 0,     // 起跳前「準備跳」姿勢的倒數計時，>0 時代表正在蓄力準備跳
-    w: GAME_PARAMS.bunnyWidth, h: GAME_PARAMS.bunnyHeight
+    x: h.x, y: h.y, vx: 0, vy: 0, kind: h.kind,
+    dir: (h.x > 320 ? -1 : 1), // 原版:出生朝向畫面中央,不隨機轉向
+    state: "emerge", frame: 0, frameTimer: 0, stateTimer: 0, scale: 0,
+    hopTimer: 0, hopPrepTimer: 0, w: 40, h: 40
   });
-  if(playSound !== false) play("kono");
 }
 
 // 一個洞口一次會生出幾隻兔子（數量在 bunnySpawnCountMin ~ bunnySpawnCountMax 之間隨機），
 // 但不是同時全部冒出來：先出現第一隻，其餘的排進佇列，之後每隔 bunnySpawnStagger 格才出現下一隻。
 // 回傳值：true 表示還有兔子排隊中（洞口要保留），false 表示這隻是最後一隻了（洞口可以立刻關閉）。
-function queueBunniesFromHole(h){
-  const cMin = Math.min(GAME_PARAMS.bunnySpawnCountMin, GAME_PARAMS.bunnySpawnCountMax);
-  const cMax = Math.max(GAME_PARAMS.bunnySpawnCountMin, GAME_PARAMS.bunnySpawnCountMax);
-  const count = Math.round(cMin + Math.random()*(cMax-cMin));
+function queueBunniesFromHole(h){ return h.remaining > 0; }
 
-  spawnBunnyFromHole(h, true); // 第一隻立刻出現
-  if(count > 1){
-    spawnQueue.push({ x: h.x, y: h.y, remaining: count - 1, timer: GAME_PARAMS.bunnySpawnStagger, holeId: h.id });
-    return true;
-  }
-  return false;
-}
-
-function updateSpawnQueue(){
-  for(let i = spawnQueue.length - 1; i >= 0; i--){
-    const q = spawnQueue[i];
-    q.timer--;
-    if(q.timer <= 0){
-      spawnBunnyFromHole({ x: q.x, y: q.y }, false); // 陸續出現的兔子不重複播放音效，避免聲音疊爆
-      q.remaining--;
-      q.timer = GAME_PARAMS.bunnySpawnStagger;
-      if(q.remaining <= 0){
-        spawnQueue.splice(i, 1);
-        // 這個洞口排隊的兔子全部跳出來了，這時候洞口才能消失
-        const hIdx = holes.findIndex(function(h){ return h.id === q.holeId; });
-        if(hIdx !== -1) holes.splice(hIdx, 1);
-      }
-    }
-  }
-}
+function updateSpawnQueue(){}
 
 /* ============================================================
    加命道具：隨機時間從畫面上方掉落，玩家碰到可以加一命
    ============================================================ */
-function resetItemSpawnTimer(){
-  itemSpawnTimer = GAME_PARAMS.itemDropIntervalMin + Math.random()*CONST.itemDropIntervalRandomExtra;
-}
+function resetItemSpawnTimer(){}
 
-function spawnLifeItem(){
-  const margin = 30;
-  const left = CONST.stageLeftBound + margin;
-  const right = CONST.stageRightBound - margin;
-  lifeItems.push({
-    x: left + Math.random()*Math.max(1, right-left),
-    y: -20,
-    vy: 0,
-    landed: false,   // 是否已經掉到地上（true 時改顯示落地圖示）
-    landTimer: 0      // 落地後還能停留幾影格
-  });
-}
+function spawnLifeItem(){ lifeItems.push({x: 20 + Math.floor(Math.random()*600), y: -100, vy: GAME_PARAMS.itemFallSpeed, landed:false, landTimer:0, rising:false}); }
 
 function updateLifeItems(){
   for(let i = lifeItems.length-1; i >= 0; i--){
     const it = lifeItems[i];
-
-    if(it.landed){
-      // 已經掉到地上：改用「落地」圖示，停留一段時間，玩家仍可撿取
-      const lw = GAME_PARAMS.itemLandedWidth, lh = GAME_PARAMS.itemLandedHeight;
-      if(overlap(it.x - lw/2, GAME_PARAMS.floorY - lh, lw, lh,
-                 playerBoxX(), player.y - player.h, player.w, player.h)){
-        player.lives++;
-        play("life");
-        lifeItems.splice(i,1);
-        continue;
-      }
-      it.landTimer--;
-      if(it.landTimer <= 0){
-        lifeItems.splice(i,1);
-      }
-      continue;
+    if(it.rising){ it.y += it.vy; it.vy += 0.8; if(++it.landTimer >= 21) lifeItems.splice(i,1); continue; }
+    if(it.landed){ if(--it.landTimer <= 0) lifeItems.splice(i,1); continue; }
+    it.y += GAME_PARAMS.itemFallSpeed;
+    const pcx = player.x + player.w/2;
+    if(player.state !== "hurt" && Math.abs(it.x-pcx) < 64 && Math.abs(it.y-player.y) < 96){
+      player.lives++; it.rising = true; it.vy = -16; it.landTimer = 0; continue;
     }
-
-    it.vy += 0; // 等速下落即可，不需要重力加速
-    it.vy = GAME_PARAMS.itemFallSpeed;
-    it.y += it.vy;
-
-    // 玩家在空中接住：加一命
-    if(overlap(it.x - GAME_PARAMS.itemWidth/2, it.y - GAME_PARAMS.itemHeight, GAME_PARAMS.itemWidth, GAME_PARAMS.itemHeight,
-               playerBoxX(), player.y - player.h, player.w, player.h)){
-      player.lives++;
-      play("life");
-      lifeItems.splice(i,1);
-      continue;
-    }
-
-    // 掉到地面：切換成「掉到地上」的圖示，停留片刻讓玩家還能撿，之後才消失
-    if(it.y >= GAME_PARAMS.floorY){
-      it.y = GAME_PARAMS.floorY;
-      it.landed = true;
-      it.landTimer = GAME_PARAMS.itemLandDuration;
-    }
-  }
-
-  itemSpawnTimer--;
-  if(itemSpawnTimer <= 0){
-    spawnLifeItem();
-    resetItemSpawnTimer();
+    if(it.y > GAME_PARAMS.floorY){ it.y = GAME_PARAMS.floorY; it.landed = true; it.landTimer = GAME_PARAMS.itemLandDuration; }
   }
 }
 
@@ -918,223 +1085,81 @@ function resetKingSpawnTimer(){
 
 // spot：兔子王要冒出來的洞口座標；holeId：對應的洞口編號，讓 emerge 動畫結束時知道要關閉哪個洞口
 // （兩者都由 updateKingRabbit 在洞口開完後傳進來）
-function spawnKingRabbit(spot, holeId){
-  // 滑行時間隨著已出現次數遞增：第一隻最短（落地快、難度低），之後每隻增加一些，直到上限為止
-  const glideDuration = Math.min(
-    GAME_PARAMS.kingGlideDurationMax,
-    GAME_PARAMS.kingGlideDurationStart + kingAppearCount * GAME_PARAMS.kingGlideDurationIncrease
-  );
-  // 耐打度隨著出現次數遞增：第一隻兔子王 = kingHP（預設3命），
-  // 之後每出現一隻，血量比上一隻多1命（第2隻4命、第3隻5命…以此類推）
-  const kingHitPoints = GAME_PARAMS.kingHP + kingAppearCount;
-  kingAppearCount++;
-
-  kingRabbit = {
-    x: spot.x,
-    y: spot.y,                // 一開始停在洞口位置，跟一般兔子一樣，之後才 fall 到地面
-    targetX: spot.x,          // 滑行目標 x，會在 rise 階段結束時鎖定成玩家當時的位置
-    dir: 1,
-    // emerge(從洞口放大冒出) -> fall(掉落到地面) -> rise(跳到最高點)
-    // -> glide(朝玩家方向緩慢滑行下降) -> run(落地後跟一般兔子一樣亂跳)
-    // -> hit(被打死，播放消滅動畫) -> gone
-    state: "emerge",
-    stateTimer: 0,
-    emergeScale: 0,            // emerge 狀態時，由小(0)放大到正常(1)的縮放比例，跟一般兔子的 scale 用法相同
-    holeId: holeId,            // 這隻兔子王是從哪個洞口冒出來的，emerge 動畫結束時要移除該洞口
-    riseStartY: GAME_PARAMS.floorY - 4,
-    riseTopY: (GAME_PARAMS.floorY - 4) - GAME_PARAMS.kingRiseHeight,
-    glideDuration: glideDuration,
-    glideStartX: spot.x,
-    glideStartY: GAME_PARAMS.floorY - 4,
-    hp: kingHitPoints,
-    hitFlash: 0,               // 被打中一次但還沒死時，短暫的受擊閃爍計時
-    frame: 0, frameTimer: 0,
-    hopTimer: 0, hopPrepTimer: 0,
-    vx: 0, vy: 0,
-    // 兔子王的大小固定跟一般兔子完全一致（不額外放大），兩者只差在行為模式與血量
-    w: GAME_PARAMS.bunnyWidth, h: GAME_PARAMS.bunnyHeight
-  };
+function spawnKingRabbit(spot, holeId, kind){
+  const cfg = KING_BY_KIND[kind] || KING_BY_KIND[110];
+  kingRabbit = { x: spot.x, y: spot.y, kind: kind, cfg: cfg, dir: (spot.x > 320 ? -1 : 1),
+    state: "emerge", stateTimer: 0, emergeScale: 0, holeId: holeId,
+    hp: cfg.hp, hitFlash: 0, snapshotX: 320, frame: 0, frameTimer: 0, hopTimer: 0, hopPrepTimer: 0, hoverTimer: 0, resumeState: null,
+    vx: 0, vy: 0, w: 40, h: 40 };
 }
 
+// 原版第4關兔王(kind102,subtype2,0x4092e1):每幀比較兔王朝向(+0x4c)與玩家朝向,
+// 相同才把可打旗標(+0x14)設1;相反設0。揮擊(0x406c80)/踩踏與受傷接觸(0x406aa0)
+// 都只認 +0x14==1 的目標,所以正面(朝向相反)打不到也碰不到,背後(朝向相同)才可打。
+function kingVulnerable(k){
+  return !k || k.kind !== 102 || player.facing === k.dir;
+}
+function kingHittableState(k){ return k && (k.state === "fall" || k.state === "run" || k.state === "hover" || k.state === "slam" || k.state === "pause"); }
+
 function updateKingRabbit(){
-  // 兔子王專屬的洞口正在開啟中（放大冒出前的準備動作），先讓洞口長大，還不會生兔子王
-  if(kingHoleWait){
-    const h = holes.find(function(hh){ return hh.id === kingHoleWait.holeId; });
-    if(!h){
-      kingHoleWait = null; // 保險：洞口意外消失就重置，避免卡住
-    } else if(h.timer > 0){
-      h.timer--;
-      return;
-    } else {
-      // 洞口開好了：正式生出兔子王，記住是哪個洞口，讓 emerge 動畫結束時知道要關閉它。
-      // 這裡不 return，讓流程直接往下走，接著處理這隻新兔子王的 emerge 狀態（放大冒出動畫）
-      const spot = { x: h.x, y: h.y };
-      const holeId = h.id;
-      kingHoleWait = null;
-      spawnKingRabbit(spot, holeId);
-      play("kono");
-    }
-  }
-
-  if(!kingRabbit){
-    kingSpawnTimer--;
-    if(kingSpawnTimer <= 0){
-      // 跟一般兔子一樣，先開一個洞口，等洞口長大完成後才正式生出兔子王
-      const spot = HOLE_SPOTS[Math.floor(Math.random()*HOLE_SPOTS.length)];
-      const holeId = nextHoleId++;
-      holes.push({id: holeId, x: spot.x, y: spot.y, timer: GAME_PARAMS.holeOpenDuration, spawned: true});
-      kingHoleWait = { holeId: holeId };
-      play("popin");
-    }
-    return;
-  }
-
-  const k = kingRabbit;
+  if(!kingRabbit) return;
+  const k = kingRabbit, pcx = player.x + player.w/2;
   if(k.hitFlash > 0) k.hitFlash--;
   k.frameTimer++;
-  if(k.frameTimer > CONST.bunnyFrameInterval){
-    k.frame = (k.frame+1) % 5;
-    k.frameTimer = 0;
-  }
-
+  if(k.frameTimer > CONST.bunnyFrameInterval){ k.frame = (k.frame+1)%5; k.frameTimer = 0; }
+  const wall=()=>{ if(k.x<16){k.x=16;k.vx=-k.vx/2;} if(k.x>624){k.x=624;k.vx=-k.vx/2;} };
+  const jump=()=>{
+    k.y -= 30; k.x += k.dir*20; k.vx = k.dir*6;
+    k.vy = -(k.cfg.vyMin + Math.floor(Math.random()*(k.cfg.vyMax-k.cfg.vyMin+1)));
+    k.snapshotX = pcx; k.state = "fall"; play("pyon");
+  };
   if(k.state === "emerge"){
-    // 剛從洞口冒出來：停在洞口位置，由小放大到正常大小，時間到了之後掉落到地面，
-    // 這時候也才移除背後那個兔子王專屬的洞口特效
-    k.stateTimer++;
-    k.emergeScale = Math.min(1, k.stateTimer / Math.max(1, GAME_PARAMS.bunnyEmergeDuration));
-    if(k.stateTimer >= GAME_PARAMS.bunnyEmergeDuration){
-      k.emergeScale = 1;
-      k.state = "fall";
-      k.stateTimer = 0;
-      if(k.holeId != null){
-        const hIdx = holes.findIndex(function(hh){ return hh.id === k.holeId; });
-        if(hIdx !== -1) holes.splice(hIdx, 1);
-        k.holeId = null;
-      }
-    }
-  } else if(k.state === "fall"){
-    // 從洞口掉落到地面，掉到地面後才開始原本「跳到最高點」的動作
-    k.vy += CONST.bunnyFallGravity;
-    k.y += k.vy;
-    if(k.y >= GAME_PARAMS.floorY - 4){
-      k.y = GAME_PARAMS.floorY - 4;
-      k.vy = 0;
-      k.state = "rise";
-      k.stateTimer = 0;
-      k.riseStartY = k.y;
-    }
-  } else if(k.state === "rise"){
-    // 跳到最高點：用平滑的 ease-out 曲線往上跳，跳到頂點時鎖定要朝玩家目前位置滑行
-    k.stateTimer++;
-    const t = Math.min(1, k.stateTimer / Math.max(1, GAME_PARAMS.kingRiseDuration));
-    const eased = 1 - (1-t)*(1-t); // ease-out
-    k.y = k.riseStartY + (k.riseTopY - k.riseStartY) * eased;
-    if(t >= 1){
-      k.state = "glide";
-      k.stateTimer = 0;
-      k.glideStartX = k.x;
-      k.glideStartY = k.y;
-    }
-  } else if(k.state === "glide"){
-    // 緩慢下降 + 持續朝玩家目前位置滑行（每影格都重新往玩家所在方向修正，而不是只鎖定起跳當下的位置，
-    // 這樣玩家移動時兔子王也會跟著調整方向，感覺像是緊追著玩家）
-    k.stateTimer++;
-    const t = Math.min(1, k.stateTimer / Math.max(1, k.glideDuration));
-    const targetX = Math.max(CONST.stageLeftBound+20, Math.min(CONST.stageRightBound-20, player.x + player.w/2));
-    k.x += (targetX - k.x) * GAME_PARAMS.kingHorizontalEase;
-    k.y = k.glideStartY + (GAME_PARAMS.floorY - 4 - k.glideStartY) * t;
-    k.dir = (targetX >= k.x) ? 1 : -1;
-    if(t >= 1){
-      k.y = GAME_PARAMS.floorY - 4;
-      k.state = "run";
-      k.stateTimer = 0;
-      k.vx = 0; k.vy = 0;
-      k.hopTimer = 0;
-    }
-    // 撞到玩家的判定已統一移到 stompCheck()（在所有位置更新完之後才判斷，
-    // 避免這裡用「移動前」的位置判斷、跟之後踩踏判定用「移動後」的位置對不上）
-  } else if(k.state === "run"){
-    // 落地後：不再隨機挑方向，而是每次起跳前都往玩家目前所在的方向跳，緊緊追著玩家
-    const grounded = (k.vy === 0 && k.y >= GAME_PARAMS.floorY - 4);
-    if(grounded){
-      k.y = GAME_PARAMS.floorY - 4;
-      k.vx = 0;
-      if(k.hopPrepTimer > 0){
-        k.hopPrepTimer--;
-        k.frame = 5;
-        if(k.hopPrepTimer <= 0){
-          // 每次落地後再次起跳，都重新走一次「跳到最高點→朝玩家滑行下降」的流程，
-          // 而不是像一般兔子那樣用固定速度的拋物線跳躍，讓兔子王每一跳都持續追蹤玩家。
-          k.state = "rise";
-          k.stateTimer = 0;
-          k.riseStartY = k.y;
-          k.vx = 0; k.vy = 0;
-          k.hopTimer = 0;
-          play("pyon");
-        }
-      } else {
-        k.hopTimer++;
-        if(k.hopTimer >= GAME_PARAMS.bunnyHopInterval){
-          k.hopPrepTimer = CONST.bunnyHopPrepDuration;
-          k.frame = 5;
-        }
-      }
-    } else {
-      k.vy += GAME_PARAMS.bunnyHopGravity;
-      k.y += k.vy;
-      k.x += k.vx;
-      if(k.y >= GAME_PARAMS.floorY - 4){
-        k.y = GAME_PARAMS.floorY - 4;
-        k.vy = 0;
-      }
-    }
-    if(k.x < CONST.stageLeftBound+10){ k.x = CONST.stageLeftBound+10; k.dir = 1; }
-    if(k.x > CONST.stageRightBound-10){ k.x = CONST.stageRightBound-10; k.dir = -1; }
-    // 撞到玩家的判定已統一移到 stompCheck()（原因同上，避免用「移動前」的舊位置判斷）
+    k.stateTimer++; k.emergeScale = Math.min(1, k.stateTimer/9);
+    if(k.stateTimer >= 9){ k.emergeScale = 1; k.state = "prejump"; k.stateTimer = 0; }
+  } else if(k.state === "prejump"){ jump(); }
+  else if(k.state === "pause"){
+    if(++k.stateTimer >= 12){ k.state = "prejump"; k.stateTimer = 0; k.hopTimer = 0; }
   } else if(k.state === "hit"){
-    // 被打中：這一下如果命歸零，才是真正死亡，播放完整彈起/落地動畫(bunny_hit_1~6)後消失；
-    // 還有命的話（等一下會原地復活），只用 bunny_hit_1.png 固定播到底，不切換動畫格數，
-    // 讓玩家能明確分辨「這下只是扣血」還是「這下真的打死了」。
     k.stateTimer++;
-    const isFinalDeath = (k.hp <= 0);
-    if(isFinalDeath){
-      if(k.frameTimer > CONST.bunnyHitFrameInterval){
-        k.frameTimer = 0;
-        if(!k.hitLanded) k.frame = Math.min(k.frame+1, 2);
-        else k.frame = Math.min(k.frame+1, 5);
-      }
+    if(k.hp > 0){
+      if(k.stateTimer >= 2){ k.state = k.resumeState || "fall"; if(k.state==="hover") k.vx=0; k.resumeState=null; k.stateTimer=0; }
     } else {
-      k.frame = 0; // 還有命：全程固定顯示 bunny_hit_1.png
+      k.vx *= 0.75; k.x += k.vx; k.y += k.vy;
+      if(k.y > GAME_PARAMS.floorY) k.vy = -k.vy/2; else k.vy += 2;
+      wall();
+      if(k.stateTimer >= 20) kingRabbit = null;
     }
-    if(!k.hitLanded){
-      k.vy += GAME_PARAMS.bunnyHitGravity;
-      k.x += k.vx;
-      k.y += k.vy;
-      if(k.y >= GAME_PARAMS.floorY){
-        k.y = GAME_PARAMS.floorY;
-        k.vx = 0; k.vy = 0;
-        k.hitLanded = true;
-        if(isFinalDeath) k.frame = 3;
-        k.frameTimer = 0;
-      }
-    }
-    if(k.stateTimer > GAME_PARAMS.bunnyHitDuration){
-      if(k.hp <= 0){
-        // 命全部用完：這次才是真的死亡消失
-        kingRabbit = null;
-        currentMaxConcurrentHoles++; // 每打敗一隻兔子王，場上洞口上限 +1，之後洞口會越開越多
-        resetKingSpawnTimer();
-      } else {
-        // 還有命：在原地復活，重新回到落地跑跳的狀態，繼續追玩家
-        k.state = "run";
-        k.stateTimer = 0;
-        k.frame = 0; k.frameTimer = 0;
-        k.y = GAME_PARAMS.floorY - 4;
-        k.vx = 0; k.vy = 0;
-        k.hopTimer = 0; k.hopPrepTimer = 0;
-        k.hitLanded = false;
-        play("kono");
-      }
+  } else if(k.state === "hover"){
+    k.vx = 0; k.vy = 0;
+    if(--k.hoverTimer < 0){ k.state = "slam"; k.vy = 0; }
+  } else if(k.state === "slam"){
+    k.vx = 0; k.vy += 5; k.y += k.vy;
+    if(k.y >= GAME_PARAMS.floorY){ k.y = GAME_PARAMS.floorY; k.vy = 0; k.vx = 0; k.state = "run"; k.hopTimer = 0; }
+  } else if(k.state === "run"){
+    k.y = GAME_PARAMS.floorY; k.vy = 0;
+    if(k.kind === 111) k.vx += (pcx-k.x)/128;
+    else if(k.kind === 104) k.vx += (pcx-k.x)/64;
+    else if(k.kind === 102 || k.kind === 103) k.vx /= 2;
+    else k.vx *= 3/4;
+    k.x += k.vx; wall();
+    if(++k.hopTimer > k.cfg.crouch){ k.hopTimer = 0; jump(); }
+  } else { // fall
+    k.state = "fall";
+    if(k.kind === 110 || k.kind === 100) k.vx += (k.snapshotX-k.x)/k.cfg.track;
+    else if(k.kind === 104) k.vx = k.vx - k.vx/8 + (pcx-k.x)/64;
+    else if(k.cfg.track) k.vx += (pcx-k.x)/k.cfg.track;
+    if(k.kind === 111 && Math.abs(k.vx) > 16) k.vx /= 2;
+    k.vx = Math.max(-k.cfg.cap, Math.min(k.cfg.cap, k.vx));
+    k.dir = k.vx <= 0 ? -1 : 1;
+    k.x += k.vx; k.y += k.vy; k.vy += k.cfg.grav;
+    if(k.vy < 0 && k.y < 50) k.vy /= 2;
+    wall();
+    if(k.y >= GAME_PARAMS.floorY && k.vy > 0){
+      k.y = GAME_PARAMS.floorY; k.vy = 0;
+      if(k.kind === 110 || k.kind === 111 || k.kind === 100) k.vx = 0;
+      k.state = "run"; k.hopTimer = 0;
+    } else if(k.kind === 103 && k.y < GAME_PARAMS.floorY && Math.abs(pcx-k.x) < 10){
+      k.state = "hover"; k.vx = 0; k.vy = 0; k.hoverTimer = Math.floor(k.hp/4);
     }
   }
 }
@@ -1143,15 +1168,15 @@ function updateKingRabbit(){
 // 命歸零才真正消失，否則動畫播完後在原地復活繼續追玩家。
 function hitKingRabbit(viaStomp){
   const k = kingRabbit;
-  if(!k || k.state === "hit") return; // 死亡/復活動畫進行中，不重複判定
-  k.hp--;
-  k.state = "hit";
-  k.frame = 0; k.frameTimer = 0; k.stateTimer = 0;
-  k.hitLanded = false;
-  k.vy = GAME_PARAMS.bunnyHitKnockbackVY;
-  k.vx = (k.x < player.x ? -GAME_PARAMS.bunnyHitKnockbackVX : GAME_PARAMS.bunnyHitKnockbackVX);
-  score += (k.hp <= 0) ? 5 : 2; // 真正消滅給比較高的分數，只是扣命復活則給較少分數
-  play(viaStomp ? "fumi" : "pon");
+  if(!k || k.state === "hit" || k.state === "emerge" || k.state === "prejump") return;
+  if(!kingVulnerable(k)) return;
+  k.resumeState = k.state;
+  k.hp--; k.state = "hit"; k.frame = 0; k.frameTimer = 0; k.stateTimer = 0; k.hitFlash = 1;
+  if(!viaStomp) k.vx = (k.x - (player.x + player.w/2)) / 4;
+  if(k.hp <= 0){ k.vy = 20; stageClearTimer = (stageIndex >= 5 ? 240 : 120); }
+  addComboScore();
+  if(!viaStomp){ hammerHitCount++; if(hammerHitCount % 64 === 0) spawnLifeItem(); }
+  play("pon");
 }
 
 /* ============================================================
@@ -1166,9 +1191,9 @@ function startGame(){
   gameOverTimer = 0;
   player.lives = GAME_PARAMS.startingLives;
   player.w = GAME_PARAMS.playerWidth; player.h = GAME_PARAMS.playerHeight;
-  player.x = 100; player.y = GAME_PARAMS.floorY;
+  player.x = 320 - GAME_PARAMS.playerWidth/2; player.y = GAME_PARAMS.floorY; player.facing = 1;
   player.vx = 0; player.vy = 0;
-  player.state = "idle"; player.invuln = GAME_PARAMS.invulnDuration;
+  player.state = "idle"; player.stateTimer = 0; player.hurtTimer = 0; player.hurtGroundTimer = 0; player.onGround = true; player.invuln = 30; player.swingLatch = false; player.jumpLatch = false; player.swingJustEnded = false; combo = 1; hammerHitCount = 0; stageIndex = 0; stageTimer = -51; stageClearTimer = 0;
   holes = []; bunnies = []; spawnQueue = [];
   lifeItems = [];
   resetItemSpawnTimer();
@@ -1182,14 +1207,34 @@ function startGame(){
   gameState = "playing";
 }
 
-function gameOver(){
+// 跳關（新增功能，非原版）：立即以所選關卡的時間表重新開始該關。
+// 遊戲進行中保留目前分數與命數，只換關；標題/結束畫面則先開新局再換關。
+function jumpToStage(n){
+  n = Math.max(0, Math.min(STAGES.length - 1, n|0));
+  if(gameState !== "playing") startGame();
+  stageIndex = n;
+  stageTimer = -51; // 與開局相同的前置等待，之後依該關時間表生成
+  stageClearTimer = 0;
+  holes = []; bunnies = []; spawnQueue = [];
+  lifeItems = [];
+  kingRabbit = null;
+  kingHoleWait = null;
+  combo = 1;
+  player.x = 320 - GAME_PARAMS.playerWidth/2; player.y = GAME_PARAMS.floorY; player.facing = 1;
+  player.vx = 0; player.vy = 0;
+  player.state = "idle"; player.hurtTimer = 0; player.hurtGroundTimer = 0; player.onGround = true; player.invuln = 30;
+  player.swingLatch = false; player.jumpLatch = false;
+  gameState = "playing";
+}
+
+function gameOver(withArn){
   gameState = "gameover";
   gameOverTimer = 0;
   if(score > highScore){
     highScore = score;
     localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
   }
-  play("kya");
+  if(withArn !== false) play("kya"); // ARN；全破流程不播
 }
 
 /* ============================================================
@@ -1211,356 +1256,253 @@ function bunnyBoxX(b){
 /* ============================================================
    玩家攻擊
    ============================================================ */
-function tryAttack(){
-  if(gameState !== "playing") return;
-  if(player.state === "swing" || player.state === "hurt") return;
-  player.state = "swing";
-  player.stateTimer = 0;
-  player.swingHitBunnies.clear();
-  play("ei");
-}
+function tryAttack(){ bufferedSwing = true; }
 
 /* ============================================================
    更新
    ============================================================ */
 function updatePlayer(){
-  player.w = GAME_PARAMS.playerWidth;
-  player.h = GAME_PARAMS.playerHeight;
-  if(player.invuln > 0) player.invuln--;
-
+  player.w = GAME_PARAMS.playerWidth; player.h = GAME_PARAMS.playerHeight;
+  const inp = pollInput();
+  player.swingJustEnded = false;
+  if(player.state !== "swing" && !inp.swing) player.swingLatch = false;
+  if(!inp.jump) player.jumpLatch = false;
+  if(player.state !== "hurt" && player.invuln > 0 && player.vy <= 0) player.invuln--;
   if(player.state === "hurt"){
     player.hurtTimer++;
-    player.vx *= CONST.hurtKnockbackFriction;
-    player.x += player.vx;
-    if(player.hurtTimer > GAME_PARAMS.hurtDuration){
-      player.state = "idle";
-      player.hurtTimer = 0;
-    }
-  } else {
-    // 左右移動
-    let moving = false;
-    if(player.state === "swing" && player.onGround){
-      // 站在地面上輝槌：停止水平移動，維持原本「揮槌時不能移動」的設計
-      player.vx = 0;
-    } else {
-      // 半空中揮槌（跳躍中按空白鍵攻擊）時，左右方向鍵仍然正常控制水平移動與轉向，
-      // 完全比照沒有攻擊時的跳躍表現，不會被「揮槌」凍結或改變跳躍路徑；
-      // 垂直方向（vy／重力）本來就不受 state 影響，所以攻擊全程不會動到跳躍的垂直軌跡。
-      if(keys["ArrowLeft"]){ player.vx = -GAME_PARAMS.playerSpeed; player.facing = -1; moving = true; }
-      else if(keys["ArrowRight"]){ player.vx = GAME_PARAMS.playerSpeed; player.facing = 1; moving = true; }
-      else { player.vx = 0; }
-    }
-    player.x += player.vx;
-    player.x = Math.max(CONST.stageLeftBound, Math.min(CONST.stageRightBound - player.w, player.x));
-
-    // 跳躍
-    if(keys["ArrowUp"] && player.onGround){
-      player.vy = GAME_PARAMS.jumpVelocity;
-      player.onGround = false;
-      play("sore");
-    }
-
-    // 重力
-    player.vy += GAME_PARAMS.gravity;
+    if(player.hurtTimer > 11){ player.x += player.vx; player.vx *= 7/8; }
+    player.x = Math.max(32-player.w/2, Math.min(608-player.w/2, player.x));
     player.y += player.vy;
-    if(player.y >= GAME_PARAMS.floorY){
-      player.y = GAME_PARAMS.floorY;
-      player.vy = 0;
-      player.onGround = true;
-    } else {
-      player.onGround = false;
-    }
-
-    // 狀態機
-    if(player.state === "swing"){
-      player.stateTimer++;
-      const hitStart = Math.round(GAME_PARAMS.swingDuration*0.4);
-      const hitEnd = hitStart + GAME_PARAMS.hammerActiveDuration; // 攻擊判定持續 hammerActiveDuration 影格
-      if(player.stateTimer >= hitStart && player.stateTimer < hitEnd){
-        resolveHammerHit();
+    if(player.y > GAME_PARAMS.floorY){ player.y = GAME_PARAMS.floorY; player.vy = 0; player.onGround = true; }
+    else if(player.y < GAME_PARAMS.floorY){ player.onGround = false; player.vy += GAME_PARAMS.gravity; }
+    else player.onGround = player.vy <= 0;
+    if(player.hurtTimer > 11 && player.onGround && player.y >= GAME_PARAMS.floorY){
+      if(++player.hurtGroundTimer > 20){
+        player.hurtTimer = 0; player.hurtGroundTimer = 0;
+        if(!infiniteLives && player.lives <= 1){ player.lives = 0; player.state = "idle"; gameOver(true); }
+        else{
+          if(!infiniteLives) player.lives--;
+          combo = 1; player.invuln = GAME_PARAMS.invulnDuration; player.state = "idle";
+          play("kuyashi"); // KONO：僵直結束才扣命/無敵/重置連擊
+        }
       }
-      if(player.stateTimer > GAME_PARAMS.swingDuration){
-        player.state = "idle";
-      }
-    } else if(!player.onGround){
-      player.state = "jump";
-    } else if(moving){
-      player.state = "walk";
-    } else {
-      player.state = "idle";
     }
-
-    // 走路動畫：走路時每隔 playerWalkFrameInterval 影格切換 player_walk_1 / player_walk_2，
-    // 沒在走路時重置，下次開始走路會從第一張圖重新播放
-    if(player.state === "walk"){
-      player.walkFrameTimer++;
-      if(player.walkFrameTimer >= CONST.playerWalkFrameInterval){
-        player.walkFrameTimer = 0;
-        player.walkFrame = (player.walkFrame + 1) % 2;
-      }
-    } else {
-      player.walkFrameTimer = 0;
-      player.walkFrame = 0;
-    }
+    return;
   }
+  const wasSwing = player.state === "swing";
+  let moving = false;
+  player.crouching = false;
+  if(wasSwing){
+    if(player.onGround) player.vx *= 7/8; // 地面揮擊滑行；空中 vx/朝向凍結
+  } else if(player.onGround){
+    if(inp.down){ player.vx = 0; player.crouching = true; }
+    else if(inp.left && !inp.right){ player.vx = -GAME_PARAMS.playerSpeed; player.facing = -1; moving = true; }
+    else if(inp.right && !inp.left){ player.vx = GAME_PARAMS.playerSpeed; player.facing = 1; moving = true; }
+    else player.vx = 0;
+  } else {
+    player.vx -= player.vx/32;
+    if(inp.left && !inp.right){ player.vx -= 4; player.facing = -1; moving = true; }
+    else if(inp.right && !inp.left){ player.vx += 4; player.facing = 1; moving = true; }
+  }
+  player.vx = Math.max(-10, Math.min(10, player.vx));
+  player.x += player.vx;
+  player.x = Math.max(32-player.w/2, Math.min(608-player.w/2, player.x));
+  if(inp.jump && player.onGround){
+    player.vy = GAME_PARAMS.jumpVelocity; player.onGround = false; player.jumpLatch = true;
+    play("pyon");
+  } else if(inp.jump && !player.onGround && !player.jumpLatch){
+    player.vy -= 0.5;
+  }
+  const wasAir = !player.onGround;
+  player.y += player.vy;
+  if(player.y > GAME_PARAMS.floorY){
+    player.y = GAME_PARAMS.floorY;
+    if(wasAir) combo = 1;
+    player.vy = 0; player.onGround = true;
+  } else if(player.y < GAME_PARAMS.floorY){
+    player.onGround = false; player.vy += GAME_PARAMS.gravity;
+  } else if(player.vy > 0){ player.onGround = false; player.vy += GAME_PARAMS.gravity; }
+  else player.onGround = true;
+  if(wasSwing){
+    player.stateTimer++;
+    if(player.stateTimer >= 1 && player.stateTimer <= GAME_PARAMS.hammerActiveDuration) resolveHammerHit();
+    if(player.stateTimer >= GAME_PARAMS.swingDuration){
+      player.state = "idle"; player.swingJustEnded = true;
+      if(player.onGround) combo = 1;
+    }
+  } else if(inp.swing && !player.swingLatch){
+    player.swingLatch = true; player.state = "swing"; player.stateTimer = 0;
+    player.swingHitBunnies.clear();
+    play("ei"); // 起手幀：播 EI、不判定
+  } else if(!player.onGround) player.state = "jump";
+  else if(moving) player.state = "walk";
+  else player.state = "idle";
+  if(player.state === "walk"){
+    if(++player.walkFrameTimer >= CONST.playerWalkFrameInterval){
+      player.walkFrameTimer = 0; player.walkFrame = (player.walkFrame+1)%2;
+    }
+  } else { player.walkFrameTimer = 0; player.walkFrame = 0; }
 }
 
 function resolveHammerHit(){
-  const reach = GAME_PARAMS.hammerReach;
-  const hitX = player.x + player.w/2 + player.facing*reach/2 - reach/2 + GAME_PARAMS.hammerHitboxOffsetX;
-  const hh = GAME_PARAMS.hammerHitboxHeight, yOff = GAME_PARAMS.hammerHitboxYOffset;
+  const pcx = player.x + player.w/2;
+  const inRange = e => Math.abs((e.x-pcx) - player.facing*50) < 80 && (e.y-player.y) > -80 && (e.y-player.y) < 110;
   for(const b of bunnies){
-    if(b.state !== "run" && b.state !== "fall") continue;
+    if(b.state !== "run" && b.state !== "fall" && b.state !== "vanish") continue;
     if(player.swingHitBunnies.has(b)) continue;
-    if(overlap(hitX, player.y-yOff, reach, hh, bunnyBoxX(b), b.y - b.h, b.w, b.h)){
-      hitBunny(b);
-      player.swingHitBunnies.add(b);
-    }
+    if(inRange(b)){ hitBunny(b); player.swingHitBunnies.add(b); }
   }
-  // 兔子王：rise(上升)、glide(滑行中)、run(落地後) 都可以被揮槌打中，全程沒有無敵空窗。
-  // 大小與碰撞箱跟一般兔子完全一致，直接沿用同一套 bunnyBoxX() 公式，只差在呼叫 hitKingRabbit()。
-  if(kingRabbit && (kingRabbit.state === "rise" || kingRabbit.state === "glide" || kingRabbit.state === "run") && !player.swingHitBunnies.has(kingRabbit)){
-    if(overlap(hitX, player.y-yOff, reach, hh, bunnyBoxX(kingRabbit), kingRabbit.y - kingRabbit.h, kingRabbit.w, kingRabbit.h)){
-      hitKingRabbit(false);
-      player.swingHitBunnies.add(kingRabbit);
-    }
+  if(kingHittableState(kingRabbit) && kingVulnerable(kingRabbit) && inRange(kingRabbit)){
+    hitKingRabbit(false); // 兔王同一揮擊恢復後可連打，不加入 swingHitBunnies
   }
 }
 
 function hitBunny(b, viaStomp){
-  b.state = "hit";
-  b.frame = 0; b.frameTimer = 0; b.stateTimer = 0;
-  b.hitLanded = false;   // 先播放空中彈起的動畫，落地後才切換成地面動畫
-  b.vy = GAME_PARAMS.bunnyHitKnockbackVY;
-  b.vx = (b.x < player.x ? -GAME_PARAMS.bunnyHitKnockbackVX : GAME_PARAMS.bunnyHitKnockbackVX);
-  score += 1;
-  play(viaStomp ? "fumi" : "pon");   // 踩踏用 fumi（Data_8.wav），揮槌用 pon
+  b.state = "hit"; b.frame = 0; b.frameTimer = 0; b.stateTimer = 0; b.hitLanded = false;
+  b.vy = 20;
+  b.vx = viaStomp ? b.vx : (b.x - (player.x + player.w/2)) / 4;
+  addComboScore();
+  if(!viaStomp){ hammerHitCount++; if(hammerHitCount % 64 === 0) spawnLifeItem(); }
+  play("pon");
 }
 
 // 判斷「玩家腳底踩踏箱」是否踩中某隻兔子（一般兔子或兔子王共用同一套大小與判定邏輯，
 // 兩者的碰撞箱都是 entity.w / entity.h，不會另外放大，唯一差別在呼叫方要各自處理命中效果）
-function isStomped(entity, px, pStompTop, pStompBottom){
-  const ex = bunnyBoxX(entity);
-  const stompTop = entity.y - entity.h;
-  const stompBottom = stompTop + entity.h*GAME_PARAMS.stompHitboxScale;
-  const horizontalOverlap = px < ex + entity.w && px + player.w > ex;
-  const verticalOverlap = pStompBottom >= stompTop && pStompTop <= stompBottom;
-  return horizontalOverlap && verticalOverlap;
-}
-
 function stompCheck(){
-  // 踩踏／撞到玩家的判定，統一在這裡處理（在所有兔子、兔子王都移動完這一格之後才呼叫，
-  // 確保「有沒有踩中」跟「有沒有撞到受傷」用的是同一個、這一格最終定案的位置，不會因為
-  // 兩個判定分別發生在「移動前」和「移動後」而互相矛盾，導致明明踩踏成功卻又同時被判定受傷）
-  const px = playerBoxX();
-  const canStomp = !player.onGround && player.vy > 0;
-  const pStompBottom = player.y;                                   // 玩家腳底（碰撞箱最下緣）
-  const pStompTop = player.y - GAME_PARAMS.playerStompHitboxHeight; // 腳底往上延伸的踩踏箱上緣
-
-  for(const b of bunnies){
-    if(b.state !== "run" && b.state !== "fall") continue;
-    // 踩踏優先判斷：只要這一格算踩踏成功，這隻兔子這一格就不再判定撞到受傷
-    if(canStomp && isStomped(b, px, pStompTop, pStompBottom)){
-      hitBunny(b, true);
-      player.vy = GAME_PARAMS.stompBounceVelocity;
-      continue;
+  if(player.state === "hurt") return;
+  if(player.vy <= 0 && player.invuln > 0) return; // 無敵中不判定、不殺兔
+  const pcx = player.x + player.w/2;
+  const overlapE = e => Math.abs(e.x-pcx) < 40 && (e.y-player.y) > -40 && (e.y-player.y) < 50;
+  const hits = [];
+  for(const b of bunnies) if((b.state==="run"||b.state==="fall") && overlapE(b)) hits.push({e:b,king:false});
+  if(kingHittableState(kingRabbit) && kingVulnerable(kingRabbit) && overlapE(kingRabbit)) hits.push({e:kingRabbit,king:true});
+  if(!hits.length) return;
+  if(player.vy > 0){
+    for(const h of hits){ player.vy -= h.e.vy; if(h.king) hitKingRabbit(true); else hitBunny(h.e,true); }
+    const jumpHeld = anyKey(KEY_JUMP);
+    let bonus = 10;
+    if(jumpHeld && !player.jumpLatch){ bonus = 20; player.jumpLatch = true; }
+    else if(jumpHeld && player.jumpLatch){ bonus = 10; player.jumpLatch = false; }
+    player.vy = -Math.abs(player.vy)/2 - bonus;
+    player.onGround = false;
+    play("sore");
+  } else {
+    for(const h of hits){
+      if(player.y < h.e.y){ // 上方接觸：計分殺兔/兔王扣HP，玩家照樣受傷
+        if(h.king) hitKingRabbit(true); else hitBunny(h.e,true);
+      } else if(h.king){
+        h.e.state = "pause"; h.e.stateTimer = 0; h.e.vx = 0; h.e.vy = 0;
+      } else {
+        h.e.state = "vanish"; h.e.stateTimer = 0; h.e.frame = 0; h.e.frameTimer = 0; h.e.vx = 0; h.e.vy = 0;
+      }
     }
-    if(overlap(bunnyBoxX(b), b.y-b.h, b.w, b.h, px, player.y-player.h, player.w, player.h)){
-      playerHurtByBunny();
-      b.vx = (b.x < player.x ? -CONST.bunnyPushApartSpeed : CONST.bunnyPushApartSpeed);
-    }
-  }
-
-  // 兔子王：rise(上升)、glide(滑行中)、run(落地後) 都可以互動，一樣優先判斷踩踏，
-  // 沒踩中才判定撞到受傷；如果剛被踩中還在受擊閃爍中（hitFlash > 0），暫時不判定撞到受傷
-  if(kingRabbit && (kingRabbit.state === "rise" || kingRabbit.state === "glide" || kingRabbit.state === "run")){
-    const k = kingRabbit;
-    if(canStomp && isStomped(k, px, pStompTop, pStompBottom)){
-      hitKingRabbit(true);
-      player.vy = GAME_PARAMS.stompBounceVelocity;
-    } else if(k.hitFlash <= 0 && overlap(bunnyBoxX(k), k.y-k.h, k.w, k.h, px, player.y-player.h, player.w, player.h)){
-      playerHurtByBunny();
-      if(k.state === "run") k.vx = (k.x < player.x ? -CONST.bunnyPushApartSpeed : CONST.bunnyPushApartSpeed);
-    }
+    playerHurtByBunny();
   }
 }
 
 function playerHurtByBunny(){
-  if(player.invuln > 0 || player.state === "hurt" || player.state === "swing") return;
-  // 設定面板開啟時（DEBUG_SHOW_HITBOX），只播放受傷效果方便測試碰撞箱，不扣命也不會遊戲結束
-  if(!DEBUG_SHOW_HITBOX) player.lives--;
-  player.state = "hurt";
-  player.hurtTimer = 0;
-  player.vx = (player.x < NATIVE_W/2 ? -GAME_PARAMS.hurtKnockbackSpeed : GAME_PARAMS.hurtKnockbackSpeed);
-  player.invuln = GAME_PARAMS.invulnDuration;
-  play("arn");                       // 先播放 Data_4.wav（啊!）
-  setTimeout(function(){ play("kuyashi"); }, 500); // 相隔0.5秒再播放 Data_3.wav（可惡）
-  if(!DEBUG_SHOW_HITBOX && player.lives <= 0){
-    gameOver();
-  }
+  if(player.invuln > 0 || player.state === "hurt") return;
+  player.hurtFrom = player.state;
+  player.state = "hurt"; player.hurtTimer = 0; player.hurtGroundTimer = 0;
+  player.vy /= 2; // 無擊退、vx 保留（恢復段滑行）；扣命/無敵延到僵直結束
+  play("arn"); // KYA
 }
 
 function updateHoles(){
   for(let i = holes.length-1; i >= 0; i--){
     const h = holes[i];
-    if(h.spawned) continue; // 已經開始生兔子的洞口，交給 updateSpawnQueue 判斷何時移除
-    h.timer--;
-    if(h.timer <= 0){
-      h.timer = 0;      // 讓洞口視覺維持在「全開」狀態，直到兔子出完
-      h.spawned = true;
-      const stillQueued = queueBunniesFromHole(h);
-      if(!stillQueued){
-        holes.splice(i,1); // 這個洞口只生一隻兔子、沒有排隊，兔子跳出來後就可以直接關閉
-      }
+    if(h.phase === "close"){
+      // 原版狀態3(0x4085be):計數8→0逐幀縮小,到0刪除物件
+      h.timer--;
+      h.scale = Math.max(0, h.timer / Math.max(1, GAME_PARAMS.holeOpenDuration));
+      if(h.timer < 0) holes.splice(i,1);
+      continue;
+    }
+    if(h.phase === "open"){
+      // 開洞9幀由小變大(縮放進度維持稽核前線性);滿後進生成期
+      h.scale = Math.min(1, h.scale + 1/Math.max(1, GAME_PARAMS.holeOpenDuration));
+      if(++h.openElapsed >= GAME_PARAMS.holeOpenDuration){ h.phase = "spawn"; h.scale = 1; h.timer = 0; }
+      continue;
+    }
+    // 生成期(原版狀態2,0x408486)不碰縮放——維持全尺寸大洞口
+    h.scale = 1;
+    if(--h.timer > 0) continue;
+    if(h.remaining > 0){
+      spawnBunnyFromHole(h);
+      h.remaining--;
+      h.timer = h.interval + 1; // 原版週期 interval+1 幀
+    } else {
+      h.phase = "close"; // 隻數生完才進關洞縮小(原版0x4084a2)
+      h.timer = GAME_PARAMS.holeOpenDuration - 1;
+      h.scale = h.timer / Math.max(1, GAME_PARAMS.holeOpenDuration);
     }
   }
 }
 
 function updateBunnies(){
+  const pcx = player.x + player.w/2;
   for(let i = bunnies.length-1; i >= 0; i--){
     const b = bunnies[i];
     b.frameTimer++;
-
     if(b.state === "emerge"){
-      // 剛從洞口冒出來：停在洞口位置，用 bunny_run_1.png 從小放大到正常大小，
-      // 放大時間到了之後才切換成 fall 狀態開始往地面掉落
-      b.stateTimer++;
-      b.scale = Math.min(1, b.stateTimer / Math.max(1, GAME_PARAMS.bunnyEmergeDuration));
-      if(b.stateTimer >= GAME_PARAMS.bunnyEmergeDuration){
-        b.scale = 1;
-        b.state = "fall";
-        b.stateTimer = 0;
-      }
-    } else if(b.state === "fall"){
-      b.vy += CONST.bunnyFallGravity;
-      b.y += b.vy;
-      if(b.y >= GAME_PARAMS.floorY - 4){
-        b.y = GAME_PARAMS.floorY - 4;
-        b.vy = 0;
-        b.state = "run";
-        const spMin = Math.min(GAME_PARAMS.bunnyRunSpeedMin, GAME_PARAMS.bunnyRunSpeedMax);
-        const spMax = Math.max(GAME_PARAMS.bunnyRunSpeedMin, GAME_PARAMS.bunnyRunSpeedMax);
-        b.vx = b.dir * (spMin + Math.random()*(spMax-spMin));
-      }
-    } else if(b.state === "run"){
-      b.stateTimer++;
-
-      // 物理跳躍：站在地面上時先靜止蓄力，等時間到了才決定這次要往左還是往右跳、
-      // 並往那個方向跳出去；在空中時套用重力、同時往該方向移動；落地後再次靜止等待。
-      // 注意：判斷「是否在地面」要用垂直速度 vy 而不是單看位置，
-      // 不然起跳那一格 y 座標還沒改變，下一格就會誤判成「還在地上」，把剛給的跳躍速度重設掉。
-      const grounded = (b.vy === 0 && b.y >= GAME_PARAMS.floorY - 4);
-      if(grounded){
-        b.y = GAME_PARAMS.floorY - 4;
-        b.vx = 0; // 落地時先停住，不會用滑的
-
-        if(b.hopPrepTimer > 0){
-          // 「準備跳」姿勢停留中：暫停跑步動畫，固定顯示 bunny_run_6.png
-          b.hopPrepTimer--;
-          b.frame = 5;
-          if(b.hopPrepTimer <= 0){
-            // 準備動作結束，正式起跳
-            if(Math.random() < GAME_PARAMS.bunnyDirChangeChance) b.dir *= -1;
-            // 太靠近舞台邊界時強制往內跳，避免跳出畫面
-            if(b.x < CONST.stageLeftBound + 20) b.dir = 1;
-            if(b.x > CONST.stageRightBound - 20) b.dir = -1;
-
-            const spMin = Math.min(GAME_PARAMS.bunnyRunSpeedMin, GAME_PARAMS.bunnyRunSpeedMax);
-            const spMax = Math.max(GAME_PARAMS.bunnyRunSpeedMin, GAME_PARAMS.bunnyRunSpeedMax);
-            b.vx = b.dir * (spMin + Math.random()*(spMax-spMin));
-            b.vy = GAME_PARAMS.bunnyHopVelocity; // 給一個非 0 的負速度，下一格就會被判定成「在空中」
-            b.hopTimer = 0;
-            play("pyon");
-          }
-        } else {
-          b.hopTimer++;
-          if(b.hopTimer >= GAME_PARAMS.bunnyHopInterval){
-            // 時間到了先進入「準備跳」姿勢，停留一小段時間後才真的起跳
-            b.hopPrepTimer = CONST.bunnyHopPrepDuration;
-            b.frame = 5;
-          } else if(b.frameTimer > CONST.bunnyFrameInterval){
-            // 在地面上的一般狀態：循環 bunny_run_1~5.png
-            b.frame = (b.frame+1) % 5;
-            b.frameTimer = 0;
-          }
-        }
-      } else {
-        b.vy += GAME_PARAMS.bunnyHopGravity;
-        b.y += b.vy;
-        b.x += b.vx;
-        if(b.y >= GAME_PARAMS.floorY - 4){
-          b.y = GAME_PARAMS.floorY - 4;
-          b.vy = 0; // 落地，下一格會被判定成「在地面」
-        }
-
-        // 空中姿勢依垂直速度大小決定：剛離地/快落地時速度快 -> run_7，
-        // 速度中等 -> run_8，接近最高點(速度接近0) -> run_9
-        const vyStart = Math.abs(GAME_PARAMS.bunnyHopVelocity) || 1;
-        const absVy = Math.abs(b.vy);
-        if(absVy >= vyStart * 0.6){
-          b.frame = 6; // bunny_run_7.png 離開地面
-        } else if(absVy >= vyStart * 0.25){
-          b.frame = 7; // bunny_run_8.png 跳到一半
-        } else {
-          b.frame = 8; // bunny_run_9.png 跳到最高處
-        }
-      }
-
-      // 邊界安全夾限（保險，避免極端情況跳出畫面外）
-      if(b.x < CONST.stageLeftBound+10){ b.x = CONST.stageLeftBound+10; b.dir = 1; }
-      if(b.x > CONST.stageRightBound-10){ b.x = CONST.stageRightBound-10; b.dir = -1; }
-      // 撞到玩家的判定已統一移到 stompCheck()（在所有兔子位置都移動完之後才判斷，
-      // 並且優先判斷踩踏，避免跟「移動前的舊位置」判定互相打架）
+      b.stateTimer++; b.scale = Math.min(1, b.stateTimer / Math.max(1, GAME_PARAMS.bunnyEmergeDuration)); // 稽核前線性放大
+      if(b.stateTimer >= GAME_PARAMS.bunnyEmergeDuration){ b.scale = 1; b.state = b.kind===3 ? "prejump" : (b.kind===2 ? "run" : "fall"); b.stateTimer = 0; }
+    } else if(b.state === "prejump"){
+      b.y -= 30; b.x += b.dir*20; b.vx = b.dir*6; b.vy = -15; b.state = "fall"; play("pyon");
+    } else if(b.state === "vanish"){
+      if(++b.stateTimer >= 11) bunnies.splice(i,1);
     } else if(b.state === "hit"){
       b.stateTimer++;
-
-      if(!b.hitLanded){
-        // 被打中後、還在空中彈起/掉落的階段：播放 bunny_hit_1~3.png（frame 0~2）
-        b.vy += GAME_PARAMS.bunnyHitGravity;
-        b.x += b.vx;
-        b.y += b.vy;
-        if(b.frameTimer > CONST.bunnyHitFrameInterval){
-          b.frame = Math.min(b.frame+1, 2);
-          b.frameTimer = 0;
-        }
-        if(b.y >= GAME_PARAMS.floorY){
-          // 落地：切換成地面階段，改播放 bunny_hit_4~6.png（frame 3~5）
-          b.y = GAME_PARAMS.floorY;
-          b.vx = 0; b.vy = 0;
-          b.hitLanded = true;
-          b.frame = 3;
-          b.frameTimer = 0;
-        }
-      } else {
-        // 已經落地：停在原地，繼續播放落地後的動畫，播完就停在最後一張
-        if(b.frameTimer > CONST.bunnyHitFrameInterval){
-          b.frame = Math.min(b.frame+1, IMG.bunHit.length-1);
-          b.frameTimer = 0;
-        }
+      b.vx *= 0.75; b.x += b.vx; b.y += b.vy;
+      if(b.y > GAME_PARAMS.floorY) b.vy = -b.vy/2; else b.vy += 2;
+      if(b.frameTimer > CONST.bunnyHitFrameInterval){ b.frame = Math.min(b.frame+1, 5); b.frameTimer = 0; }
+      if(b.x < -48 || b.x > 688 || b.stateTimer >= GAME_PARAMS.bunnyHitDuration) bunnies.splice(i,1);
+    } else if(b.kind === 2){
+      b.state = "run";
+      b.vx += b.dir;
+      if(Math.abs(b.vx) > 16) b.vx = Math.trunc(b.vx/4);
+      b.x += b.vx;
+      if(b.frameTimer > 2){ b.frame = (b.frame+1)%5; b.frameTimer = 0; }
+      if(b.x < -48 || b.x > 688) bunnies.splice(i,1);
+    } else if(b.state === "run"){
+      b.y = GAME_PARAMS.floorY; b.vx = 0; b.vy = 0;
+      b.frame = Math.min(5, Math.floor(b.hopTimer/4));
+      if(++b.hopTimer > (b.kind===3 ? 20 : 22)){
+        b.hopTimer = 0; b.y -= 30; b.x += b.dir*20; b.vx = b.dir*6; b.vy = -15;
+        b.state = "fall"; play("pyon");
       }
-
-      if(b.stateTimer > GAME_PARAMS.bunnyHitDuration){
-        bunnies.splice(i,1);
+      if(b.x < -48 || b.x > 688) bunnies.splice(i,1);
+    } else {
+      b.state = "fall";
+      if(b.kind === 3){
+        b.vx += Math.trunc((pcx - b.x)/128) + ((pcx-b.x)%128)/128;
+        b.vx = Math.max(-16, Math.min(16, b.vx));
+        b.dir = b.vx <= 0 ? -1 : 1;
       }
+      b.x += b.vx; b.y += b.vy;
+      b.vy += 1; // kind1 初始落下上限16僅限 timer0 段；空中跳躍 vy 無上限
+      if(b.kind === 1 && b.hopTimer === 0 && b.vy > 16 && b.y < GAME_PARAMS.floorY && b.vx === 0) b.vy = 16;
+      b.frame = b.vy < 0 ? 6 : 7;
+      if(b.y >= GAME_PARAMS.floorY && b.vy > 0){ b.y = GAME_PARAMS.floorY; b.vy = 0; b.vx = 0; b.state = "run"; b.hopTimer = 0; }
+      if(b.x < -48 || b.x > 688) bunnies.splice(i,1);
     }
   }
 }
 
 function updateSpawning(){
-  spawnTimer--;
-  // 場上洞口數量上限：holes 陣列包含「還沒開完」跟「開完了、還在排隊生兔子」的洞口，
-  // 只要目前洞口數量還沒到上限，且生成計時器到了，就開新洞口；
-  // 如果已經到上限，spawnTimer 會維持在 <= 0，等洞口數量降下來的那一刻就會立刻補上新洞口。
-  if(spawnTimer <= 0 && holes.length < currentMaxConcurrentHoles){
-    spawnHole();
-    // 每開一個新洞口，下一次「洞口兔子出現間隔」就依比例縮短一次（例如 10 秒 → ×0.95 → 9.5 秒 → ×0.95 → 9.025 秒...），
-    // 讓下一個洞口的兔子出現得越來越快，直到縮到 spawnIntervalMin 這個下限為止，之後就不再繼續縮短。
-    spawnInterval = Math.max(GAME_PARAMS.spawnIntervalMin, spawnInterval * GAME_PARAMS.bunnyAppearIntervalDecayRatio);
-    spawnTimer = spawnInterval + Math.random()*CONST.spawnIntervalRandomExtra;
+  if(stageClearTimer > 0){
+    if(--stageClearTimer === 0){
+      if(stageIndex >= 5){ gameOver(false); return; }
+      stageIndex++; stageTimer = -51; combo = 1; player.invuln = Math.max(player.invuln,20);
+    }
+    return;
   }
+  stageTimer++;
+  for(const e of STAGES[stageIndex]) if(e[0] === stageTimer) spawnHole(e);
 }
 
 function update(){
+  frameMaxSfxId = -1; // 音效 ID 閘門每邏輯幀重置
   if(gameState === "title"){
     titleBlink++;
     return;
@@ -1634,6 +1576,17 @@ function drawScore(){
 }
 
 function drawLives(){
+  if(infiniteLives){
+    ctx.save();
+    ctx.font = "bold 44px sans-serif";
+    ctx.textAlign = "right"; ctx.textBaseline = "top";
+    ctx.lineWidth = 6; ctx.strokeStyle = "rgba(0,0,0,0.55)";
+    ctx.strokeText("∞", NATIVE_W - 72, 8);
+    ctx.fillStyle = "#ffd94a";
+    ctx.fillText("∞", NATIVE_W - 72, 8);
+    ctx.restore();
+    return;
+  }
   // 依需求，ui_life_icon.png 使用原始尺寸(50x61)繪製，不縮小
   const iconDrawW = 50, iconDrawH = 61;
   const iconGap = 5;               // 圖示之間的間距
@@ -1650,7 +1603,7 @@ function drawLives(){
 
 function drawHoles(){
   for(const h of holes){
-    const s = 1 - h.timer/Math.max(1, GAME_PARAMS.holeOpenDuration);
+    const s = Math.max(0, Math.min(1, h.scale)); // 只由開/關洞階段驅動,生成期維持大洞口
     ctx.save();
     ctx.globalAlpha = GAME_PARAMS.holeOpacity;
     ctx.fillStyle = "#000000";
@@ -1666,17 +1619,24 @@ function drawBunnies(){
   for(const b of bunnies){
     ctx.save();
     let im, w, h;
-    if(b.state === "emerge"){
+    if(b.state === "emerge" || b.state === "prejump"){
       im = IMG.bunRun[0]; w = im.width; h = im.height; // bunny_run_1.png：從洞口冒出，由小放大
     } else if(b.state === "fall"){
-      im = IMG.bunRun[7]; w = im.width; h = im.height; // bunny_run_8.png：從洞口掉落到地面
+      // 原版 sprite +0x10：上升 vy<=0 用 0xd0(bunny_run_9)、下降 vy>0 用 0xcf(bunny_run_8)
+      // kind1 0x40886c/0x40887c、kind3 0x4089fb/0x408a0b；初始落下 0x40875c 用 0xcf
+      im = IMG.bunRun[(b.vy < 0 || (b.vy === 0 && b.vx !== 0)) ? 8 : 7]; w = im.width; h = im.height;
+    } else if(b.state === "vanish"){
+      im = IMG.bunRun[7]; w = im.width; h = im.height;
     } else if(b.state === "run"){
-      im = IMG.bunRun[b.frame]; w = im.width; h = im.height;
+      im = IMG.bunRun[Math.min(b.frame, IMG.bunRun.length-1)]; w = im.width; h = im.height;
     } else {
-      im = IMG.bunHit[b.frame]; w = im.width; h = im.height;
+      im = IMG.bunHit[Math.min(b.frame, IMG.bunHit.length-1)]; w = im.width; h = im.height;
     }
     ctx.translate(b.x, b.y);
-    if(b.state === "run" && b.dir < 0) ctx.scale(-1,1);
+    // 原版朝向欄位 +0x4c(1=左/0=右)由通用繪圖 0x4056c0 在所有狀態套用：
+    // 0x4056c9 判 +0x4c、drawmode0 0x405887 朝左走鏡像 blit 0x404e3f、朝右走 0x404d8e。
+    // 資產圖全朝右，故 dir<0 一律鏡像（舊版只 run 鏡像，跳躍 fall 未鏡像而反向）。
+    if(b.dir < 0) ctx.scale(-1,1);
     if(b.state === "emerge"){
       const s = (typeof b.scale === "number") ? b.scale : 1;
       ctx.scale(s, s);
@@ -1693,15 +1653,15 @@ function drawKingRabbit(){
   const k = kingRabbit;
   let im, w, h;
   if(k.state === "hit"){
-    im = IMG.bunHit[k.frame]; // 被打死的動畫沿用一般兔子的 bunny_hit_1~6.png
-  } else if(k.state === "emerge"){
+    im = IMG.bunHit[Math.min(k.frame, IMG.bunHit.length-1)]; // 被打死的動畫沿用一般兔子的 bunny_hit_1~6.png
+  } else if(k.state === "emerge" || k.state === "prejump"){
     im = IMG.bunKingRun[0]; // bunny_king_run_1.png：從洞口放大冒出，跟一般兔子的 emerge 用法相同
   } else if(k.state === "fall"){
     im = IMG.bunKingRun[7]; // bunny_king_run_8.png：從洞口掉落到地面
-  } else if(k.state === "rise" || k.state === "glide"){
+  } else if(k.state === "rise" || k.state === "glide" || k.state === "hover" || k.state === "slam" || k.state === "pause"){
     im = IMG.bunKingRun[8]; // bunny_king_run_9.png：在空中的姿勢，滑行中沿用「跳到最高處」的圖
   } else {
-    im = IMG.bunKingRun[k.frame];
+    im = IMG.bunKingRun[Math.min(k.frame, IMG.bunKingRun.length-1)];
   }
   w = im.width; h = im.height;
 
@@ -1715,7 +1675,7 @@ function drawKingRabbit(){
   // 其餘狀態不再額外放大，兔子王的顯示大小跟一般兔子完全一致
   const emergeMul = (k.state === "emerge") ? (typeof k.emergeScale === "number" ? k.emergeScale : 1) : 1;
   ctx.scale(emergeMul, emergeMul);
-  if((k.state === "run" || k.state === "glide") && k.dir < 0) ctx.scale(-1,1);
+  if(k.dir < 0) ctx.scale(-1,1); // 同一般兔：原版 +0x4c 朝向全狀態鏡像（0x4056c9/0x405887），含 fall/emerge/hit
   if(im && im.complete && im.naturalWidth){
     ctx.drawImage(im, -w/2, -h, w, h);
   } else {
@@ -1745,21 +1705,29 @@ function drawLifeItems(){
 
 function drawPlayer(){
   ctx.save();
-  if(gameState !== "gameover" && player.invuln > 0 && Math.floor(player.invuln/4)%2===0){
+  // 原版受傷外觀（EXE 玩家狀態30→31→32；使用者原版截圖確認）：
+  // 受傷僵直32幀是「坐下哭泣」姿勢，sprite 106/107 每4幀交替
+  // （0x409f12: ((timer&4)>>2)+0x6a），即 player_cry_1/player_cry_2 兩幀。
+  // 註：資產 player_hurt.png 與 player_rise.png 內容完全相同（跳躍上升圖），非原版受傷圖，故不用。
+  if(gameState !== "gameover" && player.state !== "hurt" && player.invuln > 0 && Math.floor(player.invuln/4)%2===0){
     ctx.globalAlpha = 0.4;
   }
   let im;
   if(gameState === "gameover"){
     im = (Math.floor(titleBlink / CONST.playerCryFrameInterval) % 2 === 0) ? IMG.pCry1 : IMG.pCry2;
+  } else if(player.state === "hurt"){
+    // 坐下哭泣：cry 圖較矮，下方 drawImage 以 -h 對齊腳底（player.y），不浮空不沉地；
+    // 朝向由下方 facing 鏡像處理，槌子隨朝向翻轉。
+    im = (Math.floor(player.hurtTimer / 4) % 2 === 0) ? IMG.pCry1 : IMG.pCry2; // sprite106/107
   } else {
     switch(player.state){
       case "walk": im = (player.walkFrame === 0) ? IMG.pWalk1 : IMG.pWalk2; break;
       case "jump": im = player.vy < 0 ? IMG.pRise : IMG.pJump; break;
       case "swing": im = player.stateTimer < GAME_PARAMS.swingDuration*0.5 ? IMG.pSwing1 : IMG.pSwing2; break;
-      case "hurt": im = IMG.pHurt; break;
       default: im = IMG.pIdle;
     }
   }
+  if(!im) im = IMG.pIdle;
   const w = im.width, h = im.height;
   // 揮槌圖檔常常因為要畫出鐵槌揮出去，圖片內角色的位置跟站立/走路圖檔沒對齊，
   // 導致置中錨點跑掉、看起來像揮槌時自動後退；用這個位移量微調修正（在鏡像座標系內套用，
@@ -1810,7 +1778,7 @@ function drawDebugHitboxes(){
   }
 
   // 兔子王碰撞箱 + 踩踏判定區（大小、公式跟一般兔子完全一致）
-  if(kingRabbit && (kingRabbit.state === "rise" || kingRabbit.state === "glide" || kingRabbit.state === "run")){
+  if(kingHittableState(kingRabbit)){
     const kx = bunnyBoxX(kingRabbit);
     drawDebugRect(kx, kingRabbit.y - kingRabbit.h, kingRabbit.w, kingRabbit.h, "#ffd23c", false, "king(hp:"+kingRabbit.hp+")");
     const stompH = kingRabbit.h * GAME_PARAMS.stompHitboxScale;
@@ -1819,7 +1787,7 @@ function drawDebugHitboxes(){
 
   // 揮槌攻擊判定區（依目前朝向即時顯示，不需要真的揮槌）
   const reach = GAME_PARAMS.hammerReach;
-  const hitX = player.x + player.w/2 + player.facing*reach/2 - reach/2 + GAME_PARAMS.hammerHitboxOffsetX;
+  const hitX = player.x + player.w/2 + player.facing*50 - reach/2 + GAME_PARAMS.hammerHitboxOffsetX;
   const hh = GAME_PARAMS.hammerHitboxHeight, yOff = GAME_PARAMS.hammerHitboxYOffset;
   drawDebugRect(hitX, player.y - yOff, reach, hh, "#ff4d6a", true, "hammer");
 
@@ -2105,13 +2073,40 @@ function draw(){
   const applyParamsBtn = document.getElementById("applyParamsBtn");
   const resetParamsBtn = document.getElementById("resetParamsBtn");
   const restartGameBtn = document.getElementById("restartGameBtn");
+  const stageJumpBtns = document.getElementById("stageJumpBtns");
+  const infiniteLivesToggle = document.getElementById("infiniteLivesToggle");
+  if(infiniteLivesToggle){
+    infiniteLivesToggle.addEventListener("change", function(){
+      infiniteLives = infiniteLivesToggle.checked;
+      showStatus(infiniteLives ? "無限命模式已開啟：受傷不扣命。" : "無限命模式已關閉：恢復正常扣命。");
+      infiniteLivesToggle.blur();
+    });
+  }
+
+  function refreshStageJumpBtns(){
+    if(!stageJumpBtns) return;
+    stageJumpBtns.querySelectorAll("button[data-stage]").forEach(function(btn){
+      btn.classList.toggle("active", gameState === "playing" && Number(btn.dataset.stage) === stageIndex);
+    });
+  }
+  if(stageJumpBtns){
+    stageJumpBtns.querySelectorAll("button[data-stage]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        const n = Number(btn.dataset.stage);
+        jumpToStage(n);
+        refreshStageJumpBtns();
+        showStatus("已跳到第 " + (n + 1) + " 關！");
+        btn.blur();
+      });
+    });
+  }
 
   if(settingsBtn && paramPanel){
     settingsBtn.addEventListener("click", function(){
       const willShow = paramPanel.style.display === "none";
       paramPanel.style.display = willShow ? "flex" : "none";
       DEBUG_SHOW_HITBOX = willShow;
-      if(willShow) refreshParamPanelValues();
+      if(willShow){ refreshParamPanelValues(); refreshStageJumpBtns(); }
       settingsBtn.blur();
     });
   }
@@ -2202,16 +2197,22 @@ function draw(){
     const isMobile = window.innerWidth <= 768;
     const joystick = document.getElementById("joystick");
     const screenButtons = document.getElementById("screenButtons");
+    const gameboyControls = document.getElementById("gameboyControls");
     if(joystick && screenButtons){
       if(isLandscape && window.innerWidth <= 900){
+        // 橫版手機：維持原有搖桿＋揮槌鈕布局
         joystick.style.display = "block";
         screenButtons.style.display = "block";
+        if(gameboyControls) gameboyControls.style.display = "none";
       } else if(isPortrait && isMobile){
-        joystick.style.display = "block";
-        screenButtons.style.display = "block";
+        // 豎版手機：GameBoy 布局（圓形搖桿＋大打擊鈕），不用橫版浮動搖桿
+        joystick.style.display = "none";
+        screenButtons.style.display = "none";
+        if(gameboyControls) gameboyControls.style.display = "flex";
       } else {
         joystick.style.display = "none";
         screenButtons.style.display = "none";
+        if(gameboyControls) gameboyControls.style.display = "none";
       }
       screenButtons.style.zIndex = 2000;
     }
@@ -2346,12 +2347,168 @@ function draw(){
       if(canStartFromInput()){
         startGame();
       } else if(gameState === "playing"){
-        tryAttack();
+        keys["Space"] = true; tryAttack();
       }
       if(e){ e.preventDefault(); e.stopPropagation(); }
     }
     actionBtn.addEventListener("touchstart", triggerSwingAction, {passive:false});
-    actionBtn.addEventListener("click", triggerSwingAction);
+    actionBtn.addEventListener("touchend", function(){ keys["Space"] = false; }, {passive:false});
+    actionBtn.addEventListener("mousedown", triggerSwingAction);
+    actionBtn.addEventListener("mouseup", function(){ keys["Space"] = false; });
+  }
+
+  /* ===== GameBoy 布局輸入（手機豎版）=====
+     圓形搖桿=方向（左右移動、上=跳、下=蹲），A=揮擊（Space），
+     SELECT=設定面板，START=開始／暫停。跳躍靠搖桿上推，不設跳躍鈕。
+     用 Pointer Events + 每顆按鈕獨立追蹤 pointerId，支援多點觸控
+     （同時按搖桿＋A）。
+     搖桿控制邏輯還原第一版（原網站版）參數：固定底座中心為原點、
+     手指按下立刻跟隨、最大行程 = 底座半徑 - 搖桿頭寬/4、
+     四方向門檻一律 0.2（joyDX/joyDY 正規化後判定）。 */
+  const gbControls = document.getElementById("gameboyControls");
+  if(gbControls){
+    gbControls.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+    gbControls.addEventListener("touchstart", function(e){ e.preventDefault(); }, {passive:false});
+    gbControls.addEventListener("touchmove", function(e){ e.preventDefault(); }, {passive:false});
+
+    // 同一顆鍵可能被多根手指同時按，用計數避免放開一根就斷掉
+    const gbKeyCount = {};
+    function gbKeyDown(code){
+      gbKeyCount[code] = (gbKeyCount[code] || 0) + 1;
+      keys[code] = true;
+    }
+    function gbKeyUp(code){
+      gbKeyCount[code] = Math.max(0, (gbKeyCount[code] || 0) - 1);
+      if(gbKeyCount[code] === 0) keys[code] = false;
+    }
+    function gbPressVisual(btn, on){
+      if(btn) btn.classList.toggle("gb-active", !!on);
+    }
+
+    // --- 圓形搖桿：還原第一版控制邏輯（固定中心、門檻 0.2、按下立刻跟隨）---
+    const gbStick = document.getElementById("gbStick");
+    const gbStickKnob = document.getElementById("gbStickKnob");
+    const gbStickArrows = gbStick ? gbStick.querySelectorAll("[data-gb-arrow]") : [];
+    let stickPointerId = null;
+    const stickCodes = new Set(); // 目前搖桿按住的方向鍵
+    function stickSetCodes(desired){
+      desired.forEach(function(code){
+        if(!stickCodes.has(code)){
+          stickCodes.add(code);
+          gbKeyDown(code);
+          if(code === "ArrowUp") bufferedJump = true; // 短推跳躍不被吃掉
+        }
+      });
+      Array.from(stickCodes).forEach(function(code){
+        if(!desired.has(code)){ stickCodes.delete(code); gbKeyUp(code); }
+      });
+      gbStickArrows.forEach(function(el){
+        el.classList.toggle("gb-on", stickCodes.has(el.dataset.gbArrow));
+      });
+    }
+    function stickReset(){
+      stickPointerId = null;
+      stickSetCodes(new Set());
+      if(gbStick) gbStick.classList.remove("gb-active");
+      if(gbStickKnob) gbStickKnob.style.transform = "translate(-50%,-50%)";
+    }
+    function stickMove(clientX, clientY){
+      // 第一版 moveKnobTo：原點固定為底座中心（非手指落點），
+      // 最大行程 knobMaxDist = max(20, 底座寬/2 - 搖桿頭寬/4)，
+      // 位移正規化 joyDX/joyDY = dx/maxDist，四方向門檻一律 0.2。
+      const rect = gbStick.getBoundingClientRect();
+      const startX = rect.left + rect.width / 2;
+      const startY = rect.top + rect.height / 2;
+      const knobSize = gbStickKnob ? gbStickKnob.offsetWidth : rect.width * 0.44;
+      const maxDist = Math.max(20, rect.width / 2 - knobSize / 4);
+      let dx = clientX - startX;
+      let dy = clientY - startY;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      if(dist > maxDist){
+        dx = dx * maxDist / dist;
+        dy = dy * maxDist / dist;
+      }
+      if(gbStickKnob){
+        gbStickKnob.style.transform =
+          "translate(calc(-50% + " + dx.toFixed(1) + "px), calc(-50% + " + dy.toFixed(1) + "px))";
+      }
+      const joyDX = dx / maxDist;
+      const joyDY = dy / maxDist;
+      const desired = new Set();
+      if(joyDX < -0.2) desired.add("ArrowLeft");
+      if(joyDX >  0.2) desired.add("ArrowRight");
+      if(joyDY < -0.2) desired.add("ArrowUp");
+      if(joyDY >  0.2) desired.add("ArrowDown");
+      stickSetCodes(desired);
+    }
+    if(gbStick){
+      gbStick.addEventListener("pointerdown", function(e){
+        e.preventDefault();
+        if(stickPointerId !== null) return; // 搖桿只認第一根手指
+        stickPointerId = e.pointerId;
+        try{ gbStick.setPointerCapture(e.pointerId); }catch(err){}
+        gbStick.classList.add("gb-active");
+        stickMove(e.clientX, e.clientY);
+        if(canStartFromInput()) startGame();
+      }, {passive:false});
+      gbStick.addEventListener("pointermove", function(e){
+        if(e.pointerId !== stickPointerId) return;
+        e.preventDefault();
+        stickMove(e.clientX, e.clientY);
+      }, {passive:false});
+      ["pointerup","pointercancel","lostpointercapture"].forEach(function(type){
+        gbStick.addEventListener(type, function(e){
+          if(e.pointerId === stickPointerId) stickReset();
+        });
+      });
+      gbStick.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+    }
+
+    // --- 大打擊圓鈕 ---
+    function bindGbButton(btn, onDown, onUp){
+      if(!btn) return;
+      const active = new Set();
+      btn.addEventListener("pointerdown", function(e){
+        e.preventDefault();
+        try{ btn.setPointerCapture(e.pointerId); }catch(err){}
+        if(active.has(e.pointerId)) return;
+        active.add(e.pointerId);
+        gbPressVisual(btn, true);
+        onDown();
+      }, {passive:false});
+      function release(e){
+        if(!active.has(e.pointerId)) return;
+        active.delete(e.pointerId);
+        if(active.size === 0) gbPressVisual(btn, false);
+        onUp();
+      }
+      ["pointerup","pointercancel","lostpointercapture"].forEach(function(type){
+        btn.addEventListener(type, release);
+      });
+      btn.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+    }
+    // A = 揮擊
+    bindGbButton(document.getElementById("gbBtnA"), function(){
+      if(canStartFromInput()){ startGame(); return; }
+      gbKeyDown("Space");
+      if(gameState === "playing") tryAttack();
+    }, function(){ gbKeyUp("Space"); });
+    // --- SELECT = 設定，START = 開始／暫停 ---
+    const gbStartSub = document.getElementById("gbStartSub");
+    bindGbButton(document.getElementById("gbSelect"), function(){
+      const settingsBtn = document.getElementById("settingsBtn");
+      if(settingsBtn) settingsBtn.click();
+    }, function(){});
+    bindGbButton(document.getElementById("gbStart"), function(){
+      if(canStartFromInput()){
+        windowPaused = false;
+        startGame();
+        if(gbStartSub) gbStartSub.textContent = "暫停";
+      } else if(gameState === "playing"){
+        windowPaused = !windowPaused;
+        if(gbStartSub) gbStartSub.textContent = windowPaused ? "繼續" : "暫停";
+      }
+    }, function(){});
   }
 })();
 
@@ -2373,6 +2530,7 @@ let lastTime = null;
 let accumulator = 0;
 
 function loop(now){
+  if(windowPaused){ lastTime = now; accumulator = 0; draw(); requestAnimationFrame(loop); return; }
   if(lastTime === null) lastTime = now;
   let delta = now - lastTime;
   lastTime = now;
