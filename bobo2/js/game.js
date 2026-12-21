@@ -374,7 +374,13 @@ function sfxPreload(name){ // 預先建池元素抓檔，首次觸發不冷載�
   a.addEventListener('ended',()=>{a._sfxDone=true;});
   a.addEventListener('error',()=>{a._sfxDone=true;});
 }
-const WEAPON_SFX=['b73','b114','b135','b113','b04','b139']; // 武器1-6特效音(0x41b22d跳轉表)
+const WEAPON_SFX=['b73','b114','b135','b113','b04','b139'];
+// Step62：音效idle分批預載，首次觸發不冷抓檔/解碼卡幀（51種wav合計約1MB，BEGIN後分批載）
+(function sfxIdlePreload(){ const names=[...SOUND_SET]; let i=0;
+  const step=()=>{ const end=Math.min(names.length,i+4);
+    for(;i<end;i++)sfxPreload(names[i]);
+    if(i<names.length)setTimeout(step,120); };
+  setTimeout(step,2500); })(); // 武器1-6特效音(0x41b22d跳轉表)
 function weaponSfx(w){ if(w>=1&&w<=6)sfx(WEAPON_SFX[w-1]); }
 /* 音樂：原版CD音軌（MCI cdaudio PlayTrack 0x41e0a0，22呼叫點，music_report.md）
    檔案對映（Step8更正）：_inmm.ini 無[Tracks]標頭，第一行對應CD軌2
@@ -4280,12 +4286,11 @@ function segCanvas(li){ let sc=segCanvases[li]; if(sc)return sc;
     if(a4!==undefined)return orig(a0,a1,a2,a3,a4);
     return orig(a0,a1,a2); };
   segCanvases[li]=sc; return sc; }
-function segBegin(li){ if(G.mode!=='play')return;
-  const sc=segCanvas(li); if(sc.bbox)sc.g.clearRect(sc.bbox[0],sc.bbox[1],sc.bbox[2]-sc.bbox[0],sc.bbox[3]-sc.bbox[1]);
-  sc.bbox=null; sc.g.filter='none'; sc.g.globalAlpha=1; sc.g.globalCompositeOperation='source-over'; ctx=sc.g; }
-function segEnd(li){ if(G.mode!=='play')return; ctx=mainCtx;
-  if(G._deferSeg)return; // drawFirst路徑延後至update後與新生一次合成，免新生幀全場景重合成兩次
-  const sc=segCanvas(li); if(sc.bbox)mainCtx.drawImage(sc.c,sc.bbox[0],sc.bbox[1],sc.bbox[2]-sc.bbox[0],sc.bbox[3]-sc.bbox[1],sc.bbox[0],sc.bbox[1],sc.bbox[2]-sc.bbox[0],sc.bbox[3]-sc.bbox[1]); }
+function segBegin(li){ /* Step62效能：物件層直接畫主畫布，不再逐清單畫到8張640x480離屏畫布
+  再以bbox逐層合成（手機GPU每幀多8次大面積alpha混合，是卡頓主因）。清單繪製順序不變，
+  僅update期間新生物件改於update後依段序直接補畫（出生幀層序與後段清單差一tick內，
+  次tick即回復正常清單序；邏輯/碰撞框不受影響）。 */ ctx=mainCtx; }
+function segEnd(li){ ctx=mainCtx; }
 function captureNewborns(fn){
   const rec=[], origPush=Array.prototype.push, origSplice=Array.prototype.splice;
   const lv15=level().level===15; // 清單段序固定，identity比對免逐push建表/Object.keys
@@ -4331,18 +4336,11 @@ function drawNewbornOne(r){ const o=r.snap;
         else if(f.kind==='cloud')drawFrameTop('atcloud',CLOUD_SEQ[f.type]+f.frame,f.x,f.y-8); }
     }catch(e){}
 }
-function drawNewborns(rec){ ctx=mainCtx;
-  // 延後合成：底圖已在主畫布，各清單段離屏+該段新生（清單尾）依序一次合成，層序依原版清單序(0x430d80)
-  const deferred=G._deferSeg; G._deferSeg=false;
-  if(!deferred){ if(!rec||!rec.length||G.mode!=='play')return;
-    if(!G._baseLayer&&!G._baseFallback){ for(const r of rec)drawNewbornOne(r); return; }
-    if(G._baseLayer)mainCtx.drawImage(G._baseLayer,0,0);
-    else{ const lv=level(),bg=img(bgFile(lv.stage)); if(bg.complete)mainCtx.drawImage(bg,0,0);
-      const fg=img(fgFile(lv)); if(fg.complete)mainCtx.drawImage(fg,0,0); } }
-  const showNewborns=G.mode==='play'&&rec&&rec.length; // 轉場tick新生不畫（與舊行為同），段合成照常呈現update前幀
-  for(let li=2;li<=9;li++){ const sc=segCanvases[li];
-    if(sc&&sc.bbox)mainCtx.drawImage(sc.c,sc.bbox[0],sc.bbox[1],sc.bbox[2]-sc.bbox[0],sc.bbox[3]-sc.bbox[1],sc.bbox[0],sc.bbox[1],sc.bbox[2]-sc.bbox[0],sc.bbox[3]-sc.bbox[1]);
-    if(showNewborns)for(const r of rec)if(r.li===li)drawNewbornOne(r); }
+function drawNewborns(rec){ ctx=mainCtx; G._deferSeg=false;
+  // Step62：直接補畫新生（依清單段序），不再重貼底圖+逐段離屏合成
+  if(G.mode!=='play'||!rec||!rec.length)return;
+  if(rec.length>1)rec.sort((a,b)=>a.li-b.li);
+  for(const r of rec)drawNewbornOne(r);
 }
 function drawPlayScene(skipHud){
   const lv=level();
@@ -4695,21 +4693,23 @@ function draw(skipHud){
   else if(G.mode==='continue')drawContinue();
   else if(G.mode==='exit')drawExit();
 }
-let last=0,needDraw=true;
+let last=0,needDraw=true; const jumpMenuEl2=$('jumpMenu'),keyMenuEl2=$('keyMenu'); // Step62快取DOM，免每rAF查表
 let inGameShown=null, overlayShown=null;
 function loop(ts){
   requestAnimationFrame(loop);
   const inGame=(G.mode==='play'||G.mode==='compete')&&!G.paused;
   if(inGame!==inGameShown){ inGameShown=inGame; document.body.classList.toggle('inGame',inGame); }
-  const overlayOpen=G.paused||!$('jumpMenu').classList.contains('hidden')||!$('keyMenu').classList.contains('hidden'); // 暫停/跳關選單時藏觸控層，免擋按鈕
+  const overlayOpen=G.paused||!jumpMenuEl2.classList.contains('hidden')||!keyMenuEl2.classList.contains('hidden'); // 暫停/跳關選單時藏觸控層，免擋按鈕
   if(overlayOpen!==overlayShown){ overlayShown=overlayOpen; document.body.classList.toggle('overlayOpen',overlayOpen); }
   if(!last)last=ts;
   if(ts-sfxCleanupT>1000){ sfxCleanupT=ts; // 音效finished slot每秒回收(0x405376)，25上限含未回收者
     for(const a of [...sfxEls])if(a._sfxDone){sfxEls.delete(a);sfxActive=Math.max(0,sfxActive-1);} }
-  let ticks=0; // 原版門檻模型(0x40535a cmp30 jbe)：elapsed>30ms跑一幀、last=now，無累積器/不追幀/長停頓後不爆發
+  let ticks=0; // Step62幀率累積器：原版門檻elapsed>30ms(0x40535a)，但last=now在75/144Hz螢幕
+  // 會量化成25~28.8fps且60Hz只有30fps（慢7%），體感卡頓。改相位累積last+=gate，
+  // 平均維持原版31ms/tick（捲動40ms）且各更新率一致；落後逾2 tick直接對齊now不追幀爆發。
   const gateMs=G.mode==='scroll'?40:31; // 捲動>=40ms(0x431ec0)、一般>30ms即>=31
   if(ts-last>=gateMs){
-    ticks++; last=ts;
+    ticks++; last+=gateMs; if(ts-last>=gateMs*2)last=ts;
     try{ tickOnce(ticks); }catch(err){ // 例外防護：保留目前關卡狀態續跑下一幀，勿凍結/勿重載整關
       if(loop._errMsg!==String(err&&err.message)){ loop._errMsg=String(err&&err.message); console.error('tick error (recovered):',err); } }
   }
