@@ -217,12 +217,20 @@ body.has-local-pack .item-btn { background: transparent !important; border: none
 #game{width:100%;height:auto;aspect-ratio:600 / 430}
 #copyright{display:none!important}
 
-/* 畫面填滿整個視窗：無上下藍色、無左右邊 */
+/* v41 手機豎版變形修正：舞台維持原版 600x402 比例等比縮放至視窗內，
+   不再強制填滿 100vw x 100vh 非等比拉伸；多出空間以背景色填補並置中 */
 html,body{height:100%}
-body{padding:0;background:#000}
-#wrap{width:100vw;height:100vh}
-#stage{width:100vw;height:100vh;aspect-ratio:auto}
+body{padding:0;background:#7fcbe9;display:flex;align-items:center;justify-content:center}
+#wrap{width:100vw;height:100dvh;display:flex;align-items:center;justify-content:center}
+#stage{width:min(100vw,calc(100dvh * 600 / 402));aspect-ratio:600 / 402;flex:none}
 #game{width:100%;height:calc(100% * 430 / 402);aspect-ratio:auto}
+@media (orientation:portrait){
+  body::after{content:'建議將手機橫向遊玩，畫面會更大';
+    position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));
+    transform:translateX(-50%);background:rgba(20,40,60,.72);color:#fff;
+    font-size:13px;font-weight:700;padding:6px 14px;border-radius:999px;
+    pointer-events:none;white-space:nowrap;z-index:60}
+}
 #menu-layer button{outline:none;box-shadow:none;border:none;background:transparent}
 
 /* v32 高解析度：畫布實際像素依顯示尺寸xDPR（見 js/game.js resizeCanvas），
