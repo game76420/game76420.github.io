@@ -960,16 +960,31 @@
     playMenuFrames(74, 82, menuTitle);
   }
 
-  // 預載所有圖片，完成後進入開始畫面
-  Promise.all(Object.keys(SVG_SPRITES.bounds).map(function (id) {
+  // 預載所有圖片並顯示載入進度，完成後進入開始畫面（v42）
+  var loadIds = Object.keys(SVG_SPRITES.bounds), loadDone = 0;
+  function updateLoading() {
+    var pct = loadIds.length ? Math.round(loadDone / loadIds.length * 100) : 100;
+    var fill = $('loading-fill'), text = $('loading-text'), count = $('loading-count');
+    if (fill) fill.style.width = pct + '%';
+    if (text) text.textContent = '載入中.. ' + pct + '%';
+    if (count) count.textContent = loadDone + ' / ' + loadIds.length;
+  }
+  updateLoading();
+  Promise.all(loadIds.map(function (id) {
     var im = LocalAssets.shape(id);
     return new Promise(function (done) {
-      if (im.complete) return done();
-      im.addEventListener('load', done);
-      im.addEventListener('error', done);
+      var finish = function () { loadDone++; updateLoading(); done(); };
+      if (im.complete) return finish();
+      im.addEventListener('load', finish);
+      im.addEventListener('error', finish);
     });
   })).then(function () {
     assetsReady = true;
+    var loading = $('loading');
+    if (loading) {
+      loading.classList.add('done');
+      setTimeout(function () { loading.remove(); }, 300);
+    }
     if (state === 'menu' && !menuFrame) menuStartScreen();
   });
 

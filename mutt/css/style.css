@@ -237,3 +237,20 @@ body{padding:0;background:#7fcbe9;display:flex;align-items:center;justify-conten
    SVG 以螢幕解析度繪製，不再先壓成 600x430 再放大造成馬賽克顆粒 */
 #game{image-rendering:auto}
 .item-btn img,.title-animals img,#hud-heads img{image-rendering:auto}
+
+/* v42 載入進度：素材預載完成前顯示，百分比依實際載入張數 */
+#loading{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,#ffe9a8 0%,#ffd76e 55%,#f7c948 100%);
+  transition:opacity .25s ease}
+#loading.done{opacity:0;pointer-events:none}
+#loading-panel{width:min(72%,420px);text-align:center;padding:28px 7%;
+  background:repeating-linear-gradient(180deg,#e3c878 0 34px,#c9a94e 34px 38px);
+  border:3px solid #a87f2e;border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.25);
+}
+#loading-title{font-size:clamp(24px,7cqw,40px);font-weight:900;color:#333;letter-spacing:2px}
+#loading-text{margin-top:4%;font-size:clamp(14px,3.6cqw,20px);font-weight:800;color:#333}
+#loading-bar{margin:4% auto 2%;height:clamp(12px,3cqw,18px);width:88%;
+  background:rgba(255,255,255,.75);border:2px solid #a87f2e;border-radius:999px;overflow:hidden}
+#loading-fill{height:100%;width:0%;background:linear-gradient(90deg,#ff7a1a,#e63c00);
+  border-radius:999px;transition:width .15s ease}
+#loading-count{font-size:clamp(11px,2.8cqw,14px);font-weight:700;color:rgba(51,51,51,.75)}
