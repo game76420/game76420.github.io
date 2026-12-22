@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>貓狗大戰 — HTML5 重製版</title>
+<link rel="stylesheet" href="css/style.css?v=40">
+</head>
+<body class="has-local-pack">
+<main id="wrap">
+  <h1>貓狗大戰</h1>
+  <p id="subtitle">貓狗隔著籬笆互丟東西的回合制投擲遊戲（HTML5 重製，玩法數值依原版 SWF 反編譯證據）</p>
+
+  <div id="stage">
+    <canvas id="game" width="600" height="430"></canvas>
+    <div id="menu-layer" class="hidden"></div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="health" id="health-cat">
+        <span class="hname">貓</span>
+        <div class="bar"><div class="fill" id="fill-cat"></div></div>
+      </div>
+      <div class="health" id="health-dog">
+        <span class="hname">狗</span>
+        <div class="bar"><div class="fill" id="fill-dog"></div></div>
+      </div>
+      <div id="wind"><span id="wind-label">風力</span><span id="wind-arrow">·</span><span id="wind-bars"></span></div>
+      <div id="items-cat" class="items"></div>
+      <div id="items-dog" class="items"></div>
+      <div id="timer" class="hidden"><span id="timer-clock">⏱</span><div id="timer-bar"><div id="timer-fill"></div></div></div>
+      <div id="message" class="hidden"></div><div id="start-sign" class="hidden">開始！</div><div id="powerup-cat" class="powerup hidden">回復體力！</div><div id="powerup-dog" class="powerup hidden">回復體力！</div><div id="copyright">本遊戲版權所有 © 2000 gametuner.com</div>
+    </div>
+
+    <!-- Screens -->
+    <section id="screen-win" class="screen hidden">
+      <div class="panel">
+        <h2 id="win-text">狗獲勝！</h2>
+        <button class="big" id="btn-replay">再玩一次</button>
+        
+      </div>
+    </section>
+  </div>
+
+  <div id="controls-bar">
+    <span id="hint">按住角色蓄力，放開投擲</span>
+    <button id="btn-sound">音效：開</button>
+    <button id="btn-quit" class="hidden">離開對局</button>
+  </div>
+  <p id="credit">玩法與數值依原版 Flash 檔（gametuner.com，2000）反編譯證據重製；圖形與音效取自原版素材。詳見 EVIDENCE.md。</p>
+</main>
+<script src="js/pause.js?v=40"></script>
+<script src="js/local-assets.js?v=40"></script>
+<script src="js/sound-data.js?v=40"></script>
+<script src="js/audio.js?v=40"></script>
+<script src="js/trajectories.js?v=40"></script>
+<script src="js/svg-sprites.js?v=40"></script>
+<script src="js/game.js?v=40"></script>
+</body>
+</html>
