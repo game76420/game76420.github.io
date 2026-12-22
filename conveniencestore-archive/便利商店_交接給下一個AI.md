@@ -99,7 +99,7 @@ https://github.com/game76420/game76420.github.io/tree/main/conveniencestore-arch
 
 - 原版檔案必須保留在 GitHub：`便利商店動畫修正版.z01`、`便利商店動畫修正版.zip`、`便利商店精裝版_Win11修正版.zip`，更新交付時不要刪除。
 - 「動畫修正版」只有 START.TON / AOVER.TON 兩支動畫，**沒有 cs.exe，也沒有 CSDATA 原版資料夾**。
-- 下一個 AI 若要反編譯找證據、或用資源提取器解析，必須有 cs.exe + CSDATA。Win11 修正版含修正過的 cs.exe，但 CSDATA 仍需另外準備（本機工作區已有解壓的 CSDATA 48 檔）。
+- 下一個 AI 若要反編譯找證據、或用資源提取器解析，必須有 cs.exe + CSDATA。Win11 修正版含修正過的 cs.exe；CSDATA 原版資料已於 2026-12-23 上傳至本資料夾（見文末上傳紀錄）。
 - HTML 版 v102 已含提取好的原版素材（image/、sound/），只改畫面與邏輯的話，下一個 AI 光靠 v102 就能繼續；要查新證據才需要原版檔。
 - 本檔更新於 2026-12-22，對應 HTML v102／資源提取器 v69；下一版 v103／v70。
 
@@ -199,3 +199,8 @@ https://github.com/game76420/game76420.github.io/tree/main/conveniencestore-arch
 - 使用者同意上傳最新版：`conveniencestore_v113.zip`（23.65 MB，4,191 檔）與 `extractor_v80.zip`（0.19 MB）上傳至 `conveniencestore-archive/`。
 - 刪除舊版 `conveniencestore_v102.zip` 與 `extractor_v69.zip`；原版檔案（便利商店動畫修正版.z01/.zip、便利商店精裝版_Win11修正版.zip）保留未動，其他檔案未動。
 - 下一版 v114；提取器有實質更新才升版，否則維持 v80。
+
+### 2026-12-23 CSDATA 上傳紀錄
+- 使用者要求將 CSDATA 原版資料一起傳上：`CSDATA.z01`（26,109,542 B）＋`CSDATA.zip`（4,600,443 B）已上傳至 `conveniencestore-archive/`，commit `101786a`。
+- 分割壓縮檔：兩檔放同一資料夾，只解壓 `CSDATA.zip`，解出 CSDATA 原檔 48 檔（CRC 已驗證全過）。
+- 資源查看提取器已是最新版 `extractor_v80.zip`（程式標題 v80）；其他檔案未動。
