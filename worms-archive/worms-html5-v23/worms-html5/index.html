@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>百戰天蟲繁體中文版</title>
+<link rel="icon" href="image/mars/wlogo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- 資源未偵測 / 選擇資料夾 -->
+<div id="loading" class="overlay hidden" role="status" aria-label="載入中"><div class="loadingBox">
+  <img id="loadingImg" alt="載入圖">
+  <div id="loadingFront"></div><p id="loadingMsg" class="note">載入中…</p>
+  <img id="loadingPalette" class="paletteStrip" alt="" aria-hidden="true">
+  <img id="loadingLogoPalette" class="paletteStrip" alt="" aria-hidden="true">
+  <img class="kodataStrip" data-kodata alt="" aria-hidden="true"><img class="scorbdatBar" data-scorbdat alt="" aria-hidden="true">
+  <p class="note">原版載入圖試玩版未附檔，以商標色票代示，不合成冒充。</p></div></div>
+
+<div id="setup" class="overlay hidden">
+  <div class="panel">
+    <h1>百戰天蟲</h1><img id="setupWlogo" class="panelWlogo" alt="百戰天蟲商標">
+    <p class="sub">繁體中文版・支援手機觸控</p>
+    <p>尚未偵測到原版資源。本遊戲不內含原版圖片與音效，請用你自己的原版檔案提取後載入：</p>
+    <ol>
+      <li>用「百戰天蟲資源提取器」提取原版遊戲資料夾，得到含 <code>image/</code>、<code>sound/</code>、<code>data/</code> 的輸出資料夾。</li>
+      <li>方法一：把提取出的 <code>image/</code>、<code>sound/</code>、<code>data/</code> 放到本遊戲根目錄（與 index.html 同層），重新整理即可。</li>
+      <li>方法二：按下方按鈕選擇提取輸出資料夾，只需選一次，之後開啟會自動套用。</li>
+    </ol>
+    <button id="pickFolder" class="big">選擇提取輸出資料夾</button>
+    <button id="setupBack" class="big hidden">返回選單</button>
+    <p id="setupMobileNote" class="note hidden">手機提醒：部分手機瀏覽器（例如蘋果手機瀏覽器）不支援選擇整個資料夾，按鈕可能沒反應。這時請改用方法一：在電腦上用提取器提取後，把 <code>image/</code>、<code>sound/</code>、<code>data/</code> 放到遊戲根目錄再開啟；或改用支援資料夾選擇的瀏覽器（例如安卓瀏覽器）。</p>
+    <input id="folderInput" type="file" webkitdirectory multiple class="hidden">
+    <img id="setupPalette" class="paletteStrip" alt="" aria-hidden="true">
+    <img id="setupScorb" class="scorbBar" alt="" aria-hidden="true"><img class="kodataStrip" data-kodata alt="" aria-hidden="true"><img class="scorbdatBar" data-scorbdat alt="" aria-hidden="true">
+    <div class="setupLogos"><img data-logo="logo1" alt="開場圖一"><img data-logo="logo2" alt="開場圖二"><img data-logo="logo3" alt="標題圖"></div>
+    <p id="setupMsg" class="msg"></p>
+    <p class="note">注意：請用本機伺服器開啟（例如在遊戲資料夾執行 <code>python3 -m http.server</code> 後開 http://localhost:8000），直接點開檔案可能無法載入資源。</p>
+  </div>
+</div>
+
+<!-- 開場商標序列 LOGO1→LOGO2→LOGO3（點按跳過） -->
+<div id="intro" class="overlay hidden"><img id="introImg" alt="開場商標"><img id="introPalette" class="paletteStrip" alt="" aria-hidden="true"><img class="scorbdatBar" data-scorbdat alt="" aria-hidden="true"><p class="note introNote">點按跳過</p></div>
+<!-- SC 展示圖輪播（選單閒置吸引模式，點按返回） -->
+<div id="showcase" class="overlay hidden"><img id="showcaseWlogo" class="showcaseWlogo" alt="" aria-hidden="true"><img id="showcaseImg" alt="展示圖"><img id="showcasePalette" class="paletteStrip" alt="" aria-hidden="true"><img class="kodataStrip" data-kodata alt="" aria-hidden="true"><p id="showcaseCaption" class="note introNote">展示模式・點按返回選單</p></div>
+
+<!-- 主選單 -->
+<div id="menu" class="overlay hidden">
+  <div class="menuBox">
+    <img id="menuWlogo" alt="百戰天蟲商標">
+    <img id="menuBg" alt="" aria-hidden="true">
+    <img id="menuLayerFar" class="menuLayer" alt="" aria-hidden="true">
+    <img id="menuLayerNear" class="menuLayer" alt="" aria-hidden="true">
+    <img id="menuLogo" alt="百戰天蟲標題圖">
+    <h1 class="hiddenText">百戰天蟲</h1>
+    <!-- DOS 主選單順序（WRMS.EXE 0x1eac2-0x1eb44，y=60/72/84/96/108/144） -->
+    <nav class="menuBtns" aria-label="主選單">
+      <button id="btnPlay">開始遊戲</button>
+      <button id="btnTeams">隊伍設定</button>
+      <button id="btnOptions">遊戲選項</button>
+      <button id="btnRankings">蟲蟲排名</button>
+      <button id="btnCredits">製作名單</button>
+      <button id="btnExitDos">離開遊戲</button>
+    </nav>
+    <div class="menuExtra" aria-label="本版追加功能">
+      <p class="note">本版追加功能</p>
+      <button id="btnHelp">操作說明</button>
+      <button id="btnShowcase">展示模式</button>
+      <button id="btnRes">重新選擇資源資料夾</button>
+    </div>
+    <img id="menuPalette" class="paletteStrip" alt="" aria-hidden="true">
+    <img id="menuPaletteRemap" class="paletteStrip" alt="" aria-hidden="true"><img class="kodataStrip" data-kodata alt="" aria-hidden="true"><img class="scorbdatBar" data-scorbdat alt="" aria-hidden="true">
+    <p class="note">版權所有 © 1995 Team17 軟體公司</p><p class="note">兩隊對戰・每隊四隻蟲・比賽十分鐘。開始遊戲後先選擇參賽隊伍，再按開始；主題自選為本版追加。</p>
+  </div>
+</div>
+
+
+<!-- DOS: PLAY GAME -> SELECT TEAMS TO COMPETE (0x1eed4) -> START (0x1ef6e) -->
+<div id="selectTeams" class="overlay hidden"><div class="panel wide">
+  <h2>選擇參賽隊伍</h2><img class="paletteStrip paletteSm" data-palette="mars_coltab1" alt="" aria-hidden="true"><img class="panelWlogo panelWlogoSm" data-wlogo alt=""><img class="kodataStrip" data-kodata alt="" aria-hidden="true">
+  <div id="selectTeamRows"></div>
+  <div id="selectTeamTable"></div>
+  <button id="btnLeagueMode" class="big">模式：聯賽</button>
+  <label class="selectTheme">地形主題（本版追加）
+    <select id="selTheme"><option value="hell" selected>地獄</option><option value="snow">雪地</option><option value="mars">火星（音樂未附檔）</option></select></label>
+  <label class="selectTheme"><input type="checkbox" id="chkAI"> 電腦對手（藍隊高手，本版追加）</label>
+  <div id="themePreview"><img id="themePreviewTerrain" alt="主題地形"><img id="themePreviewFar" alt="主題遠景"><img id="themePreviewNear" alt="主題近景">
+    <img id="themePreviewWave" alt="主題水面／熔岩"><img id="themePreviewPalette" class="paletteStrip" alt="" aria-hidden="true"><img id="themePreviewRemap" class="paletteStrip paletteSm" alt="" aria-hidden="true">
+    <p id="themePreviewCaption" class="note"></p></div>
+  <p id="selectMsg" class="msg"></p>
+  <button id="btnThemeSong" class="big" type="button">播放主題音樂</button>
+  <button id="selectStart" class="big">開始</button>
+  <button id="selectExit" class="big">返回主選單</button>
+</div></div>
+
+<!-- DOS: WORM OPTIONS 子選單順序表 0x5e860 -->
+<div id="wormOptions" class="overlay hidden"><div class="panel">
+  <h2>遊戲選項</h2><img class="paletteStrip paletteSm" data-palette="mars_logo3" alt="" aria-hidden="true"><img class="panelWlogo panelWlogoSm" data-wlogo alt="">
+  <button id="woGame" class="big">比賽選項</button>
+  <button id="woWeapon" class="big">武器選項</button>
+  <button id="woLoadSave" class="big">存讀選項</button>
+  <button id="woAudio" class="big">音效選項</button>
+  <button id="woVideo" class="big">影像選項</button>
+  <button id="woExit" class="big">返回主選單</button>
+</div></div>
+
+<!-- DOS AUDIO OPTIONS 順序（字串表 0x507f0 起） -->
+<div id="audioOptions" class="overlay hidden"><div class="panel wide">
+  <h2>音效選項</h2><img class="panelWlogo panelWlogoSm" data-wlogo alt=""><img class="scorbdatBar" data-scorbdat alt="" aria-hidden="true">
+  <div class="optGrid">
+    <label>音樂音量（0～10） <input type="range" id="volMusic" min="0" max="10" step="1" value="6"></label>
+    <label>音效音量（0～10） <input type="range" id="volSfx" min="0" max="10" step="1" value="10"></label>
+    <label><input type="checkbox" id="chkMusic" checked> 音樂開關</label>
+    <label><input type="checkbox" id="chkSfx" checked> 音效開關</label>
+    <label>音效品質（0～10） <select id="selQuality"></select></label>
+    <label>語音包 <input value="繁體中文" readonly aria-readonly="true"></label>
+  </div>
+  <button id="btnTestSfx" class="big" type="button">音效測試（0～66）</button>
+  <button id="btnTestSfxPrev" class="big" type="button">音效測試上一段</button>
+  <p id="audioStatus" class="note"></p><p id="songList" class="note"></p><p id="sfxAudit" class="note"></p><p id="sfxNames" class="note sfxNames"></p><p id="remainingAudit" class="note"></p>
+  <img id="audioPalette" class="paletteStrip" alt="" aria-hidden="true">
+  <button id="btnTestMusic" class="big" type="button">播放主題音樂</button>
+  <p class="note">音樂測試依原版八槽循環（槽七為雪地主題可播），缺檔三首與未附主題會標示；語音包切換待證據，不自創。</p>
+  <button id="audioExit" class="big">返回遊戲選項</button>
+</div></div>
+
+<!-- DOS LOAD/SAVE OPTIONS -->
+<div id="loadSaveOptions" class="overlay hidden"><div class="panel">
+  <h2>存讀選項</h2><img class="paletteStrip paletteSm" data-palette="mars_coltab1_remap" alt="" aria-hidden="true"><img class="panelWlogo panelWlogoSm" data-wlogo alt="">
+  <button id="optSave" class="big">儲存狀態</button>
+  <button id="optLoad" class="big">讀取狀態</button>
+  <button id="optDefault" class="big">預設狀態</button>
+  <p class="note">本版會自動存檔於瀏覽器；按鈕需再按一次確認。</p>
+  <button id="loadSaveExit" class="big">返回遊戲選項</button>
+</div></div>
+
+<!-- DOS EXIT TO DOS? YES/NO (0x1eb85) -->
+<div id="exitConfirm" class="overlay hidden"><div class="panel">
+  <h2>確定要離開遊戲嗎？</h2><img class="paletteStrip paletteSm" data-palette="mars_logo2" alt="" aria-hidden="true"><img class="panelWlogo panelWlogoSm" data-wlogo alt="">
+  <button id="exitYes" class="big">是</button>
+  <button id="exitNo" class="big">否</button>
+  <p id="exitMsg" class="msg"></p>
+</div></div>
+
+<!-- 隊伍設定 TEAM ENTRY -->
+<div id="teams" class="overlay hidden">
+  <div class="panel wide">
+    <h2>隊伍設定</h2><img class="paletteStrip paletteSm" data-palette="snow_coltab1" alt="" aria-hidden="true"><img class="panelWlogo panelWlogoSm" data-wlogo alt="">
+    <div class="teamCols">
+      <div>
+        <label>紅隊隊名 <input id="teamName0" maxlength="8"></label>
+        <label>能量 <button type="button" id="energyBtn0">100</button></label>
+        <label>類型 <select id="type0"><option value="human">真人</option><option value="cpu_good">電腦高手</option><option value="cpu_ok">電腦普通</option><option value="cpu_poor">電腦新手</option></select></label>
+        <div id="wormNames0"></div>
+      </div>
+      <div>
+        <label>藍隊隊名 <input id="teamName1" maxlength="8"></label>
+        <label>能量 <button type="button" id="energyBtn1">100</button></label>
+        <label>類型 <select id="type1"><option value="human">真人</option><option value="cpu_good">電腦高手</option><option value="cpu_ok">電腦普通</option><option value="cpu_poor">電腦新手</option></select></label>
+        <div id="wormNames1"></div>
+      </div>
+    </div>
+    <div id="teamTable"></div>
+    <p id="teamsMsg" style="color:#ffb3b3;min-height:1.2em"></p>
+    <button id="teamsClear0" class="big">清除紅隊</button><button id="teamsClear1" class="big">清除藍隊</button>
+    <button id="teamsBack" class="big">確定並返回主選單</button>
+  </div>
+</div>
+
+<!-- 操作說明 -->
+<div id="help" class="overlay hidden">
+  <div class="panel wide">
+    <h2>操作說明</h2><img class="paletteStrip paletteSm" data-palette="pics_sc0" alt="" aria-hidden="true"><img class="panelWlogo panelWlogoSm" data-wlogo alt=""><img id="helpSc" class="helpSc" alt="展示圖，點按換下一張" title="點按換下一張展示圖">
+    <img id="helpPalette" class="paletteStrip" alt="" aria-hidden="true">
+    <p id="helpScCaption" class="note">展示圖一／十二，點圖換下一張</p>
+    <table class="helpTable">
+      <tr><td>← →</td><td>移動蟲蟲</td></tr>
+      <tr><td>確認鍵</td><td>跳躍</td></tr>
+      <tr><td>↑ ↓</td><td>調整瞄準角度</td></tr>
+      <tr><td>空白鍵（按住）</td><td>蓄力，放開射擊</td></tr>
+      <tr><td>1～5</td><td>手榴彈／集束炸彈引信秒數</td></tr>
+      <tr><td>滑鼠右鍵 或「武器」按鈕</td><td>開啟武器選單，左鍵選武器</td></tr>
+      <tr><td>滑鼠左鍵</td><td>空襲／瞬移／追蹤飛彈指定目標位置</td></tr>
+      <tr><td>滑鼠移動到畫面邊緣</td><td>捲動鏡頭；按 C 回到目前蟲蟲</td></tr>
+      <tr><td>跳脫鍵</td><td>離開選項（突然死亡／判和／繼續／回主選單）；展示對戰中按跳脫鍵退出</td></tr>
+      <tr><td>自動重播</td><td>一發造成雙殺／雙飛出才重播</td></tr>
+      <tr><td>F1～F11</td><td>武器快捷鍵（連按切換同組武器；F8 忍者繩／高空彈跳繩，空白勾地形、方向鍵擺盪、上下收放繩、空白脫離）</td></tr>
+      <tr><td>+ / −</td><td>手榴彈／集束炸彈彈跳高低</td></tr>
+      <tr><td>刪除鍵</td><td>名字與血量顯示切換（全部／只己隊／關閉）</td></tr>
+      <tr><td>P</td><td>暫停</td></tr>
+      <tr><td>M</td><td>縮放一倍／兩倍（兩倍時不顯示名字血量）</td></tr>
+      <tr><td>撤退</td><td>放炸藥／地雷或近身攻擊後可移動逃開</td></tr>
+      <tr><td>手機觸控</td><td>左下按鈕移動／跳躍，右下按鈕瞄準，按住「發射」蓄力、放開發射；「武器」開選單，點地圖指定目標</td></tr>
+      <tr><td>武器選項</td><td>遊戲選項中可查看十八種武器與彈藥，另開放香蕉炸彈、迷你機槍、綿羊各一發、忍者繩三發、高空彈跳繩一發（試玩版唯讀）</td></tr>
+      <tr><td>影像選項</td><td>雙重緩衝畫面開關（原版唯一影像項目）</td></tr>
+      <tr><td>手機鏡頭</td><td>單指拖曳平移、雙指捏合縮放，「回蟲」回到目前蟲蟲</td></tr>
+    </table>
+    <p>蟲蟲起始血量依隊伍能量（75–500，預設一百）。手機觸控為本版追加（原版無）。掉進水裡（地獄主題為熔岩）或被炸出地圖左右邊界會直接陣亡；血量歸零時蟲蟲會自爆，波及附近蟲蟲。射擊或時間到即結束回合。</p>
+    <div id="helpAssets" class="helpAssets"></div>
+    <button id="helpBack" class="big">返回</button>
+  </div>
+</div>
+
+<!-- 戰鬥 HUD -->
+<div id="hud" class="hidden">
+  <div id="hudLeft">
+    <div id="turnInfo" aria-live="polite"></div>
+    <div id="teamBars"></div>
+  </div>
+  <div id="hudMid">
+    <div id="windBox"><span>風力</span><div id="windBar"><div id="windFill"></div></div><span id="windVal"></span></div>
+    <div id="weaponInfoRow"><canvas id="hudWeaponIcon" width="24" height="24" aria-hidden="true"></canvas><div id="weaponInfo"></div></div>
+    <div id="powerWrap" class="hidden"><span>蓄力</span><div id="powerBar"><div id="powerFill"></div></div></div>
+  </div>
+  <div id="hudRight">
+    <div id="clock" aria-label="比賽時間"></div>
+    <button id="btnWeapons" aria-label="開啟武器選單"><canvas id="btnWeaponsIcon" width="24" height="24" aria-hidden="true"></canvas>武器</button>
+    <button id="btnMenu" aria-label="開啟離開選項">選單</button>
+  </div>
+</div>
+<div id="banner" class="hidden" aria-live="polite"></div>
+<div id="rotateHint" class="hidden">建議旋轉手機橫向遊玩（直向也能玩）</div>
+
+<!-- 手機觸控控制（觸控裝置或 ?touch=1 時顯示，桌機隱藏） -->
+<div id="touchUI" class="hidden">
+  <div class="touchCluster touchLeft">
+    <button class="tbtn" id="tLeft" aria-label="向左移動">◀</button>
+    <button class="tbtn" id="tRight" aria-label="向右移動">▶</button>
+    <button class="tbtn tbtnText" id="tJump">跳躍</button>
+  </div>
+  <div class="touchCluster touchRight">
+    <div class="touchAim">
+      <button class="tbtn" id="tAimUp" aria-label="瞄準向上">▲</button>
+      <button class="tbtn" id="tAimDown" aria-label="瞄準向下">▼</button>
+    </div>
+    <button class="tbtn tbtnFire" id="tFire">發射</button>
+  </div>
+  <div class="touchTop">
+    <button class="tbtn tbtnSmall" id="tFuse">引信 3 秒</button>
+    <button class="tbtn tbtnSmall" id="tBounce">彈跳</button>
+    <button class="tbtn tbtnSmall" id="tCenter">回蟲</button>
+  </div>
+</div>
+<div id="weaponPanel" class="hidden"></div>
+<div id="infoPanel" class="overlay hidden"><div class="panel"><img class="panelWlogo panelWlogoSm" data-wlogo alt=""><h2 id="infoTitle"></h2><img class="scorbdatBar" data-scorbdat alt="" aria-hidden="true"><div id="infoBody"></div><button id="infoBack" class="big">返回</button></div></div>
+
+<!-- 遊戲選項 GAME OPTIONS -->
+<div id="options" class="overlay hidden">
+  <div class="panel wide">
+    <h2>比賽選項</h2><img class="paletteStrip paletteSm" data-palette="hell_coltab1" alt="" aria-hidden="true"><img class="panelWlogo panelWlogoSm" data-wlogo alt="">
+    <div class="optGrid">
+      <label>勝場數 <select id="optRounds"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></label>
+      <label>回合時間（秒） <select id="optMove"><option>30</option><option>45</option><option selected>60</option><option value="70">無限</option></select></label>
+      <label>蟲蟲放置 <select id="optPlacing"><option value="random" selected>隨機</option><option value="teams">隊伍</option></select></label>
+      <label>預置地雷上限 <select id="optMines"><option>0</option><option>4</option><option selected>8</option><option>12</option></select></label>
+      <label><input type="checkbox" id="optReplay" checked> 自動重播</label>
+      <label><input type="checkbox" id="optRoundDisp"> 顯示比賽時間</label>
+      <label><input type="checkbox" id="optSudden" checked> 突然死亡</label>
+      <button id="clearLeague" type="button">清除聯賽統計</button>
+      <label><input type="checkbox" id="optBanzai"> 萬歲模式（爆炸半徑一點五倍）</label>
+      <label><input type="checkbox" id="optTracking" checked> 動作追蹤鏡頭</label>
+    </div>
+    <p class="note">比賽時間：十分鐘（唯讀）。預設：勝場二／回合六十秒／地雷八／重播開／比賽時間顯示關／突然死亡開／萬歲模式關／追蹤開</p>
+    <p class="note">本版自動存檔於瀏覽器。</p>
+    <button id="optionsBack" class="big">返回遊戲選項</button>
+  </div>
+</div>
+<!-- 突然死亡確認 ROUND DRAWN -->
+<div id="suddenAsk" class="overlay hidden">
+  <div class="panel">
+    <h2>本回合平手</h2><img class="kodataStrip" data-kodata alt="" aria-hidden="true"><img class="paletteStrip paletteSm" data-palette="mars_logo1" alt="" aria-hidden="true"><img class="panelWlogo panelWlogoSm" data-wlogo alt="">
+    <p>比賽時間已到，是否啟動突然死亡模式續戰五分鐘？</p><p id="suddenElapsed"></p>
+    <button id="suddenYes" class="big">突然死亡模式</button>
+    <button id="suddenNo" class="big">繼續比賽／結束本回合</button>
+  </div>
+</div>
+<!-- 暫停 -->
+<div id="pause" class="overlay hidden">
+  <div class="panel">
+    <h2>離開選項</h2><img class="kodataStrip" data-kodata alt="" aria-hidden="true"><img class="paletteStrip paletteSm" data-palette="mars_coltab1" alt="" aria-hidden="true"><img class="panelWlogo panelWlogoSm" data-wlogo alt="">
+    <button id="pauseSudden" class="big">突然死亡模式</button>
+    <button id="pauseDraw" class="big">本回合判和</button>
+    <button id="pauseResume" class="big">繼續遊戲</button>
+    <button id="pauseMenu" class="big">回到主選單</button>
+  </div>
+</div>
+
+<!-- 勝負 -->
+<div id="over" class="overlay hidden">
+  <div class="panel">
+    <img class="panelWlogo panelWlogoSm" data-wlogo alt=""><div id="overFront"></div><h2 id="overTitle"></h2><img id="overScorb" class="scorbBar" alt="" aria-hidden="true"><img class="paletteStrip paletteSm" data-palette="mars_logo3" alt="" aria-hidden="true">
+    <p id="overText"></p>
+    <button id="overStats" class="big">比賽統計</button>
+    <button id="overAgain" class="big">下一回合</button>
+    <button id="overMenu" class="big">回到主選單</button>
+  </div>
+</div>
+
+<div id="matchStats" class="overlay hidden"><div class="panel"><h2>比賽統計</h2><img class="paletteStrip paletteSm" data-palette="mars_logo3" alt="" aria-hidden="true"><img class="panelWlogo panelWlogoSm" data-wlogo alt=""><img class="kodataStrip" data-kodata alt="" aria-hidden="true"><div id="matchStatsBody"></div><button id="matchStatsBack" class="big">返回</button></div></div>
+
+<script src="js/i18n.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
