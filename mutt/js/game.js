@@ -498,7 +498,7 @@
     if (!info || !lines) return false;
     var m = info.m;
     ctx.save();
-    ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    ctx.transform(m[0], m[2], m[1], m[3], m[4], m[5]); // v43 矩陣欄位序 [ScaleX,RotateSkew0,RotateSkew1,ScaleY]，canvas 須交換 skew
     info.recs.forEach(function (rec, i) {
       var line = lines[i] || '';
       if (!line) return;
@@ -547,7 +547,7 @@
       if ([69,70,74,79,90,98].indexOf(charId) >= 0) return;
       var type = data.types[charId];
       ctx.save();
-      ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+      ctx.transform(m[0], m[2], m[1], m[3], m[4], m[5]); // v43 矩陣欄位序 [ScaleX,RotateSkew0,RotateSkew1,ScaleY]，canvas 須交換 skew
       var ccx = combineCx(cx, r[4]);
       if (type === 'shape') {
         var b = data.bounds[charId], img = LocalAssets.shape(charId);
@@ -573,7 +573,7 @@
       else if (frame === 82 && charId === 45) mm = [m[0], m[1], m[2], m[3], 324, 104];
       else if (frame === 82 && charId === 46) mm = [m[0], m[1], m[2], m[3], m[4] + 63, m[5] - 10];
       if (frame === 55 && type === 'button') mm = [mm[0], mm[1], mm[2], mm[3], W / 2, mm[5]];
-      ctx.transform(mm[0], mm[1], mm[2], mm[3], mm[4], mm[5]);
+      ctx.transform(mm[0], mm[2], mm[1], mm[3], mm[4], mm[5]); // v43 同上交換 skew
       if (cx && cx.mult && cx.mult[3] < 256) ctx.globalAlpha *= cx.mult[3] / 256;
       if (charId === 67 || charId === 76) { ctx.restore(); continue; } // 英文標題字形，改中文覆蓋
       if (type === 'shape') {
@@ -619,7 +619,7 @@
         ctx.restore();
         continue;
       }
-      ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+      ctx.transform(m[0], m[2], m[1], m[3], m[4], m[5]); // v43 矩陣欄位序 [ScaleX,RotateSkew0,RotateSkew1,ScaleY]，canvas 須交換 skew
       if (cx && cx.mult && cx.mult[3] < 256) ctx.globalAlpha *= cx.mult[3] / 256;
       if (type === 'text') {
         drawTextSVG(charId, cx);
