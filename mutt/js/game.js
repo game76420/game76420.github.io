@@ -5,7 +5,9 @@
 //  - 狗 qq = p - z，貓 qq = p + z；qq 決定落點與傷害（查表）
 //  - 體力條 22 單位，回復 +7，傷害>=13 出現繃帶
 //  - 道具每種整場一次、每回合限一種；回復會用掉回合；雙重投擲同力量同風再丟
-//  - 電腦（貓）力量：新手 p=21、普通 p=22、放馬過來 p=20；1 人模式貓無道具
+//  - 電腦力量：新手 p=21、普通 p=22、放馬過來 p=20（原版電腦貓數值；
+//    v45 1P 可選貓/狗，電腦改當另一方時沿用同一 p 表，期望傷害相近）；
+//    1 人模式電腦方無道具，玩家方道具照常
 //  - 回合計時 152 幀 = 7.6 秒，4 秒後出現時鐘，逾時跳過回合
 (function () {
   'use strict';
@@ -100,6 +102,7 @@
 
   var state = 'menu';           // menu | intro | aim | charging | throwing | over
   var mode = 1;                 // 1 = 單人, 2 = 雙人
+  var humanSide = 'dog';        // 1P 玩家角色（v45 可選貓/狗，預設狗同原版）
   var difficulty = 1;
   var players, current, wind, power, chargeTimer, turnTimer, turnStart, clockShown;
   var projectile = null, reaction = null;
@@ -125,7 +128,7 @@
              flag: null, gateUsed: false };
   }
   function opponent(side) { return side === 'cat' ? 'dog' : 'cat'; }
-  function isHuman(side) { return mode === 2 || side === 'dog'; }
+  function isHuman(side) { return mode === 2 || side === humanSide; }
   function sideName(side) { return side === 'cat' ? 'Fleabag（貓）' : 'Mutt（狗）'; }
 
   function rollWind() {
@@ -167,7 +170,7 @@
       var usable = (state === 'aim' || state === 'intro') && current === side && isHuman(side) &&
                    players[side].items[id] && !players[side].gateUsed;
       b.disabled = !usable;
-      // 原版道具用掉後圖示消失（sprite 第2幀空白）；1P 貓道具亦不可見（frame_102 跳空白幀）
+      // 原版道具用掉後圖示消失（sprite 第2幀空白）；1P 電腦方道具不可見（frame_102 跳空白幀）
       b.style.visibility = (players[side].items[id] && isHuman(side)) ? 'visible' : 'hidden';
     });
   }
@@ -183,6 +186,7 @@
   // ---------- 流程 ----------
   function showScreen(id) {
     $('screen-win').classList.toggle('hidden', id !== 'screen-win');
+    $('screen-char').classList.toggle('hidden', id !== 'screen-char');
   }
   function startGame() {
     clearTimers();
@@ -193,6 +197,9 @@
     $('hud').classList.remove('hidden');
     $('btn-quit').classList.remove('hidden');
     buildItems();
+    $('hint').textContent = mode === 1
+      ? '你是' + (humanSide === 'cat' ? '貓（左邊）' : '狗（右邊）') + '：按住角色蓄力，放開投擲'
+      : '按住角色蓄力，放開投擲';
     // START sprite 179 共27幀：1-9空白、10-23木牌、24-26縮小、27消失；sound122@7幀、178@10幀
     startSignAt = performance.now();
     setTimeout(function () { GameAudio.play('big-hit'); }, 300); // sound122@第7幀
@@ -213,11 +220,13 @@
     else later(function () { rollWind(); }, 1250);
     refreshHUD();
     // 進場：狗 pero 103->133 共30幀；貓 cam2 219->273 共54幀（前25幀反應姿、244起 gato 進場）
-    // 1P 貓：frame257 goto258，思考 sprite367 顯示14幀（258-272）後 frame272 設 p 投擲；2P 直接 273 瞄準
+    // 1P 電腦貓：frame257 goto258，思考 sprite367 顯示14幀（258-272）後 frame272 設 p 投擲；
+    // v45 電腦狗（玩家選貓時）：進場30幀後同樣思考14幀再投擲；真人回合直接瞄準
     var introMs = side === 'dog' ? 1500 : 2700;
-    if (side === 'cat' && !isHuman(side)) {
-      later(function () { thinking = true; }, 1950);   // 主幀258
-      later(function () { thinking = false; state = 'aim'; aiThrow(); }, 2650); // 主幀272
+    if (!isHuman(side)) {
+      var thinkAt = side === 'cat' ? 1950 : 950;       // 貓主幀258；狗進場第20幀起
+      later(function () { thinking = true; }, thinkAt);
+      later(function () { thinking = false; state = 'aim'; aiThrow(); }, thinkAt + 700);
     } else {
       later(function () {
         state = 'aim';
@@ -660,7 +669,12 @@
     if (state === 'over' && players) {
       var f = Math.floor((now - winAt) / 50);
       if (side === winnerSide) return dog ? [425, f % 20 + 1, 0.8] : [418, f % 12 + 1, 1];
-      return dog ? [435, 1, 0.8] : [411, 1, 1];
+      // 敗者 sprite（原版匯出圖證據）：411=狗躺平舉白旗、435=貓躲箱後舉白旗；
+      // v43 兩者對調，狗獲勝時左邊貓的位置會出現狗（v44 修正）。
+      // 位置/縮放依原版主幀 404（貓勝）/408（狗勝）與匯出圖模板比對：
+      // 狗敗原點約 (550,348) scale1、貓敗原點約 (57.5,329.5) scale1，
+      // 故回傳 [id,幀,scale,幀齡,dx,dy] 相對 POS 偏移
+      return dog ? [411, 1, 1, 0, 22, 11] : [435, 1, 1, 0, -5, 35];
     }
     if (reaction && reaction.side === side) {
       var rage = Math.floor((now - reaction.start) / 50);
@@ -734,6 +748,7 @@
   // 89難度(btn88@(303.65,162.95)/96@(294.95,218.9)/105@(296.3,272.45))
   var assetsReady = false;
   var menuFrame = 0, menuStart = 0, menuFrom = 0, menuTo = 0, menuDone = null, menuTimers = [];
+  var menuCharOpen = false;   // v45 選角色面板開啟時不畫背景選單字，免得被面板半遮
   function menuActive() { return state === 'menu' && menuFrame > 0; }
   function setMenuButtons(list) {
     var layer = $('menu-layer'); if (!layer) return;
@@ -761,6 +776,7 @@
     menuTimers.forEach(clearTimeout); menuTimers = [];
     setMenuButtons([]);
     $('screen-win').classList.add('hidden');
+    $('screen-char').classList.add('hidden');
     menuFrom = from; menuTo = to; menuStart = performance.now(); menuFrame = from; menuDone = done;
     var sounds = { 21: 'intro9', 39: 'intro15', 50: 'intro26' };
     for (var f = from; f <= to; f++) if (sounds[f])
@@ -787,15 +803,27 @@
     setMenuButtons([{ x: 296.1, y: 371.25, w: 228, h: 40, label: "let's play", btn: 39, fn: menuMode }]);
   }
   function menuMode() {
+    menuCharOpen = false;
+    showScreen(null);
     menuFrame = 87;
     setMenuButtons([
       { x: 224.65, y: 205.8, w: 120, h: 90, label: '1 player', btn: 72,
-        fn: function () { mode = 1; playMenuFrames(88, 89, menuDiff); } },
+        fn: function () { mode = 1; playMenuFrames(88, 89, menuChar); } },
       { x: 357.3, y: 209.1, w: 140, h: 90, label: '2 players', btn: 75,
         fn: function () { mode = 2; playMenuFrames(92, 101, startGame); } }
     ]);
   }
+  // v45 1P 選角色：原版無此畫面，用 DOM 面板（圖為原版 shape43貓/45狗）；
+  // 選完接原版難度畫面 menuDiff，返回接原版模式畫面 menuMode
+  function menuChar() {
+    menuCharOpen = true;
+    menuFrame = 87;   // 背景用模式畫面木牌（選單字不畫，免得被面板半遮）
+    setMenuButtons([]);
+    showScreen('screen-char');
+  }
   function menuDiff() {
+    menuCharOpen = false;
+    showScreen(null);
     menuFrame = 89;
     setMenuButtons([
       { x: 303.65, y: 162.95, w: 280, h: 52, label: 'level 1', btn: 88,
@@ -808,6 +836,7 @@
   }
 
   function drawMenuLabels(frame) {
+    if (menuCharOpen) return;
     var labels = {
       87: [['選擇遊戲', 300, 92, 34], ['1 人遊玩', 224.65, 248, 24, 72, '#f00'],
            ['2 人遊玩', 357.3, 248, 24, 75, '#f00']],
@@ -860,8 +889,8 @@
 
     ['cat', 'dog'].forEach(function (side) { // 選單畫面也用原版角色（待機 sprite）
       var pos = POS[side], cs = charSprite(side, now);
-      // 角色原點：貓(62.5,294.45)、狗(527.75,337.35)
-      drawSpriteC(cs[0], cs[1], pos.x, pos.y, cs[2], false, cs[3] || 0);
+      // 角色原點：貓(62.5,294.45)、狗(527.75,337.35)；cs[4]/cs[5] 為結算敗者偏移
+      drawSpriteC(cs[0], cs[1], pos.x + (cs[4] || 0), pos.y + (cs[5] || 0), cs[2], false, cs[3] || 0);
     });
 
     // 蓄力弧：蓄力段數=power-1（p=1無弧）；放開後 grp 凍結段數=p（上限32）至結算段移除
@@ -898,8 +927,13 @@
       var sf = Math.floor((now - startSignAt) / 50) + 1;
       if (sf >= 1 && sf <= 27) drawSpriteC(179, sf, 306.45, 174.5, 1, false); // START sprite179 全27幀
     }
-    // 電腦思考標記 sprite367（37.75,226.9）：4小形狀繞中心旋轉+標籤，僅1P貓回合14幀
-    if (thinking) drawSpriteC(367, Math.floor(now / 50) % 25 + 1, 93, 226.9, 1, false, 0, 37.75, 226.9);
+    // 電腦思考標記 sprite367（37.75,226.9）：4小形狀繞中心旋轉+標籤，1P電腦回合14幀；
+    // 電腦狗時整組移到右邊（不鏡像，免得「思考」字形左右顛倒）
+    if (thinking) {
+      var tf = Math.floor(now / 50) % 25 + 1;
+      if (current === 'dog') drawSpriteC(367, tf, 475, 226.9, 1, false, 0, 475, 226.9);
+      else drawSpriteC(367, tf, 93, 226.9, 1, false, 0, 37.75, 226.9);
+    }
     // 道具對話泡泡 msg205（狗@(439.45,226)）/msg1 325（貓@(166.65,226)）：
     // 段落起幀 雙重1/大力24/臭氣48，逐幀播放至段落結束
     if (msgInfo && now - msgInfo.start < msgInfo.ms) {
@@ -946,6 +980,9 @@
   document.querySelectorAll('.screen button').forEach(function (b) {
     b.addEventListener('pointerenter', function () { GameAudio.play('select'); });
   });
+  $('btn-char-cat').addEventListener('click', function () { humanSide = 'cat'; menuDiff(); });
+  $('btn-char-dog').addEventListener('click', function () { humanSide = 'dog'; menuDiff(); });
+  $('btn-char-back').addEventListener('click', function () { menuMode(); });
   $('btn-replay').addEventListener('click', function () { quitToMenu(); }); // btn423 goto74 標題
   $('btn-quit').addEventListener('click', function () { quitToMenu(); });
   $('btn-sound').addEventListener('click', function () {
