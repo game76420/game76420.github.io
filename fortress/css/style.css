@@ -377,3 +377,20 @@ body.pseudoFull #btnFull { pointer-events: auto; }
   #bar { right: 6px; top: 50%; bottom: auto; transform: translateY(-50%);
     flex-direction: column; display: flex; gap: 6px; }
 }
+
+/* v37 漢堡選單：四鈕預設收起，不擋遊戲 */
+#hamburger { position: fixed; top: 6px; right: 6px; z-index: 95;
+  width: 44px; height: 44px; font-size: 22px; cursor: pointer;
+  background: rgba(16,19,31,.8); color: #ffe98a;
+  border: 1px solid #4a5a8a; border-radius: 6px; }
+#bar.collapsed { display: none !important; }
+@media (min-width: 700px) {
+  #bar { top: 56px; transform: none; }
+}
+@media (max-width: 699px) {
+  #bar { bottom: calc(max(env(safe-area-inset-bottom), 6px) + 52px); }
+}
+
+/* v37 漢堡放左上角，選單左側直排 */
+#hamburger { left: 6px; right: auto; }
+@media (min-width: 700px) { #bar { left: 6px; right: auto; } }
