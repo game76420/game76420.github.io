@@ -49,7 +49,7 @@ if(k==="all"){_d88WhSel=new Set(PRODUCTS.map(p=>p.id));openWarehouse88(false,tru
 if(k==="sort"){_d88WhSort=true;_d88WhSel.clear();openWarehouse88(false,true);return;}
 if(k==="apply"){if(G.gameOver)return;const q=clamp(Math.round(+$("#d88WhQty").value||0),0,500);const ids=[..._d88WhSel].filter(id=>Object.hasOwn(P,id));if(!ids.length||!q)return;
 ids.forEach(id=>{_d91WhStage[id]=(_d91WhStage[id]||0)+q;});const units=Object.values(_d91WhStage).reduce((a,n)=>a+n,0);try{G.warehouseCap=warehouseCapCalc();}catch(e){}if(warehouseUsed()+units>G.warehouseCap){ids.forEach(id=>{_d91WhStage[id]-=q;if(!(_d91WhStage[id]>0))delete _d91WhStage[id];});msg("很抱歉!\n您的倉庫已經放不下了喔!");return;}
-const money=_whMoney(Object.entries(_d91WhStage).filter(([id,n])=>Object.hasOwn(P,id)&&n>0)),_delta=money-_d91WhPaid;
+const money=_whMoney(Object.entries(_d91WhStage).filter(([id,n])=>Object.hasOwn(P,id)&&n>0)),_delta=money-_d91WhPaid;if(_delta>0&&_cashNorm(G.cash)<_delta){msg("您的金額不夠哦");return;}
 G.cash=_cashNorm(G.cash)-_delta;if(typeof spend==="function")spend("order",_delta);if(_d91WhMonth!==_whMonthKey()){_d91WhMonth=_whMonthKey();_d91WhPaidMonth=0;}_d91WhPaidMonth+=_delta;_d91WhPaid=money;_d91WhCash0=G.cash+money;const cashEl=$("#d88WhCash");if(cashEl)cashEl.textContent=`${G.cash}元`;upd();renderAll();return;}
 if(k==="ok"){if(G.gameOver){_whCancelStage();hideOverlay();renderAll();return;}
 const items=Object.entries(_d91WhStage).filter(([id,n])=>Object.hasOwn(P,id)&&n>0);const units=items.reduce((a,[,n])=>a+n,0),money=_whMoney(items);if(!units){hideOverlay();return;}
