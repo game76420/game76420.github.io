@@ -13,8 +13,9 @@
  * v4.3：真機證實 Android app WebView 全螢幕會整片空白卡死且救不回，
  * 徹底移除 Fullscreen API，改頁面內 CSS 旋轉橫置（body.landscape-mode，
  * 見檔尾）；點擊座標由 engine stagePos 旋轉換算（輸入映射宿主適配）。
- * v4.6：首頁關卡選擇（宿主追加，非原版選單）——body.at-menu（引擎
- * 依主選單狀態切換）時顯示第1-5關五鈕，進遊戲隱藏。
+ * v4.6：關卡選擇（宿主追加，非原版選單）——第1-5關五鈕。
+ * v4.11：使用者要求遊戲中直接跳關，五鈕在漢堡面板內常駐顯示，
+ * 不再以 body.at-menu 門控；目前關卡鈕 .is-current 金底標示。
  * v4.7：選單縮成漢堡（使用者要求，太佔位置）——瘦身列（☰＋存檔＋
  * 暫停）＋預設收起的面板（關卡/提示/橫置/音效/回主選單/說明）；
  * 橫式收起時舞台變大、面板改覆蓋層。字型全站統一正黑體堆疊
@@ -262,10 +263,10 @@ body.hints-off #skipHint { display: none !important; }
   font-size: 13.5px; line-height: 1.5; color: #ffd75e;
 }
 #nightDecor { display: none; }
-/* v4.6 關卡選擇（宿主追加，v4.7 收進漢堡面板）：預設隱藏，
- * body.at-menu（主選單）才在面板內顯示；直式/橫式版面各自覆寫。 */
-#levelSelect { display: none; }
-body.at-menu #levelSelect {
+/* v4.6 關卡選擇（宿主追加，v4.7 收進漢堡面板；v4.11 面板內常駐，
+ * 主選單與遊戲中皆顯示，不用回主選單即可跳關）；
+ * 直式/橫式版面各自覆寫。 */
+#levelSelect {
   display: flex; align-items: center; justify-content: center;
   width: 100%; gap: 8px;
 }
@@ -276,6 +277,12 @@ body.at-menu #levelSelect {
 #toolbar #levelSelect button {
   min-height: 48px; padding: 8px 18px; white-space: nowrap;
   font-weight: 700; border-color: rgba(255,215,94,.65);
+}
+/* v4.11 目前關卡標示（引擎 syncMenuClass 依 Tableau 幀切換）：
+ * 金底深字，一眼看出現在在哪一關；點它即重開該關。 */
+#toolbar #levelSelect button.is-current {
+  background: linear-gradient(160deg, #ffe08a, #ffd75e);
+  color: #23204d; border-color: #ffe9a8;
 }
 
 /* ================= v4 手機直式專項 =================
@@ -368,7 +375,7 @@ body.at-menu #levelSelect {
   }
   /* v4.6 關卡選擇直式（v4.7 在漢堡面板內）：標籤一列 + 五鈕等寬
    * 一列，每顆 ≥52px 高，360 寬下每顆約 58px 寬，好按不擠 */
-  body.at-menu #levelSelect {
+  #levelSelect {
     display: grid; grid-template-columns: repeat(5, 1fr);
     gap: 8px; width: 100%;
   }
@@ -400,7 +407,7 @@ body.at-menu #levelSelect {
   #toolbar #menuBtn, #toolbar #pauseBtn { min-height: 46px; font-size: 15.5px; padding: 6px 14px; }
   #btnRow { gap: 8px; }
   #menuPanel { gap: 9px; padding: 11px 12px; }
-  body.at-menu #levelSelect { gap: 6px; }
+  #levelSelect { gap: 6px; }
   #levelSelectLabel { font-size: 13px; }
   #toolbar #levelSelect button { min-height: 48px; font-size: 15px; }
   #howto { font-size: 13px; line-height: 1.5; }
@@ -459,7 +466,7 @@ body.at-menu #levelSelect {
   #nightDecor { display: none; }
   #howto { font-size: 13px; line-height: 1.55; }
   #rotateHint { display: none; } /* 已橫式，不需橫置建議 */
-  body.at-menu #levelSelect { gap: 6px; }
+  #levelSelect { gap: 6px; }
   #levelSelectLabel { font-size: 13px; letter-spacing: .12em; }
   #toolbar #levelSelect button {
     min-height: 42px; padding: 4px 14px; font-size: 14px;
@@ -539,7 +546,7 @@ body.landscape-mode #btnRow {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
 }
 body.landscape-mode #howto { font-size: 13px; line-height: 1.55; }
-body.landscape-mode.at-menu #levelSelect {
+body.landscape-mode #levelSelect {
   /* 直式 media 的 grid 規則會命中，明確覆寫回 flex 緊湊列 */
   display: flex; gap: 6px;
 }

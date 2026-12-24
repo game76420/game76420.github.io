@@ -108,10 +108,10 @@ try {
     <p id="hint" aria-live="polite">滑鼠或觸控點擊場景中的障礙物，幫助夢遊的先生安全通過。</p>
     <div id="menuPanel" hidden>
       <!-- v4.6 關卡選擇（宿主追加功能，非原版選單；原版只有新遊戲/
-           載入遊戲/離開，載入已於 v4.8 移除）：只在主選單顯示
-           （body.at-menu 由引擎依 main.frame<=MENU_FRAME 切換，見
-           engine.js syncMenuClass），五關全開放，點任一關直接跳
-           該關（重用原載入入口幀路徑）。 -->
+           載入遊戲/離開，載入已於 v4.8 移除）：五關全開放，點任一關
+           直接跳該關（重用原載入入口幀路徑）。v4.11 使用者要求
+           「不用回到主選單也可以直接跳關」：五鈕在面板內常駐顯示，
+           遊戲進行中開 ☰ 也能跳；目前關卡鈕由引擎標 .is-current。 -->
       <nav id="levelSelect" aria-label="關卡選擇">
         <span id="levelSelectLabel">關卡選擇</span>
         <button class="levelBtn" type="button" data-level="1" aria-label="直接開始第 1 關">第1關</button>
@@ -386,7 +386,7 @@ try {
 
   /* ---- v4.6 關卡選擇（宿主追加，非原版選單）：點第 N 關派發自訂
    * 事件給引擎 jumpToLevel（重用原載入入口幀路徑跳關）；
-   * 顯示/隱藏由引擎 body.at-menu 控制，此處只負責點擊轉交。
+   * v4.11 五鈕面板內常駐（遊戲中亦可跳），此處只負責點擊轉交。
    * 按鈕在 #toolbar 內，window pointer handler 的工具列/按鈕放行
    * 邏輯已涵蓋，不會被誤判為舞台點擊。 ---- */
   try {

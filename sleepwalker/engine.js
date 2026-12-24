@@ -414,7 +414,8 @@ function stateHint() {
     else if (hasButtonChar(86)) text = '介紹動畫播放中 — 點「跳過介紹」可直接開始。';
     else text = '介紹動畫播放中，請稍候…';
   } else if (TABLEAU_FRAMES.includes(f)) {
-    text = '點擊場景中的障礙物，幫助夢遊的先生安全通過；時機很重要，太早或太晚都會出事。';
+    text = '點擊場景中的障礙物，幫助夢遊的先生安全通過；時機很重要，太早或太晚都會出事。'
+      + '想換關可開「☰ 選單」的「關卡選擇」直接跳關，不用回主選單。';
   } else if (TRANSITION_FRAMES.includes(f)) {
     text = '繼續下一關／離開回選單。';
   } else if (f > TABLEAU_FRAMES[4] && f < FINALE_STOP_FRAME) {
@@ -460,15 +461,31 @@ function flashHint(text, durationMs) {
     updateHintState();
   }, dur);
 }
-/* v4.6 關卡選擇顯示狀態（宿主追加，非原版選單）：主選單狀態
- * （main.frame<=MENU_FRAME）時 body 加 at-menu，CSS 顯示首頁
- * 「關卡選擇」五鈕；進介紹/關卡/結局自動隱藏，回主選單再出現。
+/* v4.6 關卡選擇（宿主追加，非原版選單）；v4.11 使用者要求
+ * 「不用回到主選單也可以直接跳關」——「關卡選擇」五鈕在漢堡面板內
+ * 常駐顯示（CSS 不再以 at-menu 門控），主選單/介紹/關卡進行中/
+ * 過場/結局/死亡段皆可跳。body.at-menu 仍依主選單狀態切換，
+ * 供 index.html 面板自動收起 observer 與回主選單判斷使用。
+ * 目前關卡標示：main 停在 TableauN 幀時第 N 鈕加 .is-current 與
+ * aria-current（跳關入口幀/介紹/結局等非關卡幀不標示）。
  * 由 render() 每次同步（狀態變化必經 render/tick），不輪詢猜測；
- * class 未變時不寫 DOM。 */
+ * class/標示未變時不寫 DOM。 */
+const levelBtnEls = [...document.querySelectorAll('.levelBtn')];
+let markedLevel = 0;
 function syncMenuClass() {
   const atMenu = !!(main && main.frame <= MENU_FRAME);
   if (document.body.classList.contains('at-menu') !== atMenu) {
     document.body.classList.toggle('at-menu', atMenu);
+  }
+  const cur = main ? TABLEAU_FRAMES.indexOf(main.frame) + 1 : 0;
+  if (cur !== markedLevel) {
+    markedLevel = cur;
+    for (const b of levelBtnEls) {
+      const on = Number(b.dataset.level) === cur;
+      b.classList.toggle('is-current', on);
+      if (on) b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
+    }
   }
 }
 function gotoMenu(message) {
@@ -491,7 +508,13 @@ function gotoMenu(message) {
  * 為 f758/760/762/764/766。不涉及存檔（v4.8 已移除存檔讀檔）。 */
 function enterLevel(where, message) {
   currentWhere = where;
-  stopAllSounds();
+  stopAllSounds(); // 世代遞增，上一關循環/解碼中待播音效一併取消
+  /* v4.11 遊戲中跳關：清掉上一狀態待執行的動作/音效佇列，避免舊幀
+   * 排入的 GotoFrame/音效在新關卡被 processQueue 誤執行。入口幀
+   * display 不含 Tableau/Mort，setFrame 會銷毀舊關卡全部實例
+   * （Var 裝置/Mort/按鈕狀態隨之重置），新關卡自 frame0 重建；
+   * 跳目前關即重開該關。 */
+  actionQueue = [];
   capture = null;
   pointer.down = false;
   pointer.id = null;
@@ -499,17 +522,21 @@ function enterLevel(where, message) {
   setFrame(main, entryFrame, true);
   main.playing = true;
   resetButtonStates(main);
-  render(); // 立即同步 body.at-menu（關卡選擇隱藏）
+  render(); // 立即同步 body.at-menu 與目前關卡標示
   if (message) flashHint(message);
 }
-/* v4.6 首頁關卡選擇（宿主追加功能，非原版選單——原版只有
+/* v4.6 關卡選擇（宿主追加功能，非原版選單——原版只有
  * 新遊戲/載入遊戲/離開，載入已於 v4.8 移除）：五關全開放不鎖，
- * 只在主選單狀態受理，點任一關重用 enterLevel 入口幀路徑直接跳
- * 該關；判定/關卡邏輯不變。index.html 按鈕以自訂事件轉交至此。 */
+ * 點任一關重用 enterLevel 入口幀路徑直接跳該關；判定/關卡邏輯
+ * 不變。index.html 按鈕以自訂事件轉交至此。
+ * v4.11：移除「只在主選單跳關」守衛（使用者要求遊戲中直接跳關）——
+ * 主選單/介紹/五關進行中（含先生走動、死亡段）/過場/結局/暫停中
+ * 皆受理；跳關前解除暫停、清鍵盤焦點與 pointer capture，enterLevel
+ * 再清動作佇列與全部音效，狀態完整重置（見 enterLevel 註解）。 */
 function jumpToLevel(n) {
   n = Number(n);
   if (!Number.isInteger(n) || n < 1 || n > 5) return;
-  if (!main || main.frame > MENU_FRAME) return; // 只在首頁/主選單跳關
+  if (!main) return;
   unlockAudio(); // 按鈕點擊即手勢，順便解鎖音效
   if (userPaused) setPaused(false);
   focusEntry = null;
@@ -1283,7 +1310,7 @@ function syncTimeline(inst, parentNode, cx) {
 }
 let renderEnabled = true;
 function render() {
-  syncMenuClass(); // v4.6：關卡選擇顯示/隱藏跟著主選單狀態
+  syncMenuClass(); // v4.6/v4.11：at-menu 狀態與目前關卡標示同步
   if (renderEnabled && main) {
     syncTimeline(main, rootGroup, null);
     updateFocusRect();
@@ -1710,7 +1737,7 @@ function updateFocusRect() {
   }
 }
 /* Tab 停靠點：舞台按鈕 + 瘦身列（☰/暫停）+ 漢堡面板展開時的面板
- * 按鈕（主選單時含關卡選擇五鈕；面板收起時內部按鈕不進循環）。
+ * 按鈕（含關卡選擇五鈕，v4.11 遊戲中亦然；面板收起時不進循環）。
  * 格子群組（同一 owner 超過 8 個
  * 按鈕，如天線 65 格）只佔一個 Tab 停靠點，群組內以方向鍵移動，
  * 不必 Tab 數十次。舞台焦點與 DOM 焦點互斥。 */
@@ -1741,11 +1768,7 @@ function tabStops() {
   if (menuBtnEl) stops.push({ toolbar: menuBtnEl });
   if (pauseBtnEl) stops.push({ toolbar: pauseBtnEl });
   if (menuPanelEl && !menuPanelEl.hidden) {
-    if (main && main.frame <= MENU_FRAME) {
-      for (const b of document.querySelectorAll('.levelBtn')) {
-        stops.push({ toolbar: b });
-      }
-    }
+    for (const b of levelBtnEls) stops.push({ toolbar: b });
     for (const id of ['hintToggleBtn', 'landscapeBtn']) {
       const b = document.getElementById(id);
       if (b) stops.push({ toolbar: b });
