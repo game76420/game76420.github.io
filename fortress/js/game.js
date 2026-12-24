@@ -3786,8 +3786,8 @@ function fogAlphaFor(b, t) {
   if (!t) return 0;
   if (effectActive(t,"defog")) return 0;
   let a = 0;
-  if (b.fogRounds > 0) a = Math.max(a, 0.55);
-  if (effectActive(t,"fog")) a = Math.max(a, 0.6);
+  if (b.fogRounds > 0) a = Math.max(a, 0.32);
+  if (effectActive(t,"fog")) a = Math.max(a, 0.38);
   return a;
 }
 function drawBattle() {
