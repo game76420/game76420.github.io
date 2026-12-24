@@ -346,3 +346,20 @@ body.pseudoFull #btnFull { pointer-events: auto; }
   body.pseudoFull #mobileRoom { display: block !important; }
   #mobileRoom { scroll-padding-bottom: 84px; }
 }
+
+/* v29 人數設定分段面板 */
+.mr-seg { margin: 8px 0; }
+.mr-seg-label { font-size: 15px; color: #ffe98a; margin: 4px 2px; }
+.mr-seg-row { display: flex; gap: 6px; }
+.mr-seg-row button { flex: 1; min-height: 48px; font-size: 16px; }
+.mr-seg-row button.sel { background: #8a2b2b; color: #fff; border-color: #ffe98a; }
+
+/* v31 載入畫面 */
+#loading { position: fixed; inset: 0; z-index: 999; background: #10131f;
+  display: flex; align-items: center; justify-content: center;
+  transition: opacity .3s; }
+.load-box { width: min(86vw, 420px); text-align: center; }
+.load-title { color: #ffe98a; font-size: 22px; font-weight: bold; margin-bottom: 18px; }
+.load-bar { height: 18px; background: #2c445c; border: 1px solid #9db8ff; }
+#loadFill { height: 100%; width: 0%; background: #c0392b; transition: width .15s; }
+#loadText { color: #dfe8ff; margin-top: 10px; font-size: 15px; }
