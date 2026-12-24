@@ -1,0 +1,591 @@
+/* 《夢遊先生》HTML5 宿主介面樣式（舞台外殼/工具列，非原版畫面）。
+ * v3：舞台尺寸改由 flex 實際可用空間計算（container query 單位）；
+ * 橫式 hint 浮動訊息條。
+ * v4（手機直式專項）：舞台貼頂全寬、星空背景填滿空白、舞台下方
+ * 手機控制區（大字提示卡/存檔/2×2 大按鈕/操作說明）、暫停鈕、
+ * 橫置模式鈕、落點標記、toast；橫式與桌機維持 v3 版面。
+ * v4.1：提示框改使用者選擇（預設關，body.hints-off 隱藏提示卡/
+ * 操作說明/跳過開場小標且不佔位），標題列加「提示：開/關」開關。
+ * v4.2：橫式矮螢幕工具列防擠爆。
+ * v4.4：真機回報手機橫式無法點畫面，pointer 改 window 層接事件繞過
+ * 旋轉後 hit-testing、overlay 全 pointer-events:none、touch-action 擴及
+ * stageBox/橫置 wrap。
+ * v4.3：真機證實 Android app WebView 全螢幕會整片空白卡死且救不回，
+ * 徹底移除 Fullscreen API，改頁面內 CSS 旋轉橫置（body.landscape-mode，
+ * 見檔尾）；點擊座標由 engine stagePos 旋轉換算（輸入映射宿主適配）。
+ * v4.6：首頁關卡選擇（宿主追加，非原版選單）——body.at-menu（引擎
+ * 依主選單狀態切換）時顯示第1-5關五鈕，進遊戲隱藏。
+ * v4.7：選單縮成漢堡（使用者要求，太佔位置）——瘦身列（☰＋存檔＋
+ * 暫停）＋預設收起的面板（關卡/提示/橫置/音效/回主選單/說明）；
+ * 橫式收起時舞台變大、面板改覆蓋層。字型全站統一正黑體堆疊
+ * （使用者要求；PingFang TC/Noto Sans TC 為非 Windows 無正黑體時
+ * 的同類黑體 fallback）。
+ * v4.8：移除存檔讀檔（使用者要求）——瘦身列存檔小字移除，只剩
+ * ☰＋暫停（標題桌機顯示）；主選單載入/過關儲存按鈕由引擎隱藏。 */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  color: #e8e6ff;
+  font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+  /* 夜空星空（v4）：多層 radial-gradient 星點 + 深藍漸層，純 CSS 無外部圖。
+   * 舞台外不再死黑；星點用不同 background-size 平鋪製造疏密。 */
+  background-color: #0b0d26;
+  background-image:
+    radial-gradient(1.5px 1.5px at 22px 34px, rgba(255,255,255,.95), transparent 60%),
+    radial-gradient(1px 1px at 130px 90px, rgba(255,241,186,.9), transparent 60%),
+    radial-gradient(1.2px 1.2px at 70px 160px, rgba(200,210,255,.85), transparent 60%),
+    radial-gradient(1px 1px at 190px 40px, rgba(255,255,255,.7), transparent 60%),
+    radial-gradient(2px 2px at 250px 140px, rgba(255,215,94,.85), transparent 60%),
+    radial-gradient(1px 1px at 40px 240px, rgba(255,255,255,.6), transparent 60%),
+    radial-gradient(1.3px 1.3px at 300px 230px, rgba(210,220,255,.8), transparent 60%),
+    radial-gradient(1px 1px at 160px 290px, rgba(255,255,255,.55), transparent 60%),
+    linear-gradient(180deg, #14163d 0%, #10122e 42%, #0b0d26 100%);
+  background-size: 340px 340px, 340px 340px, 340px 340px, 340px 340px,
+    340px 340px, 340px 340px, 340px 340px, 340px 340px, 100% 100%;
+  overscroll-behavior: none; /* 無橡皮筋/下拉捲動干擾遊戲 */
+}
+#wrap {
+  position: relative; /* 橫式浮動 hint 的定位基準 */
+  height: 100vh; height: 100dvh; /* dvh：手機瀏覽器工具列伸縮時不跳版；舊瀏覽器用 vh */
+  display: flex; flex-direction: column; align-items: center;
+  gap: 8px;
+  /* safe-area：瀏海/圓角/手勢條不遮舞台與工具列（viewport-fit=cover 配合） */
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+}
+#stageBox {
+  position: relative;
+  flex: 1 1 auto; min-height: 0;
+  width: min(100%, 1250px);
+  display: flex; align-items: center; justify-content: center;
+  /* 讓 #stage 以 cqw/cqh 依「扣掉工具列後實際可用空間」算 5:3 尺寸；
+   * 不支援 container query 的瀏覽器走下方 dvh 估算 fallback。 */
+  container-type: size;
+  /* v4.4：touch-action 擴及 stageBox，避免 WebView 把舞台區觸控
+   * 當捲動/手勢吃掉（真機「橫式無法點畫面」防護之一）。 */
+  touch-action: none;
+}
+#stage {
+  display: block;
+  /* fallback：預留工具列約 72px */
+  width: min(100%, calc((100vh - 72px) * 5 / 3));
+  width: min(100%, calc((100dvh - 72px) * 5 / 3));
+  /* 主公式：stageBox 實際寬高內最大的 5:3 矩形 */
+  width: min(100cqw, calc(100cqh * 5 / 3));
+  height: auto;
+  aspect-ratio: 5 / 3;
+  background: #181a4b; /* 與原版舞台底色同色，loading→開場銜接不閃白 */
+  box-shadow: 0 8px 32px rgba(0,0,0,.55);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 暫停覆蓋（宿主適配）：引擎給 stageEl 加 .paused class。
+ * SVG 是 replaced element，::after 不可靠，故變暗用 filter，
+ * 「已暫停」文字用父層 :has() 覆蓋（Safari 15.4+/Chrome 105+）。
+ * pointer-events:none 不擋點擊。直式文案在下方 media 覆寫。 */
+#stage.paused { filter: brightness(.55) saturate(.65); }
+#stageBox:has(> #stage.paused)::after {
+  content: "已暫停 — 按 Esc 或 P 繼續";
+  position: absolute; inset: 0; z-index: 4;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 16px; text-align: center;
+  color: #ffffff; font-weight: 700; letter-spacing: .12em;
+  font-size: clamp(17px, 4.5vmin, 28px);
+  text-shadow: 0 2px 10px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.9);
+  pointer-events: none;
+}
+#loading {
+  position: absolute; inset: 0; z-index: 6;
+  display: flex; flex-direction: column; gap: 14px;
+  align-items: center; justify-content: center;
+  padding: 0 20px; text-align: center;
+  background: #181a4b;
+  color: #c5c8f2;
+  font-size: 16px; letter-spacing: .2em; line-height: 1.6;
+  pointer-events: none;
+}
+#loading.error { color: #ffd75e; letter-spacing: .05em; }
+#loadingBar {
+  display: block; width: min(220px, 60vw); height: 4px;
+  border-radius: 999px; background: #262a5e; overflow: hidden;
+}
+#loadingBar > span {
+  display: block; width: 40%; height: 100%;
+  border-radius: 999px; background: #ffd75e;
+  animation: sw-loading-slide 1.15s ease-in-out infinite alternate;
+}
+@keyframes sw-loading-slide {
+  from { transform: translateX(-60%); }
+  to { transform: translateX(210%); }
+}
+#skipHint {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: 12px; z-index: 3; white-space: nowrap;
+  padding: 6px 12px; border-radius: 999px;
+  background: rgba(16,18,46,.8);
+  border: 1px solid rgba(122,128,214,.65);
+  color: #e8e6ff; font-size: 13px; letter-spacing: .08em;
+  pointer-events: none; opacity: 0; visibility: hidden;
+  transition: opacity .35s ease, visibility .35s;
+}
+#skipHint.show {
+  opacity: .92; visibility: visible;
+  animation: sw-skip-pulse 2.4s ease-in-out infinite;
+}
+@keyframes sw-skip-pulse {
+  0%, 100% { opacity: .62; }
+  50% { opacity: .95; }
+}
+/* 落點標記（v4）：金色漣漪 + 十字中心點，650ms 淡出。
+ * pointer-events:none，純視覺確認，不攔截、不改判定。 */
+#tapMarker {
+  position: absolute; z-index: 5; width: 0; height: 0;
+  pointer-events: none; opacity: 0;
+}
+#tapMarker::before, #tapMarker::after {
+  content: ""; position: absolute; left: 0; top: 0;
+  border-radius: 50%; transform: translate(-50%, -50%);
+}
+#tapMarker::before {
+  width: 14px; height: 14px;
+  border: 2px solid #ffd75e;
+  box-shadow: 0 0 0 2px rgba(16,18,46,.55), 0 0 14px rgba(255,215,94,.8);
+}
+#tapMarker::after {
+  width: 5px; height: 5px; background: #fff3c4;
+  box-shadow: 0 0 6px rgba(255,215,94,.95);
+}
+#tapMarker > span {
+  position: absolute; left: 0; top: 0; width: 14px; height: 14px;
+  border-radius: 50%; border: 2px solid rgba(255,215,94,.9);
+  transform: translate(-50%, -50%);
+}
+#tapMarker.pop { opacity: 1; animation: sw-tap-fade .65s ease-out forwards; }
+#tapMarker.pop > span { animation: sw-tap-ripple .65s ease-out forwards; }
+@keyframes sw-tap-ripple {
+  from { width: 14px; height: 14px; opacity: .95; }
+  to { width: 64px; height: 64px; opacity: 0; }
+}
+@keyframes sw-tap-fade {
+  0%, 55% { opacity: 1; }
+  100% { opacity: 0; }
+}
+/* 宿主訊息 toast（v4）：fixed 浮層不佔版面，底部避開手勢列 safe-area */
+#hostMsg {
+  position: fixed; z-index: 20; left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 12px);
+  width: max-content; max-width: min(92vw, 560px);
+  padding: 12px 18px; border-radius: 14px;
+  background: rgba(24,26,75,.96);
+  border: 1px solid #ffd75e;
+  color: #fff3c4; font-size: 15px; line-height: 1.55; text-align: center;
+  box-shadow: 0 10px 32px rgba(0,0,0,.6);
+  pointer-events: none; opacity: 0; visibility: hidden;
+  transition: opacity .25s ease, transform .25s ease, visibility .25s;
+}
+#hostMsg.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+
+/* ---- v4.7 漢堡選單（使用者要求：選單太佔位置）----
+ * 控制區縮成一條瘦身列 #slimBar（☰ 選單＋標題＋存檔小字＋暫停），
+ * 其餘功能（關卡選擇/提示開關/橫置/音效/回主選單/操作說明）收進
+ * #menuPanel，預設 hidden 收起。直式/桌機面板在瘦身列下方展開
+ * （不遮舞台）；橫式/橫置模式面板改覆蓋層浮在舞台下緣上方，
+ * 收起時工具列只剩瘦身列、舞台實際變大（量測見更新紀錄_v4.7）。 */
+#toolbar {
+  flex: 0 0 auto;
+  display: flex; flex-direction: column; align-items: center;
+  gap: 8px; font-size: 14px; width: min(100%, 1250px); text-align: center;
+  user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#slimBar {
+  display: flex; align-items: center; justify-content: center;
+  gap: 8px 14px; width: 100%; min-height: 44px;
+}
+#menuPanel[hidden] { display: none !important; }
+#menuPanel {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 10px; width: min(100%, 720px);
+  padding: 12px 14px;
+  background: rgba(22,24,64,.92);
+  border: 1px solid rgba(255,215,94,.45);
+  border-radius: 16px;
+  box-shadow: 0 10px 32px rgba(0,0,0,.5);
+}
+#btnRow {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 8px; width: 100%;
+}
+#title { font-weight: 700; letter-spacing: .2em; }
+#title::before { content: "☾ "; color: #ffd75e; letter-spacing: 0; }
+#toolbar button {
+  font: inherit; color: #e8e6ff; background: #262a5e;
+  border: 1px solid #6a70c4; border-radius: 999px;
+  padding: 8px 16px; min-height: 44px; cursor: pointer;
+  touch-action: manipulation; /* 無雙擊縮放延遲 */
+}
+@media (hover: hover) {
+  #toolbar button:hover { background: #343a7d; }
+}
+#toolbar button:active { background: #3d4390; }
+#toolbar button:focus-visible {
+  outline: 3px solid #ffd75e; outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(255,215,94,.35);
+}
+#pauseBtn.is-paused { background: #ffd75e; color: #23204d; border-color: #ffd75e; font-weight: 700; }
+/* v4.1 提示開關（v4.7 起收進漢堡面板）。開=金色強調，關=一般按鈕色。 */
+#toolbar #hintToggleBtn { white-space: nowrap; }
+#toolbar #hintToggleBtn.is-on {
+  background: #ffd75e; color: #23204d; border-color: #ffd75e; font-weight: 700;
+}
+/* v4.1 提示關閉：提示卡/跳過開場小標不顯示、不佔位（!important 蓋過
+ * 直式卡片與橫式浮動條）。操作說明 v4.7 起收進漢堡面板，主動開
+ * 選單才看得到，不再受提示開關控制、不違背「提示不要直接出現」。 */
+body.hints-off #hint,
+body.hints-off #skipHint { display: none !important; }
+#hint {
+  color: #b9bce8; text-wrap: balance; line-height: 1.45;
+  width: min(100%, 720px); margin: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+/* 操作說明/橫置建議在漢堡面板內顯示（各版面字級於下方覆寫） */
+#howto {
+  display: block; margin: 0; text-align: left;
+  font-size: 14px; line-height: 1.65; color: #c9ccf5;
+}
+#rotateHint {
+  display: block; margin: 0; text-align: center;
+  font-size: 13.5px; line-height: 1.5; color: #ffd75e;
+}
+#nightDecor { display: none; }
+/* v4.6 關卡選擇（宿主追加，v4.7 收進漢堡面板）：預設隱藏，
+ * body.at-menu（主選單）才在面板內顯示；直式/橫式版面各自覆寫。 */
+#levelSelect { display: none; }
+body.at-menu #levelSelect {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; gap: 8px;
+}
+#levelSelectLabel {
+  font-weight: 700; letter-spacing: .18em; color: #ffd75e;
+  white-space: nowrap;
+}
+#toolbar #levelSelect button {
+  min-height: 48px; padding: 8px 18px; white-space: nowrap;
+  font-weight: 700; border-color: rgba(255,215,94,.65);
+}
+
+/* ================= v4 手機直式專項 =================
+ * 舞台貼頂全寬（左右貼邊）、下方控制區一屏放下不捲動。
+ * 360×640：舞台 360×216 + 控制區（標題/提示卡/2×2 按鈕/說明）≤424px。
+ * 高直式（844/932）以較大間距、較高提示卡與月亮裝飾善用下方空間。 */
+@media (orientation: portrait) and (max-width: 700px) {
+  html, body { overflow: hidden; }
+  #wrap {
+    justify-content: flex-start; align-items: stretch; gap: 0;
+    /* 舞台左右貼邊；頂部只留瀏海 safe-area，底部由控制區內距處理 */
+    padding: env(safe-area-inset-top) 0 0 0;
+  }
+  #stageBox {
+    flex: 0 0 auto; width: 100%;
+    container-type: normal;
+  }
+  #stage {
+    width: 100%;
+    box-shadow: 0 10px 28px rgba(0,0,0,.55);
+  }
+  #stageBox:has(> #stage.paused)::after {
+    content: "已暫停 — 點「▶ 繼續」繼續";
+    font-size: clamp(17px, 5vw, 23px); letter-spacing: .04em;
+    white-space: nowrap;
+  }
+  #toolbar {
+    flex: 1 1 auto; min-height: 0; width: 100%;
+    display: flex; flex-direction: column; flex-wrap: nowrap;
+    align-items: stretch; justify-content: flex-start;
+    gap: 10px; text-align: left; font-size: 15px;
+    padding:
+      12px
+      max(14px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+  }
+  /* v4.7 瘦身列直式：☰ 選單靠左、暫停靠右（v4.8 存檔小字移除）；
+   * 標題在舞台選單畫面已有，直式瘦身列隱藏省寬。面板收起時下方
+   * 只剩星空（不留空面板框），月亮裝飾在高直式貼底。 */
+  #slimBar { justify-content: flex-start; gap: 8px; min-height: 48px; }
+  #title { display: none; }
+  #slimBar #pauseBtn { margin-left: auto; }
+  #toolbar #menuBtn, #toolbar #pauseBtn {
+    min-height: 48px; padding: 8px 16px;
+    font-size: 16px; font-weight: 700; border-radius: 999px;
+  }
+  #menuPanel {
+    width: 100%; align-items: stretch; gap: 12px;
+    padding: 14px; border-radius: 18px;
+  }
+  /* 大字提示卡：固定最小高度（約 3 行），文字長短切換不跳版 */
+  #hint {
+    flex: none; display: block; text-align: left; text-wrap: pretty;
+    font-size: 18px; line-height: 1.55; color: #eceaff;
+    min-height: 134px;
+    padding: 13px 16px;
+    background: linear-gradient(160deg, rgba(52,58,125,.88), rgba(30,33,84,.88));
+    border: 1px solid rgba(150,156,232,.6);
+    border-radius: 18px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  #hint::before {
+    content: "提示"; display: block;
+    font-size: 12.5px; font-weight: 700; letter-spacing: .34em;
+    color: #ffd75e; margin-bottom: 5px;
+  }
+  /* 2×2 大按鈕：每顆 ≥56px 高，360 寬下每顆約 161px 寬，好按不擠 */
+  #btnRow {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  }
+  #toolbar button {
+    min-height: 56px; padding: 10px 8px;
+    font-size: 17px; font-weight: 700; letter-spacing: .04em;
+    border-radius: 16px; white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0,0,0,.35);
+  }
+  #toolbar button:active { transform: scale(.98); }
+  #toolbar #pauseBtn {
+    background: linear-gradient(160deg, #ffe08a, #ffd75e);
+    color: #23204d; border-color: #ffe9a8;
+  }
+  #toolbar #pauseBtn.is-paused {
+    background: linear-gradient(160deg, #8ef0b3, #4ade80);
+    border-color: #bbf7d0; color: #12351f;
+  }
+  #toolbar #landscapeBtn {
+    background: linear-gradient(160deg, #3d4390, #2c3070);
+    border-color: #ffd75e; color: #fff3c4;
+  }
+  /* v4.6 關卡選擇直式（v4.7 在漢堡面板內）：標籤一列 + 五鈕等寬
+   * 一列，每顆 ≥52px 高，360 寬下每顆約 58px 寬，好按不擠 */
+  body.at-menu #levelSelect {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 8px; width: 100%;
+  }
+  #levelSelectLabel {
+    grid-column: 1 / -1; text-align: left;
+    font-size: 14px; letter-spacing: .3em;
+  }
+  #toolbar #levelSelect button {
+    min-height: 52px; padding: 8px 2px;
+    font-size: 16px; border-radius: 14px;
+  }
+  #menuPanel { overflow-y: auto; min-height: 0; }
+  #howto { font-size: 14.5px; }
+  #rotateHint { font-size: 14px; }
+  #nightDecor {
+    display: none; margin-top: auto; text-align: center;
+    font-size: 44px; line-height: 1; color: rgba(255,215,94,.5);
+    text-shadow: 0 0 26px rgba(255,215,94,.45);
+    pointer-events: none;
+  }
+  #skipHint { font-size: 14px; padding: 8px 16px; bottom: 10px; }
+}
+/* 矮直式（360×640 等）：收緊間距，核心控制一屏可見不捲動 */
+@media (orientation: portrait) and (max-width: 700px) and (max-height: 700px) {
+  #toolbar { gap: 7px; padding-top: 9px; }
+  #hint { min-height: 104px; font-size: 17px; line-height: 1.5; padding: 10px 14px; }
+  #hint::before { display: inline-block; margin: 0 10px 0 0; }
+  #toolbar button { min-height: 52px; font-size: 16.5px; line-height: 1.2; padding: 8px; }
+  #toolbar #menuBtn, #toolbar #pauseBtn { min-height: 46px; font-size: 15.5px; padding: 6px 14px; }
+  #btnRow { gap: 8px; }
+  #menuPanel { gap: 9px; padding: 11px 12px; }
+  body.at-menu #levelSelect { gap: 6px; }
+  #levelSelectLabel { font-size: 13px; }
+  #toolbar #levelSelect button { min-height: 48px; font-size: 15px; }
+  #howto { font-size: 13px; line-height: 1.5; }
+  #rotateHint { font-size: 13px; }
+  #nightDecor { display: none; }
+}
+/* 高直式（390×844 / 430×932）：放大間距與字級，善用下方星空 */
+@media (orientation: portrait) and (max-width: 700px) and (min-height: 780px) {
+  #toolbar { gap: 14px; padding-top: 16px; }
+  #hint { min-height: 152px; font-size: 19px; padding: 16px 18px; }
+  #toolbar button { min-height: 58px; font-size: 17.5px; border-radius: 18px; }
+  #toolbar #menuBtn, #toolbar #pauseBtn { min-height: 50px; font-size: 16.5px; border-radius: 999px; padding: 8px 18px; }
+  #howto { font-size: 15px; }
+}
+
+@media (orientation: portrait) and (max-width: 700px) and (min-height: 780px) {
+  /* v4.7 面板收起後下方星空以月亮裝飾收尾，不留空框 */
+  #nightDecor { display: block; font-size: 52px; padding-bottom: 8px; }
+}
+
+/* 手機橫式（矮螢幕）：hint 浮動訊息條、舞台以 container 實際高度放大。
+ * v4.7 漢堡：工具列只剩一條瘦身列（☰＋存檔小字＋暫停，標題隱藏），
+ * 主選單也不再兩列擠舞台；面板展開為覆蓋層浮在瘦身列上方
+ * （absolute 以 #wrap 為基準），不推擠舞台、底色不透明可讀。 */
+@media (orientation: landscape) and (max-height: 420px) {
+  #wrap { gap: 6px; }
+  #toolbar { font-size: 13px; gap: 0; width: 100%; }
+  #slimBar { min-height: 44px; gap: 6px; }
+  #title { display: none; }
+  #toolbar button {
+    min-height: 42px; padding: 4px 12px; white-space: nowrap;
+    flex: 0 1 auto; font-size: 14px; font-weight: 700;
+  }
+  #toolbar #menuBtn, #toolbar #pauseBtn { min-height: 44px; padding: 4px 16px; }
+  #menuPanel {
+    position: absolute; z-index: 15;
+    left: 50%; transform: translateX(-50%);
+    bottom: calc(44px + 6px + max(8px, env(safe-area-inset-bottom)) + 8px);
+    width: min(94%, 640px);
+    max-height: calc(100dvh - 44px - 44px);
+    overflow-y: auto;
+    background: rgba(18,20,56,.97);
+    gap: 9px; padding: 12px 14px;
+  }
+  #hint {
+    position: absolute; z-index: 5;
+    top: max(10px, env(safe-area-inset-top));
+    left: 50%; transform: translateX(-50%);
+    flex: none; min-height: 0; width: max-content;
+    max-width: min(92vw, 680px);
+    padding: 5px 14px; border-radius: 999px;
+    background: rgba(16,18,46,.88);
+    border: 1px solid rgba(122,128,214,.65);
+    pointer-events: none;
+  }
+  #nightDecor { display: none; }
+  #howto { font-size: 13px; line-height: 1.55; }
+  #rotateHint { display: none; } /* 已橫式，不需橫置建議 */
+  body.at-menu #levelSelect { gap: 6px; }
+  #levelSelectLabel { font-size: 13px; letter-spacing: .12em; }
+  #toolbar #levelSelect button {
+    min-height: 42px; padding: 4px 14px; font-size: 14px;
+  }
+}
+
+
+/* ================= v4.3 頁面內旋轉橫置模式 =================
+ * body.landscape-mode（點「⛶ 橫置模式」切換，不持久化）：
+ * viewport 仍是直式、media query 不會命中橫式規則，故以下全部以
+ * body.landscape-mode 選擇器明確寫橫式版面（特異性高於直式 media）。
+ * #wrap 寬=100dvh、高=100dvw（直式 viewport 下互換即橫式尺寸），
+ * 置中後 rotate(90deg)；使用者把手機橫置，畫面即正向大畫面。
+ * 點擊座標換算見 engine.js stagePos（旋轉輸入映射）。 */
+body.landscape-mode { overflow: hidden; }
+body.landscape-mode #wrap {
+  touch-action: none; /* v4.4：旋轉模式整體不讓 WebView 手勢攔截觸控 */
+  position: fixed; top: 50%; left: 50%;
+  width: 100vh; width: 100dvh;
+  height: 100vw; height: 100dvw;
+  transform: translate(-50%, -50%) rotate(90deg);
+  justify-content: flex-start; align-items: center; gap: 6px;
+  padding: 8px 10px;
+}
+body.landscape-mode #stageBox {
+  flex: 1 1 auto; min-height: 0; width: 100%;
+  container-type: size;
+}
+body.landscape-mode #stage {
+  /* fallback：wrap 高 = 100dvw，扣工具列約 56px 後的 5:3 最大寬 */
+  width: min(100%, calc((100vw - 56px) * 5 / 3));
+  width: min(100%, calc((100dvw - 56px) * 5 / 3));
+  /* 主公式：stageBox 實際寬高內最大的 5:3 矩形 */
+  width: min(100cqw, calc(100cqh * 5 / 3));
+  height: auto; aspect-ratio: 5 / 3;
+}
+body.landscape-mode #stageBox:has(> #stage.paused)::after {
+  content: "已暫停 — 點「▶ 繼續」繼續";
+  font-size: clamp(17px, 4.5vmin, 28px); letter-spacing: .04em;
+  white-space: nowrap;
+}
+/* v4.7 漢堡橫置模式：比照真橫式，工具列只剩瘦身列（☰＋存檔＋
+ * 暫停，標題隱藏），面板覆蓋層浮在瘦身列上方、不推擠舞台。
+ * viewport 仍直式，直式 media 規則會命中，須逐項明確覆寫。 */
+body.landscape-mode #toolbar {
+  flex: 0 0 auto; width: 100%; min-height: 0;
+  gap: 0; padding: 0; font-size: 13px; text-align: center;
+}
+body.landscape-mode #slimBar { min-height: 44px; gap: 6px; }
+body.landscape-mode #title,
+body.landscape-mode #rotateHint,
+body.landscape-mode #nightDecor { display: none; }
+body.landscape-mode #toolbar button {
+  min-height: 42px; padding: 4px 12px; white-space: nowrap;
+  flex: 0 1 auto; font-size: 14.5px; font-weight: 700;
+  border-radius: 999px; box-shadow: none;
+}
+body.landscape-mode #toolbar #menuBtn,
+body.landscape-mode #toolbar #pauseBtn {
+  min-height: 44px; padding: 4px 16px;
+}
+body.landscape-mode #toolbar #landscapeBtn {
+  background: linear-gradient(160deg, #3d4390, #2c3070);
+  border-color: #ffd75e; color: #fff3c4;
+}
+body.landscape-mode #menuPanel {
+  position: absolute; z-index: 15;
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(44px + 6px + 8px + 8px);
+  width: min(94%, 640px);
+  max-height: calc(100dvw - 88px); /* wrap 高 = 100dvw */
+  overflow-y: auto;
+  background: rgba(18,20,56,.97);
+  gap: 9px; padding: 12px 14px; border-radius: 16px;
+}
+body.landscape-mode #btnRow {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+}
+body.landscape-mode #howto { font-size: 13px; line-height: 1.55; }
+body.landscape-mode.at-menu #levelSelect {
+  /* 直式 media 的 grid 規則會命中，明確覆寫回 flex 緊湊列 */
+  display: flex; gap: 6px;
+}
+body.landscape-mode #levelSelectLabel {
+  font-size: 13px; letter-spacing: .12em;
+}
+body.landscape-mode #toolbar #levelSelect button {
+  min-height: 42px; padding: 4px 14px; font-size: 14.5px;
+}
+/* hint 比照真橫式：舞台上方浮動訊息條（提示關閉時 hints-off 隱藏） */
+body.landscape-mode #hint {
+  position: absolute; z-index: 5; top: 10px; left: 50%;
+  transform: translateX(-50%);
+  flex: none; display: block; min-height: 0; width: max-content;
+  max-width: min(92%, 680px); margin: 0;
+  padding: 5px 14px; border-radius: 999px; text-align: center;
+  font-size: 14px; line-height: 1.45; color: #eceaff;
+  background: rgba(16,18,46,.88);
+  border: 1px solid rgba(122,128,214,.65);
+  box-shadow: none; pointer-events: none;
+}
+body.landscape-mode #hint::before { content: none; }
+/* toast 在被旋轉的 #wrap 內（fixed 以 transform 祖先為基準），
+ * 跟著旋轉、橫置後正向可讀；寬度上限改以 wrap 長邊（100dvh）計 */
+body.landscape-mode #hostMsg { max-width: min(92dvh, 560px); }
+/* viewport 已是真橫式（手動橫置/桌機）：解除旋轉，照 v4.2 橫式版面，
+ * 避免雙重旋轉。engine stagePos 同以 portrait 條件判斷是否換算。 */
+@media (orientation: landscape) {
+  body.landscape-mode #menuPanel { max-height: calc(100dvh - 88px); }
+  body.landscape-mode #wrap {
+    position: relative; top: auto; left: auto;
+    width: auto; height: 100vh; height: 100dvh;
+    transform: none; padding:
+      max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+}
+
+/* 減少動態偏好：停用動畫，資訊本身保留（落點標記改靜態顯示後淡出） */
+@media (prefers-reduced-motion: reduce) {
+  #loadingBar > span { animation: none; width: 100%; opacity: .55; }
+  #skipHint { transition: none; }
+  #skipHint.show { animation: none; opacity: .92; }
+  #tapMarker.pop, #tapMarker.pop > span { animation-duration: .01s; }
+  #hostMsg { transition: none; }
+  #toolbar button:active { transform: none; }
+}

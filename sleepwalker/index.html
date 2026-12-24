@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<!-- viewport-fit=cover + CSS env(safe-area-inset-*)：瀏海/圓角手機工具列不被遮（宿主適配） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="《夢遊先生》HTML5 原生重製版：點擊障礙物，幫助夢遊的先生安全通過五個場景。">
+<meta name="theme-color" content="#10122e">
+<meta name="color-scheme" content="dark">
+<title>夢遊先生 HTML5 重製版</title>
+<script>
+/* 錯誤處理器必須在所有資料/引擎 script 之前註冊（宿主適配）：
+ * game-data.js / sound-data.js 載入失敗（檔案遺失、網路中斷）時，
+ * 資源錯誤事件不冒泡，須以 capture 階段攔截，才能把原因寫回
+ * loading 元素；舊版把處理器放在資料檔之後，失敗時救不回。 */
+(function () {
+  var pending = null;
+  function show(msg) {
+    var el = document.getElementById('loading');
+    if (el) {
+      if (el.classList.contains('error')) return true; /* 只顯示第一個失敗（根因） */
+      el.classList.add('error');
+      el.textContent = msg; /* 同時移除進度條子元素，錯誤訊息靜止顯示 */
+      return true;
+    }
+    var hint = document.getElementById('hint');
+    if (hint) { hint.textContent = msg; return true; }
+    pending = msg; /* DOM 尚未建立（head 階段錯誤），等 DOMContentLoaded 再顯示 */
+    return false;
+  }
+  window.addEventListener('error', function (e) {
+    var t = e && e.target;
+    if (t && t !== window && (t.src || t.href)) {
+      var url = String(t.src || t.href);
+      var name = url.split('/').pop().split('?')[0] || url;
+      show('載入失敗：' + name + ' 未能載入，請確認檔案完整後重新整理。');
+      return;
+    }
+    if (e && e.message) {
+      var loading = document.getElementById('loading');
+      show((loading ? '載入失敗：' : '發生錯誤：') + e.message
+        + '（請確認  檔案完整後重新整理）');
+    }
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    var loading = document.getElementById('loading');
+    if (loading) {
+      show('載入失敗：' + ((e.reason && e.reason.message) || e.reason || '未知錯誤')
+        + '（請確認  檔案完整後重新整理）');
+    }
+  });
+  document.addEventListener('DOMContentLoaded', function () {
+    if (pending) { var msg = pending; pending = null; show(msg); }
+  });
+  /* 分段載入文字（宿主適配）：各 script 前更新 loading 文字。
+   * 同步 script 之間瀏覽器未必重繪，故另有 CSS 進度條動畫提供進度感；
+   * 若先前已發生錯誤，loadingText 已被錯誤訊息取代，此函式自動失效。 */
+  window.__swLoadingStage = function (text) {
+    var el = document.getElementById('loadingText');
+    if (el) el.textContent = text;
+  };
+})();
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23181a4b'/%3E%3Cpath d='M65 15a38 38 0 1 0 20 55A42 42 0 0 1 65 15z' fill='%23ffd75e'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="hints-off at-menu">
+<script>
+/* v4.1 提示框開關（宿主適配）：預設關閉（body.hints-off，CSS 首繪前生效，
+ * 不閃現）；使用者上次選「開」才在解析控制區之前移除 class 沿用。
+ * 選擇存 localStorage 'sleepwalker.hints'（'on'/'off'），由下方宿主
+ * script 負責按鈕同步與切換。 */
+try {
+  if (localStorage.getItem('sleepwalker.hints') === 'on') {
+    document.body.classList.remove('hints-off');
+  }
+} catch (e) { /* localStorage 不可用時維持預設關閉 */ }
+</script>
+<main id="wrap">
+  <div id="stageBox">
+    <svg id="stage" viewBox="0 0 500 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="夢遊先生遊戲畫面"></svg>
+    <!-- loading 保留至引擎首幀渲染後由 engine.js 移除；底色與舞台同色銜接開場 -->
+    <div id="loading" role="status" aria-live="polite">
+      <span id="loadingText">載入中…</span>
+      <span id="loadingBar" aria-hidden="true"><span></span></span>
+    </div>
+    <!-- 開場「點擊跳過」視覺提示（宿主適配，非原版畫面）：不攔截點擊，
+         由下方小 script 依 hint 文字顯示/隱藏，離開開場即消失 -->
+    <div id="skipHint" aria-hidden="true">點擊畫面跳過開場</div>
+    <!-- 落點標記（v4 宿主適配）：點下時在舞台上顯示金色漣漪＋十字，
+         pointer-events:none 不攔截、不改判定，讓手指遮住畫面時也能
+         確認點在哪。位置由下方宿主 script 以舞台實際 rect 換算。 -->
+    <div id="tapMarker" aria-hidden="true"><span></span></div>
+  </div>
+  <!-- v4.7 漢堡選單（使用者要求：選單太佔位置）：控制區縮成一條瘦身列
+       （☰ 選單＋標題＋暫停；v4.8 存檔小字已移除），其餘功能全收進漢堡面板
+       （關卡選擇/提示開關/橫置/音效/回主選單/操作說明），面板預設
+       收起，橫式收起時舞台實際變大（見 style.css 與更新紀錄_v4.7）。
+       提示卡 #hint 仍在面板外：使用者開提示時直式照常顯示、橫式
+       浮動條不佔版面；提示預設關時不佔任何位置。 -->
+  <section id="toolbar" aria-label="遊戲控制區">
+    <div id="slimBar">
+      <button id="menuBtn" type="button" aria-expanded="false"
+        aria-controls="menuPanel" aria-label="開啟選單">☰ 選單</button>
+      <span id="title">夢遊先生</span>
+      <button id="pauseBtn" type="button" aria-pressed="false" aria-label="暫停遊戲">❚❚ 暫停</button>
+    </div>
+    <p id="hint" aria-live="polite">滑鼠或觸控點擊場景中的障礙物，幫助夢遊的先生安全通過。</p>
+    <div id="menuPanel" hidden>
+      <!-- v4.6 關卡選擇（宿主追加功能，非原版選單；原版只有新遊戲/
+           載入遊戲/離開，載入已於 v4.8 移除）：只在主選單顯示
+           （body.at-menu 由引擎依 main.frame<=MENU_FRAME 切換，見
+           engine.js syncMenuClass），五關全開放，點任一關直接跳
+           該關（重用原載入入口幀路徑）。 -->
+      <nav id="levelSelect" aria-label="關卡選擇">
+        <span id="levelSelectLabel">關卡選擇</span>
+        <button class="levelBtn" type="button" data-level="1" aria-label="直接開始第 1 關">第1關</button>
+        <button class="levelBtn" type="button" data-level="2" aria-label="直接開始第 2 關">第2關</button>
+        <button class="levelBtn" type="button" data-level="3" aria-label="直接開始第 3 關">第3關</button>
+        <button class="levelBtn" type="button" data-level="4" aria-label="直接開始第 4 關">第4關</button>
+        <button class="levelBtn" type="button" data-level="5" aria-label="直接開始第 5 關">第5關</button>
+      </nav>
+      <div id="btnRow">
+        <!-- v4.1 提示開關：預設關，提示卡/操作說明/跳過開場小標不出現；
+             點開才顯示，選擇以 localStorage 記住（見宿主 script） -->
+        <button id="hintToggleBtn" type="button" aria-pressed="false" aria-label="顯示提示">提示：關</button>
+        <button id="landscapeBtn" type="button" aria-pressed="false">⛶ 橫置模式</button>
+        <button id="restartBtn" type="button">回主選單</button>
+        <button id="muteBtn" type="button" aria-pressed="false">音效：開</button>
+      </div>
+      <p id="howto">操作說明：點場景中的障礙物改變它，幫先生安全通過；點下會出現金色落點標記，確認有沒有點準。時機很重要，太早或太晚都可能出事。</p>
+      <p id="rotateHint">☾ 直式也能玩；想要更大的畫面，在選單點「橫置模式」後將手機橫置。</p>
+    </div>
+    <div id="nightDecor" aria-hidden="true">☾</div>
+  </section>
+  <!-- 宿主訊息 toast（橫置模式、主選單按暫停等）：fixed 浮層，
+       不佔版面、不造成跳動，也不用 alert 擋畫面 -->
+  <div id="hostMsg" role="status" aria-live="polite"></div>
+</main>
+<script>
+/* v4.1：資料 script 載入前先依 body class 同步開關按鈕文字/aria，
+ * 避免記住「開」時按鈕短暫顯示「提示：關」。 */
+(function () {
+  try {
+    var on = !document.body.classList.contains('hints-off');
+    var b = document.getElementById('hintToggleBtn');
+    if (b) {
+      b.textContent = on ? '提示：開' : '提示：關';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-label', on ? '隱藏提示' : '顯示提示');
+      b.classList.toggle('is-on', on);
+    }
+  } catch (e) {}
+})();
+</script>
+<noscript><p style="text-align:center">此遊戲需要啟用 JavaScript 才能遊玩。</p></noscript>
+<script>window.__swLoadingStage('載入遊戲資料…');</script>
+<script src="game-data.js"></script>
+<script>window.__swLoadingStage('載入音效資料…');</script>
+<script src="sound-data.js"></script>
+<script>window.__swLoadingStage('啟動引擎…');</script>
+<script src="engine.js"></script>
+<script>
+/* 宿主外殼 script（v4，v4.1 提示開關，v4.3 頁面內旋轉橫置，v4.4 window 層 pointer，v4.6 關卡選擇）：skipHint、暫停鈕、落點標記、
+ * 觸控裝置 hint 用語。只觀察/呼叫引擎既有機制，不碰遊戲判定：
+ * 暫停是派發引擎本來就聽的 P 鍵 keydown（選單/開場引擎自動忽略），
+ * 按鈕狀態以舞台 .paused class 為準同步。全部包 try，失敗不影響遊玩。 */
+(function () {
+  'use strict';
+  var stage = document.getElementById('stage');
+  var hint = document.getElementById('hint');
+  var skip = document.getElementById('skipHint');
+  var pauseBtn = document.getElementById('pauseBtn');
+  var landscapeBtn = document.getElementById('landscapeBtn');
+  var marker = document.getElementById('tapMarker');
+  var hostMsg = document.getElementById('hostMsg');
+  var coarse = false;
+  try {
+    coarse = window.matchMedia('(pointer: coarse)').matches
+      || window.matchMedia('(max-width: 700px)').matches;
+  } catch (e) {}
+
+  /* ---- v4.1 提示開關：預設關（body.hints-off，CSS 隱藏 #hint/#howto/
+   * #skipHint 且不佔位）；使用者點開才出現，選擇存 localStorage
+   * 'sleepwalker.hints' 下次沿用。引擎照常更新 #hint 文字，隱藏不影響
+   * 邏輯；暫停/回主選單確認靠按鈕文字本身傳達。 ---- */
+  var hintToggleBtn = document.getElementById('hintToggleBtn');
+  function hintsOn() {
+    return !document.body.classList.contains('hints-off');
+  }
+  function syncHintToggle() {
+    if (!hintToggleBtn) return;
+    var on = hintsOn();
+    hintToggleBtn.textContent = on ? '提示：開' : '提示：關';
+    hintToggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    hintToggleBtn.setAttribute('aria-label', on ? '隱藏提示' : '顯示提示');
+    hintToggleBtn.classList.toggle('is-on', on);
+  }
+  try {
+    syncHintToggle();
+    if (hintToggleBtn) {
+      hintToggleBtn.addEventListener('click', function () {
+        var on = !hintsOn();
+        document.body.classList.toggle('hints-off', !on);
+        try {
+          localStorage.setItem('sleepwalker.hints', on ? 'on' : 'off');
+        } catch (e) { /* 存不了就只在本次生效 */ }
+        syncHintToggle();
+        if (on) syncSkip(); /* 開場中打開提示時，跳過小標立即跟上 */
+      });
+    }
+  } catch (e) {}
+
+  /* ---- v4.7 漢堡選單（使用者要求：選單太佔位置）----
+   * 控制區縮成瘦身列（☰＋標題＋暫停），其餘功能收進面板，
+   * 預設收起（hidden，內部按鈕不進 Tab 循環）。自動收起時機：
+   * 點面板外、按 Esc、跳關/回主選單（at-menu 狀態變化）、切換橫置；
+   * 提示/音效切換保持展開方便連續操作；回主選單點一次直接回
+   * （v4.8 移除二次確認）。橫式面板是覆蓋層，
+   * 點面板外第一下只收面板、不穿透觸發舞台物件（capture 攔截）；
+   * 直式面板在舞台下方不遮舞台，點舞台照常遊玩並收起面板。 */
+  var menuBtn = document.getElementById('menuBtn');
+  var menuPanel = document.getElementById('menuPanel');
+  var restartBtnEl = document.getElementById('restartBtn');
+  function menuOpen() { return !!(menuPanel && !menuPanel.hidden); }
+  function setMenu(open) {
+    if (!menuPanel || !menuBtn) return;
+    menuPanel.hidden = !open;
+    menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    menuBtn.setAttribute('aria-label', open ? '關閉選單' : '開啟選單');
+    document.body.classList.toggle('menu-open', open);
+  }
+  function panelIsOverlay() {
+    try {
+      return document.body.classList.contains('landscape-mode')
+        || window.matchMedia('(orientation: landscape) and (max-height: 420px)').matches;
+    } catch (e) { return false; }
+  }
+  try {
+    if (menuBtn && menuPanel) {
+      menuBtn.addEventListener('click', function () { setMenu(!menuOpen()); });
+      window.addEventListener('pointerdown', function (ev) {
+        if (!menuOpen()) return;
+        var t = ev.target;
+        if (t && t.closest && t.closest('#menuPanel, #menuBtn')) return;
+        setMenu(false);
+        /* 覆蓋層模式：這一下只收面板，不讓點擊穿到舞台觸發物件；
+         * 暫停鈕在瘦身列上，照常運作不攔。 */
+        if (panelIsOverlay()
+            && !(t && t.closest && t.closest('#pauseBtn'))) {
+          ev.stopPropagation();
+          ev.preventDefault();
+        }
+      }, true);
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Escape' || !menuOpen()) return;
+        setMenu(false);
+        ev.stopPropagation();
+        ev.preventDefault();
+        if (menuBtn) menuBtn.focus();
+      }, true);
+      /* 跳關（at-menu→關卡）/回主選單（關卡→at-menu）/新遊戲進介紹
+       * 等主選單狀態變化時自動收起，不用各按鈕逐一處理。 */
+      if (window.MutationObserver) {
+        var prevAtMenu = document.body.classList.contains('at-menu');
+        new MutationObserver(function () {
+          var now = document.body.classList.contains('at-menu');
+          if (now !== prevAtMenu) {
+            prevAtMenu = now;
+            if (menuOpen()) setMenu(false);
+          }
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      }
+      /* 已在主選單點「回主選單」：狀態不變（仍 at-menu），手動收起。
+       * 遊戲中點一次直接回主選單（v4.8 無二次確認），at-menu 變
+       * true 由上方 observer 收起。 */
+      if (restartBtnEl) {
+        restartBtnEl.addEventListener('click', function () {
+          if (document.body.classList.contains('at-menu')) setMenu(false);
+        });
+      }
+    }
+  } catch (e) {}
+
+  /* ---- toast 訊息 ---- */
+  var msgTimer = null;
+  function showMsg(text, ms) {
+    if (!hostMsg) return;
+    hostMsg.textContent = text;
+    hostMsg.classList.add('show');
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(function () {
+      hostMsg.classList.remove('show');
+    }, ms || 4600);
+  }
+
+  /* ---- hint 用語：觸控裝置沒有 Esc/P，改寫成按鈕說法（只改顯示文字，
+   * 引擎內部 lastHintState 不受影響；改寫後不再符合條件，不會迴圈） ---- */
+  function localizeHint() {
+    if (!hint || !coarse) return;
+    var t = hint.textContent, n = t;
+    n = n.replace('已暫停 — 按 Esc 或 P 繼續。',
+      '已暫停 — 點下方「▶ 繼續」按鈕繼續遊戲。');
+    n = n.replace('點擊畫面或按 Esc 跳到選單', '點擊畫面跳到選單');
+    if (n !== t) hint.textContent = n;
+  }
+  function syncSkip() {
+    if (!skip || !hint) return;
+    /* 引擎可能在 hint 前加「點擊畫面開啟音效。」前綴，故不可只看開頭。 */
+    skip.classList.toggle('show', hint.textContent.indexOf('開場動畫') >= 0);
+  }
+  try {
+    localizeHint(); syncSkip();
+    if (window.MutationObserver && hint) {
+      new MutationObserver(function () { localizeHint(); syncSkip(); })
+        .observe(hint, { childList: true, characterData: true, subtree: true });
+    }
+  } catch (e) {}
+
+  /* ---- 落點標記：pointerdown 時以舞台實際 rect 定位（全寬舞台下
+   * client 座標直接對應，不需猜縮放）；不攔截事件、不改判定。
+   * v4.4：與 engine 同改 window 層接事件＋舞台內判斷，繞過 Android
+   * WebView 旋轉後 hit-testing 不送事件到 SVG 的問題；工具列/舞台外
+   * 點擊不顯示標記。rect 為旋轉後 bounding box，內外判斷兩模式通用。 */
+  try {
+    if (stage && marker) {
+      window.addEventListener('pointerdown', function (ev) {
+        if (ev.button !== 0) return;
+        var t = ev.target;
+        if (t && t.closest
+            && t.closest('#toolbar, button, a, input, select, textarea')) return;
+        var r = stage.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        if (ev.clientX < r.left || ev.clientX > r.right
+            || ev.clientY < r.top || ev.clientY > r.bottom) return;
+        if (skip) skip.classList.remove('show');
+        var box = marker.parentElement.getBoundingClientRect();
+        if (document.body.classList.contains('landscape-mode')
+            && window.matchMedia('(orientation: portrait)').matches) {
+          /* v4.3 旋轉橫置：stageBox 被 rotate(90deg)，rect 寬高互換。
+           * local x 沿螢幕 +y、local y 沿螢幕 -x（與 engine stagePos 同公式），
+           * marker 在被旋轉的 stageBox 內，left/top 用 local 座標。 */
+          marker.style.left = (ev.clientY - box.top) + 'px';
+          marker.style.top = (box.right - ev.clientX) + 'px';
+        } else {
+          marker.style.left = (ev.clientX - box.left) + 'px';
+          marker.style.top = (ev.clientY - box.top) + 'px';
+        }
+        marker.classList.remove('pop');
+        void marker.offsetWidth; /* 重啟動畫 */
+        marker.classList.add('pop');
+      });
+    }
+  } catch (e) {}
+
+  /* ---- 暫停鈕：派發引擎既有的 P 鍵處理（setPaused），狀態以
+   * 舞台 .paused class 同步文字/aria-pressed。選單與開場引擎不暫停，
+   * 此時給 toast 說明，不假裝已暫停。 ---- */
+  function syncPauseBtn() {
+    if (!pauseBtn || !stage) return;
+    var paused = stage.classList.contains('paused');
+    pauseBtn.textContent = paused ? '▶ 繼續' : '❚❚ 暫停';
+    pauseBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+    pauseBtn.setAttribute('aria-label', paused ? '繼續遊戲' : '暫停遊戲');
+    pauseBtn.classList.toggle('is-paused', paused);
+  }
+  try {
+    syncPauseBtn();
+    if (window.MutationObserver && stage) {
+      new MutationObserver(syncPauseBtn)
+        .observe(stage, { attributes: true, attributeFilter: ['class'] });
+    }
+    if (pauseBtn) {
+      pauseBtn.addEventListener('click', function () {
+        var wasPaused = stage && stage.classList.contains('paused');
+        document.dispatchEvent(new KeyboardEvent('keydown',
+          { key: 'p', bubbles: true, cancelable: true }));
+        syncPauseBtn();
+        var nowPaused = stage && stage.classList.contains('paused');
+        if (!wasPaused && !nowPaused) {
+          showMsg('主選單／開場不需暫停 — 進入關卡後點「暫停」即可凍結畫面。');
+        }
+      });
+    }
+  } catch (e) {}
+
+  /* ---- v4.6 關卡選擇（宿主追加，非原版選單）：點第 N 關派發自訂
+   * 事件給引擎 jumpToLevel（重用原載入入口幀路徑跳關）；
+   * 顯示/隱藏由引擎 body.at-menu 控制，此處只負責點擊轉交。
+   * 按鈕在 #toolbar 內，window pointer handler 的工具列/按鈕放行
+   * 邏輯已涵蓋，不會被誤判為舞台點擊。 ---- */
+  try {
+    var levelBtns = document.querySelectorAll('.levelBtn');
+    Array.prototype.forEach.call(levelBtns, function (btn) {
+      btn.addEventListener('click', function () {
+        var n = parseInt(btn.getAttribute('data-level'), 10);
+        if (!(n >= 1 && n <= 5)) return;
+        try {
+          window.dispatchEvent(new CustomEvent('sleepwalker:jump-level',
+            { detail: { level: n } }));
+        } catch (e) {}
+        setMenu(false); /* v4.7：選完關卡自動收起漢堡面板 */
+        btn.blur(); /* 避免 Enter/Space 之後誤觸同一顆按鈕 */
+      });
+    });
+  } catch (e) {}
+
+  /* ---- v4.3 頁面內旋轉橫置模式（徹底移除 Fullscreen API） ----
+   * 真機證據：Android Muse app WebView 按「橫置全螢幕」後整片深藍
+   * 空白卡死，v4.2 版面保底＋看門狗也救不回（WebView 全螢幕退出後
+   * 不重繪）。故不再呼叫任何全螢幕/方向鎖定 API，改純 CSS：
+   * body.landscape-mode 時 #wrap 以 rotate(90deg) 旋轉、寬高以
+   * dvh/dvw 互換成橫式尺寸（見 style.css），使用者再把手機橫置
+   * 即為大畫面。模式不持久化，重新整理回直式，避免卡在旋轉狀態。
+   * viewport 已是真橫式時 CSS 會解除旋轉（手動橫置版面照常），
+   * engine stagePos 與落點標記以同條件判斷是否旋轉換算。 */
+  function syncLandscapeBtn() {
+    if (!landscapeBtn) return;
+    var on = document.body.classList.contains('landscape-mode');
+    landscapeBtn.textContent = on ? '⛶ 回直式' : '⛶ 橫置模式';
+    landscapeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    landscapeBtn.setAttribute('aria-label', on ? '回到直式' : '切換橫置模式');
+  }
+  try {
+    syncLandscapeBtn();
+    if (landscapeBtn) {
+      landscapeBtn.addEventListener('click', function () {
+        var on = document.body.classList.toggle('landscape-mode');
+        syncLandscapeBtn();
+        setMenu(false); /* v4.7：切換橫置後收起漢堡面板，舞台全開 */
+        /* 版面尺寸全變，通知引擎重繪（render 監聽 resize） */
+        try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+        if (on) {
+          showMsg('已切換橫置模式 — 請將手機橫置遊玩，點「回直式」可還原。', 4200);
+        }
+      });
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
