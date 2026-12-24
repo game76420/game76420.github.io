@@ -504,11 +504,7 @@ function txt(s, x, y, o = {}) {
   const screenColor0 = { login:"#00ff00", lobby:"#00ff00", wait:"#00ff00",
     chat:"#00ff00", option:"#00ff00", shop:"#000000",
     result:"#ebc445", battle:"#ffffff" }[S.screen] || "#ffffff";
-  if (size <= 16 && window.F2FONT) {
-    if (o.shadow !== false) txtBitmap(s, x + 1, y + 1, o, "rgba(0,0,0,.85)");
-    txtBitmap(s, x, y, o, o.color || screenColor0);
-    return;
-  }
+  // v41 全文字粗黑體，不再走點陣字（模糊）
   ctx.font = `900 ${size}px "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif`;
   ctx.textAlign = o.align || "left";
   // 原版文字色=palette 索引 0xff：選單純綠、shop 黑、戰鬥白、result 金
