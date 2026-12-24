@@ -1,0 +1,1208 @@
+/* 百戰天蟲繁體中文版（v30）：無邊框、舞台填滿視窗。
+   中文字型指定微軟正黑體（Microsoft JhengHei / 微軟正黑體），
+   非 Windows 環境自動退回系統 sans-serif 備援。 */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#10203c;
+  font-family:"Microsoft JhengHei","微軟正黑體","PingFang TC","Noto Sans TC",sans-serif;
+  color:#fff;-webkit-user-select:none;user-select:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+.hidden{display:none!important}
+.hiddenText{position:absolute;left:-9999px}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(8,16,36,.55);z-index:20;padding:16px}
+.panel{background:rgba(16,32,60,.94);border:3px solid #f2b134;border-radius:14px;
+  padding:24px 28px;max-width:640px;width:100%;max-height:92vh;overflow:auto;
+  box-shadow:0 10px 40px rgba(0,0,0,.6);line-height:1.65}
+.panel.wide{max-width:760px}
+.panel h1{font-size:34px;color:#ffd75e;text-align:center}
+.panel h2{font-size:26px;color:#ffd75e;text-align:center;margin-bottom:12px}
+.panel .sub{text-align:center;color:#9fd0ff;margin-bottom:14px;font-size:18px}
+.panel ol{margin:10px 0 14px 22px}
+.panel code{background:#0a1830;padding:1px 6px;border-radius:4px;color:#ffd75e}
+button{font-family:inherit;cursor:pointer;background:#b33a2b;color:#fff;border:2px solid #ffd75e;
+  border-radius:10px;padding:9px 18px;font-size:17px;font-weight:700}
+button:hover{background:#d14a35}
+button.big{display:block;width:100%;margin:12px 0 4px;font-size:19px;padding:12px}
+.msg{color:#ffd75e;min-height:1.4em;margin-top:8px}
+.note{color:#bcd6f5;font-size:14px;margin-top:10px;text-align:center}
+.menuBox{text-align:center;max-height:98vh;overflow:hidden}
+#menuLogo{width:min(440px,86vw,54vh);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.55)}
+.menuBtns{display:flex;flex-direction:column;gap:7px;width:min(340px,80vw);margin:12px auto 4px}
+.menuBtns button{font-size:18px;padding:9px}
+.menuToggles{display:flex;gap:26px;justify-content:center;font-size:17px;margin-top:8px}
+.menuToggles input{width:18px;height:18px;vertical-align:-3px}
+.teamCols{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.teamCols label{display:block;margin:7px 0;font-size:16px}
+.teamCols input{font-family:inherit;font-size:16px;width:150px;padding:5px 8px;border-radius:6px;
+  border:2px solid #5b84b8;background:#0a1830;color:#fff;margin-left:6px}
+.helpTable{width:100%;border-collapse:collapse;margin-bottom:12px}
+.helpTable td{padding:6px 10px;border-bottom:1px solid #33507c;font-size:16px}
+.helpTable td:first-child{color:#ffd75e;white-space:nowrap;font-weight:700}
+/* HUD */
+#hud{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:space-between;
+  align-items:flex-end;gap:10px;padding:8px 12px;pointer-events:none;
+  background:linear-gradient(transparent,rgba(6,12,28,.82) 38%)}
+#hud button{pointer-events:auto;font-size:15px;padding:6px 14px;margin-left:6px}
+#turnInfo{font-size:19px;font-weight:700;color:#ffd75e;text-shadow:1px 1px 2px #000}
+#teamBars{font-size:14px;margin-top:3px}
+.teamBar{display:flex;align-items:center;gap:7px;margin:2px 0}
+.teamBar .bar{width:150px;height:10px;background:#26334a;border:1px solid #9db8d8;border-radius:5px;overflow:hidden}
+.teamBar .fill{height:100%}
+#hudMid{text-align:center}
+#windBox{display:flex;align-items:center;gap:8px;justify-content:center;font-size:15px;font-weight:700}
+#windBar{width:170px;height:12px;background:#26334a;border:1px solid #9db8d8;border-radius:6px;position:relative}
+#windBar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#fff}
+#windFill{position:absolute;top:0;bottom:0;background:#7fd4ff}
+#weaponInfo{font-size:17px;font-weight:700;color:#fff;text-shadow:1px 1px 2px #000;margin-top:3px}
+#powerWrap{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:4px;font-weight:700}
+#powerBar{width:220px;height:14px;background:#26334a;border:1px solid #ffd75e;border-radius:7px;overflow:hidden}
+#powerFill{height:100%;width:0;background:linear-gradient(90deg,#ffd75e,#ff7b2e,#e63b2e)}
+#clock{font-size:22px;font-weight:800;text-align:right;text-shadow:1px 1px 2px #000}
+#banner{position:fixed;top:12%;left:0;right:0;z-index:15;text-align:center;pointer-events:none;
+  font-size:min(44px,7vw);font-weight:900;color:#ffd75e;text-shadow:2px 2px 0 #7a1d12,0 4px 14px #000}
+/* 武器選單 */
+#weaponPanel{position:fixed;right:12px;bottom:92px;z-index:16;background:rgba(14,28,54,.96);
+  border:3px solid #f2b134;border-radius:12px;padding:12px;width:min(430px,94vw);
+  max-height:70vh;overflow:auto;box-shadow:0 10px 34px rgba(0,0,0,.6)}
+#weaponPanel h3{color:#ffd75e;margin-bottom:9px;font-size:19px}
+.wepGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.wep{background:#1c3560;border:2px solid #45679c;border-radius:9px;padding:7px 3px;text-align:center;
+  cursor:pointer;font-size:14px;line-height:1.35}
+.wep:hover{border-color:#ffd75e}
+.wep.sel{border-color:#ffd75e;background:#5a3a14}
+.wep.off{opacity:.42;cursor:default}
+.wep canvas{width:36px;height:36px;image-rendering:pixelated;display:block;margin:0 auto 2px}
+.wep .ammo{color:#9fd0ff;font-size:12px}
+@media (max-width:700px){
+  #turnInfo{font-size:15px}.teamBar .bar{width:86px}#windBar{width:96px}
+  #weaponInfo{font-size:14px}#clock{font-size:17px}
+  .teamCols{grid-template-columns:1fr}
+}
+
+/* ===== v2 手機觸控控制 ===== */
+html,body{touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent}
+#game{touch-action:none}
+button{touch-action:manipulation}
+.panel{-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#weaponPanel{-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#rotateHint{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;
+  transform:translateX(-50%);z-index:18;pointer-events:none;white-space:nowrap;
+  background:rgba(10,24,48,.88);border:2px solid #ffd75e;border-radius:999px;
+  padding:7px 16px;font-size:15px;font-weight:700;color:#ffd75e;
+  max-width:96vw;overflow:hidden;text-overflow:ellipsis}
+/* 觸控按鈕層：只在觸控裝置（body.touch）且戰鬥中顯示 */
+#touchUI{position:fixed;inset:0;z-index:12;pointer-events:none}
+.touchCluster{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));
+  display:flex;gap:12px;align-items:flex-end}
+.touchLeft{left:calc(14px + env(safe-area-inset-left))}
+.touchRight{right:calc(14px + env(safe-area-inset-right))}
+.touchAim{display:flex;flex-direction:column;gap:10px}
+.touchTop{position:absolute;top:calc(64px + env(safe-area-inset-top));
+  right:calc(12px + env(safe-area-inset-right));display:flex;gap:10px}
+.tbtn{pointer-events:auto;width:64px;height:64px;border-radius:50%;
+  background:rgba(16,32,60,.55);border:2px solid rgba(255,215,94,.85);
+  color:#fff;font-size:26px;font-weight:800;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  touch-action:none;-webkit-user-select:none;user-select:none}
+.tbtn:active,.tbtn.held{background:rgba(179,58,43,.8)}
+.tbtnText{font-size:18px}
+.tbtnFire{width:92px;height:92px;font-size:24px;background:rgba(179,58,43,.62)}
+.tbtnSmall{width:auto;height:46px;border-radius:999px;padding:0 16px;font-size:16px}
+/* 觸控模式：HUD 移到上方，避免與下方按鈕重疊 */
+body.touch #hud{bottom:auto;top:0;padding:calc(6px + env(safe-area-inset-top)) 12px 8px;
+  align-items:flex-start;background:linear-gradient(rgba(6,12,28,.82) 62%,transparent)}
+body.touch #hud button{min-height:46px;font-size:16px;padding:8px 16px}
+body.touch #banner{top:20%}
+body.touch #weaponPanel{right:50%;transform:translateX(50%);
+  bottom:calc(122px + env(safe-area-inset-bottom));width:min(520px,96vw);max-height:62vh}
+body.touch .wep{padding:11px 3px;font-size:15px;min-height:76px}
+body.touch .wep canvas{width:42px;height:42px}
+body.touch .menuBtns button,body.touch button.big{min-height:52px}
+body.touch .menuToggles input{width:24px;height:24px}
+body.touch .teamCols input{font-size:16px;min-height:42px}
+/* 手機橫式（矮螢幕）：縮小選單與 HUD */
+@media (max-height:500px){
+  #menuLogo{width:min(300px,44vw,40vh)}
+  .menuBtns{gap:5px;margin-top:7px}
+  .menuBtns button{font-size:16px;padding:7px;min-height:42px}
+  .menuBox .note{display:none}
+  .panel{padding:16px 20px}
+  .panel h1{font-size:26px}.panel h2{font-size:22px}
+  #turnInfo{font-size:15px}#clock{font-size:15px}
+  #weaponInfo{font-size:14px}.teamBar .bar{width:92px}
+  #windBar{width:104px}#powerBar{width:150px}
+  .tbtn{width:58px;height:58px}.tbtnFire{width:84px;height:84px}
+}
+/* 手機直式：HUD 兩列、按鈕放大好按 */
+@media (orientation:portrait) and (max-width:700px){
+  body.touch #hud{flex-wrap:wrap}
+  body.touch #hudMid{order:3;width:100%}
+  .touchTop{top:calc(118px + env(safe-area-inset-top))}
+  #banner{font-size:30px}
+}
+.tbtnSmall{flex:none;white-space:nowrap}
+@media (orientation:portrait) and (max-width:700px){
+  #rotateHint{font-size:13px;padding:6px 12px;white-space:normal;text-align:center;line-height:1.4}
+  body.touch #hud{padding-top:calc(46px + env(safe-area-inset-top))}
+  .touchCluster{gap:8px}
+  .tbtn{width:54px;height:54px;font-size:22px}
+  .tbtnText{font-size:15px}
+  .tbtnFire{width:78px;height:78px;font-size:20px}
+  .touchAim{gap:8px}
+  .touchTop{top:calc(160px + env(safe-area-inset-top))}
+}
+@media (orientation:portrait) and (max-width:700px){
+  body.touch #hud{padding-top:calc(58px + env(safe-area-inset-top))}
+  .tbtnSmall{width:auto;height:42px;font-size:15px;padding:0 14px}
+  .touchTop{top:calc(212px + env(safe-area-inset-top))}
+}
+@media (orientation:portrait) and (max-width:700px){ /* v9 C44 直式統一：觸控列在下方按鈕上方，提示列不與HUD重疊 */
+  .touchTop{top:auto;bottom:calc(148px + env(safe-area-inset-bottom))}
+  #rotateHint{top:calc(2px + env(safe-area-inset-top))}
+}
+
+/* v3：開場/展示/暫停/設定/原版HUD */
+#intro,#showcase{background:#000;flex-direction:column;z-index:30;cursor:pointer}
+#introImg,#showcaseImg{max-width:96vw;max-height:86vh;image-rendering:pixelated;border-radius:8px}
+.introNote{color:#9fd0ff}
+#menuWlogo{width:min(210px,52vw);display:block;margin:0 auto 4px;image-rendering:pixelated}
+.menuSliders{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:8px;font-size:15px}
+.menuSliders input[type=range]{width:110px;vertical-align:middle}
+.menuSliders select{font-family:inherit;font-size:15px;background:#0a1830;color:#fff;
+  border:2px solid #5b84b8;border-radius:6px;padding:3px}
+.teamBar .bar{position:relative;background-size:100% 56px;background-repeat:no-repeat;overflow:hidden}
+.teamBar .fill{position:absolute;left:0;top:0;background-size:100% 56px;background-repeat:no-repeat} /* v30能量條百分比縮放，小螢幕不重疊變形 */
+#windBar{background-size:320px 12px;background-repeat:no-repeat}
+#powerBar{background-size:320px 12px;background-repeat:no-repeat}
+#clockCanvas{image-rendering:pixelated;vertical-align:middle}
+
+.menuBox{overflow-y:auto;padding:8px 0}
+#menuLogo{width:min(330px,78vw,34vh)}
+body.touch .touchTop{top:calc(112px + env(safe-area-inset-top))}
+.optGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;text-align:left;margin:14px 0}
+.optGrid label{font-size:16px}
+@media (max-width:520px){.optGrid{grid-template-columns:1fr}} /* v9 C39 */
+.teamBar .bar{max-width:52vw} /* v9 C37 KODATA條手機不溢出 */
+@media (max-height:500px){.menuBtns{display:grid;grid-template-columns:1fr 1fr;width:min(560px,92vw)}} /* v9 C38 矮螢幕兩欄 */
+#hud{animation:hudSlide .8s ease-out}
+@keyframes hudSlide{from{transform:translateY(48px)}to{transform:translateY(0)}}
+.wepGrid{grid-template-columns:repeat(4,minmax(0,1fr))} /* v9 C36 小螢幕不溢出 */
+/* v6：訊息列（原版FONT1訊息列語意，中文正黑體） */
+#banner{top:auto;bottom:96px;font-size:min(26px,5vw);background:rgba(6,12,28,.55);
+  left:50%;right:auto;transform:translateX(-50%);padding:4px 18px;border-radius:8px;white-space:normal;max-width:96vw;text-align:center}
+body.touch #banner{top:auto;bottom:150px}
+#windBar{height:6px;border-radius:3px}
+#powerBar{height:6px;border-radius:3px}
+.teamBar .bar{height:14px}
+
+/* v10 DOS選單流程 + 卡住修復 */
+.menuBox{max-height:100dvh;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:8px 4px}
+.overlay{height:100dvh;overflow-y:auto;touch-action:pan-y}
+.panel{max-height:calc(100dvh - 32px)}
+.menuExtra{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:min(560px,92vw);margin:10px auto 0;
+  border-top:1px solid rgba(255,215,94,.45);padding-top:8px}
+.menuExtra .note{width:100%;margin:0}
+.menuExtra button{font-size:14px;padding:7px 12px;opacity:.92}
+button:disabled{opacity:.42;cursor:not-allowed}
+button:focus-visible,.wep:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7fd4ff;outline-offset:2px}
+.selectTeamRow{display:flex;gap:12px;align-items:center;text-align:left;background:#1c3560;
+  border:2px solid #45679c;border-radius:10px;padding:12px;margin:10px 0;font-size:17px;cursor:pointer}
+.selectTeamRow input{width:24px;height:24px;flex:none}
+.selectTeamRow span:nth-child(3){color:#bcd6f5;font-size:14px}
+.selectTeamRow span:last-child{margin-left:auto;color:#ffd75e;font-weight:700}
+.selectTheme{display:block;text-align:left;margin:12px 0;font-size:16px}
+.selectTheme select{font-family:inherit;font-size:16px;background:#0a1830;color:#fff;
+  border:2px solid #5b84b8;border-radius:6px;padding:6px;margin-left:8px}
+#hud{padding-left:calc(12px + env(safe-area-inset-left));padding-right:calc(12px + env(safe-area-inset-right))}
+#overText{white-space:pre-wrap;text-align:left}
+@media (orientation:portrait) and (max-width:700px){
+  .selectTeamRow{flex-wrap:wrap;font-size:15px}
+  .menuBtns{width:min(340px,88vw)}
+  .menuExtra button{flex:1 1 42%}
+}
+@media (prefers-reduced-motion:reduce){#hud{animation:none}}
+
+/* v11 素材接線：SC 展示圖作選單底圖（追加）、FRONTFNT 標題 canvas、KODATA 能量條 */
+#menuBg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.28;image-rendering:pixelated;pointer-events:none}
+#menu .menuBox{position:relative;z-index:1}
+.frontCanvas{display:block;margin:0 auto 6px;image-rendering:pixelated;max-width:100%}
+.selectEnergyBar{height:10px;background:#26334a;border:1px solid #9db8d8;border-radius:5px;overflow:hidden;min-width:90px}
+.selectEnergyFill{height:100%;background-repeat:no-repeat}
+#showcaseCaption{position:absolute;bottom:18px;left:0;right:0;text-align:center}
+
+/* v12 前端素材深挖：LOADING/layer/palette/font2/icons/scorb 條 */
+#loading{background:#000;z-index:40;flex-direction:column}
+.loadingBox{text-align:center;max-width:92vw}
+#loadingImg{max-width:min(640px,92vw);max-height:62vh;image-rendering:pixelated;display:none}
+#loadingImg.ready{display:block;margin:0 auto}
+.paletteStrip{display:block;width:min(512px,88vw);height:14px;object-fit:cover;image-rendering:pixelated;margin:8px auto;border:1px solid #45679c;border-radius:3px}
+.menuLayer{position:absolute;left:0;right:0;bottom:0;width:100%;height:34vh;object-fit:cover;object-position:bottom;image-rendering:pixelated;pointer-events:none;opacity:.34}
+#menuLayerNear{opacity:.22;height:26vh}
+.panelWlogo{display:block;width:min(300px,70vw);margin:0 auto 8px;image-rendering:pixelated}
+.panelWlogoSm{width:min(190px,52vw)}
+#themePreview{position:relative;height:118px;border:2px solid #45679c;border-radius:10px;overflow:hidden;margin:10px 0;background:#0a1830}
+#themePreview img{position:absolute;left:0;width:100%;image-rendering:pixelated;pointer-events:none}
+#themePreviewFar{top:0;height:100%;object-fit:cover;opacity:.85}
+#themePreviewNear{bottom:18px;height:72%;object-fit:cover;object-position:bottom;opacity:.75}
+#themePreviewWave{bottom:14px;height:22px;object-fit:cover;object-position:top}
+#themePreviewPalette{bottom:0;height:12px;margin:0;width:100%;border:0;border-radius:0}
+#themePreviewCaption{position:absolute;top:4px;left:0;right:0;margin:0;text-shadow:1px 1px 2px #000;z-index:2}
+.helpSc{display:block;width:min(480px,88vw);margin:0 auto 10px;image-rendering:pixelated;border-radius:8px}
+.scorbBar{display:block;width:min(320px,86vw);height:32px;object-fit:cover;image-rendering:pixelated;margin:6px auto}
+#weaponInfoRow{display:flex;align-items:center;justify-content:center;gap:7px}
+#hudWeaponIcon,#btnWeaponsIcon{width:24px;height:24px;image-rendering:pixelated;vertical-align:middle}
+#btnWeaponsIcon{margin-right:4px}
+.font2Canvas,.font1Canvas{image-rendering:pixelated;vertical-align:middle}
+#showcasePalette{position:absolute;bottom:44px;left:50%;transform:translateX(-50%)}
+.panelScorb{position:sticky;bottom:-24px;display:block;width:100%;height:20px;object-fit:cover;image-rendering:pixelated;margin-top:12px;opacity:.9}
+@media (prefers-reduced-motion:reduce){.menuLayer{transition:none}}
+
+/* v14 前端素材深挖 */
+.showcaseWlogo{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:min(210px,44vw);image-rendering:pixelated;opacity:.92;z-index:2}
+#themePreviewTerrain{top:0;height:100%;object-fit:cover;object-position:bottom;opacity:.55}
+#helpSc{cursor:pointer}
+#songList{line-height:1.7}
+#loadingLogoPalette{opacity:.85}
+
+/* v15 前端素材深挖 */
+.paletteCanvas{height:14px}
+.frontGlyphCanvas{image-rendering:pixelated;vertical-align:middle}
+.kodataStrip{display:block;width:min(288px,86vw);height:28px;object-fit:cover;object-position:top;image-rendering:pixelated;margin:6px auto}
+.scorbdatBar{display:block;width:min(320px,86vw);height:12px;object-fit:cover;image-rendering:pixelated;margin:6px auto}
+.creditFont2{line-height:14px}
+#themePreviewWave{image-rendering:pixelated}
+.rankPts .font1Canvas,.selEnergyNum .font1Canvas{margin-left:2px}
+
+/* v16 武器選項兩欄（原版x=0x50/0xf0兩欄） */
+.weaponOptGrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;text-align:left;margin:8px 0}
+.weaponOptRow{display:flex;justify-content:space-between;gap:8px;padding:3px 6px;background:rgba(0,0,0,.25);border-radius:4px}
+@media (max-width:560px){.weaponOptGrid{grid-template-columns:1fr}}
+
+/* v17 前端素材深挖 */
+.paletteSm{height:8px;margin:4px auto}
+.setupLogos{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.setupLogos img{width:min(180px,28vw);image-rendering:pixelated;border:1px solid #45679c;border-radius:4px}
+.weaponOptIcon{display:inline-flex;align-items:center}
+.weaponOptIconCv{image-rendering:pixelated;width:24px;height:24px}
+.weaponOptRow{align-items:center}
+#loading .kodataStrip,#loading .scorbdatBar,#intro .scorbdatBar,#showcase .kodataStrip{max-width:88vw}
+#windVal .font1Canvas{margin-left:2px}
+.creditFont2 .font2Canvas{margin:1px 0}
+
+/* v18 素材總覽：字形/icons/SC縮圖 */
+.helpAssets{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.assetSpecimen{display:flex;flex-direction:column;gap:4px;align-items:center;font-size:13px}
+.specimenCanvas{max-width:100%;height:auto;image-rendering:pixelated;background:#000}
+.scThumbs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.scThumb{display:flex;flex-direction:column;gap:2px;width:72px}
+.scThumb img{width:72px;height:auto;cursor:pointer}
+.scThumb .paletteStrip{width:72px;height:6px}
+
+/* v19 破圖防護與素材總覽擴充 */
+img:not([src]),img[src=""]{visibility:hidden}
+img.assetBroken{display:none!important}
+.sfxNames{max-height:120px;overflow:auto;text-align:left;line-height:1.7}
+.specimenRow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
+.specimenRow img{image-rendering:pixelated;max-width:160px;height:auto;background:#000}
+.specimenRow .paletteStrip{width:120px;height:8px}
+
+/* v21 畫面清理：正常選單/面板只留功能元素，展示素材保留展示模式與說明總覽 */
+#menu{background:linear-gradient(#274b7a,#101f38)}
+#menuBg,.menuLayer,#menuWlogo,#menu .paletteStrip,#menu .kodataStrip,#menu .scorbdatBar{display:none!important}
+#menuLogo{width:min(300px,70vw,26vh)}
+.menuBox{max-height:100dvh;overflow-y:auto}
+.kodataStrip,.scorbdatBar,.paletteStrip{display:none!important}
+#selectTeams .kodataStrip,#over .kodataStrip,#matchStats .kodataStrip{display:block!important;margin:6px auto;max-width:100%}
+#showcase .paletteStrip,#intro .paletteStrip,#loading .paletteStrip{display:block!important}
+.panel .panelWlogo{display:none!important}
+
+/* v24 畫面清理：正常選單/戰鬥/開場只留功能元素，展示素材僅展示模式與說明總覽 */
+.kodataStrip,.scorbdatBar,.paletteStrip,.panelScorb,.scorbBar{display:none!important}
+#showcase .paletteStrip{display:none!important}
+.setupLogos{display:none!important}
+
+/* v24 B17/B45：直式觸控列特異度修正、HUD 小螢幕不溢出、資訊底襯防地形圖重疊 */
+@media (orientation:portrait) and (max-width:700px){
+  body.touch .touchTop{top:auto;bottom:calc(148px + env(safe-area-inset-bottom))}
+}
+#hud{background:linear-gradient(transparent,rgba(6,12,28,.92) 30%)}
+#weaponInfo,#windBox,#turnInfo,#teamBars{background:rgba(6,12,28,.55);border-radius:6px;padding:2px 8px}
+#clock{background:rgba(6,12,28,.55);border-radius:6px;padding:2px 8px}
+.teamBar .bar{max-width:44vw}
+#rotateHint{cursor:pointer;pointer-events:auto} /* v27直向提示可點關閉（原pointer-events:none使onclick失效） */
+/* v24：選隊/結算/統計亦不疊 KODATA 素材條（特異度覆蓋 v21 例外） */
+#selectTeams .kodataStrip,#over .kodataStrip,#matchStats .kodataStrip{display:none!important}
+.selectEnergyBar{flex:0 0 120px}
+.selectEnergyFill{float:left}
+
+/* v28 觸控目標/小螢幕/減少動態/safe-area */
+.optGrid label{min-height:44px;display:flex;align-items:center;gap:8px}
+.optGrid input[type=checkbox]{width:22px;height:22px;flex:none}
+.optGrid select,.optGrid input[type=range]{font-size:16px;min-height:40px}
+.helpTable td:first-child{white-space:normal}
+.frontCanvas{height:auto}
+#weaponPanel{right:calc(12px + env(safe-area-inset-right))}
+@media (prefers-reduced-motion:reduce){
+  #hud{animation:none}
+  #introImg,#showcaseImg{transition:none!important}
+  .wep{transition:none}
+}
+
+/* v29: frontCanvas不被inline height壓扁、觸控目標、選取文字、focus樣式 */
+.frontCanvas{height:auto!important;max-width:100%}
+#chkAI{width:22px;height:22px}
+#type0,#type1{font-size:16px;min-height:36px}
+code,pre,input,textarea{user-select:text;-webkit-user-select:text}
+#helpSc:focus-visible,#rotateHint:focus-visible{outline:2px solid #ffd75e;outline-offset:2px}
+
+/* ===== 本輪 UI 修正（U-14/U-17~U-21/U-24/U-30/U-31） ===== */
+/* U-14 控件與 pre 繼承正黑體 */
+input,select,textarea,pre,output{font-family:inherit}
+/* U-20 安全區涵蓋覆蓋面板與 HUD 底部 */
+.overlay{padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+  calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+#hud{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+body.touch #hud{padding-bottom:8px}
+/* U-24 載入/開場不顯示色票條；說明/資訊返回鈕 sticky 不被埋 */
+#loading .paletteStrip,#intro .paletteStrip{display:none!important}
+#helpBack,#infoBack{position:sticky;bottom:0;z-index:2}
+/* U-30 武器面板標題/翻頁/關閉列 sticky */
+#weaponPanel{padding:0 12px 12px}
+.wepHead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  background:rgba(14,28,54,.98);padding:10px 0 8px}
+.wepHead h3{flex:1 1 auto;margin:0}
+.wepHead .wepClose{padding:6px 14px;font-size:15px;min-height:44px}
+/* U-31 windBar 寬度由 CSS 控制（JS 只設 fill 百分比） */
+#windBar{width:119px}
+@media (max-width:700px){
+  #windBar{width:96px}
+  .teamTotals{font-size:12px}
+  #windBox{font-size:13px}
+}
+@media (max-height:500px){
+  #windBar{width:104px}
+}
+/* U-19 觸控目標至少 44px */
+body.touch .optGrid select,body.touch #type0,body.touch #type1{min-height:44px}
+body.touch .teamCols input{min-height:44px}
+body.touch .menuExtra button{min-height:44px}
+#energyBtn0,#energyBtn1{min-height:44px;min-width:64px}
+body.touch .tbtnSmall{height:46px}
+/* U-21 不可用按鈕外觀 */
+button:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.6)}
+/* U-17 直式 banner 上移到觸控小鈕列上方不重疊；U-31 觸控列避開 HUD */
+@media (orientation:portrait) and (max-width:700px){
+  body.touch #banner{bottom:calc(204px + env(safe-area-inset-bottom))}
+  body.touch .tbtnSmall{height:46px}
+}
+body.touch .touchTop{top:calc(128px + env(safe-area-inset-top))}
+@media (orientation:portrait) and (max-width:700px){
+  body.touch .touchTop{top:auto;bottom:calc(148px + env(safe-area-inset-bottom))}
+}
+/* U-18 窄螢幕觸控簇縮放不重疊 */
+@media (max-width:360px){
+  .touchCluster{gap:6px}
+  .touchLeft{left:calc(8px + env(safe-area-inset-left))}
+  .touchRight{right:calc(8px + env(safe-area-inset-right))}
+  .tbtn{width:46px;height:46px;font-size:20px}
+  .tbtnText{font-size:14px}
+  .tbtnFire{width:64px;height:64px;font-size:18px}
+  .touchAim{gap:6px}
+  .touchTop{gap:6px;right:calc(8px + env(safe-area-inset-right))}
+  .tbtnSmall{padding:0 10px;font-size:14px}
+  #turnInfo{font-size:14px}#weaponInfo{font-size:13px}
+}
+
+/* ===== v4 UI 修正（U4） ===== */
+/* U4-27 動態視窗高：手機瀏覽器工具列伸縮時畫布/觸控層不被裁切 */
+html,body{height:100dvh}
+#game{height:100dvh}
+/* U4-26 面板/選單高度扣除安全區，瀏海機不上下裁切 */
+.panel{max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.menuBox{max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+/* U4-01/03 HUD 欄位不互相擠壓：左右欄可縮、右欄按鈕不直排、武器列可換行 */
+#hudLeft{min-width:0;flex:1 1 auto}
+#hudMid{min-width:0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 14px}
+#hudRight{flex:none;text-align:right}
+#hud button{white-space:nowrap}
+#weaponInfoRow{min-width:0}
+#weaponInfo{overflow-wrap:anywhere}
+#hudWeaponIcon{flex:none}
+#powerWrap{flex:1 1 100%}
+.teamBar{flex-wrap:wrap}
+.teamBar .bar{flex:none}
+@media (max-width:900px){
+  #hud{flex-wrap:wrap}
+  #hudLeft{flex:1 1 200px}
+  #hudMid{order:3;flex:1 1 100%}
+}
+/* U4-04 旋轉提示顯示時才預留 HUD 上距，隱藏後不留空白；提示本身至少 44px 高 */
+#rotateHint{display:flex;align-items:center;justify-content:center;min-height:44px}
+@media (orientation:portrait) and (max-width:700px){
+  body.touch #hud{padding-top:calc(6px + env(safe-area-inset-top))}
+  body.touch.rotateHintOn #hud{padding-top:calc(58px + env(safe-area-inset-top))}
+  body.touch #hud button{padding:8px 12px}
+}
+/* U4-15 選隊主題/電腦對手列觸控目標至少 44px */
+.selectTheme{min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.selectTheme select{min-height:44px;margin-left:0}
+.selectTheme input[type=checkbox]{width:24px;height:24px;flex:none}
+/* U4-16 長面板主要按鈕 sticky，不必捲到底才按得到 */
+#selectStart{position:sticky;bottom:64px;z-index:3}
+#selectExit{position:sticky;bottom:0;z-index:3}
+#teamsBack,#audioExit,#optionsBack,#loadSaveExit,#woExit{position:sticky;bottom:0;z-index:3}
+/* U4-17 說明圖/製作名單不橫向溢出 */
+.helpSc{max-width:100%;height:auto}
+#infoBody pre{white-space:pre-wrap;overflow-wrap:anywhere}
+/* U4-18 矮直式選單一屏放得下主要按鈕 */
+@media (orientation:portrait) and (max-height:700px){
+  #menuLogo{width:min(220px,58vw,20vh)}
+  .menuBtns{gap:5px;margin-top:7px}
+  .menuBtns button{min-height:46px;padding:7px}
+  .menuExtra{margin-top:6px;padding-top:6px}
+  .menuBox .note{margin-top:6px;font-size:13px}
+}
+@media (orientation:portrait) and (max-height:600px){
+  #menuLogo{width:min(180px,50vw,16vh)}
+  .menuBtns button{min-height:44px;font-size:16px}
+}
+/* U4-28 武器面板寬度扣除左右安全區（橫式瀏海） */
+body.touch #weaponPanel{width:min(520px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px))}
+/* U4-29 選隊列鍵盤焦點整列可見 */
+.selectTeamRow:focus-within{outline:3px solid #7fd4ff;outline-offset:2px}
+/* U4-13 能量列改 div 後維持原 label 版面 */
+.teamCols .energyRow{display:block;margin:7px 0;font-size:16px}
+/* U4-01 直式/窄螢幕 HUD 改 grid：左欄縮至剩餘寬，右欄按鈕永遠同列右側 */
+@media (max-width:700px){
+  #hud{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+  #hudMid{grid-column:1/-1}
+  #hudLeft{min-width:0}
+  #turnInfo{overflow-wrap:anywhere}
+}
+@media (orientation:portrait) and (max-height:700px){
+  .menuExtra .note{display:none}
+  .menuBox>.note:last-child{display:none}
+}
+@media (orientation:portrait) and (max-width:700px){
+  #windBar{width:64px}
+  #windBox{font-size:13px;gap:5px}
+  #teamBars{padding:2px 4px}
+}
+@media (orientation:portrait) and (max-height:600px){
+  #menuLogo{width:min(160px,46vw,14vh)}
+  .menuBtns{gap:4px}
+}
+@media (max-width:360px){
+  body.touch #hud button{padding:6px 8px;font-size:14px;min-height:44px}
+  #btnWeaponsIcon{width:18px;height:18px}
+  .teamTotals{font-size:11px}
+}
+/* U4-16 選隊開始/返回併排 sticky 底欄，只佔一列高不蓋主題下拉 */
+#selectStart,#selectExit{position:static}
+.panelStickyBar{position:sticky;bottom:0;z-index:3;display:flex;gap:8px;
+  background:rgba(16,32,60,.97);padding:8px 0 2px}
+.panelStickyBar button.big{flex:1;margin:0}
+
+/* ===== v5 UI 修正（U5）＋手機直式圓形搖桿（使用者明定） ===== */
+/* 搖桿只在手機直式（觸控＋直式＋寬≤700）顯示，橫式/桌機維持原控制 */
+#touchUI{--joy-size:min(32vw,132px)}
+#joystick{display:none}
+@media (orientation:portrait) and (max-width:700px){
+  body.touch #joystick{display:block;position:absolute;z-index:1;pointer-events:auto;
+    left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));
+    width:var(--joy-size);height:var(--joy-size);border-radius:50%;touch-action:none;
+    background:radial-gradient(circle at 50% 50%,rgba(16,32,60,.34) 0 58%,rgba(16,32,60,.62) 100%);
+    border:2px solid rgba(255,215,94,.78);box-shadow:inset 0 0 0 6px rgba(255,255,255,.06),0 4px 14px rgba(0,0,0,.35);
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  body.touch #joystick.active{border-color:#ffd75e;background:radial-gradient(circle at 50% 50%,rgba(16,32,60,.42) 0 58%,rgba(16,32,60,.72) 100%)}
+  body.touch #joystick.disabled{opacity:.38}
+  #joystickKnob{position:absolute;left:29%;top:29%;width:42%;height:42%;border-radius:50%;
+    background:radial-gradient(circle at 38% 32%,rgba(255,150,110,.92),rgba(179,58,43,.78) 70%);
+    border:2px solid rgba(255,215,94,.9);box-shadow:0 3px 10px rgba(0,0,0,.45);pointer-events:none;
+    transition:transform .16s ease-out}
+  #joystick.active #joystickKnob{transition:none}
+  .joyMark{position:absolute;color:rgba(255,255,255,.78);font-size:13px;font-weight:800;
+    text-shadow:1px 1px 2px #000;pointer-events:none;line-height:1}
+  .joyUp{top:6px;left:50%;transform:translateX(-50%)}
+  .joyDown{bottom:6px;left:50%;transform:translateX(-50%)}
+  .joyLeft{left:7px;top:50%;transform:translateY(-50%)}
+  .joyRight{right:7px;top:50%;transform:translateY(-50%)}
+  /* 直式 ◀▶ 由搖桿取代（隱藏），跳躍移到搖桿右側不重疊；橫式不變 */
+  body.touch #tLeft,body.touch #tRight{display:none}
+  body.touch .touchLeft{left:calc(24px + var(--joy-size) + env(safe-area-inset-left));
+    bottom:calc(14px + env(safe-area-inset-bottom))}
+  /* 小按鈕列上移避開搖桿頂端，武器面板上移避開瞄準鈕 */
+  body.touch .touchTop{top:auto;bottom:calc(156px + env(safe-area-inset-bottom))}
+  body.touch #weaponPanel{bottom:calc(142px + env(safe-area-inset-bottom))}
+}
+/* U5：360px 以下小按鈕被 .tbtn 寬46 壓成圓形切字 → 還原 auto 寬 */
+@media (max-width:360px){ .tbtnSmall{width:auto} }
+/* U5：280px 左右觸控簇重疊 → 縮小按鈕 */
+@media (max-width:300px){
+  .touchCluster{gap:4px}.touchAim{gap:4px}
+  .tbtn{width:42px;height:42px;font-size:18px}
+  .tbtnFire{width:58px;height:58px;font-size:17px}
+  .tbtnText{font-size:14px}
+  .teamCols input{width:min(150px,100%)} /* U5：280px 隊伍輸入框溢出面板 */
+}
+/* U5：平板直式/窄寬 HUD 較高，touchTop 固定 top128 壓 HUD → 下移；直式小螢幕維持 bottom 定位 */
+@media (max-width:900px){ body.touch .touchTop{top:calc(142px + env(safe-area-inset-top))} }
+@media (orientation:portrait) and (max-width:700px){
+  body.touch .touchTop{top:auto;bottom:calc(156px + env(safe-area-inset-bottom))}
+  #rotateHint{white-space:nowrap;font-size:12.5px;padding:6px 10px} /* U5：320px 提示兩行壓回合文字 */
+}
+/* U5：矮橫式選單追加按鈕半埋需捲動 → 縮商標與按鈕一屏放下 */
+@media (max-height:500px){
+  #menuLogo{width:min(240px,40vw,24vh)}
+  body.touch .menuBtns button{min-height:44px;padding:7px}
+  .menuBtns button{min-height:44px}
+}
+/* U5：觸控裝置 hover 黏住使觸控鈕變不透明紅 → 無 hover 裝置取消 hover 底色 */
+@media (hover:none){
+  button:hover{background:#b33a2b}
+  .tbtn:hover{background:rgba(16,32,60,.55)}
+  .tbtnFire:hover{background:rgba(179,58,43,.62)}
+  .wep:hover{border-color:#45679c}
+  .wep.sel:hover{border-color:#ffd75e}
+}
+/* U5：輸入框長按貼上被 body touch-callout:none 擋 → 輸入區還原 */
+input,textarea{-webkit-touch-callout:default}
+/* U5：鍵盤焦點捲動不被 sticky 底欄/武器面板標題列遮住 */
+.panel{scroll-padding-top:14px;scroll-padding-bottom:84px}
+#weaponPanel{scroll-padding-top:70px}
+.menuBox{scroll-padding-bottom:14px}
+/* U5：表格表頭列樣式（th 取代 td） */
+.helpTable th{padding:6px 10px;border-bottom:1px solid #33507c;font-size:16px;
+  color:#ffd75e;text-align:left;white-space:nowrap}
+/* U5：減少動態時開場/展示淡入淡出與搖桿回中動畫停用（inline transition 亦覆蓋） */
+@media (prefers-reduced-motion:reduce){
+  #introImg,#showcaseImg{transition:none!important}
+  #joystickKnob{transition:none}
+}
+
+/* ===== v6 UI 修正 ===== */
+/* 戰績/排名表窄螢幕不橫向溢出（390px 表寬376>面板內容302） */
+.statsTable{table-layout:fixed}
+.statsTable th,.statsTable td{padding:6px 4px;font-size:13px;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.statsTable th:first-child,.statsTable td:first-child{text-align:left}
+/* 窄螢幕面板內距縮小，內容不被左右28px擠壓 */
+@media (max-width:480px){
+  .overlay{padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+    calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+  .panel{padding:18px 16px}
+  .optGrid input[type=range]{flex:1 1 80px;min-width:0}
+  .optGrid select{max-width:100%}
+  #themePreview{height:128px}
+  #themePreviewCaption{font-size:12px;padding:0 8px;line-height:1.45}
+  .selectTeamRow{padding:10px;gap:8px;font-size:15px}
+  .selectEnergyBar{flex:1 1 70px;min-width:56px}
+  /* 武器面板標題列不折三列、格子名字不換行撐高 */
+  #weaponPanel{padding:0 8px 8px;scroll-padding-top:64px}
+  .wepHead{flex-wrap:nowrap;gap:6px;padding:8px 0 6px}
+  .wepHead h3{font-size:16px;white-space:nowrap}
+  .wepHead .wepClose{padding:6px 8px;font-size:14px;white-space:nowrap}
+  .wepGrid{gap:6px}
+  body.touch .wep{padding:8px 2px;min-height:68px;font-size:13px}
+  body.touch .wep canvas{width:36px;height:36px}
+}
+/* 直式 HUD 窄寬壓縮（320px 高232、280px 高289 → 隊伍列不逐項換行） */
+@media (orientation:portrait) and (max-width:700px){
+  body.touch.rotateHintOn #hud{padding-top:calc(58px + env(safe-area-inset-top))}
+}
+@media (orientation:portrait) and (min-width:701px){
+  body.touch.rotateHintOn #hud{padding-top:calc(58px + env(safe-area-inset-top))} /* v6 平板直式提示不壓 HUD */
+}
+@media (orientation:portrait) and (max-width:420px){
+  #hud{gap:6px}
+  body.touch #hud button{padding:7px 9px;font-size:14px}
+  #turnInfo{font-size:15px}
+  .teamBar{gap:5px;font-size:13px}
+  .teamBar .bar{width:min(150px,24vw)!important}
+  .teamTotals{font-size:12px}
+  #windBar{width:56px}
+  #weaponInfo{font-size:14px}
+}
+@media (orientation:portrait) and (max-width:360px){
+  body.touch #hud button{padding:6px 7px;font-size:13px;min-height:44px}
+  #turnInfo{font-size:14px}
+  .teamBar .bar{width:min(120px,22vw)!important}
+  .teamTotals{font-size:11px}
+  #clock{font-size:16px}
+  #weaponInfo{font-size:13px}
+  #windBox{font-size:12px}
+}
+@media (orientation:portrait) and (max-width:300px){
+  #turnInfo{font-size:13px}
+  .teamBar{font-size:12px}
+  .teamBar .bar{width:min(90px,18vw)!important}
+  body.touch .touchTop{left:calc(8px + env(safe-area-inset-left));
+    right:calc(8px + env(safe-area-inset-right));justify-content:flex-end} /* v6 280px 小鈕列不擠壓切字 */
+  body.touch .tbtnSmall{padding:0 9px;font-size:13px;height:44px}
+}
+/* 矮橫式小鈕列不壓瞄準上鈕（568x320 原 top142 與瞄準鈕重疊8px） */
+@media (orientation:landscape) and (max-height:500px){
+  body.touch .touchTop{top:calc(132px + env(safe-area-inset-top))}
+  #menuLogo{width:min(200px,36vw,18dvh)}
+  .menuBtns{gap:4px;margin-top:5px}
+  .menuBtns button{min-height:44px;padding:5px}
+  .menuExtra{margin-top:4px;padding-top:4px}
+  .menuExtra button{min-height:44px;padding:5px 10px}
+  #menuMsg{margin-top:4px;font-size:13px;min-height:1.2em}
+  .menuBox{padding:4px}
+}
+/* 動態視窗高：工具列伸縮時武器面板/開場圖不被裁 */
+#weaponPanel{max-height:70dvh}
+body.touch #weaponPanel{max-height:62dvh}
+#introImg,#showcaseImg{max-height:86dvh}
+@media (min-height:701px){#menuLogo{width:min(300px,70vw,26dvh)}} /* v6 不覆蓋矮螢幕商標縮小規則 */
+/* 安全區：提示/訊息/展示圖不進瀏海與 home indicator 區 */
+#banner,#rotateHint{max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px)}
+.showcaseWlogo{top:calc(12px + env(safe-area-inset-top))}
+#showcaseCaption{bottom:calc(18px + env(safe-area-inset-bottom))}
+#showcasePalette{bottom:calc(44px + env(safe-area-inset-bottom))}
+@media (orientation:portrait) and (min-width:701px){
+  body.touch.rotateHintOn .touchTop{top:calc(196px + env(safe-area-inset-top))} /* v6 提示預留使 HUD 變高時小鈕列下移 */
+}
+@media (orientation:portrait) and (max-width:300px){
+  body.touch .tbtnSmall{width:auto} /* v6 蓋過280px .tbtn 寬42，文字不擠壓 */
+}
+@media (max-width:480px){
+  .optGrid label{font-size:15px}
+  .optGrid input[type=range]{flex:1 1 56px}
+  .optGrid input:not([type=checkbox]):not([type=range]){flex:1 1 90px;min-width:0}
+}
+
+/* ===== v8 介面修正 ===== */
+#powerWrap{background:rgba(6,12,28,.55);border-radius:8px;padding:2px 10px} /* v8蓄力標籤底襯亮雪地可讀 */
+.tbtn{background:rgba(16,32,60,.72)} /* v8觸控鈕底色加深對比 */
+#matchStatsBack,#overStats,#overAgain,#overMenu{position:sticky;bottom:0;z-index:2} /* v8結算/統計鈕sticky不埋捲動底部 */
+#menuLogo{aspect-ratio:440/300;object-fit:cover} /* v8商標預留尺寸載入不跳版 */
+.helpSc{aspect-ratio:480/300;object-fit:cover;background:rgba(6,12,28,.4)} /* v8說明圖預留尺寸 */
+@media (orientation:landscape) and (max-height:500px){
+  body.touch #banner{bottom:calc(196px + env(safe-area-inset-bottom))} /* v8矮橫式banner不壓觸控小鈕列 */
+}
+@media (orientation:portrait) and (max-height:640px){
+  body.touch #weaponPanel{max-height:calc(100dvh - 330px)} /* v8矮直式武器面板不蓋整個HUD */
+}
+
+/* ===== v9 DOS 完全對齊覆蓋層 =====
+   證據：前端320x200、WLOGO背景還原320x168(0x23969)、FRONTFNT黃字(255,255,99)hover白字橙影、
+   主選單y=60/72/84/96/108/144中心x=160(0x1ea30)、版權y=0/12、SCORB 320x32(y168)、
+   武器列12格x2頁24x24 x16步距24(0x13c0e)。中文譯文取代英文位置，字型正黑體。 */
+html,body{background:#000}
+.overlay{background:#000;padding:0}
+button{border-radius:0;box-shadow:none}
+button:focus-visible,.wep:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* 主選單：WLOGO全幅＋黃字文字列，無按鈕框 */
+#menu{background:#000}
+#menu .menuBox{position:relative;width:min(100vw,160dvh);aspect-ratio:320/200;max-height:100dvh;overflow:hidden;padding:0}
+#menuWlogo{display:block!important;position:absolute;left:0;top:0;width:100%;height:84.5%;object-fit:fill;image-rendering:pixelated}
+#menuLogo,#menuBg,.menuLayer,#menu .paletteStrip,#menu .kodataStrip,#menu .scorbdatBar{display:none!important}
+.dosCopyright{position:relative;z-index:1;color:#ffff63;font-weight:900;text-align:center;
+  font-size:clamp(13px,3.4vmin,26px);line-height:1.25;padding-top:.2em;text-shadow:2px 2px 0 #ff8f43}
+#menu .menuBtns{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:0;
+  width:auto;margin:11% auto 0}
+#menu .menuBtns button{background:transparent;border:none;color:#ffff63;font-weight:900;
+  font-size:clamp(17px,4.6vmin,36px);line-height:1.32;padding:.08em .6em;min-height:44px;
+  text-shadow:2px 2px 0 #ff8f43;letter-spacing:.08em}
+#menu .menuBtns button:hover,#menu .menuBtns button:focus-visible{background:transparent;color:#fff}
+#menu .menuBtns #btnExitDos{margin-top:.9em}
+#menu .menuExtra,#menu .note{display:none!important}
+#menu #menuMsg{position:relative;z-index:1;color:#fff}
+/* 子畫面：黑底WLOGO＋黃字文字列，無面板框/圓角 */
+.panel{background:#000;background-image:linear-gradient(rgba(0,0,0,.86),rgba(0,0,0,.86)),var(--wlogo,none);
+  background-size:cover;background-position:center;border:none;border-radius:0;box-shadow:none;
+  width:min(960px,100vw);max-height:100dvh;color:#ffff63}
+.panel h1,.panel h2{color:#ffff63;font-weight:900;text-shadow:2px 2px 0 #ff8f43;letter-spacing:.08em}
+.panel .sub,.panel .note{color:#fff}
+.panel button,.panel button.big{background:transparent;border:none;color:#ffff63;font-weight:900;
+  font-size:clamp(16px,2.6vmin,22px);padding:.35em .6em;min-height:44px;text-shadow:2px 2px 0 #ff8f43}
+.panel button:hover,.panel button:focus-visible{background:transparent;color:#fff}
+.panel button:disabled{color:#777;text-shadow:none}
+.panel label{color:#fff;font-weight:700}
+.panel input,.panel select{background:#000;color:#ffff63;border:none;border-bottom:2px solid #ffff63;border-radius:0;font-weight:700}
+.panel input[type="checkbox"]{accent-color:#0a9a6a;width:20px;height:20px}
+.selectTeamRow{background:transparent;border:none;border-bottom:2px solid #555;border-radius:0;color:#ffff63}
+.selectTeamRow span:nth-child(3){color:#fff}
+#themePreview,#btnThemeSong{display:none!important}
+.helpTable td{border-bottom:1px solid #444;color:#fff}
+.helpTable td:first-child{color:#ffff63}
+.statsTable{color:#fff}
+.msg{color:#fff}
+/* HUD：SCORB綠色計分板風，方角實心 */
+#hud{background:#087a52;border-top:3px solid #000;animation:none;padding:6px 10px}
+#turnInfo{color:#ffff63;text-shadow:2px 2px 0 #000}
+#weaponInfo,#windBox,#clock{color:#fff;text-shadow:2px 2px 0 #000}
+#hud .bar,#windBar,#powerBar{border-radius:0;border:2px solid #000}
+#hud button{background:#000;color:#ffff63;border:2px solid #ffff63;border-radius:0;font-weight:900}
+body:not(.touch) #btnWeapons,body:not(.touch) #btnMenu{display:none!important}
+#banner{background:#000;color:#ffff63;border-radius:0;border:2px solid #ffff63;text-shadow:2px 2px 0 #ff8f43}
+#rotateHint{background:#000;color:#ffff63;border:2px solid #ffff63;border-radius:0}
+/* 武器圖示列：底部單列12格純圖示（0x13c0e），無標題/卡片 */
+#weaponPanel{left:50%;right:auto;transform:translateX(-50%);bottom:76px;width:min(98vw,880px);
+  background:#000;border:3px solid #087a52;border-radius:0;box-shadow:none;padding:4px;max-height:none;overflow:visible}
+body:not(.touch) .wepHead{display:none!important}
+.wepHead{background:#000}
+.wepHead h3{color:#ffff63}
+.wepHead button{background:transparent;border:none;color:#ffff63;font-weight:900}
+.wepGrid{grid-template-columns:repeat(12,1fr);gap:2px}
+.wep{background:#0a9a6a;border:2px solid #000;border-radius:0;padding:1px;line-height:1}
+.wep canvas{width:100%;height:auto;aspect-ratio:1}
+.wep>div{display:none}
+body.touch .wep>div:not(.ammo){display:block;color:#fff;font-size:11px;font-weight:700;padding:2px 0}
+.wep:hover{border-color:#fff}
+.wep.sel{border-color:#fff;background:#0a9a6a;animation:dosBlink .5s steps(2) infinite}
+@keyframes dosBlink{50%{border-color:#ffff63}}
+.wep.off{opacity:.3}
+/* 觸控：DOS方鈕映射，保留尺寸 */
+.tbtn{border-radius:0;background:rgba(0,0,0,.65);border:2px solid #ffff63;color:#ffff63}
+.tbtn:active,.tbtn.held{background:rgba(8,122,82,.85);color:#fff}
+.tbtnFire{background:rgba(179,58,43,.75);color:#fff}
+.tbtnSmall{border-radius:0}
+#joystick{border-radius:0;background:rgba(0,0,0,.55);border:2px solid #ffff63}
+#joystickKnob{border-radius:0;background:#b33a2b}
+#loading,#setup{background:#000}
+.loadingBox .note{display:none}
+@media (max-height:500px){
+  #menu .menuBtns{margin-top:6%}
+  #menu .menuBtns button{font-size:clamp(15px,5.2vmin,26px);min-height:36px;line-height:1.2}
+  .dosCopyright{font-size:clamp(11px,3vmin,18px)}
+  #weaponPanel{bottom:64px}
+}
+@media (orientation:portrait) and (max-width:700px){
+  #menu .menuBox{width:100vw}
+  #menu .menuBtns{margin-top:9%}
+  .wepGrid{grid-template-columns:repeat(6,1fr)}
+  body.touch #weaponPanel{bottom:150px}
+}
+/* v9修正：焦點以黃→白表示（原版hover變白），不畫現代外框 */
+#menu .menuBtns button:focus-visible,.panel button:focus-visible,.panel:focus,.panel h2:focus{outline:none}
+#menu .menuBtns button:focus-visible,.panel button:focus-visible{color:#fff}
+#weaponInfo,#windBox,#turnInfo,#teamBars,#clock,#powerWrap{background:transparent;border-radius:0}
+body.touch #hud{background:#087a52;border-bottom:3px solid #000}
+@media (orientation:portrait) and (max-width:700px){
+  body.touch #joystick{border-radius:0;background:rgba(0,0,0,.55);border:2px solid #ffff63;box-shadow:none}
+  body.touch #joystick.active{background:rgba(8,122,82,.55)}
+  #joystickKnob{border-radius:0;background:#b33a2b;border:2px solid #ffff63;box-shadow:none}
+}
+
+/* ===== v10 介面覆蓋段（DOS 對齊續） ===== */
+/* 4/5 載入訊息與選單訊息不被隱藏/裁切 */
+#loadingMsg{display:block;color:#ffff63;font-weight:900;font-size:18px;margin-top:12px;text-align:center}
+#menu #menuMsg{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;z-index:3;
+  width:min(92%,720px);text-align:center;background:#000;border:2px solid #ffff63;
+  padding:6px 12px;margin:0}
+#menu #menuMsg:empty{display:none}
+/* 10/11 選單間距貼近 y60..144（首項中心約30%、間距約6%、離開前大間距）、版權絕對定位頂部 */
+#menu .menuBox{container-type:size}
+.dosCopyright{position:absolute;top:0;left:0;right:0;z-index:2;pointer-events:none}
+#menu .menuBtns{position:absolute;left:0;right:0;top:25.5%;margin:0;z-index:2}
+#menu .menuBtns button{font-size:clamp(17px,4.6vmin,36px);
+  font-size:clamp(17px,min(5.2cqh,8vw),36px);min-height:44px;min-height:max(44px,6.2cqh);
+  line-height:1.15;padding:.05em .6em}
+#menu .menuBtns #btnExitDos{margin-top:16px;margin-top:max(16px,10cqh)}
+/* 9 矮橫式 DOS 單欄優先、44px 目標一屏放得下；極矮可捲不裁切 */
+@media (orientation:landscape) and (max-height:500px){
+  #menu .menuBtns{top:36px}
+  #menu .menuBtns button{font-size:18px;min-height:44px;line-height:1.1}
+  #menu .menuBtns #btnExitDos{margin-top:8px}
+  .dosCopyright{font-size:13px;line-height:1.15}
+}
+@media (orientation:landscape) and (max-height:340px){
+  #menu .menuBox{overflow-y:auto}
+  #menu .menuBtns{position:relative;top:auto;margin-top:38px;padding-bottom:10px}
+}
+/* 8/12 手機直式主選單不溢出、WLOGO 不壓扁（contain 保持 320x168 比例） */
+@media (orientation:portrait) and (max-width:700px){
+  #menu .menuBox{width:100vw;height:100dvh;aspect-ratio:auto}
+  #menuWlogo{height:auto;aspect-ratio:320/168;object-fit:contain;object-position:top center}
+  #menu .menuBtns{top:calc(min(54vw,42dvh) + 8px)}
+  #menu .menuBtns #btnExitDos{margin-top:max(16px,4dvh)}
+}
+/* 13 離開確認 YES/NO 同列（0x1eb85，YES x144 NO x176 y90） */
+#exitConfirm .panel{text-align:center}
+#exitConfirm #exitYes,#exitConfirm #exitNo{display:inline-block;width:auto;min-width:110px;
+  min-height:44px;margin:12px 10px 4px;vertical-align:top}
+/* 14 暫停第四項間距加大（0x2110f y144） */
+#pauseMenu{margin-top:30px}
+/* 17 已選隊伍白字（0x1ef48），未選黃字 */
+.selectTeamRow .selTeamName{color:#ffff63;font-weight:900}
+.selectTeamRow.sel .selTeamName{color:#fff}
+/* 18 隊伍設定清除鈕同列 */
+#teamsClear0,#teamsClear1{display:inline-block;width:calc(50% - 6px);vertical-align:top}
+#teamsClear0{margin-right:8px}
+/* 19/20 比賽/音效選項單欄、值右對齊（0x20a35 文字列風） */
+#options .optGrid,#audioOptions .optGrid{grid-template-columns:1fr;max-width:640px;margin-inline:auto}
+#options .optGrid label,#audioOptions .optGrid label{justify-content:space-between;width:100%}
+#options .optGrid label>:last-child,#audioOptions .optGrid label>:last-child{margin-left:auto}
+#options .optGrid select,#audioOptions .optGrid select{text-align:right}
+#options .optGrid input[type="checkbox"],#audioOptions .optGrid input[type="checkbox"]{order:2;margin-left:auto}
+#audioOptions .optGrid input[type="range"]{flex:0 1 260px;min-width:90px}
+#audioOptions .optGrid output{min-width:2ch;text-align:right;font-weight:900;color:#ffff63}
+/* 21 武器選項列不溢出 */
+.weaponOptRow{flex-wrap:wrap}
+.weaponOptRow>span:nth-child(2){flex:1 1 auto;color:#ffff63;font-weight:700}
+.weaponOptRow>span:last-child{text-align:right;color:#fff}
+.weaponOptNote{font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+/* 22/23 製作名單置中、排名文字列風 */
+.creditsPre{text-align:center;line-height:1.9;color:#fff;font-weight:700}
+.creditsNote{text-align:center;color:#fff;margin-top:10px}
+.rankRow{display:flex;gap:12px;justify-content:space-between;align-items:center;
+  color:#fff;font-weight:700;padding:7px 6px;border-bottom:1px solid #333;min-height:44px}
+.rankRow>span:first-child{flex:1 1 auto;color:#ffff63}
+.rankHead{color:#ffff63;border-bottom:2px solid #ffff63}
+.rankRow .rankPts{min-width:3.5ch;text-align:right;color:#ffff63;font-weight:900}
+/* 37 sticky 返回鈕黑底同步 */
+.panelStickyBar{background:#000;border-top:2px solid #ffff63;padding:8px 0}
+#helpBack,#infoBack,#teamsBack,#audioExit,#optionsBack,#loadSaveExit,#woExit,#matchStatsBack{
+  background:#000;box-shadow:0 -6px 12px rgba(0,0,0,.85)}
+/* 38 輸入框透明底；39 原生控件文字列化（保留存檔/下拉/滑桿功能） */
+.panel input{background:transparent}
+.panel input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:24px;height:24px;flex:none;
+  border:2px solid #ffff63;background:transparent;position:relative;cursor:pointer;vertical-align:middle}
+.panel input[type="checkbox"]:checked::after{content:"✓";position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:18px;line-height:1}
+.panel select{appearance:none;-webkit-appearance:none;background-color:#000;color:#ffff63;
+  border:none;border-bottom:2px solid #ffff63;border-radius:0;min-height:44px;padding:6px 30px 6px 8px;
+  background-image:linear-gradient(45deg,transparent 49%,#ffff63 50%),linear-gradient(-45deg,transparent 49%,#ffff63 50%);
+  background-position:right 14px center,right 7px center;background-size:7px 7px;background-repeat:no-repeat}
+.panel input[type="range"]{appearance:none;-webkit-appearance:none;height:6px;background:#087a52;
+  border:1px solid #000;cursor:pointer}
+.panel input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:26px;
+  background:#ffff63;border:2px solid #000;border-radius:0}
+.panel input[type="range"]::-moz-range-thumb{width:16px;height:24px;background:#ffff63;
+  border:2px solid #000;border-radius:0}
+.panel input[type="range"]::-moz-range-track{height:6px;background:#087a52}
+/* 40 開場/展示圖方角 */
+#introImg,#showcaseImg,.helpSc,#loadingImg{border-radius:0}
+/* 26 HUD 疊 SCORB 底圖（--scorb 由 ui.js 設定）；風字為中文覆繪追加 */
+#hud{background-color:#087a52;
+  background-image:linear-gradient(rgba(8,122,82,.9),rgba(8,122,82,.9)),var(--scorb,none);
+  background-size:cover;background-position:center}
+body.touch #hud{background-color:#087a52;
+  background-image:linear-gradient(rgba(8,122,82,.9),rgba(8,122,82,.9)),var(--scorb,none);
+  background-size:cover;background-position:center}
+#windBox>span:first-child{color:#ffff63;font-weight:900;font-size:18px}
+/* D KODATA 能量條桌機頂部定位（0x11f7a）；intro/選單 HUD 隱藏故不顯示，觸控保留 HUD 內 */
+body:not(.touch) #teamBars{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;
+  transform:translateX(-50%);z-index:11;pointer-events:none;background:rgba(0,0,0,.68);
+  border:2px solid #087a52;padding:5px 12px;margin:0;white-space:nowrap}
+/* 27 風力左右雙段 */
+#windFillR{position:absolute;top:0;bottom:0;background:#ffd75e}
+#windFill{background:#7fd4ff}
+#windBar::after{z-index:2}
+/* 28 蓄力預留高度 */
+#powerWrap{min-height:26px;align-items:center}
+#powerWrap.powerIdle{visibility:hidden}
+/* 29 計時器左下大字（0x10b8d x16 y136 風格）；觸控 HUD 在上方故計時器在其左下 */
+#clock{position:absolute;left:calc(12px + env(safe-area-inset-left));
+  bottom:calc(100% + 8px);z-index:12;pointer-events:none;background:#000;
+  border:2px solid #ffff63;color:#ffff63;font-size:clamp(26px,4.5vmin,40px);
+  font-weight:900;line-height:1.1;padding:2px 10px;text-align:left}
+#clockCanvas{height:32px;width:auto;image-rendering:pixelated;display:block}
+body.touch #clock{bottom:auto;top:calc(100% + 8px)}
+/* B 武器面板去黑底邊框只留圖示列；6 觸控 transform 特異度修正；31 bottom 依 HUD 高 */
+#weaponPanel{background:transparent;border:none;box-shadow:none;padding:0;
+  bottom:calc(var(--hud-h,84px) + 8px)}
+.wepHead{background:rgba(0,0,0,.9);padding:6px 8px;margin-bottom:4px}
+body.touch #weaponPanel{left:50%;right:auto;transform:translateX(-50%);
+  bottom:calc(132px + env(safe-area-inset-bottom))}
+body.weaponOpen.touch .touchTop{display:none}
+/* 33 不可用武器只留空格（aria 保留，title/hover 仍可辨識） */
+.wep.off{opacity:1}
+.wep.off canvas,.wep.off>div{visibility:hidden}
+/* 32 直式武器列 12 欄單列縮圖；格寬不足 44px 時橫向捲動保觸控目標 */
+@media (orientation:portrait) and (max-width:700px){
+  .wepGrid{grid-template-columns:repeat(12,minmax(44px,1fr));overflow-x:auto;padding-bottom:4px}
+  .wep{min-width:44px;min-height:44px}
+  body.touch .wep>div,.wep>div{display:none}
+  body.touch #weaponPanel{bottom:calc(156px + env(safe-area-inset-bottom))}
+  body.touch #banner{bottom:calc(212px + env(safe-area-inset-bottom))}
+  body.weaponOpen.touch #banner{bottom:calc(262px + env(safe-area-inset-bottom))}
+  .teamBar .bar{width:min(240px,34vw)!important}
+}
+/* 35 banner 貼 HUD 上緣，武器列開啟時上移不重疊（訊息列 y158/0x143ed） */
+#banner{bottom:calc(var(--hud-h,84px) + 6px)}
+body.weaponOpen #banner{bottom:calc(var(--hud-h,84px) + 92px)}
+body.touch #banner{bottom:calc(150px + env(safe-area-inset-bottom))}
+body.weaponOpen.touch #banner{bottom:calc(258px + env(safe-area-inset-bottom))}
+/* 36 觸控小鈕列依 HUD 實高定位不遮 HUD/戰場中央；直式維持底部定位 */
+body.touch .touchTop{top:calc(var(--hud-h,96px) + 10px + env(safe-area-inset-top))}
+@media (orientation:portrait) and (max-width:700px){
+  body.touch .touchTop{top:auto;bottom:calc(156px + env(safe-area-inset-bottom))}
+  body.touch #banner{bottom:calc(212px + env(safe-area-inset-bottom))}
+  body.weaponOpen.touch #banner{bottom:calc(262px + env(safe-area-inset-bottom))}
+}
+body:not(.touch) #banner{max-width:min(96vw,calc(100vw - 280px))} /* v10 banner 不壓左下計時器 */
+
+/* ===== v11 介面覆蓋段 ===== */
+/* 18 標題焦點變白（DOS 黃→白，不畫現代外框） */
+.panel h1:focus,.panel h2:focus{color:#fff;outline:none}
+/* 35 panel 背景 100% auto 置頂不拉伸變形 */
+.panel{background-size:100% auto;background-position:top center;background-repeat:no-repeat}
+/* 40 HUD 壓成 SCORB 列：縮 padding/字級，觸控目標維持 44px */
+#hud{padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom));gap:6px}
+body.touch #hud{padding-top:calc(4px + env(safe-area-inset-top));padding-bottom:4px}
+#turnInfo{font-size:16px;line-height:1.25}
+#weaponInfo{font-size:15px;margin-top:1px}
+#windBox{font-size:14px;gap:6px}
+#teamBars{margin-top:1px}
+#powerWrap{min-height:20px;margin-top:2px}
+#hudMid{gap:1px 12px}
+/* 39 KODATA 多隊不溢出：限寬換行置中 */
+body:not(.touch) #teamBars{max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);white-space:normal}
+.teamBar.multiTeam{flex-wrap:wrap;justify-content:center;row-gap:2px}
+.teamBar.multiTeam span{overflow-wrap:anywhere}
+#teamBars{max-width:100%}
+/* 41 子畫面非互動列壓高、說明圖限高 */
+.panel h2{margin-bottom:8px}
+.panel .note{margin-top:6px;line-height:1.45}
+.helpTable td,.helpTable th{padding:4px 8px}
+.helpSc{max-height:32dvh;object-fit:contain}
+.rankRow{min-height:36px;padding:5px 6px}
+.selectTeamRow{padding:8px 10px;margin:7px 0}
+.weaponOptRow{padding:2px 6px;min-height:32px}
+.creditsPre{line-height:1.6}
+#infoBody pre{line-height:1.5}
+/* 37 safe-area 全面補：banner/選單訊息/版權/武器列/sticky 底欄 */
+#banner{bottom:calc(var(--hud-h,84px) + 6px + env(safe-area-inset-bottom))}
+body.weaponOpen #banner{bottom:calc(var(--hud-h,84px) + 92px + env(safe-area-inset-bottom))}
+body.touch #banner{bottom:calc(150px + env(safe-area-inset-bottom))}
+body.weaponOpen.touch #banner{bottom:calc(258px + env(safe-area-inset-bottom))}
+#weaponPanel{width:min(880px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px))}
+#menu #menuMsg{bottom:calc(10px + env(safe-area-inset-bottom))}
+.dosCopyright{top:env(safe-area-inset-top)}
+.panelStickyBar{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+#loadingExit{width:min(340px,88vw);margin:14px auto 0}
+#hud{padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right))}
+/* 38 計時器不被武器列/banner 壓：開列時 HUD 層級高於武器列，banner 右移避計時器 */
+body.weaponOpen #hud{z-index:17}
+body:not(.touch).weaponOpen #banner{left:calc(50% + 90px);max-width:calc(100vw - 340px)}
+/* 42 直式捲動提示只在直式顯示 */
+.wepScrollHint{display:none;color:#fff;font-size:12px;font-weight:700;white-space:nowrap}
+@media (orientation:portrait) and (max-width:700px){
+  .wepScrollHint{display:inline}
+  /* 36 直式選單置中、menuMsg 不壓離開鈕 */
+  #menu .menuBtns{top:max(calc(min(54vw,42dvh) + 4px),calc(50% - 180px))}
+  #menu:has(#menuMsg:not(:empty)) .menuBtns{top:max(calc(min(54vw,42dvh) + 4px),calc(50% - 212px))}
+  #menu #menuMsg{font-size:14px;max-height:22dvh;overflow:auto}
+  body.touch #banner{bottom:calc(212px + env(safe-area-inset-bottom))}
+  body.weaponOpen.touch #banner{bottom:calc(262px + env(safe-area-inset-bottom))}
+}
+/* 28 橫式小鈕列移左不壓右側瞄準簇；29 橫式武器列收窄置中不壓瞄準/發射簇 */
+@media (orientation:landscape) and (max-height:500px){
+  body.touch .touchTop{left:calc(12px + env(safe-area-inset-left));right:auto;
+    top:calc(var(--hud-h,84px) + 8px + env(safe-area-inset-top))}
+  body.touch #weaponPanel{width:min(64vw,680px);bottom:calc(8px + env(safe-area-inset-bottom))}
+  body.weaponOpen.touch #banner{bottom:calc(132px + env(safe-area-inset-bottom))}
+  body.touch #banner{bottom:calc(120px + env(safe-area-inset-bottom))}
+}
+/* 30 320px 標題列不溢出 */
+@media (max-width:340px){
+  .panel h2{font-size:22px}
+  .wepHead{gap:4px;flex-wrap:nowrap}
+  .wepHead h3{font-size:14px;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wepHead .wepClose{font-size:12px;padding:6px 5px;flex:none;white-space:nowrap}
+  .wepScrollHint{font-size:11px}
+  .dosCopyright{font-size:12px}
+  #menu .menuBtns button{font-size:16px;letter-spacing:.02em}
+}
+
+/* ===== v12 介面覆蓋段 ===== */
+/* 39 主選單下 32 列（320x200 之 y168-200，16%）顯示 SCORB 圖非黑底（0x120de/0x23969）；
+   用既有 --scorb 素材與 menuBox 偽元素，不刪 DOM；素材未到先以 SCORB 綠底代示 */
+#menu .menuBox::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16%;
+  background-color:#087a52;background-image:var(--scorb,none);background-size:100% 100%;
+  background-position:center;image-rendering:pixelated;pointer-events:none;z-index:1}
+@media (orientation:portrait) and (max-width:700px){
+  #menu .menuBox::after{height:min(16dvh,72px)} /* 直式 menuBox 為全高，SCORB 列限高不吞選單 */
+}
+/* 40 KODATA 能量條頂部停駐 y16＋前端滑出（0x11f7a）；蓄力上推 power/5 由 ui.js inline transform */
+body:not(.touch) #teamBars{top:calc(16px + env(safe-area-inset-top));
+  animation:kodataSlide .45s ease-out;transition:transform .12s linear}
+@keyframes kodataSlide{from{transform:translate(-50%,-140%)}to{transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){body:not(.touch) #teamBars{animation:none;transition:none}}
+/* 10 ≤300px 觸控鈕保 44px（原 42px） */
+@media (max-width:300px){
+  .tbtn{width:44px;height:44px;min-width:44px;min-height:44px}
+  .tbtnFire{width:58px;height:58px}
+  body.touch .tbtnSmall{height:44px;min-height:44px}
+}
+/* 11 568x320 等矮橫式：計時器（HUD 左下）不壓引信/彈跳/回蟲小鈕列，小鈕列右移避開計時器寬 */
+@media (orientation:landscape) and (max-height:500px){
+  body.touch .touchTop{left:calc(136px + env(safe-area-inset-left));right:auto}
+}
+/* 12 音量滑桿觸控高 44px、thumb 加寬 */
+.panel input[type="range"]{min-height:44px;height:44px;border:none;
+  background:linear-gradient(transparent 19px,#087a52 19px 25px,transparent 25px)}
+.panel input[type="range"]::-webkit-slider-thumb{width:28px;height:36px}
+.panel input[type="range"]::-moz-range-thumb{width:26px;height:34px}
+.panel input[type="range"]::-moz-range-track{height:6px;background:#087a52}
+/* 13 語音包停用 input 高 44px */
+#audioOptions .optGrid input[disabled]{min-height:44px;height:44px}
+/* 14 矮直式主選單鈕保 44px（覆蓋 max-height:500 之 36px） */
+@media (orientation:portrait) and (max-height:700px){
+  #menu .menuBtns button{min-height:44px}
+}
+@media (max-height:500px){
+  #menu .menuBtns button{min-height:44px}
+}
+/* 28 直式觸控武器格保留名稱小字（含追加明標），彈藥小字直式隱藏不擠格 */
+@media (orientation:portrait) and (max-width:700px){
+  body.touch .wep>div:not(.ammo){display:block;color:#fff;font-size:10px;font-weight:700;
+    line-height:1.25;padding:2px 0;overflow-wrap:anywhere}
+  body.touch .wep>.ammo{display:none}
+  body.touch .wep{min-height:56px}
+}
+
+/* ===== v13 手機直式/橫式覆蓋段（適配明標，不改原版玩法常數） ===== */
+/* 1 安全區：v9 .overlay{padding:0}/.panel 全幅覆蓋掉早期 safe-area，橫式瀏海機內容貼邊 → 補回 */
+.overlay{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.panel{width:min(960px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+#helpBack,#infoBack,#teamsBack,#audioExit,#optionsBack,#loadSaveExit,#woExit,#matchStatsBack{
+  bottom:env(safe-area-inset-bottom)}
+/* 2 結算三鈕同 sticky bottom:0 互相重疊 → 改靜態列，統計返回保留 sticky */
+#overAgain,#overStats,#overMenu{position:static}
+/* 3 武器列：橫式格寬保44px（原64vw使568px格寬28px）、開列隱藏左右觸控簇不半埋誤觸 */
+@media (orientation:landscape) and (max-height:500px){
+  body.touch #weaponPanel{width:min(680px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px))}
+  .wepGrid{grid-template-columns:repeat(12,minmax(44px,1fr));overflow-x:auto;padding-bottom:4px}
+  .wep{min-width:44px;min-height:44px}
+  body.weaponOpen.touch .touchCluster,body.weaponOpen.touch #joystick{visibility:hidden}
+  /* 4 banner 移至 HUD 下方，不壓觸控小鈕列/瞄準簇 */
+  body.touch #banner,body.weaponOpen.touch #banner{top:calc(var(--hud-h,84px) + 58px);bottom:auto}
+  /* 5 touchTop 不重複加 safe-area-top（--hud-h 已含 HUD padding-top） */
+  body.touch .touchTop{top:calc(var(--hud-h,84px) + 8px)}
+  /* 6 矮橫式 HUD 壓高：蓄力 idle 不佔高、字級微縮，觸控目標維持44px */
+  #powerWrap.powerIdle{display:none}
+  #turnInfo{font-size:14px} #weaponInfo{font-size:13px} #windBox{font-size:12px}
+  #clock{font-size:22px}
+  /* 7 橫式左下搖桿（左手移動+瞄準、右手發射）：隱藏左簇方向鈕，跳躍移至搖桿右側 */
+  body.touch #joystick{display:block;position:absolute;z-index:1;pointer-events:auto;
+    left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));
+    width:min(30dvh,118px);height:min(30dvh,118px);touch-action:none;
+    background:rgba(0,0,0,.55);border:2px solid #ffff63;border-radius:0;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  body.touch #joystick.active{background:rgba(8,122,82,.55)}
+  body.touch #joystick.disabled{opacity:.38}
+  #joystickKnob{position:absolute;left:29%;top:29%;width:42%;height:42%;border-radius:0;
+    background:#b33a2b;border:2px solid #ffff63;pointer-events:none;transition:transform .16s ease-out}
+  #joystick.active #joystickKnob{transition:none}
+  .joyMark{position:absolute;color:rgba(255,255,255,.85);font-size:12px;font-weight:800;
+    text-shadow:1px 1px 2px #000;pointer-events:none;line-height:1}
+  .joyUp{top:5px;left:50%;transform:translateX(-50%)}
+  .joyDown{bottom:5px;left:50%;transform:translateX(-50%)}
+  .joyLeft{left:6px;top:50%;transform:translateY(-50%)}
+  .joyRight{right:6px;top:50%;transform:translateY(-50%)}
+  body.touch #tLeft,body.touch #tRight{display:none}
+  body.touch .touchLeft{left:calc(24px + min(30dvh,118px) + env(safe-area-inset-left));
+    bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+/* 8 568x320 主選單兩欄一屏放下（DOS單欄為原版，矮橫式兩欄為手機適配明標） */
+@media (orientation:landscape) and (max-height:340px){
+  #menu .menuBtns{display:grid;grid-template-columns:1fr 1fr;width:min(560px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px));
+    margin-inline:auto}
+  #menu .menuBtns #btnExitDos{margin-top:0}
+}
+/* 9 隊伍/武器選項單欄只限直式，橫式568/667維持兩欄少捲動 */
+@media (orientation:landscape) and (max-width:700px){
+  .teamCols{grid-template-columns:1fr 1fr;gap:14px}
+  .teamCols input{width:min(150px,100%)}
+  .weaponOptGrid{grid-template-columns:1fr 1fr}
+}
+/* 10 直式：武器列標題列不溢出（標題隱藏保留aria、捲動提示獨立列、翻頁鈕不擠） */
+@media (orientation:portrait) and (max-width:700px){
+  .wepHead{flex-wrap:wrap;row-gap:2px}
+  .wepHead h3{display:none}
+  .wepScrollHint{order:3;flex:1 1 100%;text-align:center;font-size:12px;white-space:normal}
+  body.touch .wep>div:not(.ammo){font-size:12px}
+  /* 11 直式開武器列 banner 移至 HUD 下方，不被面板蓋住一半 */
+  body.weaponOpen.touch #banner{top:calc(var(--hud-h,96px) + 58px);bottom:auto}
+  /* 12 直式 HUD 壓高：蓄力 idle 不佔高 */
+  #powerWrap.powerIdle{display:none}
+  /* 13 直式主選單高螢幕按鈕加大填滿，不留大片死黑 */
+  #menu .menuBtns button{min-height:clamp(44px,6.4dvh,62px)}
+}
+/* 14 旋轉提示窄螢幕不截字 */
+@media (max-width:340px){
+  #rotateHint{white-space:normal;font-size:12px;line-height:1.35;text-align:center;
+    max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px)}
+}
+/* 15 武器面板超高可捲（原 overflow:visible 與 max-height 並存會溢出蓋控制） */
+#weaponPanel{overflow-y:auto;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px)}
+body.touch #weaponPanel{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px)}
+/* 16 舞台/選單 svh 求穩（工具列伸縮不跳版），面板維持 dvh 防裁切 */
+html,body,#game{height:100vh;height:100svh}
+@media (orientation:portrait) and (max-width:700px){
+  #menu .menuBox{height:100vh;height:100svh}
+}
+/* 17 小字保底12px */
+.teamTotals{font-size:12px}
+
+/* ===== v14 手機版面覆蓋段（適配明標，依截圖實測修正） ===== */
+/* 矮橫式 HUD 壓高：568x320 原 HUD 約佔 1/3 高，中央可視帶太窄 */
+@media (orientation:landscape) and (max-height:500px){
+  body.touch #hud{flex-wrap:nowrap;padding:calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left));gap:8px}
+  body.touch #hud button{min-height:44px;font-size:14px;padding:4px 10px}
+  #turnInfo{font-size:13px;line-height:1.2}
+  #teamBars{font-size:11px;margin-top:1px}
+  .teamBar .bar{width:72px;height:10px}
+  #hudMid{display:flex;align-items:center;gap:10px;order:initial;width:auto;flex:1 1 auto;justify-content:center;min-width:0}
+  #windBox{font-size:12px;gap:4px}
+  #windBar{width:64px}
+  #weaponInfo{font-size:13px;margin-top:0;white-space:nowrap}
+  #clock{font-size:15px}
+  /* 觸控簇縮小但保44px：原搖桿96/瞄準58/發射84 蓋住半個戰場 */
+  body.touch #joystick{width:min(26dvh,88px);height:min(26dvh,88px)}
+  body.touch .touchLeft{left:calc(20px + min(26dvh,88px) + env(safe-area-inset-left))}
+  .tbtn{width:48px;height:48px;font-size:18px}
+  .tbtnFire{width:64px;height:64px;font-size:19px}
+  .tbtnText{font-size:14px}
+  body.touch .tbtnSmall{height:44px;font-size:13px;padding:0 10px}
+  body.touch .touchTop{top:calc(var(--hud-h,64px) + 6px)}
+  body.touch #banner,body.weaponOpen.touch #banner{top:calc(var(--hud-h,64px) + 54px)}
+  /* 矮橫式選單：兩欄鈕加黑底襯，WLOGO 不吞文字可讀性 */
+  #menu .menuBtns button{background:rgba(0,0,0,.55)}
+  #menuWlogo{height:72%;opacity:.55}
+}
+/* 直式：HUD 收斂、開武器列隱藏觸控簇（原只橫式隱藏，直式半埋誤觸） */
+@media (orientation:portrait) and (max-width:700px){
+  body.touch #hud{padding:calc(4px + env(safe-area-inset-top)) 8px 6px;gap:6px}
+  body.touch #hud button{min-height:44px;font-size:15px;padding:6px 12px}
+  #turnInfo{font-size:15px;line-height:1.25}
+  #teamBars{font-size:12px}
+  #weaponInfo{font-size:14px}
+  #windBox{font-size:13px}
+  body.weaponOpen.touch .touchCluster,body.weaponOpen.touch #joystick,body.weaponOpen.touch .touchTop{visibility:hidden}
+  /* 直式選單：按鈕加大間距填滿中段，減少死黑；底部留 SCORB 列高 */
+  #menu .menuBtns{gap:clamp(8px,2.2dvh,20px);padding-bottom:min(16dvh,80px)}
+  #menu .menuBtns button{min-height:clamp(48px,7dvh,64px);font-size:clamp(20px,5.6vw,28px)}
+}
+@media (orientation:landscape) and (max-height:500px){
+  body.touch #hud{display:flex;flex-wrap:nowrap;align-items:center}
+  body.touch #hudLeft{flex:0 1 250px;min-width:0}
+  body.touch #hudMid{order:initial;flex:1 1 auto;min-width:0}
+  body.touch #hudRight{flex:none;display:flex;align-items:center;gap:6px}
+  body.touch #clock{display:none}
+  body.touch #hud button{margin-left:0}
+}
+@media (orientation:landscape) and (max-height:500px){
+  body.touch #clock{display:block}
+  #clockCanvas{height:24px}
+  .teamBar{flex-wrap:nowrap;gap:4px}
+  .teamBar .bar{width:58px;height:11px}
+}
+.teamBar>span{white-space:nowrap;flex:none}
+@media (orientation:landscape) and (max-height:500px){
+  .teamBar .bar{width:min(220px,32vw)!important;height:14px!important}
+  body.touch #hudLeft{flex:0 1 300px}
+}
+
+/* v24 蓄力條比照原版（0x117cd）：無標籤無邊框，SCORBDAT 上半未填/下半已填，
+   HUD 內靠右（原版 x165/320 起、寬149/320，位置適配至 HUD 列） */
+#powerWrap{justify-content:flex-end;padding:0;min-height:0}
+#powerWrap>span{display:none} /* 原版無「蓄力」文字標籤，aria-label 保留 */
+#powerBar{border:none;border-radius:0;background-color:#231723;image-rendering:pixelated;overflow:hidden;flex:none}
+#powerFill{height:100%;background:none;background-repeat:no-repeat;image-rendering:pixelated}
