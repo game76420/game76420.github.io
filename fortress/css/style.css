@@ -59,6 +59,7 @@ input.fedit {
   caret-color: #ff8000;
 }
 input.fedit:focus { color: #ff8000; }
+input.fedit:disabled { color: #404040; } /* T03 停用灰字 RGB(64,64,64) */
 /* v6 對齊：login ID 欄對話框內高有限，縮字入底線內 */
 #pname { font-size: max(9px, 1.5cqw); line-height: 1; }
 /* v6 對齊：option macro/buddy 欄內高僅 10 邏輯px，字級 11 入欄 */
