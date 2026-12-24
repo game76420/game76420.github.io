@@ -3976,6 +3976,8 @@ document.getElementById("btnMusic").onclick = function() {
   ensureAudio(); toggleMusic();
 };
 { const rh=document.getElementById("rotateHint"); if(rh) rh.onclick=()=>rh.classList.add("hidden"); }
+document.getElementById("hamburger").onclick = () =>
+  document.getElementById("bar").classList.toggle("collapsed");
 document.getElementById("btnFull").onclick = function() {
   const wrap = document.getElementById("wrap");
   // v15 手機原生 fullscreen 在 iframe 內會卡住，改 CSS 偽全螢幕
