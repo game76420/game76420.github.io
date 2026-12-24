@@ -255,18 +255,31 @@ body{padding:0;background:#7fcbe9;display:flex;align-items:center;justify-conten
   border-radius:999px;transition:width .15s ease}
 #loading-count{font-size:clamp(11px,2.8cqw,14px);font-weight:700;color:rgba(51,51,51,.75)}
 
-/* v45 1P 選角色：貓/狗並排大按鈕，圖用原版 shape43（貓）/45（狗） */
+/* v45 1P 選角色：貓/狗並排大按鈕，圖用原版 shape43（貓）/47（狗，v45.3 改有眼睛的全身狗） */
 #screen-char{z-index:6}
 #screen-char .panel{max-width:520px}
 .char-choices{display:flex;gap:4%;justify-content:center;margin:6px 0 12px}
 .char-btn{flex:1;max-width:210px;display:flex;flex-direction:column;align-items:center;gap:2px;
   padding:16px 8px 12px;border-radius:14px;border:3px solid #a87f2e;
   background:linear-gradient(180deg,#fff6d8,#ffd94d);color:#333}
-.char-btn img{height:clamp(64px,16cqw,96px);width:auto;max-width:88%}
+.char-btn img{height:clamp(64px,16cqw,96px);width:auto;max-width:88%;object-fit:contain}
 .char-btn span{font-size:clamp(20px,5cqw,28px);font-weight:900}
 .char-btn small{font-size:12px;font-weight:700;opacity:.65}
 .char-btn:hover{filter:brightness(1.07)}
 .char-btn:focus-visible{outline:3px solid #e63c00;outline-offset:2px}
+/* v45.3 手機直式/矮螢幕：選角色面板壓縮至舞台高度內，
+   當貓/當狗與返回鈕不被裁掉（原本直式下半截被舞台切掉） */
+@media (orientation:portrait), (max-height:520px){
+  #screen-char .panel{padding:8px 12px}
+  #screen-char .panel h2{font-size:20px;margin-bottom:2px}
+  #screen-char .panel p{font-size:12px;line-height:1.35;margin-bottom:4px}
+  .char-choices{margin:2px 0 6px}
+  .char-btn{padding:6px 6px 5px;gap:0}
+  .char-btn img{height:44px}
+  .char-btn span{font-size:18px}
+  .char-btn small{font-size:10px}
+  #btn-char-back{padding:5px 20px;margin:2px auto;font-size:15px}
+}
 
 /* v45 結算標題最前面：標題移至按鈕上方且 z-index 最高，不再被「再玩一次」擋住下半截 */
 #screen-win{z-index:7}
