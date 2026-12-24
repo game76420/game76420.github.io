@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="百戰天蟲繁體中文重製版，支援手機觸控">
+<title>百戰天蟲繁體中文版</title>
+<link rel="icon" href="data:,"><!-- v25：不指向提取資源，無資源開啟不404 -->
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game" tabindex="-1" role="img" aria-label="百戰天蟲戰鬥畫面，可點選地圖指定目標（鍵盤可用預設目標直接開火）、拖曳捲動鏡頭，按 P 暫停、跳脫鍵開離開選項（武器列開啟時跳脫鍵只關閉武器列）">百戰天蟲戰鬥畫面</canvas>
+<noscript><p style="color:#fff;text-align:center;padding:2em">本遊戲需要啟用瀏覽器腳本才能遊玩。</p></noscript>
+
+<!-- 資源載入失敗提示（資源已內建，不需選擇資料夾） -->
+<div id="loading" class="overlay" role="status"><div class="loadingBox">
+  <img id="loadingImg" alt="載入圖">
+  <p id="loadingMsg" class="loadingMsg">載入中…</p><button id="loadingExit" class="big hidden" type="button">載入逾時，返回主選單</button>
+  
+  <p class="note">原版載入圖試玩版未附檔，以商標色票代示，不合成冒充。</p></div></div>
+<script>/* 載入逾時出口：ui.js 未成功載入時亦顯示返回主選單，不卡死在載入畫面 */
+setTimeout(function(){ if (window.__wormsUiReady) return;
+  var l=document.getElementById("loading"), m=document.getElementById("menu"),
+      b=document.getElementById("loadingExit"), msg=document.getElementById("loadingMsg");
+  if (!l || l.classList.contains("hidden") || (m && !m.classList.contains("hidden"))) return;
+  if (msg) msg.textContent="載入時間較久，可繼續等待或返回主選單。";
+  if (b) { b.classList.remove("hidden");
+    b.onclick=function(){ l.classList.add("hidden"); if (m) m.classList.remove("hidden");
+      var p=document.getElementById("btnPlay"); if (p) p.focus({preventScroll:true}); }; }
+},12000);</script>
+
+<div id="setup" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+  <div class="panel">
+    <h1 id="setupTitle">百戰天蟲</h1>
+    <p class="sub">繁體中文版・支援手機觸控</p>
+    <p>資源已內建於遊戲包，開啟即可進入，不需選擇資料夾。若停在此畫面，表示遊戲包不完整，請重新下載完整遊戲包後再開啟。</p>
+    <button id="setupRetry" class="big">重新載入</button>
+    <button id="setupClear" class="big">清除舊資料並重新載入</button>
+    
+    
+    
+    <p id="setupMsg" class="msg" aria-live="polite"></p>
+  </div>
+</div>
+
+<!-- 開場商標序列 LOGO1→LOGO2→LOGO3（點按跳過） -->
+<div id="intro" class="overlay hidden" tabindex="-1" role="button" aria-label="開場商標，點按或按確認鍵跳過"><img id="introImg" alt="" aria-hidden="true"><p class="note introNote">點按跳過</p></div>
+<!-- SC 展示圖輪播（選單閒置吸引模式，點按返回） -->
+<div id="showcase" class="overlay hidden" tabindex="-1" role="button" aria-label="展示模式，點按返回選單"><img id="showcaseWlogo" class="showcaseWlogo" alt="" aria-hidden="true"><img id="showcaseImg" alt="" aria-hidden="true"><p id="showcaseCaption" class="note introNote">展示模式・點按返回選單</p></div>
+
+<!-- 主選單 -->
+<div id="menu" class="overlay hidden">
+  <div class="menuBox">
+    <img id="menuWlogo" alt="百戰天蟲商標">
+    
+    
+    
+    
+    <h1 class="hiddenText">百戰天蟲</h1>
+    <div class="dosCopyright" aria-hidden="true">版權所有 1995<br>Team17 軟體有限公司</div>
+    <!-- DOS 主選單順序（WRMS.EXE 0x1eac2-0x1eb44，y=60/72/84/96/108/144） -->
+    <nav class="menuBtns" aria-label="主選單">
+      <button id="btnPlay">開始遊戲</button>
+      <button id="btnTeams">隊伍設定</button>
+      <button id="btnOptions">遊戲選項</button>
+      <button id="btnRankings">蟲蟲排名</button>
+      <button id="btnCredits">製作名單</button>
+      <button id="btnExitDos">離開遊戲</button>
+    </nav>
+    
+    
+    <p id="menuMsg" class="msg" role="alert"></p><p class="note">版權所有 © 1995 Team17 軟體公司</p><p class="note">兩隊對戰・每隊四隻蟲・比賽十分鐘。開始遊戲後先選擇參賽隊伍，再按開始；主題自選為本版追加。</p>
+  </div>
+</div>
+
+
+<!-- DOS: PLAY GAME -> SELECT TEAMS TO COMPETE (0x1eed4) -> START (0x1ef6e) -->
+<div id="selectTeams" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="selectTeamsTitle"><div class="panel wide">
+  <h2 id="selectTeamsTitle">選擇參賽隊伍</h2>
+  <div id="selectTeamRows"></div>
+  <div id="selectTeamTable"></div>
+  <button id="btnLeagueMode" class="big">模式：聯賽</button>
+  <label class="selectTheme">地形主題（本版追加）
+    <select id="selTheme"><option value="hell" selected>地獄</option><option value="snow">雪地</option><option value="mars">火星（完整版素材）</option><option value="forrest">森林（完整版素材）</option><option value="desert">沙漠（完整版素材）</option><option value="beach">海灘（完整版素材）</option><option value="candy">糖果（完整版素材）</option><option value="nam">越戰（完整版素材）</option><option value="junk">垃圾場（完整版素材）</option><option value="geiger">輻射（完整版素材）</option><option value="snow-variant">雪地變體（本版追加）</option></select></label>
+  <label class="selectTheme"><input type="checkbox" id="chkAI"> 電腦對手（藍隊高手，本版追加）</label>
+  <p id="selectMsg" class="msg" aria-live="polite"></p>
+  <div class="panelStickyBar"><button id="selectStart" class="big">開始</button>
+  <button id="selectExit" class="big">返回主選單</button></div>
+</div></div>
+
+<!-- DOS: WORM OPTIONS 子選單順序表 0x5e860 -->
+<div id="wormOptions" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="wormOptionsTitle"><div class="panel">
+  <h2 id="wormOptionsTitle">遊戲選項</h2>
+  <button id="woGame" class="big">比賽選項</button>
+  <button id="woWeapon" class="big">武器選項</button>
+  <button id="woLoadSave" class="big">存讀選項</button>
+  <button id="woAudio" class="big">音效選項</button>
+  <button id="woVideo" class="big">影像選項</button>
+  <button id="btnHelp" class="big">操作說明（本版追加）</button>
+  <button id="btnShowcase" class="big">展示模式（本版追加）</button>
+  <button id="woExit" class="big">返回主選單</button>
+</div></div>
+
+<!-- DOS AUDIO OPTIONS 順序（字串表 0x507f0 起） -->
+<div id="audioOptions" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="audioOptionsTitle"><div class="panel wide">
+  <h2 id="audioOptionsTitle">音效選項</h2>
+  <div class="optGrid">
+    <label>音樂音量（0～10） <input type="range" id="volMusic" min="0" max="10" step="1" value="6"> <output id="volMusicVal" for="volMusic" aria-label="音樂音量目前值">6</output></label>
+    <label>音效音量（0～10） <input type="range" id="volSfx" min="0" max="10" step="1" value="10"> <output id="volSfxVal" for="volSfx" aria-label="音效音量目前值">10</output></label>
+    <label><input type="checkbox" id="chkMusic" checked> 音樂開關</label>
+    <label><input type="checkbox" id="chkSfx" checked> 音效開關</label>
+    <label>音效品質（0～10） <select id="selQuality"></select></label>
+    <label>語音包 <input value="繁體中文" disabled aria-label="語音包，切換待證據，目前停用"></label>
+  </div>
+  <button id="btnTestSfx" class="big" type="button">音效測試下一段（67 段，編號 0～66）</button>
+  <button id="btnTestSfxPrev" class="big" type="button">音效測試上一段（67 段，編號 0～66）</button>
+  <p id="audioStatus" class="note" aria-live="polite"></p><p id="songList" class="note"></p>
+  
+  <button id="btnTestMusic" class="big" type="button">播放主題音樂</button>
+  <p class="note">音樂測試依原版八槽循環（槽七為雪地主題可播），缺檔三首與未附主題會標示；語音包切換待證據，不自創。</p>
+  <button id="audioExit" class="big">返回遊戲選項</button>
+</div></div>
+
+<!-- DOS LOAD/SAVE OPTIONS -->
+<div id="loadSaveOptions" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="loadSaveTitle"><div class="panel">
+  <h2 id="loadSaveTitle">存讀選項</h2>
+  <button id="optSave" class="big">儲存狀態</button>
+  <button id="optLoad" class="big">讀取狀態</button>
+  <button id="optDefault" class="big">預設狀態</button>
+  <p class="note">本版會自動存檔於瀏覽器；按鈕需再按一次確認。</p><p id="loadSaveMsg" class="msg" aria-live="polite"></p>
+  <button id="loadSaveExit" class="big">返回遊戲選項</button>
+</div></div>
+
+<!-- DOS EXIT TO DOS? YES/NO (0x1eb85) -->
+<div id="exitConfirm" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="exitConfirmTitle"><div class="panel">
+  <h2 id="exitConfirmTitle">確定要離開遊戲嗎？</h2>
+  <button id="exitYes" class="big">是</button>
+  <button id="exitNo" class="big">否</button>
+  <p id="exitMsg" class="msg" aria-live="polite"></p>
+</div></div>
+
+<!-- 隊伍設定 TEAM ENTRY -->
+<div id="teams" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="teamsTitle">
+  <div class="panel wide">
+    <h2 id="teamsTitle">隊伍設定</h2>
+    <div class="teamCols">
+      <div>
+        <label>紅隊隊名 <input id="teamName0" autocomplete="off"></label>
+        <div class="energyRow">能量 <button type="button" id="energyBtn0">100</button></div>
+        <label>類型 <select id="type0" aria-label="紅隊類型"><option value="human">真人</option><option value="cpu_good">電腦高手</option><option value="cpu_ok">電腦普通</option><option value="cpu_poor">電腦新手</option></select></label>
+        <div id="wormNames0"></div>
+      </div>
+      <div>
+        <label>藍隊隊名 <input id="teamName1" autocomplete="off"></label>
+        <div class="energyRow">能量 <button type="button" id="energyBtn1">100</button></div>
+        <label>類型 <select id="type1" aria-label="藍隊類型"><option value="human">真人</option><option value="cpu_good">電腦高手</option><option value="cpu_ok">電腦普通</option><option value="cpu_poor">電腦新手</option></select></label>
+        <div id="wormNames1"></div>
+      </div>
+    </div>
+    <div id="teamTable"></div>
+    <p id="teamsMsg" style="color:#ffb3b3;min-height:1.2em" aria-live="polite"></p>
+    <button id="teamsClear0" class="big">清除紅隊</button><button id="teamsClear1" class="big">清除藍隊</button>
+    <button id="teamsBack" class="big">確定並返回主選單</button>
+  </div>
+</div>
+
+<!-- 操作說明 -->
+<div id="help" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="panel wide">
+    <h2 id="helpTitle">操作說明</h2><img id="helpSc" class="helpSc" alt="展示圖，點按換下一張" title="點按換下一張展示圖" tabindex="0" role="button" aria-label="展示圖，啟用換下一張">
+    
+    <p id="helpScCaption" class="note">展示圖一／十二，點圖換下一張</p>
+    <table class="helpTable">
+      <tr><th scope="row">← →</th><td>移動蟲蟲</td></tr>
+      <tr><th scope="row">確認鍵</th><td>跳躍</td></tr>
+      <tr><th scope="row">↑ ↓</th><td>調整瞄準角度</td></tr>
+      <tr><th scope="row">空白鍵（按住）</th><td>蓄力，放開射擊；鑽地時再按一次停止</td></tr>
+      <tr><th scope="row">滑鼠右鍵</th><td>叫出武器圖示列，再按一次翻頁；左鍵選武器</td></tr>
+      <tr><th scope="row">滑鼠左鍵</th><td>空襲／瞬移／追蹤飛彈指定目標；鋼樑時左鍵旋轉鋼樑、空白鍵放置</td></tr>
+      <tr><th scope="row">滑鼠移動</th><td>增量平移查看地形；按 C 回到目前蟲蟲</td></tr>
+      <tr><th scope="row">F1</th><td>火箭筒／追蹤飛彈（連按切換）</td></tr>
+      <tr><th scope="row">F2</th><td>手榴彈／集束炸彈（連按切換）</td></tr>
+      <tr><th scope="row">F3</th><td>霰彈槍／烏茲衝鋒槍（連按切換；霰彈兩槍之間可移動）</td></tr>
+      <tr><th scope="row">F4</th><td>火焰拳／龍焰彈（連按切換）</td></tr>
+      <tr><th scope="row">F5</th><td>炸藥／地雷（連按切換，放置後撤退）</td></tr>
+      <tr><th scope="row">F6</th><td>空襲／瞬移（連按切換，滑鼠點選位置）</td></tr>
+      <tr><th scope="row">F7</th><td>噴火鑽／氣動鑽（連按切換，空白鍵開始／停止）</td></tr>
+      <tr><th scope="row">F8</th><td>忍者繩／高空彈跳繩（本版追加，連按切換；瞄準後空白鍵發射，擺盪中空白鍵脫離）</td></tr>
+      <tr><th scope="row">F9</th><td>鋼樑／跳過回合（連按切換；鋼樑以滑鼠左鍵旋轉、右鍵叫出圖示列、空白鍵放置）</td></tr>
+      <tr><th scope="row">F10</th><td>神風／投降（連按切換）</td></tr>
+      <tr><th scope="row">F11</th><td>推</td></tr>
+      <tr><th scope="row">1～5</th><td>手榴彈／集束炸彈引信秒數</td></tr>
+      <tr><th scope="row">+ / −</th><td>手榴彈／集束炸彈彈跳高低</td></tr>
+      <tr><th scope="row">刪除鍵</th><td>名字與血量顯示切換（全部／只己隊／關閉）</td></tr>
+      <tr><th scope="row">P</th><td>暫停／繼續（凍結戰鬥；暫停中武器列不可開啟）</td></tr>
+      <tr><th scope="row">M</th><td>縮放一倍／兩倍</td></tr>
+      <tr><th scope="row">跳脫鍵（武器列開啟時）</th><td>只關閉武器列，不開離開選項；再按一次跳脫鍵才開離開選項</td></tr>
+      <tr><th scope="row">跳脫鍵</th><td>離開選項（突然死亡／判和／繼續／回主選單）；暫停面板中按跳脫鍵或 P 繼續遊戲</td></tr>
+      <tr><th scope="row">上檔鍵＋插入鍵</th><td>隊伍設定中清除該行名字</td></tr>
+      <tr><th scope="row">手機觸控</th><td>搖桿＝方向鍵、跳躍＝確認鍵、發射＝空白鍵（按住蓄力）、武器鈕＝滑鼠右鍵圖示列；引信／彈跳小鈕切換手榴彈設定、回蟲鈕置中鏡頭；點按地圖指定空襲／瞬移／追蹤目標（拖曳只移鏡頭、不發射）、雙指捏合縮放；追加武器（香蕉／綿羊／忍者繩／高空彈跳繩／迷你機槍）在武器圖示列選取，忍者繩與高空彈跳繩亦可按 F8</td></tr>
+    </table>
+    <p>蟲蟲起始血量依隊伍能量（75–500，預設一百）。掉進水裡（地獄主題為熔岩）或被炸出地圖左右邊界會直接陣亡；血量歸零時蟲蟲會自爆，波及附近蟲蟲。射擊或時間到即結束回合。</p>
+    <button id="helpBack" class="big">返回</button>
+  </div>
+</div>
+
+<!-- 戰鬥 HUD -->
+<div id="hud" class="hidden">
+  <div id="hudLeft">
+    <div id="turnInfo" aria-live="polite"></div>
+    <div id="teamBars"></div>
+  </div>
+  <div id="hudMid">
+    <div id="windBox" role="status" aria-label="風力"><span aria-hidden="true">風</span><div id="windBar"><div id="windFill"></div><div id="windFillR"></div></div><span id="windVal"></span></div>
+    <div id="weaponInfoRow"><canvas id="hudWeaponIcon" width="24" height="24" aria-hidden="true"></canvas><div id="weaponInfo"></div></div>
+    <div id="powerWrap" class="powerIdle" aria-hidden="true" role="meter" aria-label="蓄力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span>蓄力</span><div id="powerBar"><div id="powerFill"></div></div></div>
+  </div>
+  <div id="hudRight">
+    <div id="clock" role="timer" aria-live="off" aria-label="比賽時間"></div>
+    <button id="btnWeapons" aria-label="開啟武器選單" aria-haspopup="dialog" aria-expanded="false"><canvas id="btnWeaponsIcon" width="24" height="24" aria-hidden="true"></canvas>武器</button>
+    <button id="btnMenu" aria-label="開啟離開選項" aria-haspopup="dialog" aria-expanded="false">選單</button>
+  </div>
+</div>
+<div id="banner" class="hidden" aria-live="polite"></div>
+<div id="rotateHint" class="hidden" tabindex="0" role="button" aria-label="建議旋轉手機橫向遊玩，直向可用搖桿，點按關閉提示">建議橫向遊玩（直向可用搖桿，點按關閉）</div>
+
+<!-- 手機觸控控制（觸控裝置或 ?touch=1 時顯示，桌機隱藏） -->
+<div id="touchUI" class="hidden" role="group" aria-label="手機觸控控制">
+  <!-- 虛擬搖桿（直式使用者明定；v13橫式矮螢幕亦顯示，左手移動＋瞄準、右手發射） -->
+  <div id="joystick" role="group" aria-label="虛擬搖桿，拖曳左右移動、上下瞄準，放開停止" aria-disabled="false">
+    <span class="joyMark joyUp" aria-hidden="true">▲</span><span class="joyMark joyDown" aria-hidden="true">▼</span>
+    <span class="joyMark joyLeft" aria-hidden="true">◀</span><span class="joyMark joyRight" aria-hidden="true">▶</span>
+    <div id="joystickKnob" aria-hidden="true"></div>
+  </div>
+  <div class="touchCluster touchLeft">
+    <button class="tbtn" id="tLeft" tabindex="-1" aria-label="向左移動">◀</button>
+    <button class="tbtn" id="tRight" tabindex="-1" aria-label="向右移動">▶</button>
+    <button class="tbtn tbtnText" id="tJump" tabindex="-1" aria-label="跳躍">跳躍</button>
+  </div>
+  <div class="touchCluster touchRight">
+    <div class="touchAim">
+      <button class="tbtn" id="tAimUp" tabindex="-1" aria-label="瞄準向上">▲</button>
+      <button class="tbtn" id="tAimDown" tabindex="-1" aria-label="瞄準向下">▼</button>
+    </div>
+    <button class="tbtn tbtnFire" id="tFire" tabindex="-1" aria-label="發射，按住蓄力、放開發射">發射</button>
+  </div>
+  <div class="touchTop">
+    <button class="tbtn tbtnSmall" id="tFuse" tabindex="-1" aria-label="切換引信秒數，目前 3 秒">引信 3 秒</button>
+    <button class="tbtn tbtnSmall" id="tBounce" tabindex="-1" aria-label="切換彈跳高低，目前高">彈跳 高</button>
+    <button class="tbtn tbtnSmall" id="tCenter" tabindex="-1" aria-label="鏡頭回到目前蟲蟲">回蟲</button>
+  </div>
+</div>
+<div id="weaponPanel" class="hidden" role="dialog" aria-labelledby="wepTitle"><h3 id="wepTitle">選擇武器</h3></div>
+<div id="infoPanel" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle"><div class="panel"><h2 id="infoTitle">資訊</h2><div id="infoBody"></div><button id="infoBack" class="big">返回</button></div></div>
+
+<!-- 遊戲選項 GAME OPTIONS -->
+<div id="options" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="optionsTitle">
+  <div class="panel wide">
+    <h2 id="optionsTitle">比賽選項</h2>
+    <div class="optGrid">
+      <label>勝場數 <select id="optRounds"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></label>
+      <label>回合時間（秒） <select id="optMove"><option>30</option><option>45</option><option selected>60</option><option value="70">無限</option></select></label>
+      <label>蟲蟲放置 <select id="optPlacing"><option value="random" selected>隨機</option><option value="teams">隊伍</option></select></label>
+      <label>預置地雷上限 <select id="optMines"><option>0</option><option>4</option><option selected>8</option><option>12</option></select></label>
+      <label><input type="checkbox" id="optReplay" checked> 自動重播</label>
+      <label><input type="checkbox" id="optRoundDisp"> 顯示比賽時間</label>
+      <label><input type="checkbox" id="optSudden" checked> 突然死亡</label>
+      <button id="clearLeague" type="button">清除聯賽與戰績統計</button>
+      <label><input type="checkbox" id="optBanzai"> 萬歲模式（爆炸半徑一點五倍）</label>
+      <label><input type="checkbox" id="optTracking" checked> 動作追蹤鏡頭</label>
+      <label><input type="checkbox" id="optCheat"> 作弊模式（本版追加，原版試玩版無法開啟）</label>
+    </div>
+    <p class="note">比賽時間：十分鐘（唯讀）。預設：勝場二／回合六十秒／地雷八／重播開／比賽時間顯示關／突然死亡開／萬歲模式關／追蹤開</p>
+    <p class="note">作弊模式開啟：香蕉炸彈與綿羊彈藥無限（依原版作弊開啟證據）、繩索擺盪阻尼解除（依原版作弊物理證據），並每回合可能掉落武器箱，蟲站穩接觸拾取獲得武器（掉落規則為本版追加設計，獎勵依原版十六槽表）。關閉後武器箱不再掉落，香蕉與綿羊還原開啟前彈藥（不刷彈藥）。戰鬥中可在暫停面板切換。本版自動存檔於瀏覽器。</p>
+    <p id="optionsMsg" class="msg" aria-live="polite"></p>
+    <button id="optionsBack" class="big">返回遊戲選項</button>
+  </div>
+</div>
+<!-- 突然死亡確認 ROUND DRAWN -->
+<div id="suddenAsk" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="suddenAskTitle" aria-describedby="suddenDesc suddenElapsed">
+  <div class="panel">
+    <h2 id="suddenAskTitle">本回合平手</h2>
+    <p id="suddenDesc">比賽時間已到，是否啟動突然死亡模式續戰五分鐘？（按跳脫鍵等同「繼續比賽／結束本回合」）</p><p id="suddenElapsed"></p>
+    <button id="suddenYes" class="big">突然死亡模式</button>
+    <button id="suddenNo" class="big">繼續比賽／結束本回合</button>
+  </div>
+</div>
+<!-- 暫停 -->
+<div id="pause" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+  <div class="panel">
+    <h2 id="pauseTitle">離開選項</h2>
+    <button id="pauseSudden" class="big">突然死亡模式（本版追加）</button>
+    <button id="pauseDraw" class="big">本回合判和</button>
+    <button id="pauseResume" class="big">繼續遊戲</button>
+    <button id="pauseMenu" class="big">回到主選單</button>
+    <label class="selectTheme"><input type="checkbox" id="pauseCheat"> 作弊模式（本版追加，即時套用）</label>
+  </div>
+</div>
+
+<!-- 勝負 -->
+<div id="over" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="overTitle" aria-describedby="overText">
+  <div class="panel">
+    <div id="overFront"></div><h2 id="overTitle">比賽結果</h2>
+    <p id="overText"></p>
+    <button id="overAgain" class="big">下一回合</button>
+    <button id="overStats" class="big">比賽統計</button>
+    <button id="overMenu" class="big">回到主選單</button>
+  </div>
+</div>
+
+<div id="matchStats" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="matchStatsTitle"><div class="panel"><h2 id="matchStatsTitle">比賽統計</h2><div id="matchStatsBody"></div><button id="matchStatsBack" class="big">返回</button></div></div>
+
+<script>window.addEventListener("error",function(){var l=document.getElementById("loadingMsg");if(l&&document.getElementById("menu").classList.contains("hidden"))l.textContent="載入失敗，請重新整理或重新下載完整遊戲包。";});</script>
+<script src="js/i18n.js"></script>
+<script src="js/embedded-assets.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
