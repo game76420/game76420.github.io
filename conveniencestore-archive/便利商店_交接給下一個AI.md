@@ -1,13 +1,13 @@
-# 《便利商店精裝版》HTML 重製版 — 交接給下一個 AI（更新至 v143.2，2026-12-24）
+# 《便利商店精裝版》HTML 重製版 — 交接給下一個 AI（更新至 v143.3，2026-12-24）
 
 > 本文件取代舊版交接（舊版停在 v132／v102–v113、v128–v132 日誌）。接手前先讀完本文件，再解壓最新 zip 工作。
 
 ## 0. 目前狀態（一句話）
 
-- **最新已交付：v143.2**（配置存取彈窗專項），GitHub 公開版已同步 v143.2。
-- **公開遊玩網址：https://game76420.github.io/conveniencestore/**（repo `game76420/game76420.github.io` 的 `conveniencestore/`，`?v=1432` 防快取）。
-- **下一版基底：v143.2**（本機工作副本 `work_v143_2/`；不在 GitHub 時從本 archive 的 zip 還原，見 §2）。
-- **使用者已喊停**：v143.3「配置預視家具錯位」修復**已取消、未完成、未交付**，不要當成已修；問題描述見 §9，接手後第一優先。
+- **最新已交付：v143.3**（配置預視家具錯位專項），GitHub 公開版已同步 v143.3。
+- **公開遊玩網址：https://game76420.github.io/conveniencestore/**（repo `game76420/game76420.github.io` 的 `conveniencestore/`，`?v=1433` 防快取）。
+- **下一版基底：v143.3**（本機工作副本 `work_v143_3/`；不在 GitHub 時從本 archive 的 zip 還原，見 §2）。
+- v143.3 已修復配置預視家具錯位（見文末 v143.3 日誌），勿重開。
 - 使用者：張書維，手機 Android Redmi Note 14 5G（真機回報以此為準），**手機直式與橫式都要顧**，全程繁體中文溝通。
 
 ## 1. 本 archive 資料夾內容（`conveniencestore-archive/`）
@@ -15,7 +15,7 @@
 | 檔案 | 說明 | 可否更動 |
 |---|---|---|
 | `便利商店_交接給下一個AI.md` | 本文件 | 每版同步更新 |
-| `conveniencestore_v143.2.zip.b64.part00`–`part03` | 最新遊戲 zip 的 base64 分片（見 §2 還原） | 換新版時整組替換 |
+| `conveniencestore_v143.3.zip.b64.part00`–`part03` | 最新遊戲 zip 的 base64 分片（見 §2 還原） | 換新版時整組替換 |
 | `CSDATA.z01`＋`CSDATA.zip` | 原版資料分割壓縮（須併接 .z01+.zip 才解得出 48 檔，只解 .zip 僅 15 檔） | **原版檔，不動** |
 | `便利商店動畫修正版.z01`＋`.zip` | 原版動畫（含 START.TON／AOVER.TON，無 cs.exe） | **原版檔，不動** |
 | `便利商店精裝版_Win11修正版.zip` | 含修正過的原版 cs.exe，**反編譯證據來源** | **原版檔，不動** |
@@ -27,17 +27,17 @@
 GitHub 連接器（MCP snapshot push）只能傳 UTF-8 文字、不能傳二進位，所以 zip 以 base64 分片上傳。還原：
 
 ```bash
-cat conveniencestore_v143.2.zip.b64.part00 conveniencestore_v143.2.zip.b64.part01 \
-    conveniencestore_v143.2.zip.b64.part02 conveniencestore_v143.2.zip.b64.part03 \
-  | base64 -d > conveniencestore_v143.2.zip
-sha256sum conveniencestore_v143.2.zip
-# 必須等於 87b4d17eb669ac8524b4872a9334fcff7cd3b1c93194f9d46de20ec5f08ace3f
+cat conveniencestore_v143.3.zip.b64.part00 conveniencestore_v143.3.zip.b64.part01 \
+    conveniencestore_v143.3.zip.b64.part02 conveniencestore_v143.3.zip.b64.part03 \
+  | base64 -d > conveniencestore_v143.3.zip
+sha256sum conveniencestore_v143.3.zip
+# 必須等於 fa4ff3bcf5045fbfaa0abafe2b6753173f5e2d6e0ae811591b510784711c91a5
 ```
 
-- zip 大小 **8,812,338 bytes**，SHA-256 `87b4d17eb669ac8524b4872a9334fcff7cd3b1c93194f9d46de20ec5f08ace3f`。
-- 整包不壓縮 **10,752,528 bytes**（≤15MB 目標），zip 內 2,638 項目（含目錄），解壓根目錄、`file://` 可開。
-- 內含：`index.html`、`css/style.css`、`js/*.js`、`image/`、`sound/`、`sw.js`、`README.txt`、更新紀錄 v142／v142.1／v143／v143.1／v143.2、**資源提取器 v101**（`便利商店資源提取器.py`＋說明，與遊戲同包）。
-- 提取器無實質更新（新證據／解析修正／功能防護）就**不要升版號、不產新 zip 充數**，回報明說維持 v101。
+- zip 大小 **8,688,751 bytes**，SHA-256 `fa4ff3bcf5045fbfaa0abafe2b6753173f5e2d6e0ae811591b510784711c91a5`。
+- 整包不壓縮 **10,754,524 bytes**（≤15MB 目標），zip 內 2,627 檔（含目錄），解壓根目錄、`file://` 可開。
+- 內含：`index.html`、`css/style.css`、`js/*.js`、`image/`、`sound/`、`sw.js`、`README.txt`、更新紀錄 v142／v142.1／v143／v143.1／v143.2／v143.3、**資源提取器 v102**（`便利商店資源提取器.py`＋說明，與遊戲同包）。
+- 提取器無實質更新（新證據／解析修正／功能防護）就**不要升版號、不產新 zip 充數**，回報明說維持當時版本。
 
 ## 3. 開發鐵則（使用者原話要點，必須持續遵守）
 
@@ -194,3 +194,11 @@ v143.2 配置窗置中不漏畫布、v143.1 進貨全選勾選與扣款、v143 �
 ---
 
 *交接時間：2026-12-24。最新版 v143.2，公開版 https://game76420.github.io/conveniencestore/ 。下一件事：§9.1 配置預視家具錯位反編譯修復（小／中／大各 8 配置全查），基底 v143.2。*
+
+## 14. v143.3 日誌（2026-12-24，配置預視家具錯位專項，不湊100）
+
+- TSAccess 預視照原版：DFM `0x34ab28` Image1 (6,27) 408×240；FormShow `0x4b64b8`／ListBox1Click `0x4b6c4c` 還原背景（牆 705×270 索引 `((10-店深)/2)*5+連鎖` `0x4689cc`）＋地板 `0x464bf8`（64×32，x=320+32W-32D，y=107+16W+16D，入口7格表 `0x63fad0`）＋家具 `0x464cf4`（D外層W內層、meta錨點原尺寸），StretchBlt **705×417**→408×240 @`0x4b6b4d`。舊 HTML 自創 tw 公式＋家具正方形 fit 已移除。
+- preset 佔用定案：格 byte+9 為佔用旗標（繪圖 `0x464d37`／花費 `0x44754c`／tail重建 `0x44af74`／mandatory寫入 `0x46a872`、`0x46a8ad`）；byte9=0 殘留幽靈格 187 格不繪不計價。PRESET_LAYOUTS 只留 byte9=1 共 968 格（S261/M330/L377）與 TYF exact。花費 S 94200/94200/88200/94200/94200/94200/94200/86200、M 106200×5/104700/108200/106200、L 119200/120200/111200/112200/112200/111200/114700/116200；小型配置7 更正 94200（舊 106800 為幽靈格多收），中型配置1 106200 不變。
+- 提取器 v101→v102（TSAccess 705×417 更正舊 705×433、preset byte9 規則），與遊戲同包。`?v=1433`、快取 `cs-assets-v1433`。
+- 驗證模擬：24 配置預視/編輯器/店內 72 張、儲存/刪除預視、手機直橫式模擬，console/pageerror 0。真機 Redmi Note 14 5G 待回報。
+- 待證據新增：sprite 變體修正 `0x445a34` 完整語意；預視背景是否含門圖層。
