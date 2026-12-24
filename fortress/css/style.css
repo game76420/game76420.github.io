@@ -363,3 +363,17 @@ body.pseudoFull #btnFull { pointer-events: auto; }
 .load-bar { height: 18px; background: #2c445c; border: 1px solid #9db8ff; }
 #loadFill { height: 100%; width: 0%; background: #c0392b; transition: width .15s; }
 #loadText { color: #dfe8ff; margin-top: 10px; font-size: 15px; }
+
+/* v36 畫面等比拉到最大（桌機/橫式）：舞台吃滿視窗，底列浮動右下 */
+@media (min-width: 700px) {
+  #wrap { padding: 0; gap: 0; justify-content: center; }
+  #stage { width: min(100vw, calc(100dvh * 4 / 3)); box-shadow: none; }
+  #bar { position: fixed; right: 6px; bottom: 6px; z-index: 90;
+    background: rgba(16,19,31,.75); padding: 4px; }
+}
+
+/* v36 四小鈕放右側直排 */
+@media (min-width: 700px) {
+  #bar { right: 6px; top: 50%; bottom: auto; transform: translateY(-50%);
+    flex-direction: column; display: flex; gap: 6px; }
+}
