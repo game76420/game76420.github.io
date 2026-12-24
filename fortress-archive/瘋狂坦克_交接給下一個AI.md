@@ -23,3 +23,6 @@
 - 音樂樂器編號遺失，需完整包挖回；坦克姿勢門檻、隱藏地圖專名、F3封包語意
 - FIND對話、伺服器選擇畫面未啟用；商店中文說明、OPTION巨集差距
 - 真機確認：手感、霧濃度、字體、漢堡、載入時間
+
+## 原版來源
+- Internet Archive `fortress-archive` 的 `Fengkuang Tanke 2 - Blue [01.08.17] [392].zip`，解包 411 檔；主程式 Fortress2.dat 自訂 packer 已靜態解開。反編譯證據以此為準，不執行原版 exe/dll。
