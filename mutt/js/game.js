@@ -544,6 +544,58 @@
     return true;
   }
   var hoverBtn = 0, hoverStart = 0; // 目前 hover 的原版按鈕 id（0=無）
+  // v45.3 選貓後的難度圖示：比照狗的造型配置，把狗頭 shape77 換成
+  // 原版正面貓 shape73 的頭部裁切（同位置/近同寬度），配件照舊；
+  // v45.4 貓頭改扶正（抵銷狗頭原版傾角），配件才不會看起來歪掉：
+  // 新手=綠色嬰兒帽+奶嘴（78/hover 83+81）、普通=彩色帽（89/hover 91）、
+  // 放馬過來=墨鏡（97/hover 103）。89/97 下半截是狗嘴、hover 的 93/99
+  // 也是狗嘴，貓版裁掉/不畫，改露貓自己的鼻嘴。選狗時完全照原版。
+  function isCatDiffIcon() {
+    return humanSide === 'cat' && (menuFrame === 89 || menuFrame === 90);
+  }
+  function drawCatDiffShape(charId, cx, m) {
+    if (!isCatDiffIcon()) return false;
+    if (charId === 93 || charId === 99) return true; // hover 狗嘴不畫
+    var data = window.SVG_SPRITES;
+    if (charId === 77) { // 狗頭 -> 貓頭（shape73 裁頭部，放大 1.22 倍對齊配件）
+      var img = LocalAssets.shape(73);
+      if (!shapeReady(73, img)) return true;
+      var src = tintedShape(73, img, cx);
+      // 抵銷狗頭矩陣的傾角（約 10-13 度），貓頭扶正對齊水平配件；
+      // 以貓頭中心 (2,-4.45) 為軸旋轉，位置不漂移
+      ctx.save();
+      ctx.translate(2, -4.45);
+      ctx.rotate(-Math.atan2(m[2], m[0]));
+      ctx.translate(-2, 4.45);
+      ctx.drawImage(src, 0, 0, src.width, src.height * (22.2 / 57.35),
+                    -30.1, -18, 64.2, 27.1);
+      ctx.restore();
+      return true;
+    }
+    if (charId === 89 || charId === 97) { // 只留帽子/墨鏡，裁掉下半截狗嘴
+      var b = data.bounds[charId], im2 = LocalAssets.shape(charId);
+      if (!b || !shapeReady(charId, im2)) return true;
+      var keepH = charId === 89 ? 23.15 : 11.6; // 保留高度（原版座標）
+      var src2 = tintedShape(charId, im2, cx);
+      if (charId === 97) {
+        // v45.4 貓墨鏡放大遮住眼睛：原版墨鏡對貓眼太小，放大 1.9x1.7、
+        // 左移 4 下移 4 並微轉 -7 度，兩眼完全遮住（hover 版同步，見 drawSpriteSVG）
+        ctx.save();
+        ctx.translate(-3.2, -3.8);
+        ctx.rotate(-7 * Math.PI / 180);
+        ctx.scale(1.9, 1.7);
+        ctx.translate(3.2, 3.8);
+        ctx.drawImage(src2, 0, 0, src2.width, src2.height * keepH / (b[3] - b[2]),
+                      b[0] - 4, b[2] + 4, b[1] - b[0], keepH);
+        ctx.restore();
+      } else {
+        ctx.drawImage(src2, 0, 0, src2.width, src2.height * keepH / (b[3] - b[2]),
+                      b[0], b[2], b[1] - b[0], keepH);
+      }
+      return true;
+    }
+    return false;
+  }
   function drawButtonSVG(id, cx) {
     var data = window.SVG_SPRITES, recs = data.buttons && data.buttons[id];
     if (!recs) return false;
@@ -559,9 +611,11 @@
       ctx.transform(m[0], m[2], m[1], m[3], m[4], m[5]); // v43 矩陣欄位序 [ScaleX,RotateSkew0,RotateSkew1,ScaleY]，canvas 須交換 skew
       var ccx = combineCx(cx, r[4]);
       if (type === 'shape') {
-        var b = data.bounds[charId], img = LocalAssets.shape(charId);
-        if (b && shapeReady(charId, img) && !isTinyShape(charId))
-          ctx.drawImage(tintedShape(charId, img, ccx), b[0], b[2], b[1] - b[0], b[3] - b[2]);
+        if (!drawCatDiffShape(charId, ccx, m)) {
+          var b = data.bounds[charId], img = LocalAssets.shape(charId);
+          if (b && shapeReady(charId, img) && !isTinyShape(charId))
+            ctx.drawImage(tintedShape(charId, img, ccx), b[0], b[2], b[1] - b[0], b[3] - b[2]);
+        }
       } else if (type === 'text') drawTextSVG(charId, ccx);
       else if (type === 'sprite') drawSpriteSVG(charId, 1, Math.floor((performance.now() - hoverStart) / 50), ccx, true);
       ctx.restore();
@@ -599,6 +653,13 @@
     return true;
   }
   function drawSpriteSVG(id, frame, extraAge, cxAccum, propagateAge) {
+    // v45.4 貓版 hover 墨鏡（sprite103）同步放大遮眼，閃光路徑一併放大；
+    // hover 墨鏡本體較薄，縱向放大 2.4 倍才遮得住眼睛
+    if (id === 103 && isCatDiffIcon()) {
+      ctx.translate(-4.85, 4.25);
+      ctx.rotate(-7 * Math.PI / 180);
+      ctx.scale(1.9, 2.4);
+    }
     var data = window.SVG_SPRITES;
     if (!data || !data.sprites[id]) return false;
     var frames = data.sprites[id];
@@ -635,9 +696,11 @@
       } else if (type === 'button') {
         drawButtonSVG(charId, cx);
       } else if (type === 'shape') {
-        var b = data.bounds[charId];
-        var img = LocalAssets.shape(charId);
-        if (b && img && !isTinyShape(charId)) ctx.drawImage(tintedShape(charId, img, cx), b[0], b[2], b[1] - b[0], b[3] - b[2]);
+        if (!drawCatDiffShape(charId, cx, m)) {
+          var b = data.bounds[charId];
+          var img = LocalAssets.shape(charId);
+          if (b && img && !isTinyShape(charId)) ctx.drawImage(tintedShape(charId, img, cx), b[0], b[2], b[1] - b[0], b[3] - b[2]);
+        }
       } else if (type === 'sprite') {
         var nf = (data.sprites[charId] || []).length || 1;
         var nage = age + (extraAge || 0);
@@ -813,7 +876,7 @@
         fn: function () { mode = 2; playMenuFrames(92, 101, startGame); } }
     ]);
   }
-  // v45 1P 選角色：原版無此畫面，用 DOM 面板（圖為原版 shape43貓/45狗）；
+  // v45 1P 選角色：原版無此畫面，用 DOM 面板（圖為原版 shape43貓/47狗（有眼睛））；
   // 選完接原版難度畫面 menuDiff，返回接原版模式畫面 menuMode
   function menuChar() {
     menuCharOpen = true;
