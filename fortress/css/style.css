@@ -394,3 +394,7 @@ body.pseudoFull #btnFull { pointer-events: auto; }
 /* v37 漢堡放左上角，選單左側直排 */
 #hamburger { left: 6px; right: auto; }
 @media (min-width: 700px) { #bar { left: 6px; right: auto; } }
+
+/* v38 游標恢復顯示（原 cursor:none 導致看不到） */
+#stage, #stage button, #stage input { cursor: auto; }
+#stage button { cursor: pointer; }
