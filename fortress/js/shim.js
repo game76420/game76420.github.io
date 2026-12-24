@@ -1,12 +1,18 @@
 // 上傳包 shim：把 image/ 與 sound/ 相對路徑映射到內嵌 data URI（不改遊戲邏輯）
 (function(){
-  var A = window.__F2ASSETS || {};
-  var lower = {};
-  Object.keys(A).forEach(function(k){ lower[k.toLowerCase()] = A[k]; });
+  // 即時查詢（不快照）：shim 與素材分片載入順序互換也不會拿到空映射
+  var lower = {}, lowerCount = -1;
   function map(u){
     if (typeof u !== "string") return u;
+    var A = window.__F2ASSETS || {};
     var key = u.replace(/^\.\//,"");
-    return A[key] || lower[key.toLowerCase()] || u;
+    if (A[key]) return A[key];
+    var keys = Object.keys(A);
+    if (keys.length !== lowerCount) {
+      lower = {}; lowerCount = keys.length;
+      keys.forEach(function(k){ lower[k.toLowerCase()] = A[k]; });
+    }
+    return lower[key.toLowerCase()] || u;
   }
   window.__F2MapAsset = map;
   var imgDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
