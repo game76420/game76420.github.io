@@ -1,12 +1,12 @@
-# 《便利商店精裝版》HTML 重製版 — 交接給下一個 AI（更新至 v143.6，2026-12-24）
+# 《便利商店精裝版》HTML 重製版 — 交接給下一個 AI（更新至 v143.7，2026-12-24）
 
 > 本文件取代舊版交接（舊版停在 v132／v102–v113、v128–v132 日誌）。接手前先讀完本文件，再解壓最新 zip 工作。
 
 ## 0. 目前狀態（一句話）
 
-- **最新已交付：v143.6**（店員站位＋招聘四格連窗＋職務名稱專項），GitHub 公開版已同步 v143.6。
+- **最新已交付：v143.7**（店員站位＋招聘四格連窗＋職務名稱專項），GitHub 公開版已同步 v143.7。
 - **公開遊玩網址：https://game76420.github.io/conveniencestore/**（repo `game76420/game76420.github.io` 的 `conveniencestore/`，`?v=1436` 防快取）。
-- **下一版基底：v143.6**（本機工作副本 `work_v143_6/`；不在 GitHub 時從本 archive 的 zip 還原，見 §2）。
+- **下一版基底：v143.7**（本機工作副本 `work_v143_6/`；不在 GitHub 時從本 archive 的 zip 還原，見 §2）。
 - v143.3 已修復配置預視家具錯位（見文末 v143.3 日誌），勿重開。
 - 使用者：張書維，手機 Android Redmi Note 14 5G（真機回報以此為準），**手機直式與橫式都要顧**，全程繁體中文溝通。
 
@@ -15,7 +15,7 @@
 | 檔案 | 說明 | 可否更動 |
 |---|---|---|
 | `便利商店_交接給下一個AI.md` | 本文件 | 每版同步更新 |
-| `conveniencestore_v143.6.zip.b64.part00`–`part03` | 最新遊戲 zip 的 base64 分片（見 §2 還原） | 換新版時整組替換 |
+| `conveniencestore_v143.7.zip.b64.part00`–`part03` | 最新遊戲 zip 的 base64 分片（見 §2 還原） | 換新版時整組替換 |
 | `CSDATA.z01`＋`CSDATA.zip` | 原版資料分割壓縮（須併接 .z01+.zip 才解得出 48 檔，只解 .zip 僅 15 檔） | **原版檔，不動** |
 | `便利商店動畫修正版.z01`＋`.zip` | 原版動畫（含 START.TON／AOVER.TON，無 cs.exe） | **原版檔，不動** |
 | `便利商店精裝版_Win11修正版.zip` | 含修正過的原版 cs.exe，**反編譯證據來源** | **原版檔，不動** |
@@ -27,11 +27,11 @@
 GitHub 連接器（MCP snapshot push）只能傳 UTF-8 文字、不能傳二進位，所以 zip 以 base64 分片上傳。還原：
 
 ```bash
-cat conveniencestore_v143.6.zip.b64.part00 conveniencestore_v143.6.zip.b64.part01 \
-    conveniencestore_v143.6.zip.b64.part02 conveniencestore_v143.6.zip.b64.part03 \
-  | base64 -d > conveniencestore_v143.6.zip
-sha256sum conveniencestore_v143.6.zip
-# 必須等於 9b3219ac76b578c551e670556f22ad3d698b06af4f934683fbc6dbe3ee5e140d
+cat conveniencestore_v143.7.zip.b64.part00 conveniencestore_v143.7.zip.b64.part01 \
+    conveniencestore_v143.7.zip.b64.part02 conveniencestore_v143.7.zip.b64.part03 \
+  | base64 -d > conveniencestore_v143.7.zip
+sha256sum conveniencestore_v143.7.zip
+# 必須等於 2ba46a4204b34c9d2ef19f728df1059bfde80f2e91730ca6df11bbba19f1a7c3
 ```
 
 - zip 大小 **8,697,121 bytes**，SHA-256 `9b3219ac76b578c551e670556f22ad3d698b06af4f934683fbc6dbe3ee5e140d`。
@@ -215,6 +215,10 @@ v143.2 配置窗置中不漏畫布、v143.1 進貨全選勾選與扣款、v143 �
 - 招聘窗：誠徵 TEmploy_StoreMan 0x2e36bc 166x402＋人事四格班表0800-2200/2300-0700/0700-1500/1500-2300連成一窗702寬，當班黃底；舊單窗灰底裁切已修，手機橫向捲動適配。
 - 提取器維持 v102。`?v=1435`、快取 `cs-assets-v1435`。
 
-## 17. v143.6 日誌（2026-12-24）
+## 17. v143.7 日誌（2026-12-24）
 
 - 招聘職務名稱改回原版：店長/早班店員/午班店員/用餐區同仁。`?v=1436`、快取 `cs-assets-v1436`、提取器 v102。
+
+## 18. v143.7 流程核對日誌（2026-12-24）
+
+三線反編譯 research_flow_{opening,recruit,stock}.md。修：廣告下個整點到來、初次應徵者不過期、職務槽序、開局互換、確定鈕徵滿出現、登廣告無現金檢查、用餐區同仁、關窗應徵者離開、開業=人事完成事件4槽全滿（步驟表0x660b04配置→進貨→定價→人事）、未開業不強制停時間。專項不湊100，提取器v102。
