@@ -62,3 +62,7 @@ body.v131-layout-mode .sedit-title{font-size:max(13px,2cqw);padding:.45cqw .85cq
 /*v142.1 配置存取底部彩條:dfmBox min-height 299>標題19+內容274,表單tile底露出;改高度貼合內容*/
 .dfm94-box.form-saccess{min-height:0!important}
 .form-saccess .dfm94-client{overflow:hidden}
+/*v143.2 真機:配置存取窗下方編輯器畫布漏出。根因#overlay遮罩rgba(0,0,0,.18)半透明+豎版padding-bottom:70px偏心。改原版MDI工作區clAppWorkSpace #808080實色遮罩,背景畫布不透出;彈窗上下左右等比置中(HTML適配)*/
+#overlay{background:#808080!important;backdrop-filter:none!important;align-items:center!important;justify-content:center!important;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))!important}
+#overlay .box{margin:auto!important;max-height:calc(100dvh - 12px)!important}
+@media(max-width:760px){#overlay{padding:max(6px,env(safe-area-inset-top)) 6px max(6px,env(safe-area-inset-bottom)) 6px!important}#overlay .box,#overlayBox{max-height:calc(100dvh - 12px)!important}}
