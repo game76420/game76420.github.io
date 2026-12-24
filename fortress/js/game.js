@@ -159,8 +159,44 @@ function persist() {
 
 // ---------------- 圖片（只預載會用到的） ----------------
 const IMG = {};
+// v31 載入畫面：真實進度（圖片載完計入），完成或逾時才進入
+let loadTotal = 0, loadDone = 0;
+function loadProgress() {
+  const pct = loadTotal ? Math.floor(loadDone / loadTotal * 100) : 100;
+  const f = document.getElementById("loadFill");
+  const t = document.getElementById("loadText");
+  if (f) f.style.width = pct + "%";
+  if (t) t.textContent = `載入中… ${pct}%（${loadDone}/${loadTotal}）`;
+  if (loadDone >= loadTotal) hideLoading();
+}
+function hideLoading() {
+  const el = document.getElementById("loading");
+  if (el) { el.style.opacity = "0"; setTimeout(() => el.remove(), 300); }
+}
+setTimeout(hideLoading, 20000); // 逾時強制進入防卡死（圖片失敗會重試，正常會先載完）
+// 素材解析不依賴 shim 載入順序：直接查內嵌映射，查不到才交給 shim/原路徑
+let assetLower = null, assetLowerCount = -1;
+function mapAsset(u) {
+  const A = window.__F2ASSETS || {};
+  if (A[u]) return A[u];
+  const keys = Object.keys(A);
+  if (keys.length !== assetLowerCount) {
+    assetLower = {}; assetLowerCount = keys.length;
+    keys.forEach(k => { assetLower[k.toLowerCase()] = A[k]; });
+  }
+  if (assetLower[u.toLowerCase()]) return assetLower[u.toLowerCase()];
+  return window.__F2MapAsset ? window.__F2MapAsset(u) : u;
+}
 function loadImg(key, src) {
-  const im = new Image(); im.src = src; IMG[key] = im; return im;
+  const im = new Image(); IMG[key] = im; loadTotal++;
+  let tries = 0, counted = false;
+  const done = () => { if (!counted) { counted = true; loadDone++; loadProgress(); } };
+  im.onload = done;
+  im.onerror = () => { // 解碼/載入失敗重試（大包同時解碼偶有失敗，舊版直接放棄變黑畫面）
+    if (++tries <= 3) setTimeout(() => { im.removeAttribute("src"); im.src = mapAsset(src); }, 300 * tries);
+    else done();
+  };
+  im.src = mapAsset(src); return im;
 }
 ["logo_ccr","logo_mars","logo2","login","lobby","wait","shop","result","result_lose","chat","option","error"]
   .forEach(n => loadImg("screen_"+n, "image/screen_"+n+".png"));
@@ -195,7 +231,7 @@ function sfx(name, vol) {
   sfxFrameAt.set(file, now);
   try {
     let tpl = sfxCache.get(file);
-    if (!tpl) { tpl = new Audio("sound/" + file); tpl.preload = "auto"; sfxCache.set(file, tpl); }
+    if (!tpl) { tpl = new Audio(mapAsset("sound/" + file)); tpl.preload = "auto"; sfxCache.set(file, tpl); }
     const a = tpl.cloneNode();
     a.volume = vol == null ? 0.7 : vol;
     activeSfx.add(a);
@@ -1154,16 +1190,25 @@ function buildMobileRoom() {
       () => { S.cpuTeams[idx] = (S.cpuTeams[idx] + 1) % 8; persist(); refresh(); }));
   }
   wrap.appendChild(rows);
-  // 控制列：人數/難度/道具
-  const ctrl = document.createElement("div"); ctrl.className = "mr-ctrl";
-  ctrl.appendChild(btn(`電腦 ${S.cpuCount} 台`, () => {
-    S.cpuCount = S.cpuCount % 7 + 1; persist(); refresh(); }));
-  ctrl.appendChild(btn(`難度 ${DIFFS[S.difficulty].name}`, () => {
-    const ks = ["easy", "normal", "hard"];
-    S.difficulty = ks[(ks.indexOf(S.difficulty) + 1) % 3]; persist(); refresh(); }));
-  ctrl.appendChild(btn(`道具 ${S.itemsOn ? "開" : "關"} ${S.inventory.length}/4`, () => {
-    S.itemsOn = !S.itemsOn; persist(); refresh(); }));
-  wrap.appendChild(ctrl);
+  // v29 人數設定面板：總人數直接點選、難度分段、道具開關
+  const seg = (label, opts, cur, fn) => {
+    const box = document.createElement("div"); box.className = "mr-seg";
+    const lb = document.createElement("div"); lb.className = "mr-seg-label";
+    lb.textContent = label; box.appendChild(lb);
+    const row = document.createElement("div"); row.className = "mr-seg-row";
+    opts.forEach(([val, text]) => row.appendChild(
+      btn(text, () => { fn(val); persist(); refresh(); }, val === cur ? "sel" : "")));
+    box.appendChild(row); return box;
+  };
+  wrap.appendChild(seg(`總人數（你＋電腦 ${S.cpuCount} 台）`,
+    [2,3,4,5,6,7,8].map(n => [n, `${n}人`]), S.cpuCount + 1,
+    v => { S.cpuCount = v - 1; }));
+  wrap.appendChild(seg("電腦難度",
+    [["easy","簡單"],["normal","普通"],["hard","困難"]], S.difficulty,
+    v => { S.difficulty = v; }));
+  wrap.appendChild(seg(`道具（已配 ${S.inventory.length}/4）`,
+    [[true,"開啟"],[false,"關閉"]], S.itemsOn,
+    v => { S.itemsOn = v; }));
   // 我的隊伍 A-H
   const teams = document.createElement("div"); teams.className = "mr-teams";
   for (let i = 0; i < 8; i++) {
@@ -1198,6 +1243,12 @@ function buildMobileRoom() {
   wrap.appendChild(stage);
   // 開始/商店/離開
   const acts = document.createElement("div"); acts.className = "mr-acts mr-sticky";
+  // v33 手機底部人數操作：◀ N人 ▶ 與 START 同列 sticky
+  acts.appendChild(btn("◀", () => {
+    S.cpuCount = Math.max(1, S.cpuCount - 1); persist(); refresh(); }));
+  acts.appendChild(btn(`${S.cpuCount + 1}人`, () => {}));
+  acts.appendChild(btn("▶", () => {
+    S.cpuCount = Math.min(7, S.cpuCount + 1); persist(); refresh(); }));
   acts.appendChild(btn("START 開始", () => {
     ensureAudio(); sfx("Select3.wav"); startBattle(); }, "mr-start"));
   acts.appendChild(btn("SHOP", () => { S.shopFrom = "chat"; setScreen("shop"); }));
@@ -1207,6 +1258,13 @@ function buildMobileRoom() {
 }
 function uiChat() {
   buildMobileRoom();
+  // v32 頂欄自訂房間人數（自己1玩家＋電腦）：◀ ▶ 調總人數2-8
+  hitBtn("cpuMinus", 332, 66, 26, 22, "減少人數",
+    () => { S.cpuCount = Math.max(1, S.cpuCount - 1); persist(); setScreen("chat"); },
+    { cls: "cellhit" });
+  hitBtn("cpuPlus", 418, 66, 26, 22, "增加人數",
+    () => { S.cpuCount = Math.min(7, S.cpuCount + 1); persist(); setScreen("chat"); },
+    { cls: "cellhit" });
   for (let i = 0; i < 8; i++)
     bmpBtn("team" + i, 9 + 44 * i, 326, "chat", 74 + 4 * i,
       "隊伍 " + "ABCDEFGH"[i],
@@ -1289,6 +1347,10 @@ function drawChat() {
   drawFrameRaw("chat", 168, 490, 68);
   txt(clipText(S.warTitle || "單機房間", 100, 12), 524, 70,
       { size: 12, bold: true });
+  // v32 頂欄人數控制文字（紅框位置）
+  txt("◀", 338, 70, { size: 13, bold: true, color: "#ffe98a" });
+  txt(`人數 ${S.cpuCount + 1}人`, 362, 70, { size: 12, bold: true, color: "#ffe98a" });
+  txt("▶", 424, 70, { size: 13, bold: true, color: "#ffe98a" });
   const rows = [{ name: S.playerName, tank: S.selTank,
                   status: tankDef(S.selTank).name_zh, team: S.team }];
   for (let i = 0; i < S.cpuCount; i++)
@@ -1311,17 +1373,8 @@ function drawChat() {
     `電腦難度 ${DIFFS[S.difficulty].name}`,
     `道具 ${S.itemsOn ? "開啟" : "關閉"} ${S.inventory.length}/4`,
   ];
-  ctrl.forEach((s, i) => {
-    // v8: 控制文字放空列右段，列滿移頂欄；不畫現代矩形框
-    const row = S.cpuCount + 1 + i;
-    if (row <= 7) txt(s, 355, 92 + 29 * row + 1, { size: 12, color: "#00ff00" });
-    else txt([`數量 ${S.cpuCount} 台（${S.cpuCount + 1}人）`,
-              `難度 ${DIFFS[S.difficulty].name}`,
-              `道具 ${S.itemsOn ? "開啟" : "關閉"} ${S.inventory.length}/4`][i],
-             64 + 130 * (i - (7 - S.cpuCount)), 69, { size: 12, color: "#00ff00" });
-  });
-  if (S.cpuCount > 0)
-    txt("點列切換隊伍", 555, 92 + 29 * 1 + 1, { size: 12, color: "#ffe98a" });
+  // v35 整齊化：原版房間無自加控制文字，設定集中頂欄人數＋底部面板，
+  // 空列保持原版空欄，不再畫電腦數量/難度/道具/點列提示等雜訊文字
   { // v6: 地圖名入安全區 x406-614，超寬降字級/只留中文，不壓箭頭
     let label = stageOptLabel(S.selStage), sz = 12;
     if (textW(label, sz) > 200) sz = 11;
@@ -1654,7 +1707,9 @@ function loadStageImages(idx) {
   if (!meta) return null;
   const layers = meta.layers.map(l => {
     let im = stageImgCache.get(l.file);
-    if (!im) { im = new Image(); im.src = l.file; stageImgCache.set(l.file, im);
+    if (!im) { im = new Image(); let t = 0;
+      im.onerror = () => { if (++t <= 3) setTimeout(() => { im.removeAttribute("src"); im.src = mapAsset(l.file); }, 300 * t); };
+      im.src = mapAsset(l.file); stageImgCache.set(l.file, im);
       while (stageImgCache.size > 40) stageImgCache.delete(stageImgCache.keys().next().value); }
     return { ...l, img: im };
   });
@@ -3641,7 +3696,15 @@ function tankPose(b, t) {
   return base + (t.facing === 1 ? 1 : 0); // v14 奇數朝右、偶數朝左
 }
 function drawTank(b, t) {
-  const x = t.x - b.camX, y = t.y - b.camY;
+  // v30 移動平滑【適配】：邏輯座標整數步進（原版 tick），繪製座標
+  // 指數趨近邏輯座標，消除一格一格跳的僵硬感；大位移（出生/傳送）直接吸附
+  if (t._rx == null || Math.abs(t.x - t._rx) > 60 || Math.abs(t.y - t._ry) > 60) {
+    t._rx = t.x; t._ry = t.y;
+  } else {
+    t._rx += (t.x - t._rx) * 0.38;
+    t._ry += (t.y - t._ry) * 0.38;
+  }
+  const x = t._rx - b.camX, y = t._ry - b.camY;
   if (x < -70 || x > W+70 || y < -90 || y > VIEW_H+70) return;
   const pose = tankPose(b, t);
   const img = IMG[`char${t.id}_${pose}`];
@@ -3653,8 +3716,15 @@ function drawTank(b, t) {
   if (img && img.complete && img.naturalWidth) {
     const sw = meta?.w || img.naturalWidth, sh = meta?.h || img.naturalHeight;
     const ox = meta?.ox ?? -sw/2, oy = meta?.oy ?? -sh;
-    // 姿勢幀已含左右向，不再翻轉；錨點 oy 為接地點，不再埋地補償
-    ctx.drawImage(img, x + ox, y + oy, sw, sh);
+    // v30 連續傾角【適配】：姿勢幀只有五段，殘餘坡度以小角度旋轉補間，
+    // 上下坡不再突然換幀跳一截；移動中加履帶上下微震
+    const nominal = [ -40, -20, 0, 20, 40 ][Math.floor(pose / 2)];
+    const residual = clamp((t._poseSlope || 0) - nominal, -12, 12);
+    const moving = Math.abs(t.x - t._rx) > 0.4;
+    const bob = moving ? Math.sin(performance.now() / 45) * 0.8 : 0;
+    ctx.translate(x, y + bob);
+    ctx.rotate(-residual * t.facing * Math.PI / 180 * 0.6);
+    ctx.drawImage(img, ox, oy, sw, sh);
   } else {
     ctx.fillStyle = t.isPlayer ? "#ffd75a" : "#ff7a5a";
     ctx.fillRect(x-20, y-20, 40, 20);
