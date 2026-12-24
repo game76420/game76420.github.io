@@ -509,7 +509,7 @@ function txt(s, x, y, o = {}) {
     txtBitmap(s, x, y, o, o.color || screenColor0);
     return;
   }
-  ctx.font = `${o.bold ? "bold " : ""}${size}px "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif`;
+  ctx.font = `900 ${size}px "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif`;
   ctx.textAlign = o.align || "left";
   // 原版文字色=palette 索引 0xff：選單純綠、shop 黑、戰鬥白、result 金
   const screenColor = { login:"#00ff00", lobby:"#00ff00", wait:"#00ff00",
@@ -3822,7 +3822,7 @@ function drawBattle() {
     else { ctx.beginPath(); ctx.arc(x, y, z.r+60, 0, Math.PI*2); ctx.fill(); }
     ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.fillStyle = "#fff"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+    ctx.fillStyle = "#fff"; ctx.font = "900 12px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; ctx.textAlign = "center";
     ctx.fillText({poison:"毒氣",amplify:"增幅牆",tornado:"龍捲風"}[z.kind] || "",
                  x, y+4);
   }
@@ -3830,7 +3830,7 @@ function drawBattle() {
     const x=f.x-b.camX, y=f.y-b.camY;
     ctx.fillStyle = "rgba(255,110,40,.75)";
     ctx.beginPath(); ctx.ellipse(x,y-8,16,12,0,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.font="11px sans-serif"; ctx.textAlign="center";
+    ctx.fillStyle = "#fff"; ctx.font = "900 11px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; ctx.textAlign="center";
     ctx.fillText("火",x,y-4);
   }
   for (const m of b.mines) {
@@ -3841,7 +3841,7 @@ function drawBattle() {
       (m.owner && meT && m.owner.team === meT.team);
     if (!visible) continue;
     ctx.fillStyle = "#333"; ctx.beginPath(); ctx.arc(x,y-4,7,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle = "#ffe98a"; ctx.font="10px sans-serif"; ctx.textAlign="center";
+    ctx.fillStyle = "#ffe98a"; ctx.font = "900 10px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; ctx.textAlign="center";
     ctx.fillText("雷",x,y-1);
   }
   for (const sat of b.satellites) {
@@ -3849,14 +3849,14 @@ function drawBattle() {
     ctx.strokeStyle = sat.phase==="laser" ? "rgba(140,230,255,.95)" : "rgba(255,233,138,.8)";
     ctx.lineWidth = sat.phase==="laser" ? 6 : 2;
     ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,y); ctx.stroke();
-    ctx.fillStyle = "#dbe6ff"; ctx.font="12px sans-serif"; ctx.textAlign="center";
+    ctx.fillStyle = "#dbe6ff"; ctx.font = "900 12px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; ctx.textAlign="center";
     ctx.fillText("衛星",x,Math.max(14,y-90));
   }
   if (b.fallingBomb) {
     const fb=b.fallingBomb, x=fb.x-b.camX, y=fb.y-b.camY;
     ctx.fillStyle = "#ffe98a"; ctx.strokeStyle="#000"; ctx.lineWidth=2;
     ctx.fillRect(x-13,y-13,26,26); ctx.strokeRect(x-13,y-13,26,26);
-    ctx.fillStyle="#7a4a00"; ctx.font="bold 13px sans-serif"; ctx.textAlign="center";
+    ctx.fillStyle="#7a4a00"; ctx.font = "900 13px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; ctx.textAlign="center";
     ctx.fillText("箱",x,y+5);
     if (fb.phase==="warn") {
       ctx.fillStyle="rgba(255,90,90,.9)";
@@ -3907,7 +3907,7 @@ function drawBattle() {
       ctx.beginPath(); ctx.arc(x,y,e.r*(0.5+e.t/e.max),0,Math.PI*2); ctx.fill();
     }
   }
-  ctx.textAlign = "center"; ctx.font = "bold 15px sans-serif";
+  ctx.textAlign = "center"; ctx.font = "900 15px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif";
   for (const t of b.texts) {
     ctx.globalAlpha = 1 - t.t/95;
     ctx.fillStyle = t.color;
