@@ -1,5 +1,5 @@
 /* 《夢遊先生》HTML5 原生重製引擎 v3
- * 資料由 extractor/extract.py v3 自原 SWF 靜態反編譯產生
+ * 資料由 extractor/extract.py v4 自原 SWF 靜態反編譯產生（v4 修正 MATRIX RotateSkew 對調）
  * （js/game-data.js + js/sound-data.js）。
  * 12fps 時間軸引擎：主時間軸 + 巢狀 sprite、display list、按鈕狀態機
  * （pressed capture）、AS1 動作、WebAudio 音效（44.1kHz SoundInfo 單位、
