@@ -1,12 +1,12 @@
-# 《便利商店精裝版》HTML 重製版 — 交接給下一個 AI（更新至 v143.3，2026-12-24）
+# 《便利商店精裝版》HTML 重製版 — 交接給下一個 AI（更新至 v143.4，2026-12-24）
 
 > 本文件取代舊版交接（舊版停在 v132／v102–v113、v128–v132 日誌）。接手前先讀完本文件，再解壓最新 zip 工作。
 
 ## 0. 目前狀態（一句話）
 
-- **最新已交付：v143.3**（配置預視家具錯位專項），GitHub 公開版已同步 v143.3。
-- **公開遊玩網址：https://game76420.github.io/conveniencestore/**（repo `game76420/game76420.github.io` 的 `conveniencestore/`，`?v=1433` 防快取）。
-- **下一版基底：v143.3**（本機工作副本 `work_v143_3/`；不在 GitHub 時從本 archive 的 zip 還原，見 §2）。
+- **最新已交付：v143.4**（開店卡住專項），GitHub 公開版已同步 v143.4。
+- **公開遊玩網址：https://game76420.github.io/conveniencestore/**（repo `game76420/game76420.github.io` 的 `conveniencestore/`，`?v=1434` 防快取）。
+- **下一版基底：v143.4**（本機工作副本 `work_v143_4/`；不在 GitHub 時從本 archive 的 zip 還原，見 §2）。
 - v143.3 已修復配置預視家具錯位（見文末 v143.3 日誌），勿重開。
 - 使用者：張書維，手機 Android Redmi Note 14 5G（真機回報以此為準），**手機直式與橫式都要顧**，全程繁體中文溝通。
 
@@ -15,7 +15,7 @@
 | 檔案 | 說明 | 可否更動 |
 |---|---|---|
 | `便利商店_交接給下一個AI.md` | 本文件 | 每版同步更新 |
-| `conveniencestore_v143.3.zip.b64.part00`–`part03` | 最新遊戲 zip 的 base64 分片（見 §2 還原） | 換新版時整組替換 |
+| `conveniencestore_v143.4.zip.b64.part00`–`part03` | 最新遊戲 zip 的 base64 分片（見 §2 還原） | 換新版時整組替換 |
 | `CSDATA.z01`＋`CSDATA.zip` | 原版資料分割壓縮（須併接 .z01+.zip 才解得出 48 檔，只解 .zip 僅 15 檔） | **原版檔，不動** |
 | `便利商店動畫修正版.z01`＋`.zip` | 原版動畫（含 START.TON／AOVER.TON，無 cs.exe） | **原版檔，不動** |
 | `便利商店精裝版_Win11修正版.zip` | 含修正過的原版 cs.exe，**反編譯證據來源** | **原版檔，不動** |
@@ -27,16 +27,16 @@
 GitHub 連接器（MCP snapshot push）只能傳 UTF-8 文字、不能傳二進位，所以 zip 以 base64 分片上傳。還原：
 
 ```bash
-cat conveniencestore_v143.3.zip.b64.part00 conveniencestore_v143.3.zip.b64.part01 \
-    conveniencestore_v143.3.zip.b64.part02 conveniencestore_v143.3.zip.b64.part03 \
-  | base64 -d > conveniencestore_v143.3.zip
-sha256sum conveniencestore_v143.3.zip
-# 必須等於 fa4ff3bcf5045fbfaa0abafe2b6753173f5e2d6e0ae811591b510784711c91a5
+cat conveniencestore_v143.4.zip.b64.part00 conveniencestore_v143.4.zip.b64.part01 \
+    conveniencestore_v143.4.zip.b64.part02 conveniencestore_v143.4.zip.b64.part03 \
+  | base64 -d > conveniencestore_v143.4.zip
+sha256sum conveniencestore_v143.4.zip
+# 必須等於 4ef8ef8eb72b4653fb084dad56bf60d253837d2914b35804c818c6ed7bbf67df
 ```
 
-- zip 大小 **8,688,751 bytes**，SHA-256 `fa4ff3bcf5045fbfaa0abafe2b6753173f5e2d6e0ae811591b510784711c91a5`。
-- 整包不壓縮 **10,754,524 bytes**（≤15MB 目標），zip 內 2,627 檔（含目錄），解壓根目錄、`file://` 可開。
-- 內含：`index.html`、`css/style.css`、`js/*.js`、`image/`、`sound/`、`sw.js`、`README.txt`、更新紀錄 v142／v142.1／v143／v143.1／v143.2／v143.3、**資源提取器 v102**（`便利商店資源提取器.py`＋說明，與遊戲同包）。
+- zip 大小 **8,693,167 bytes**，SHA-256 `4ef8ef8eb72b4653fb084dad56bf60d253837d2914b35804c818c6ed7bbf67df`。
+- 整包不壓縮 **10,757,227 bytes**（≤15MB 目標），zip 內 2,627 檔（含目錄），解壓根目錄、`file://` 可開。
+- 內含：`index.html`、`css/style.css`、`js/*.js`、`image/`、`sound/`、`sw.js`、`README.txt`、更新紀錄 v142／v142.1／v143／v143.1／v143.2／v143.3／v143.4、**資源提取器 v102**（`便利商店資源提取器.py`＋說明，與遊戲同包）。
 - 提取器無實質更新（新證據／解析修正／功能防護）就**不要升版號、不產新 zip 充數**，回報明說維持當時版本。
 
 ## 3. 開發鐵則（使用者原話要點，必須持續遵守）
@@ -202,3 +202,9 @@ v143.2 配置窗置中不漏畫布、v143.1 進貨全選勾選與扣款、v143 �
 - 提取器 v101→v102（TSAccess 705×417 更正舊 705×433、preset byte9 規則），與遊戲同包。`?v=1433`、快取 `cs-assets-v1433`。
 - 驗證模擬：24 配置預視/編輯器/店內 72 張、儲存/刪除預視、手機直橫式模擬，console/pageerror 0。真機 Redmi Note 14 5G 待回報。
 - 待證據新增：sprite 變體修正 `0x445a34` 完整語意；預視背景是否含門圖層。
+
+## 15. v143.4 日誌（2026-12-24，開店卡住專項，不湊100）
+
+- 根因：開業門檻 4人齊+貨架+架上有貨（v143定案，0x660b04/0x4f55e4/0x4bee44）；先進貨入倉後雇滿時架上仍0，舊 syncStoreOpen 只在開業後 restock 造成循環永不開業（使用者截圖：選完店員沒開店）。
+- 修：syncStoreOpen 滿編時先上架倉庫貨再判門檻（門檻不變，_syncOpenBusy 防遞迴）；雇用訊息滿編無貨明說去進貨；HTML適配明標：開業當下時間停止自動恢復1倍速（手動暫停不受影響）。
+- 提取器無新證據維持 v102。`?v=1434`、快取 `cs-assets-v1434`。驗證模擬三情境通過，真機待回報。
