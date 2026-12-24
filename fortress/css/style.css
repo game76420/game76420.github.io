@@ -1,0 +1,153 @@
+/* v4：原版 bitmap UI。DOM 只留透明命中區/輸入框/觸控（適配），
+   無圓角、無現代漸層面板。座標系 640x480 等比縮放。 */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; background: #10131f; color: #fff;
+  font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+  -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+#wrap {
+  min-height: 100dvh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 4px; padding: 6px;
+}
+#wrap:fullscreen { background: #10131f; justify-content: center; }
+#wrap:fullscreen #stage {
+  width: min(98vw, calc((100dvh - 48px) * 4 / 3), 1280px);
+}
+#stage {
+  position: relative; width: min(98vw, calc((100dvh - 48px) * 4 / 3), 960px);
+  aspect-ratio: 4 / 3; background: #000;
+  box-shadow: 0 0 0 2px #2a3358;
+  overflow: hidden;
+  container-type: inline-size;
+}
+@media (pointer: fine) {
+  #stage, #stage button, #stage input { cursor: none; }
+}
+#game {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+#ui { position: absolute; inset: 0; pointer-events: none; }
+#ui button, #ui input, #ui .overlay, #ui .touch { pointer-events: auto; }
+
+/* 透明命中區：位置=原版按鈕/格子矩形（百分比映射 640x480） */
+button.hit {
+  position: absolute; margin: 0; padding: 0;
+  background: transparent; border: 0; border-radius: 0;
+  font-family: inherit; color: transparent;
+}
+button.hit:focus-visible {
+  outline: 2px solid #ffd94a; outline-offset: -2px;
+}
+button.hit:disabled { pointer-events: none; }
+
+/* 原版輸入欄位：透明底、無框，聚焦橘字（VA 0x406780） */
+input.fedit {
+  position: absolute; margin: 0; padding: 0 2px;
+  background: transparent; border: 0; border-radius: 0; outline: none;
+  font-family: inherit; font-weight: 700; color: #ffffff;
+  font-size: max(9px, 1.875cqw); line-height: 1.2;
+  text-shadow: 1px 1px 0 rgba(0,0,0,.85);
+  caret-color: #ff8000;
+}
+input.fedit:focus { color: #ff8000; }
+/* v6 對齊：login ID 欄對話框內高有限，縮字入底線內 */
+#pname { font-size: max(9px, 1.5cqw); line-height: 1; }
+/* v6 對齊：option macro/buddy 欄內高僅 10 邏輯px，字級 11 入欄 */
+input.fedit[id^="macro"], input.fedit[id^="buddy"] {
+  font-size: max(9px, 1.71875cqw); line-height: 1.1;
+}
+input.fedit-inline {
+  font-family: inherit; font-size: 15px; padding: 4px 8px;
+  background: #0a1030; color: #fff; border: 2px solid #6f8fe0;
+  border-radius: 0; width: 100%;
+}
+
+/* v6: toast 改原版方形風——色取 ui_terror 主色 (44,68,92) 與 HUD
+   面板色 (55,87,127)/(146,177,211)，字級與原版 12px 點陣字同級 */
+#toast {
+  position: absolute; left: 50%; top: 9.2%; transform: translateX(-50%);
+  background: #2c445c; border: 2px solid #000; color: #ffffff;
+  box-shadow: inset 0 0 0 2px #37577f, inset 0 0 0 3px #92b1d3;
+  padding: 4px 12px; font-weight: 700;
+  font-size: clamp(10px, 1.875cqw, 15px); letter-spacing: 1px;
+  border-radius: 0; opacity: 0; pointer-events: none; transition: opacity .25s;
+  max-width: 94%; white-space: normal; text-align: center; z-index: 60;
+}
+
+/* 舞台外控制列（適配，縮到最小方形深藍） */
+#bar {
+  width: min(98vw, 960px); display: flex; gap: 6px; align-items: center;
+  justify-content: center; flex-wrap: wrap; font-size: 13px; color: #c9d4ff;
+}
+#bar button, .sqbtn {
+  font-family: inherit; cursor: pointer; font-weight: 700;
+  background: #22366e; color: #fff;
+  border: 2px solid #9db8ff; border-radius: 0; padding: 5px 12px;
+  min-height: 32px;
+}
+#bar button:hover, .sqbtn:hover { background: #2c4486; }
+.sqbtn:focus-visible, #bar button:focus-visible {
+  outline: 2px solid #ffd94a; outline-offset: 1px;
+}
+
+/* 確認/暫停/說明覆蓋層：仿 terror.img 263x124（淺藍標題列、深藍內文） */
+.overlay {
+  position: absolute; inset: 0; z-index: 70;
+  background: rgba(4,6,20,.72); display: flex;
+  align-items: center; justify-content: center; padding: 10px;
+}
+.terrorbox, .helpbox {
+  background: #1c2f66; border: 2px solid #9db8ff; border-radius: 0;
+  width: min(92%, 420px); color: #fff;
+}
+.helpbox { width: min(96%, 600px); max-height: 96%; overflow-y: auto; }
+.terrortitle {
+  background: #bcd6f5; color: #102040; font-weight: 700;
+  padding: 5px 10px; font-size: 15px;
+}
+.terrorbody { padding: 14px 12px; font-size: 15px; line-height: 1.6; }
+.terrorbtns {
+  display: flex; gap: 8px; justify-content: center;
+  padding: 0 12px 12px; flex-wrap: wrap;
+}
+.helptext {
+  font-size: clamp(10px, 2.4cqw, 17px); line-height: 1.55;
+  padding: 10px 18px;
+}
+
+/* 戰鬥觸控（適配）：方形半透明，粗指標才顯示 */
+.touch { position: absolute; z-index: 30; display: none; gap: 6px; }
+@media (pointer: coarse) { .touch { display: flex; } }
+.touch button {
+  font-family: inherit; font-weight: 700; color: #fff; cursor: pointer;
+  background: rgba(20,32,76,.55); border: 2px solid #9db8ff; border-radius: 0;
+  padding: 8px 10px; font-size: 14px;
+  width: min(56px, 11cqw); height: min(52px, 9cqw);
+  touch-action: none;
+}
+.touch button:active, .touch button.pressed { background: rgba(90,126,208,.95); }
+#touchLeft { left: 6px; bottom: 23%; }
+#touchRight { right: 6px; bottom: 23%; }
+#touchFire { right: 6px; bottom: 36%; }
+#touchFire button { background: rgba(150,40,40,.85); border-color: #ffb0b0; padding: 12px 18px; }
+
+@media (max-width: 560px) {
+  #bar { font-size: 12px; gap: 4px; }
+  #bar button { padding: 4px 8px; min-height: 30px; }
+}
+
+/* v5 適配：直式橫置提示（可點關閉由 JS 加 hidden） */
+#rotateHint { display:none; width:min(98vw,960px); text-align:center;
+  color:#ffe98a; font-size:13px; font-weight:700; }
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotateHint:not(.hidden) { display:block; }
+}
