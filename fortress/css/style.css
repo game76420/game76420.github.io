@@ -398,3 +398,6 @@ body.pseudoFull #btnFull { pointer-events: auto; }
 /* v38 游標恢復顯示（原 cursor:none 導致看不到） */
 #stage, #stage button, #stage input { cursor: auto; }
 #stage button { cursor: pointer; }
+
+/* v40 粗黑體 */
+body, button, input { font-family: "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif; font-weight: 700; }
