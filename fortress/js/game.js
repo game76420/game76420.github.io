@@ -3942,6 +3942,7 @@ function draw() {
 let lastTs = 0;
 function loop(ts) {
   requestAnimationFrame(loop);
+  ctx.setTransform(2, 0, 0, 2, 0, 0); // v42 畫布2x，文字不點陣化
   const dt = lastTs ? clamp((ts-lastTs)/16.666, 0, 4) : 1;
   lastTs = ts;
   update(dt);
