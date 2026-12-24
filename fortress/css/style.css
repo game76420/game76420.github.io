@@ -85,43 +85,51 @@ input.fedit-inline {
 
 /* 舞台外控制列（適配，縮到最小方形深藍） */
 #bar {
-  width: min(98vw, 960px); display: flex; gap: 6px; align-items: center;
-  justify-content: center; flex-wrap: wrap; font-size: 13px; color: #c9d4ff;
+  width: min(98vw, 960px); display: flex; gap: 4px; align-items: center;
+  justify-content: center; flex-wrap: wrap; font-size: 11px; color: #8fa3d9;
+  opacity: .88;
 }
 #bar button, .sqbtn {
   font-family: inherit; cursor: pointer; font-weight: 700;
   background: #22366e; color: #fff;
-  border: 2px solid #9db8ff; border-radius: 0; padding: 5px 12px;
-  min-height: 32px;
+  border: 1px solid #9db8ff; border-radius: 0; padding: 2px 8px;
+  min-height: 22px; font-size: 11px;
 }
 #bar button:hover, .sqbtn:hover { background: #2c4486; }
 .sqbtn:focus-visible, #bar button:focus-visible {
   outline: 2px solid #ffd94a; outline-offset: 1px;
 }
 
-/* 確認/暫停/說明覆蓋層：仿 terror.img 263x124（淺藍標題列、深藍內文） */
+/* v7 確認/暫停覆蓋層：原版 terror 幀 263x124 比例（41.1cqw x
+   25.8cqh），淺藍標題列黑字、深藍內文白字，字級隨舞台縮放 */
 .overlay {
   position: absolute; inset: 0; z-index: 70;
-  background: rgba(4,6,20,.72); display: flex;
+  background: rgba(4,6,20,.55); display: flex;
   align-items: center; justify-content: center; padding: 10px;
 }
 .terrorbox, .helpbox {
-  background: #1c2f66; border: 2px solid #9db8ff; border-radius: 0;
-  width: min(92%, 420px); color: #fff;
+  background: #2c445c; border: 2px solid #000; border-radius: 0;
+  box-shadow: inset 0 0 0 2px #92b1d3;
+  width: min(92%, 41.1cqw); min-height: 25.8cqh; color: #fff;
+  display: flex; flex-direction: column;
 }
-.helpbox { width: min(96%, 600px); max-height: 96%; overflow-y: auto; }
+.helpbox { width: min(96%, 72cqw); max-height: 96%; overflow-y: auto; }
 .terrortitle {
-  background: #bcd6f5; color: #102040; font-weight: 700;
-  padding: 5px 10px; font-size: 15px;
+  background: #a9c6e8; color: #000; font-weight: 700; text-align: center;
+  padding: 4px 8px; font-size: clamp(11px, 2.5cqw, 17px);
 }
-.terrorbody { padding: 14px 12px; font-size: 15px; line-height: 1.6; }
+.terrorbody {
+  padding: 10px 12px; font-size: clamp(10px, 1.875cqw, 13px);
+  line-height: 1.6; text-align: center; flex: 1;
+}
 .terrorbtns {
-  display: flex; gap: 8px; justify-content: center;
-  padding: 0 12px 12px; flex-wrap: wrap;
+  display: flex; gap: 6px; justify-content: center;
+  padding: 0 10px 10px; flex-wrap: wrap;
 }
+.terrorbtns .sqbtn { font-size: clamp(10px, 1.875cqw, 13px); padding: 3px 10px; min-height: 24px; }
 .helptext {
-  font-size: clamp(10px, 2.4cqw, 17px); line-height: 1.55;
-  padding: 10px 18px;
+  font-size: clamp(10px, 1.875cqw, 13px); line-height: 1.55;
+  padding: 8px 14px;
 }
 
 /* 戰鬥觸控（適配）：方形半透明，粗指標才顯示 */
@@ -129,7 +137,8 @@ input.fedit-inline {
 @media (pointer: coarse) { .touch { display: flex; } }
 .touch button {
   font-family: inherit; font-weight: 700; color: #fff; cursor: pointer;
-  background: rgba(20,32,76,.55); border: 2px solid #9db8ff; border-radius: 0;
+  background: rgba(44,68,92,.72); border: 2px solid #000; border-radius: 0;
+  box-shadow: inset 0 0 0 1px #92b1d3;
   padding: 8px 10px; font-size: 14px;
   width: min(56px, 11cqw); height: min(52px, 9cqw);
   touch-action: none;
@@ -149,5 +158,191 @@ input.fedit-inline {
 #rotateHint { display:none; width:min(98vw,960px); text-align:center;
   color:#ffe98a; font-size:13px; font-weight:700; }
 @media (orientation: portrait) and (pointer: coarse) {
-  #rotateHint:not(.hidden) { display:block; }
+  #rotateHint { display:none !important; } /* v13 豎版已完整支援，不再提示橫置 */
+}
+
+/* v10 手機版 UI（適配）：直式觸控列固定畫面下方放大、橫式滿版 */
+@media (pointer: coarse) and (orientation: portrait) {
+  #wrap { justify-content: flex-start; padding: 0; gap: 6px; }
+  #stage { width: 100vw; box-shadow: none; }
+  #bar { width: 100vw; padding: 0 6px; }
+  .touch { position: fixed; z-index: 80; bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .touch button { width: 64px; height: 64px; font-size: 17px; }
+  #touchLeft { left: 10px; }
+  #touchRight { right: 96px; }
+  #touchFire { right: 10px; }
+  #touchFire button { width: 76px; height: 76px; font-size: 18px; }
+  input.fedit { font-size: max(14px, 1.875cqw); }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #wrap { padding: 0; gap: 0; }
+  #stage { width: min(100vw, calc(100dvh * 4 / 3)); }
+  #bar { position: fixed; top: 2px; right: 4px; width: auto; z-index: 80;
+         background: rgba(16,19,31,.55); padding: 2px 4px; }
+  #bar span { display: none; }
+  .touch button { width: 60px; height: 56px; font-size: 16px; }
+  #touchFire button { width: 72px; height: 64px; }
+}
+
+/* v11 手機豎版房間介面：大字卡片，蓋滿舞台下方空間 */
+#mobileRoom { display: none; }
+@media (pointer: coarse) and (orientation: portrait) {
+  #mobileRoom {
+    display: flex; flex-direction: column; gap: 8px;
+    position: fixed; left: 0; right: 0; top: calc(100vw * 3 / 4 + 104px); /* v13 不蓋工具列 */
+    bottom: 0; overflow-y: auto; padding: 10px;
+    background: #10131f; z-index: 75; pointer-events: auto;
+  }
+  #mobileRoom button {
+    font-family: inherit; font-weight: 700; color: #fff; cursor: pointer;
+    background: #2c445c; border: 2px solid #000; border-radius: 0;
+    box-shadow: inset 0 0 0 1px #92b1d3; min-height: 48px; font-size: 16px;
+  }
+  #mobileRoom button.sel { background: #37577f; outline: 2px solid #ffd94a; }
+  .mr-title { font-size: 19px; font-weight: 700; color: #ffe98a; text-align: center; }
+  .mr-rows { display: flex; flex-direction: column; gap: 6px; }
+  .mr-row { display: flex; align-items: center; gap: 10px; text-align: left; padding: 6px 12px; }
+  .mr-name { flex: 0 0 30%; color: #00ff00; }
+  .mr-status { flex: 1; color: #dbe6ff; font-size: 14px; }
+  .mr-team { flex: 0 0 40px; text-align: center; font-size: 20px; background: #22366e; padding: 4px 0; }
+  .mr-ctrl, .mr-teams, .mr-acts { display: flex; gap: 6px; }
+  .mr-ctrl button, .mr-acts button { flex: 1; }
+  .mr-teams button { flex: 1; min-height: 44px; font-size: 18px; }
+  .mr-tanks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .mr-stage { display: flex; align-items: center; gap: 8px; }
+  .mr-stage span { flex: 1; text-align: center; font-size: 17px; font-weight: 700; color: #00ff00; }
+  .mr-stage button { flex: 0 0 56px; }
+  .mr-start { background: #7a1f1f !important; font-size: 19px !important; min-height: 60px !important; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .mr-input {
+    font-family: inherit; font-size: 18px; font-weight: 700; color: #fff;
+    background: #0a1030; border: 2px solid #6f8fe0; border-radius: 0;
+    padding: 12px; min-height: 52px; width: 100%;
+  }
+  #mobileRoom .mr-row { justify-content: flex-start; }
+}
+
+/* v15 手機偽全螢幕：舞台滿版、工具列只留離開鈕 */
+body.pseudoFull #wrap {
+  position: fixed; inset: 0; z-index: 200; padding: 0;
+  background: #000; justify-content: center;
+}
+body.pseudoFull #stage {
+  width: min(100vw, calc(100dvh * 4 / 3)) !important;
+}
+body.pseudoFull #bar > *:not(#btnFull), body.pseudoFull #rotateHint { display: none !important; }
+body.pseudoFull #btnFull {
+  position: fixed; top: 8px; right: 8px; z-index: 210;
+  min-height: 44px; padding: 8px 14px;
+}
+body.pseudoFull #mobileRoom { display: none !important; }
+
+/* v16 角度鈕上下疊放（使用者指定）：角＋在上、角－在下 */
+#touchRight { flex-direction: column; }
+@media (pointer: coarse) and (orientation: landscape) {
+  #touchRight { right: 6px; bottom: 12%; }
+  #touchFire { right: 76px; bottom: 12%; }
+}
+
+/* v17 觸控重排（使用者回報不合遊玩）：左手移動、右手角度上下、發射右下 */
+@media (pointer: coarse) and (orientation: landscape) {
+  #touchLeft { left: 12px; bottom: 14%; }
+  #touchRight { right: 104px; bottom: 10%; flex-direction: column; }
+  #touchRight button { width: 64px; height: 54px; }
+  #touchFire { right: 12px; bottom: 10%; }
+  #touchFire button { width: 84px; height: 84px; font-size: 19px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #touchLeft { left: 10px; }
+  #touchRight { right: 104px; flex-direction: column; }
+  #touchRight button { width: 64px; height: 54px; }
+  #touchFire { right: 10px; }
+  #touchFire button { width: 84px; height: 84px; font-size: 19px; }
+}
+
+/* v19 豎版戰鬥觸控列移到面板下方預留區，不蓋面板按鈕 */
+@media (pointer: coarse) and (orientation: portrait) {
+  #touchLeft, #touchRight, #touchFire { bottom: -445px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .touch { display: none !important; } /* v19 移動/角度/發射已整合面板 */
+}
+
+/* v24 移除底下版本文字排 */
+#bar span { display: none !important; }
+
+/* v25 四顆小按鈕固定最下方一排 */
+@media (pointer: coarse) and (orientation: portrait) {
+  #bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 90;
+    display: flex; justify-content: center; gap: 6px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(16,19,31,.92);
+  }
+  #mobileRoom { padding-bottom: 64px; }
+}
+
+/* v26 逐頁審計適配修正 */
+/* 豎版：工具列已固定最下方，面板緊接舞台下方，不再留104px空隙；
+   面板底緣停在底列上方，可見列不再被四顆小按鈕蓋住 */
+@media (pointer: coarse) and (orientation: portrait) {
+  #mobileRoom {
+    top: calc(100vw * 3 / 4 + 6px);
+    bottom: calc(42px + env(safe-area-inset-bottom));
+    padding-bottom: 10px;
+  }
+  /* 四顆小按鈕永遠一排（窄機不換行成兩排） */
+  #bar { flex-wrap: nowrap; }
+  #bar button { flex: 1 1 0; min-width: 0; padding: 4px 2px; font-size: 12px; }
+  /* 豎版已有大字輸入面板，隱藏舞台內重複小輸入欄（字級下限會溢出欄高） */
+  #ui input.fedit { display: none !important; }
+  /* 確認/說明覆蓋層改手機寬度，不再擠在舞台41%寬 */
+  .terrorbox, .helpbox { width: min(92vw, 420px); min-height: 0; }
+  .terrortitle { font-size: 16px; padding: 8px; }
+  .terrorbody, .helptext { font-size: 15px; }
+  .terrorbtns .sqbtn { min-height: 44px; padding: 8px 16px; font-size: 15px; }
+  /* 長名稱/長標籤不撐破面板 */
+  #mobileRoom button, .mr-title, .mr-name, .mr-status {
+    min-width: 0; overflow-wrap: anywhere;
+  }
+  .mr-ctrl > *, .mr-acts > *, .mr-teams > * { min-width: 0; }
+  /* 房內 START/商店/設定 EXIT 等操作列捲動時黏在面板底部，不被埋住 */
+  #mobileRoom .mr-sticky {
+    position: sticky; bottom: -10px; z-index: 3;
+    background: #10131f; padding: 6px 0 10px;
+  }
+}
+/* 橫式：四顆小按鈕移到右側黑邊直排，不再壓舞台橫幅/資訊；
+   觸控鈕上移到 HUD 上方，不蓋角度儀/DELAY/倒數/EXIT */
+@media (pointer: coarse) and (orientation: landscape) {
+  #bar {
+    top: 6px; right: 6px; flex-direction: column; align-items: stretch;
+    background: rgba(16,19,31,.72);
+  }
+  #bar button { min-height: 34px; }
+  #touchLeft, #touchRight, #touchFire { bottom: 22%; }
+}
+/* 偽全螢幕：底列本體不留空條、不擋觸控，只留離開鈕 */
+body.pseudoFull #bar {
+  background: transparent !important; pointer-events: none;
+}
+body.pseudoFull #btnFull { pointer-events: auto; }
+@media (pointer: coarse) and (orientation: portrait) {
+  #mobileRoom .mr-acts button { white-space: nowrap; font-size: 17px; }
+  #mobileRoom .mr-acts .mr-start { font-size: 18px !important; }
+}
+
+/* v28 審計修正（適配） */
+#mobileRoom button { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
+.overlay { z-index: 120 !important; }
+.fedit-inline { font-size: 16px !important; }
+@media (pointer: coarse) {
+  #bar button { min-height: 44px; }
+  .terrorbox, .helpbox { width: min(92vw, 420px) !important; }
+  .terrorbtns button, .sqbtn { min-height: 44px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  body.pseudoFull #mobileRoom { display: block !important; }
+  #mobileRoom { scroll-padding-bottom: 84px; }
 }
