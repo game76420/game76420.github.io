@@ -102,7 +102,13 @@
     (/index\.html|缺少：|image\/|data\//.test(s) ? "資源不完整，請重新下載完整遊戲包。" : s);
   let teamDefs = JSON.parse(JSON.stringify(DEFAULT_TEAMS))
     .map(t=>({...t, energy:100, type:"human"})); // U5 預設隊補 energy/type，chkAI 不誤判藍隊為電腦高手
-  let lastTheme = "snow";
+  let lastTheme = "snow"; // 實際開局主題（隨機抽完的結果）；選擇值在 selTheme，預設 random
+  const THEME_LIST = ["hell","snow","mars","forrest","desert","beach","candy","nam","junk","geiger","snow-variant"];
+  const resolveTheme = sel => sel==="random" ? THEME_LIST[Math.floor(Math.random()*THEME_LIST.length)] : sel; // v24.3 隨機每局抽一張
+  const restoreThemeChoice = (sv, explicitImport=false) => { // v24.3 預設隨機：舊存檔無 themeExplicit 旗標視為未自選，遷移為隨機；自選過的固定主題才還原
+    if (sv.theme==="random") { $("selTheme").value="random"; return; }
+    if (THEME_LIST.includes(sv.theme) && (explicitImport || sv.themeExplicit===true)) { $("selTheme").value=sv.theme; lastTheme=sv.theme; return; }
+    $("selTheme").value="random"; };
   /* 設定與隊伍名保存（localStorage） */
   const validSave = o => !!o && typeof o==="object" && !Array.isArray(o) && ( // U4-32 欄位型別驗證，壞欄位不擋舊存檔回退
     (Array.isArray(o.teams) && o.teams.length===2 &&
@@ -124,7 +130,7 @@
         placing:$("optPlacing").value, mines:+$("optMines").value,
         replay:$("optReplay").checked, roundDisp:$("optRoundDisp").checked,
         sudden:$("optSudden").checked, banzai:$("optBanzai").checked,
-        tracking:$("optTracking").checked, cheat:$("optCheat").checked}, theme:$("selTheme").value, doubleBuffer })); 
+        tracking:$("optTracking").checked, cheat:$("optCheat").checked}, theme:$("selTheme").value, themeExplicit:$("selTheme").value!=="random", doubleBuffer })); 
       for (const k of ["worms-html5-v7","worms-html5-v6","worms-html5-v5","worms-html5-v3"]) localStorage.removeItem(k); // v28清舊鍵防復活
       store._warned=false; // v30儲存成功一次後重置警告旗標，之後失敗再提示
       document.querySelectorAll(".msg").forEach(nt=>{ // v8儲存成功清全部訊息列舊警告
@@ -173,7 +179,7 @@
     $("optReplay").checked=o.replay!==false; $("optRoundDisp").checked=!!o.roundDisp;
     $("optSudden").checked=o.sudden!==false; $("optBanzai").checked=!!o.banzai;
     $("optTracking").checked=o.tracking!==false; $("optCheat").checked=!!o.cheat; }
-  if (["hell","snow","mars","snow-variant","forrest","desert","beach","candy","nam","junk","geiger"].includes(saved.theme)) { $("selTheme").value=saved.theme; lastTheme=saved.theme; } // v27主題保存還原
+  restoreThemeChoice(saved); // v24.3 預設隨機（舊存檔遷移），自選固定主題才還原
 
   // 隊伍設定欄位
   for (let t=0;t<2;t++) {
@@ -802,6 +808,7 @@
     const gen = ++flowGen;
     try {
       if (document.activeElement) document.activeElement.blur();
+      theme = resolveTheme(theme); // v24.3 隨機在此抽定，lastTheme 記實際地圖（音樂/落水等沿用）
       if (!defsOverride) readTeams(); lastTheme = theme;
       AudioSys.ensure(); clearIdleTimers();
       hideAllOverlays(); show("weaponPanel",false); show("banner",false); show("hud");
@@ -991,7 +998,7 @@
     if (Array.isArray(sv.wormStats)) Game.setWormStats(sanitizeWormStats(sv.wormStats));
     if (typeof sv.leagueMode==="boolean") { leagueMode=sv.leagueMode; Game.setLeagueMode(leagueMode); }
     $("btnLeagueMode").textContent=leagueMode?"模式：聯賽":"模式：友誼賽";
-    if (["hell","snow","mars","snow-variant","forrest","desert","beach","candy","nam","junk","geiger"].includes(sv.theme)) { $("selTheme").value=sv.theme; lastTheme=sv.theme; } // v28讀取同步主題
+    restoreThemeChoice(sv, true); // v24.3 匯入存檔視為明確選擇，固定主題照還原；無主題則隨機
     if (typeof sv.doubleBuffer==="boolean") doubleBuffer=sv.doubleBuffer;
     if (o) { $("optRounds").value=[1,2,3,5].includes(+o.rounds)?o.rounds:2;
     $("optMove").value=[30,45,60,70].includes(+o.move)?o.move:60; $("optPlacing").value=["random","teams"].includes(o.placing)?o.placing:"random"; $("optMines").value=[0,4,8,12].includes(+o.mines)?+o.mines:8; // v10 值域
@@ -1006,7 +1013,7 @@
     $("optRounds").value=2; $("optMove").value=60; $("optPlacing").value="random";
     $("optMines").value=8; $("optReplay").checked=true; $("optRoundDisp").checked=false;
     $("optSudden").checked=true; $("optBanzai").checked=false; $("optTracking").checked=true; $("optCheat").checked=false;
-    $("selTheme").value="hell"; lastTheme="hell";
+    $("selTheme").value="random"; // v24.3 預設狀態主題回隨機
     leagueMode=true; Game.setLeagueMode(true); $("btnLeagueMode").textContent="模式：聯賽";
     Game.clearLeagueStats(); // v29預設狀態一併清聯賽統計與蟲蟲戰績
     doubleBuffer=false; try{localStorage.removeItem("wormsDoubleBuffer");}catch(e){}
@@ -1135,7 +1142,7 @@
     updateSelectState(); // v11 10 重名不靜默改名，擋開始並提示
   }
   $("btnPlay").onclick = () => { menuClick(); renderSelectTeams(); openSub("selectTeams"); } // v11 1 無主題預覽載入; // U-26 顯示後才啟動預覽計時器 // v28首次點擊有聲
-  $("selTheme").onchange = () => { lastTheme=$("selTheme").value; menuClick(); store.save();
+  $("selTheme").onchange = () => { if ($("selTheme").value!=="random") lastTheme=$("selTheme").value; menuClick(); store.save();
     updateSelectState(); }; // v12 選火星即提示音樂未附檔
   $("selectExit").onclick = () => { menuClick(); backTo("menu");
     if ($("chkMusic").checked) AudioSys.playMusic("worms"); }; // U4-20 離開選隊恢復選單曲，不續播主題曲
@@ -1278,7 +1285,7 @@
   $("overMenu").onclick = () => { menuClick(); if (Game.attract) exitAttractToMenu(); else showMainMenu(); };
   $("overAgain").onclick = async () => { menuClick(); if (starting) return;
     if (Game.attract) { exitAttractToMenu(); return; }
-    if (await startGame(lastTheme)) Game.nextRound(); }; // v12 先開局成功才推進回合，開局失敗不跳回合；主題沿用所選
+    if (await startGame($("selTheme").value)) Game.nextRound(); }; // v24.3 下一回合依選擇值：隨機重抽一張、固定主題沿用；先開局成功才推進回合
   $("chkMusic").onchange = e => { AudioSys.setMusic(e.target.checked); store.save();
     audioSwitchTouched=true; // v12 音樂開關切換同步 audioStatus，非同步回填不覆寫
     if (!$("audioOptions").classList.contains("hidden"))
@@ -1643,7 +1650,7 @@
           if (sv.quality!==undefined && quality10(sv.quality)!==null) $("selQuality").value=quality10(sv.quality);
           AudioSys.setMusicVol($("volMusic").value/10); AudioSys.setSfxVol($("volSfx").value/10);
           AudioSys.setQuality(+$("selQuality").value); syncVolOutputs(); }
-        if (["hell","snow","mars","snow-variant","forrest","desert","beach","candy","nam","junk","geiger"].includes(sv.theme)) { $("selTheme").value=sv.theme; lastTheme=sv.theme; }
+        restoreThemeChoice(sv); // v24.3 跨分頁同步同預設隨機規則
         if (typeof sv.doubleBuffer==="boolean") doubleBuffer=sv.doubleBuffer;
         const editingTeams = !$("teams").classList.contains("hidden") &&
           document.activeElement && $("teams").contains(document.activeElement);

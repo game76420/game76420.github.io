@@ -70,7 +70,7 @@ setTimeout(function(){ if (window.__wormsUiReady) return;
     </nav>
     
     
-    <p id="menuMsg" class="msg" role="alert"></p><p class="note">版權所有 © 1995 Team17 軟體公司</p><p class="note">兩隊對戰・每隊四隻蟲・比賽十分鐘。開始遊戲後先選擇參賽隊伍，再按開始；主題自選為本版追加。</p>
+    <p id="menuMsg" class="msg" role="alert"></p><p class="note">版權所有 © 1995 Team17 軟體公司</p><p class="note">兩隊對戰・每隊四隻蟲・比賽十分鐘。開始遊戲後先選擇參賽隊伍，再按開始；主題自選為本版追加，預設隨機。</p>
   </div>
 </div>
 
@@ -81,8 +81,8 @@ setTimeout(function(){ if (window.__wormsUiReady) return;
   <div id="selectTeamRows"></div>
   <div id="selectTeamTable"></div>
   <button id="btnLeagueMode" class="big">模式：聯賽</button>
-  <label class="selectTheme">地形主題（本版追加）
-    <select id="selTheme"><option value="hell" selected>地獄</option><option value="snow">雪地</option><option value="mars">火星（完整版素材）</option><option value="forrest">森林（完整版素材）</option><option value="desert">沙漠（完整版素材）</option><option value="beach">海灘（完整版素材）</option><option value="candy">糖果（完整版素材）</option><option value="nam">越戰（完整版素材）</option><option value="junk">垃圾場（完整版素材）</option><option value="geiger">輻射（完整版素材）</option><option value="snow-variant">雪地變體（本版追加）</option></select></label>
+  <label class="selectTheme">地形主題（本版追加，預設隨機）
+    <select id="selTheme"><option value="random" selected>隨機（每局抽一張地圖）</option><option value="hell">地獄</option><option value="snow">雪地</option><option value="mars">火星（完整版素材）</option><option value="forrest">森林（完整版素材）</option><option value="desert">沙漠（完整版素材）</option><option value="beach">海灘（完整版素材）</option><option value="candy">糖果（完整版素材）</option><option value="nam">越戰（完整版素材）</option><option value="junk">垃圾場（完整版素材）</option><option value="geiger">輻射（完整版素材）</option><option value="snow-variant">雪地變體（本版追加）</option></select></label>
   <label class="selectTheme"><input type="checkbox" id="chkAI"> 電腦對手（藍隊高手，本版追加）</label>
   <p id="selectMsg" class="msg" aria-live="polite"></p>
   <div class="panelStickyBar"><button id="selectStart" class="big">開始</button>

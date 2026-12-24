@@ -2846,7 +2846,7 @@ const Game = (() => {
   }
 
   function Game_setWeapon(id, fromF=false) {
-    if (charging || paused || pPaused || mode!=="battle" || matchEnding || turnGrace>0 || uiBlocked() || entities.some(e=>e.type==="deathanim")) return false; // v12-7 切武器面板/modal攔截；v12-16 見下翻滾鎖
+    if (charging || paused || pPaused || mode!=="battle" || matchEnding || turnGrace>0 || (typeof window!=="undefined" && window.__wormsModalOpen) || entities.some(e=>e.type==="deathanim")) return false; // v24.2 武器面板開啟正是選武器時機，不可比照 modal 攔截（舊 uiBlocked 含面板使手機/滑鼠點格永遠切不了）；F鍵面板開啟仍由 keydown 閘門擋；v12-16 見下翻滾鎖
     if (active && (active.tumble || active.stateAnim)) return false; // v12-16 翻滾/stateAnim鎖切武器
     if (active && ropeOf(active)) { banner("繩索上不可切換武器，空白脫離"); return false; } // v28繩上鎖武器切換
     if (uziFiring||miniFiring || attract || replayPlay || isAI(turnTeam)) return false;
