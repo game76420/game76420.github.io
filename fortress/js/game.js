@@ -2123,6 +2123,7 @@ function explode(b, x, y, radius, attack, attacker, opts) {
   opts = opts || {};
   const shielded = new Set();
   b.explosions.push({ x, y, r:radius, t:0, max:26 });
+  b._shake = Math.min(7, 2 + radius / 12); // v39 命中震動適配
   if (!opts.noTerrain) destroyTerrain(b, x, y, Math.round(radius*0.72));
   if (attack > 0) {
     const effR = Math.sqrt(1.25) * radius; // VA 0x407b70
@@ -3536,7 +3537,10 @@ function updateBattle(b, dt) {
       else cur._vertBase = cur.angle;
     } else cur._vertBase = null;
     const rev = effectActive(cur,"reverse") ? -1 : 1;
-    const angleSpeed = effectActive(cur,"angleLock") ? 0 : 1/3;
+    // v39 手感適配：角度短按精準1°/tick，長按加速至2倍（原版1°/tick待證據上限）
+    cur._angHold = (S.keys.up || S.keys.down) ? (cur._angHold || 0) + dt : 0;
+    const angMul = cur._angHold > 18 ? Math.min(2, 1 + (cur._angHold - 18) / 30) : 1;
+    const angleSpeed = effectActive(cur,"angleLock") ? 0 : (1/3) * angMul;
     if (S.keys.up) cur.angle += angleSpeed * rev;
     if (S.keys.down) cur.angle -= angleSpeed * rev;
     cur.angle = clamp(cur.angle, cur.def.angle_min, cur.def.angle_max);
@@ -3603,21 +3607,14 @@ function updateBattle(b, dt) {
     b.camTargetY = clamp(ty-240, 0, Math.max(0,b.worldH-VIEW_H));
   }
   // 鏡頭每 tick 追趕差值 1/8（VA 0x401c50），60fps 每3 frame 一步
-  b.camTick += dt;
-  if (b.camTick >= 3) {
-    b.camTick -= 3;
-    const stepAxis = (curV, target) => {
-      const d = target - curV;
-      if (!d) return curV;
-      let step = Math.trunc(d/8);
-      if (!step) step = Math.sign(d);
-      return curV + step;
-    };
-    if (!dragCam || !dragCam.active) {
-      b.camX = stepAxis(b.camX, b.camTargetX);
-      b.camY = stepAxis(b.camY, b.camTargetY);
-    }
+  // v39 手感適配：鏡頭逐幀指數趨近（原每3幀跳1/8頓挫），目標不變
+  if (!dragCam || !dragCam.active) {
+    b.camX += (b.camTargetX - b.camX) * 0.16;
+    b.camY += (b.camTargetY - b.camY) * 0.16;
+    if (Math.abs(b.camTargetX - b.camX) < 0.5) b.camX = b.camTargetX;
+    if (Math.abs(b.camTargetY - b.camY) < 0.5) b.camY = b.camTargetY;
   }
+  if (b._shake > 0) b._shake = Math.max(0, b._shake - dt * 0.7);
 }
 function logoAdvance() {
   if (S.logoStep < 2) { S.logoStep++; S.logoTimer = 0; }
@@ -3701,10 +3698,12 @@ function drawTank(b, t) {
   if (t._rx == null || Math.abs(t.x - t._rx) > 60 || Math.abs(t.y - t._ry) > 60) {
     t._rx = t.x; t._ry = t.y;
   } else {
-    t._rx += (t.x - t._rx) * 0.38;
+    t._rx += (t.x - t._rx) * 0.52; // v39 跟手
     t._ry += (t.y - t._ry) * 0.38;
   }
-  const x = t._rx - b.camX, y = t._ry - b.camY;
+  const shX = b._shake ? (Math.random() - 0.5) * b._shake : 0;
+  const shY = b._shake ? (Math.random() - 0.5) * b._shake : 0;
+  const x = t._rx - b.camX + shX, y = t._ry - b.camY + shY;
   if (x < -70 || x > W+70 || y < -90 || y > VIEW_H+70) return;
   const pose = tankPose(b, t);
   const img = IMG[`char${t.id}_${pose}`];
