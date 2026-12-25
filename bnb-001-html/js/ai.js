@@ -235,8 +235,11 @@ window.EnemyAI = (function () {
       f === undefined ? null : f * 1000, dist, 0);
   }
 
-  function passableFor(world, bot, x, y, startKey) {
+  function passableFor(world, bot, x, y, startKey, fromX, fromY) {
     if (x < 0 || y < 0 || x >= cols(world) || y >= rows(world)) return false;
+    /* R49 Passable方向旗標:有來源格時查出格/進格(原版逐步判定0x4138c0) */
+    if (fromX !== undefined && world && typeof world.passStepOk49 === 'function' &&
+        !world.passStepOk49(fromX, fromY, x, y)) return false;
     var g = gridAt(world, x, y);
     if (g === 1) return false;
     if (g === 2 && !(bot.ride === 'airship' || bot.ride === 'airshipBroken')) return false; /* R48 PassBox AI知穿箱(0x49eeed讀getter) */
@@ -259,7 +262,7 @@ window.EnemyAI = (function () {
         var nx = cur.x + DIRS[i].dx, ny = cur.y + DIRS[i].dy, k = key(nx, ny);
         if (dist[k] !== undefined) continue;
         if (blocked && blocked[k]) continue;
-        if (!passableFor(world, bot, nx, ny, startKey)) continue;
+        if (!passableFor(world, bot, nx, ny, startKey, cur.x, cur.y)) continue;
         if (!cellSafeAt(bot, info, nx, ny, d + 1)) continue;
         dist[k] = d + 1;
         parent[k] = { from: cur, dir: DIRS[i].name };
@@ -281,7 +284,7 @@ window.EnemyAI = (function () {
     return { dirs: dirs, cells: cells };
   }
   /* 原版回溯：dist 場逐格找 dist-1 鄰格（dir0→3 先中先取） */
-  function backtrace(dist, sx, sy, tx, ty) {
+  function backtrace(dist, sx, sy, tx, ty, world) { /* R49 world供方向旗標回溯檢查 */
     var cells = [{ x: tx, y: ty }], cur = { x: tx, y: ty }, guard = 0;
     while (!(cur.x === sx && cur.y === sy) && guard++ < 400) {
       var d = dist[key(cur.x, cur.y)];
@@ -289,7 +292,9 @@ window.EnemyAI = (function () {
       var found = null;
       for (var i = 0; i < DIRS.length; i++) {
         var nx = cur.x + DIRS[i].dx, ny = cur.y + DIRS[i].dy;
-        if (dist[key(nx, ny)] === d - 1) { found = { x: nx, y: ny }; break; }
+        if (dist[key(nx, ny)] === d - 1 &&
+            !(world && typeof world.passStepOk49 === 'function' &&
+              !world.passStepOk49(nx, ny, cur.x, cur.y))) { found = { x: nx, y: ny }; break; }
       }
       if (!found) return null; /* 原版找不到格不變；HTML 回 null 觸發重算 */
       cur = found;
@@ -487,7 +492,7 @@ window.EnemyAI = (function () {
         var nx = cur.x + DIRS[i].dx, ny = cur.y + DIRS[i].dy, k = key(nx, ny);
         if (seen[k]) continue;
         if (opts.extraBlocked && opts.extraBlocked[k]) continue;
-        if (!passableFor(world, bot, nx, ny, startKey)) continue;
+        if (!passableFor(world, bot, nx, ny, startKey, cur.x, cur.y)) continue;
         if (!dangerCheckMs(bot, dangerMsAt(k), flameMsAt(k), dist + cur.d + 1, 0))
           continue;
         seen[k] = true;
@@ -931,7 +936,7 @@ window.EnemyAI = (function () {
       return followPath(bot, world, info);
     }
     /* 下一格失效（新水球/箱/危險到達時刻）即重規劃 */
-    if (!passableFor(world, bot, next.x, next.y, key(tile.x, tile.y)))
+    if (!passableFor(world, bot, next.x, next.y, key(tile.x, tile.y), tile.x, tile.y))
       return undefined;
     if (ai.state === 'flee' || ai.state === 'doomed') {
       /* 逃生中允許穿越可通過危險檢查的格 */
@@ -1151,7 +1156,7 @@ window.EnemyAI = (function () {
           if (scored.bestCell) {
             var bk = key(scored.bestCell.x, scored.bestCell.y);
             var path = backtrace(scored.dist, tile.x, tile.y,
-              scored.bestCell.x, scored.bestCell.y);
+              scored.bestCell.x, scored.bestCell.y, world);
             if (path && !scored.pathMark[bk] &&
                 (info.danger[bk] !== undefined ||
                  info.flame[bk] !== undefined))
@@ -1163,7 +1168,7 @@ window.EnemyAI = (function () {
               var nb = null, nbScore = -Infinity;
               DIRS.forEach(function (d) {
                 var nx = tile.x + d.dx, ny = tile.y + d.dy, nk = key(nx, ny);
-                if (!passableFor(world, bot, nx, ny, myKey)) return;
+                if (!passableFor(world, bot, nx, ny, myKey, tile.x, tile.y)) return;
                 if (info.danger[nk] !== undefined ||
                     info.flame[nk] !== undefined) return;
                 if (scored.score[nk] > nbScore) {
@@ -1209,7 +1214,7 @@ window.EnemyAI = (function () {
                 ai.farGoal = null;
               }
               if (goal) {
-                var gp = backtrace(scored.dist, tile.x, tile.y, goal.x, goal.y);
+                var gp = backtrace(scored.dist, tile.x, tile.y, goal.x, goal.y, world);
                 ai.standRecomputes = 0;
                 if (gp) setPath(ai, gp.cells, 'score',
                   goal.nearBox && balloonCount(world, bot) < bombOf(bot) ? 3 : 1,
@@ -1229,7 +1234,7 @@ window.EnemyAI = (function () {
             /* 無最佳格（全 blocked/不可達）：安全鄰格巡邏（自設） */
             var opts = DIRS.filter(function (d) {
               var nx = tile.x + d.dx, ny = tile.y + d.dy;
-              return passableFor(world, bot, nx, ny, myKey) &&
+              return passableFor(world, bot, nx, ny, myKey, tile.x, tile.y) &&
                 info.danger[key(nx, ny)] === undefined &&
                 info.flame[key(nx, ny)] === undefined;
             });

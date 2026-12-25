@@ -1226,3 +1226,6 @@ body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif}
       background:rgba(0,70,140,.92);color:#fff}
   }
 }
+
+/* R49 C P1-1 結算按鈕雙標籤:原版按鈕圖已有字,額外span標籤隱藏(aria-label保留) */
+#overlay-actions .overlay-action span{display:none}
