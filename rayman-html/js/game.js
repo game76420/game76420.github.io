@@ -1644,6 +1644,7 @@ function displayPrio(o){
   if(PRIO0.has(t))return 0; if(PRIO1.has(t))return 1; if(PRIO2.has(t))return 2;
   if(PRIO3.has(t))return 3; if(PRIO5.has(t))return 5; if(PRIO6.has(t))return 6;
   if(PRIO7.has(t))return 7; if(t===147)return o.hp===0?2:0;
+  if(t===99)return o.main===0?0:4; // RAY_POS main0 is_active=0 (objinit.c), not drawn
   return 4;
 }
 function drawLevel(){
@@ -1701,7 +1702,7 @@ function drawHUD(){
 function drawTitle(){
   const vig=vigCanvas(1,D.vignettes[1].pal,'vig1own');
   if(vig)ctx.drawImage(vig.cv,0,0);
-  drawBray(ctx,6,Math.floor(tick/6)%8,104,-14,menuPal,false);
+  drawBray(ctx,6,Math.floor(tick/6)%8,108,-4,menuPal,false);
   drawText(ctx,'rayman',160,86,menuPal,'menu',true,0.8,'center');
   TITLE_MENU.forEach((m,i)=>{
     const y=122+i*20;
