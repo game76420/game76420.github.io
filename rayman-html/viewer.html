@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雷曼超人 資源提取器／讀取器</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>雷曼超人 資源提取器／讀取器</h1>
+  <nav><a href="index.html">回遊戲</a><a href="README.txt">說明</a></nav>
+</header>
+<div id="viewer">
+  <p class="small">全部資源由原版 demo 檔案靜態解析（未執行原版 exe）。可瀏覽／搜尋／放大，並匯出 PNG／JSON／WAV；未解析檔案列在「檔案清單」。</p>
+  <div class="tabs" id="tabs">
+    <button data-tab="map" class="active">關卡地圖</button>
+    <button data-tab="des">精靈／動畫 DES</button>
+    <button data-tab="vig">背景圖 VIGNET</button>
+    <button data-tab="snd">音效</button>
+    <button data-tab="lng">文字 RAY.LNG</button>
+    <button data-tab="files">檔案清單</button>
+  </div>
+  <div class="panel" id="panel"></div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/viewer_data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/viewer.js"></script>
+</body>
+</html>

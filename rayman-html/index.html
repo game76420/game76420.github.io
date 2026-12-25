@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>雷曼超人 Rayman 1995 DOS · 網頁版</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>雷曼超人 RAYMAN（1995 DOS demo 網頁版）</h1>
+  <nav><a href="viewer.html">資源提取器／讀取器</a><a href="README.txt">說明</a></nav>
+</header>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game" width="320" height="200"></canvas>
+    <div id="touch">
+      <div class="tbtn" id="t-left">◀</div>
+      <div class="tbtn" id="t-right">▶</div>
+      <div class="tbtn" id="t-up">▲</div>
+      <div class="tbtn" id="t-down">▼</div>
+      <div class="tbtn" id="t-jump">跳</div>
+      <div class="tbtn" id="t-fist">拳</div>
+      <div class="tbtn" id="t-face">臉</div>
+      <div class="tbtn" id="t-pause">II</div>
+    </div>
+  </div>
+  <div id="hint">
+    操作（原版 README 證據）：方向鍵移動、<b>Ctrl</b> 跳（也可 Space／Z）、<b>Alt</b> 出拳（按住越久拳飛越遠，也可 C）、
+    <b>X</b> 做臉（移動中按住 X 跑步）、<b>Esc</b> 暫停、Enter 選擇。空中放開跳再按跳＝頭髮直升機緩降；藤蔓處按 ↑ 攀爬；蹲下＋跳＋方向爬行；拳打紫色環可抓環擺盪。
+    手機橫版／豎版皆可觸控（左下方向、右下跳／拳／臉、右上暫停），旋轉不會重載或遺失進度。上方 ☰ 漢堡按鈕可開設定：修改物理參數、無限命、跳關（額外功能，預設為原版校準值）。
+    先解壓縮再雙擊 index.html，不要在壓縮檔內直接點開。
+  </div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
