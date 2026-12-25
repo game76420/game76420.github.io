@@ -138,7 +138,8 @@
   var loadInFlight = false, lastDlgFocus = null, aiLevelSeatCursor = null;
   function aiTeamOf(i){ if (aiTeam[i] != null) return aiTeam[i]; var rel35 = i - (mode === '2p' ? 2 : 1); return rel35 % 2 === 0 ? (teamSel + 1) % 8 : teamSel; } /* R35 預設交錯分隊(敵/隊友/敵,預設3AI=2v2合原版等額),非固定一隊;單機預設揭露 */
   function aiColorOf(i){ return aiColor[i] != null ? aiColor[i] : aiTeamOf(i); } /* R39 顏色未指定跟隨隊伍,指定後獨立 */
-  var spectateMode = false; /* R15 觀戰互獵（使用者要求打完，單機規則） */
+  var spectateMode = false; /* R42 觀戰加速保底;不再拆隊互獵 */
+  var lastWinTeam42 = null; /* R42 結算勝隊(多隊正確標籤) */
   var startLockUntil = 0, timerGoAt = 0, shopPickedOffset = {}, lastQuickMap = '', chanSelRow = 0, loadErrorShown = false, titlePlayed = false;
   var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   /* 固定預設（無自創選單）：敵人 3、180 秒、普通難度、掉落率 0.38；
@@ -1405,7 +1406,7 @@
     hiddenItems = {}; grid.forEach(function(row,hy){row.forEach(function(k,hx){ if(k===2 && Math.random()<dropRate){ var hd=pickMapItem(); if(hd) hiddenItems[hx+','+hy]=hd; }});});
     effects = []; footprints = [];
     elapsed = 0; roundKills = 0; hurryPlayed = false; roundTrapped = false;
-    spectateMode = false; /* R15 */
+    spectateMode = false; lastWinTeam42 = null; /* R42 */
     timeLeft = timeLimit;
     var spawns = (mapData.spawns && mapData.spawns.length)
       ? mapData.spawns.slice()
@@ -1539,7 +1540,7 @@
    * 已與目前盒重疊則跳過(0x489994)、移動量夾擠部分移動(0x489f6f)，
    * 格判定0x413160不分主人、無passId概念。證據round22_evidence。 */
   function solidOverlap(e, px, py) {
-    var r = 13, out = {}, et = tileOf(e);
+    var r = 16, out = {}, et = tileOf(e); /* R42 碰撞半徑13->16:原版盒40x40(Fx0x4896fd)半寬20,人物內容寬約34;26px盒使視覺穿入方塊約7px,32px盒貼近內容且走廊40px仍可通行(吸附對齊) */
     var x0 = Math.floor((px - r) / TILE), x1 = Math.floor((px + r) / TILE);
     var y0 = Math.floor((py - r) / TILE), y1 = Math.floor((py + r) / TILE);
     for (var gy = y0; gy <= y1; gy++) for (var gx = x0; gx <= x1; gx++) {
@@ -1648,8 +1649,8 @@
     if (!e.passIds) { e.passIds = {}; return; }
     Object.keys(e.passIds).forEach(function (id) {
       var b = balloons.filter(function (x) { return String(x.id) === id; })[0];
-      if (!b || e.x + 13 <= b.gx * TILE || e.x - 13 >= (b.gx + 1) * TILE ||
-          e.y + 13 <= b.gy * TILE || e.y - 13 >= (b.gy + 1) * TILE)
+      if (!b || e.x + 16 <= b.gx * TILE || e.x - 16 >= (b.gx + 1) * TILE ||
+          e.y + 16 <= b.gy * TILE || e.y - 16 >= (b.gy + 1) * TILE)
         delete e.passIds[id];
     });
     var left = Object.keys(e.passIds);
@@ -2126,6 +2127,13 @@
       if (!fx.frames) fx.y -= 26 * dt; return fx.t < (fx.frames ? fx.frames.length * 0.03 : 0.8);
     });
     compact40(footprints, function (fp) { fp.t += dt; return fp.t < 1.6; });
+    /* R42 泡泡破裂殘影根因:killEntity設bubbleFx後alive=false,舊老化只在
+       alive分支,死亡者ExpKill泡泡永不消失卡在原地。改ageFx全員老化
+       (含死亡/結算/例外),0.36s播完移除。 */
+    entities.forEach(function (e) {
+      if (e.bubbleFx) { e.bubbleFx.t -= dt; e.bubbleAnim.update(dt);
+        if (e.bubbleFx.t <= 0) e.bubbleFx = null; }
+    });
     if (withDarts) compact40(darts, function (d) { d.life -= dt; return d.life > 0; });
   }
   function update(dt) {
@@ -2148,12 +2156,12 @@
     }
     if (timeLeft <= 0) { /* TimerExpired 從未播放（EVIDENCE9），不播 */
       var aliveT = entities.filter(function (e) { return e.alive; });
-      var anyPlayerAlive = aliveT.some(function (e) { return e.team === teamSel; }); /* R29 隊別制勝負 */
-      var anyEnemyAlive = aliveT.some(function (e) { return e.team !== teamSel; });
-      if (anyPlayerAlive && !anyEnemyAlive) endRound(true, '', false);
-      else if (!anyPlayerAlive && !anyEnemyAlive) endRound(false, '', true);
-      else if (!anyPlayerAlive) endRound(false, '', false);
-      else endRound(false, '', true); /* A11-102 逾時雙方存活判平手（推定，不自創擊殺判定） */
+      var teamsT42 = {}; aliveT.forEach(function (e) { teamsT42[e.team] = 1; });
+      var teamListT42 = Object.keys(teamsT42);
+      /* R42 逾時:只剩一隊該隊勝;多隊存活平手(A11-102推定);無存活平手 */
+      if (teamListT42.length === 1) { lastWinTeam42 = aliveT[0].team;
+        endRound(lastWinTeam42 === teamSel, '', false); }
+      else { lastWinTeam42 = null; endRound(false, '', true); }
       return;
     }
     var dir = touchDir;
@@ -2210,13 +2218,12 @@
        * 保證到結算不僵持;玩家隊全滅才拆隊互獵,隊友存活保留隊別判定。
        * 顏色用colorTeam不隨拆隊變(見teamColorIdx)。單機保底揭露。 */
       if (!aliveH35.length && aliveE15.length > 1 && entities.length > 1) {
+        /* R42 修根因:舊版玩家隊全滅時把存活AI拆成100+座位互敵,
+           導致敵隊明明只剩一隊(應立即敗北結算)卻同隊互打到剩一人。
+           改:絕不改寫team;只剩一隊由下方勝負判定立即結算;
+           多個敵隊存活才觀戰加速等其分勝負。 */
         spectateMode = true;
         if (timeLeft > 45) timeLeft = 45;
-        if (!aliveP15.length) {
-          aliveE15.forEach(function (e) { e.team = 100 + (e.index || 0); });
-          entities.forEach(function (e) { if (!e.isPlayer && !e.alive) e.team = 100 + (e.index || 0); });
-          buildSidePanel();
-        }
       }
     }
     entities.forEach(function (e) {
@@ -2378,7 +2385,6 @@
       e.itemCd = Math.max(0, (e.itemCd || 0) - dt);
       e.toolCd = Math.max(0, (e.toolCd || 0) - dt);
       e.throwCd = Math.max(0, (e.throwCd || 0) - dt);
-      if (e.bubbleFx) { e.bubbleFx.t -= dt; e.bubbleAnim.update(dt); if (e.bubbleFx.t <= 0) e.bubbleFx = null; }
       e.invuln = Math.max(0, e.invuln - dt);
       if (e.trapped <= 0) { /* A10-099 被困期間效果計時暫停（明定） */
         e.camo = Math.max(0, e.camo - dt);
@@ -2472,16 +2478,17 @@
       });
     });
     var aliveAll = entities.filter(function (e) { return e.alive; });
-    var alivePlayers = aliveAll.filter(function (e) { return e.team === teamSel; }); /* R29 */
-    var aliveEnemies = aliveAll.filter(function (e) { return e.team !== teamSel; });
+    var teams42 = {}; aliveAll.forEach(function (e) { teams42[e.team] = 1; });
+    var teamList42 = Object.keys(teams42);
     var anyDying = entities.some(function (e) { return e.dying > 0; });
     if (!anyDying && entities.length >= 1) {
-      /* 2P 雙玩家存活+敵全滅也要結算（舊版只看 aliveAll<=1 永不結算） */
-      if (aliveEnemies.length === 0 && alivePlayers.length > 0) endRound(true, '', false);
-      else if (aliveAll.length === 0) endRound(false, '', true);
-      else if (alivePlayers.length === 0 && aliveEnemies.length === 1)
-        endRound(false, '', false);
-      /* 玩家全滅但敵人剩多名：觀戰等 AI 比賽完畢（使用者要求） */
+      /* R42 勝負判定(隊伍存活制):存活者只剩同一隊即該隊勝立即結算,
+         不論剩幾人(敵隊死光/同隊多人存活皆然);個人戰每人不同隊,
+         自然剩一人結束;全滅平手;多隊存活繼續(玩家隊滅則觀戰)。
+         原版判定由伺服器封包下達(證據見round42),此為單機等價規則。 */
+      if (aliveAll.length === 0) { lastWinTeam42 = null; endRound(false, '', true); }
+      else if (teamList42.length === 1) { lastWinTeam42 = aliveAll[0].team;
+        endRound(lastWinTeam42 === teamSel, '', false); }
     }
     updateHud(); /* R14 蝙蝠/飛機繪製移入 draw()，不再被 clearRect 清掉 */
   }
@@ -2606,7 +2613,7 @@
     };
     panel.innerHTML = patGrid + head + rows.map(function (e, i) {
       var y = (48 + 25 * i) / 8; /* 列距48+25i Fx 0x495530 */
-      var teamWon = player && e.team === player.team ? won : !won;
+      var teamWon = lastWinTeam42 != null ? e.team === lastWinTeam42 : (player && e.team === player.team ? won : !won); /* R42 多隊只有勝隊標勝利 */
       var outF = isDraw ? 28 : teamWon ? ((e.isPlayer && niceR) ? 26 : 25) : 27;
       return '<div class="rp-row" style="top:' + y + 'cqw">' +
         (i === 0 /* R41-A 第一名標籤只給第1列;其餘列顯示正確名次圖frame15+i(原版硬編本機列恆第一名見R37證據,PLAY40#4依指示修正,揭露偏離) */
