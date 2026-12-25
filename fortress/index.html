@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>瘋狂坦克 Fortress 2 Blue HTML5 單機版 v51</title>
-<link rel="stylesheet" href="css/style.css?v=510">
+<title>瘋狂坦克 Fortress 2 Blue HTML5 單機版 v53</title>
+<link rel="stylesheet" href="css/style.css?v=530">
 </head>
 <body>
 <div id="loading"><div class="load-box"><div class="load-title">瘋狂坦克 Fortress 2 Blue</div><div class="load-bar"><div id="loadFill"></div></div><div id="loadText">載入中… 0%</div></div></div>
@@ -19,7 +19,7 @@
   <div id="rotateHint" role="note">建議橫置手機遊玩，畫面與按鈕較大（點此關閉）</div>
   <button id="hamburger" aria-label="選單">☰</button>
   <div id="bar" class="collapsed">
-    <span>瘋狂坦克 Fortress 2 Blue｜HTML5 單機重製 v51</span>
+    <span>瘋狂坦克 Fortress 2 Blue｜HTML5 單機重製 v53</span>
     <button id="btnSound" type="button" aria-pressed="true">音效：開</button>
     <button id="btnMusic" type="button" aria-pressed="true">音樂：開</button>
     <button id="btnHelp" type="button">操作說明</button>
@@ -31,7 +31,7 @@
 var files=["js/assets1_0.js", "js/assets1_1.js", "js/assets1_2.js", "js/assets2_0.js", "js/assets2_1.js", "js/assets2_2.js", "js/assets2_3.js", "js/assets3_0.js", "js/assets3_1.js", "js/assets3_2.js", "js/assets3_3.js", "js/assets3_4.js", "js/assets3_5.js", "js/assets4_0.js", "js/assets4_1.js", "js/assets4_2.js", "js/assets5_0.js", "js/assets5_1.js", "js/assets5_2.js", "js/assets5_3.js", "js/assets5_4.js", "js/assets5_5.js", "js/shim.js", "js/data.js", "js/music.js", "js/font.js", "js/fxdata.js", "js/game.js"],total=37574301,got=0;
 function pct(p){var f=document.getElementById("loadFill"),t=document.getElementById("loadText");if(f)f.style.width=p+"%";if(t)t.textContent="載入中… "+p+"%";}
 var blobs=files.map(function(u){
- return fetch(u+"?v=510").then(function(r){
+ return fetch(u+"?v=530").then(function(r){
   if(!r.body||!r.body.getReader)return r.blob().then(function(b){got+=b.size;pct(Math.min(90,Math.floor(got/total*90)));return b;});
   var rd=r.body.getReader(),chunks=[];
   function step(){return rd.read().then(function(x){
@@ -45,7 +45,7 @@ var blobs=files.map(function(u){
  blobs[i].then(function(b){
   var sc=document.createElement("script");
   sc.onload=sc.onerror=function(){if(b)URL.revokeObjectURL(sc.src);next(i+1);};
-  sc.src=b?URL.createObjectURL(b):files[i]+"?v=510";
+  sc.src=b?URL.createObjectURL(b):files[i]+"?v=530";
   document.body.appendChild(sc);
  });
 })(0);
