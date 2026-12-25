@@ -173,7 +173,7 @@ const IMG = {};
 // v31 載入畫面：真實進度（圖片載完計入），完成或逾時才進入
 let loadTotal = 0, loadDone = 0;
 function loadProgress() {
-  const pct = loadTotal ? Math.floor(loadDone / loadTotal * 100) : 100;
+  const pct = loadTotal ? 90 + Math.floor(loadDone / loadTotal * 10) : 100; // 前 90% 為 index 內嵌 script 載入進度
   const f = document.getElementById("loadFill");
   const t = document.getElementById("loadText");
   if (f) f.style.width = pct + "%";
