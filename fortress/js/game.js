@@ -2852,7 +2852,8 @@ function nextTurn(b, first) {
       target = b.tanks[b.fallingTargetIdx] || null;
     }
     if (target) {
-      b.fallingBomb = { x: target.x + Math.floor(Math.random()*51) - 20,
+      const _hx = target.x + Math.floor(Math.random()*51) - 20;
+      b.fallingBomb = { x: _hx, heliX: _hx, heliT: 0,
                         y: 25, vy: 1, phase:"warn", t:0, pendingFirst:!!first };
       b.phase = "event"; b.phaseT = 0;
       sfxLoop("heli.wav", 0.6, true); // AU-08 建立重啟
@@ -3098,11 +3099,11 @@ function createSatellite(b, x, y, owner, amplifiedDamage, fromItem) {
 function muzzle(t) {
   return { x: t.x + t.facing*12, y: t.y - 20 }; // VA 0x409b57 附近
 }
-function initialVelocity(b, t, angle, power) {
-  const eff = Math.round(angle) + slopeFor(b,t); // B2 整數角度+整數坡度
+function initialVelocity(b, t, angle, power, slope) {
+  // A03 坡度於開火時凍結 VA 0x40a80f；A02 無零速守衛 VA 0x411d30
+  const eff = Math.round(angle) + (slope ?? slopeFor(b,t));
   const rad = eff * 0.01745328888888889; // 3.141592/180, VA 0x44a620
-  let vx = Math.trunc(power * Math.cos(rad)), vy = Math.trunc(power * Math.sin(rad));
-  if (vx === 0 && vy === 0) { vx = Math.cos(rad) >= 0 ? 1 : 0; vy = Math.sin(rad) > 0 ? 1 : 0; }
+  const vx = Math.trunc(power * Math.cos(rad)), vy = Math.trunc(power * Math.sin(rad));
   return { vx: t.facing * vx / 3, vy: -vy / 3 };
 }
 function shotOffsets(t, shots) {
@@ -3130,7 +3131,7 @@ function fire(b, t, angle, power) { // P49-02 只排程pendingShot，pose5才生
   if (!t.alive || b.ended || b.pendingShot) return false;
   power = clamp(Math.round(power), 1, t.def.max_power);
   b.pendingShot = { t, angle, power, weapon: t.weapon, facing: t.facing, age: 0,
-    itemShot: t.pendingItemShot ?? null,
+    itemShot: t.pendingItemShot ?? null, slope: slopeFor(b,t), // A03 凍結
     fireAttach: t.fireAttach, poisonAttach: t.poisonAttach,
     amplifiedNext: t.amplifiedNext, throughTornado: t.throughTornado };
   t.pendingItemShot = null;
@@ -3166,7 +3167,7 @@ function spawnPendingShot(b) {
   const center = shots === 2 ? 0 : Math.floor(shots/2); // B3 兩發 attach 在第1發
   const offsets = shotOffsets(t, shots);
   const m = muzzle(t);
-  const v0 = initialVelocity(b,t,angle,power);
+  const v0 = initialVelocity(b,t,angle,power,ps.slope);
   for (let i=0;i<shots;i++) {
     b.projectiles.push({
       x:m.x, y:m.y,
@@ -3192,19 +3193,20 @@ function spawnPendingShot(b) {
       mineShot: itemShot==null && t.id===9 && t.weapon===2,
       satelliteShot: itemShot==null && t.id===10 && t.weapon===2,
       moveFixShot: itemShot==null && t.id===11 && t.weapon===2,
-      t:0, trail:[], amplified:!!ps.amplifiedNext, done:false,
+      t:0, trail:[], amplified:itemShot==null && !!ps.amplifiedNext, done:false, // C1
       windAcc: b.wind/900,
-      grav: GRAV, throughTornado: ps.throughTornado,
+      grav: GRAV, throughTornado: itemShot==null && ps.throughTornado, // C1 fitem旗標恆0 VA 0x406f80
     });
   }
     b.lastPowerMarkerX = 226 + Math.trunc(power * 320 / t.def.max_power);
   // P49-20 砲口flame定案不存在 VA 0x409076（flame僅爆炸碎片），已移除生成
   sfx(`Fire${t.id}-${t.weapon}.wav`, 0.8); // P49-02 Fire音於pose5 VA 0x4090af
-  if ((t.id === 6 || t.id === 13) && t.weapon === 2 && itemShot == null) sfx("Homming.wav", 0.5);
 }
 function stepBallistic(p) {
-  // VA 0x407100：先移動，後加速（60fps 子步換算）；龍捲風捕捉中不加速
-  p.x += p.vx/3; p.y += p.vy/3; p.t++;
+  // VA 0x407100：原版每tick移動後加速；9子步領先4a/9，位移扣除補償【適配近似 A10】
+  const cx = p.tornadoCaptured ? 0 : 4*p.windAcc/3;
+  const cy = p.tornadoCaptured ? 0 : 4*(p.grav ?? GRAV)/3;
+  p.x += (p.vx-cx)/3; p.y += (p.vy-cy)/3; p.t++;
   if (!p.tornadoCaptured) {
     p.vx += p.windAcc/3; p.vy += (p.grav ?? GRAV)/3;
   }
@@ -3212,18 +3214,19 @@ function stepBallistic(p) {
 function stepProjectile(b, p) {
   p.age = (p.age || 0) + 1; // frame 計（pierce 中斷 substep 也不偏移 tick 邊界）
   // VA 0x40e630/0x40c560 追蹤：vy>0、完成 1 tick（p.t>=9）後、只追一次
-  if (p.homing && !p.homed && p.t >= 9 && p.vy > 0) {
-    const cx = p.x + p.vx/10, cy = p.y + p.vy/10;
+  if (p.homing && !p.homed && p.t >= 9 && p.t % 9 === 0 && p.vy > 0) {
+    // A06 索敵中心=預測10tick後位置 VA 0x40c57c（vx為px/frame，*30）
+    const cx = Math.trunc(p.x + p.vx * 30), cy = Math.trunc(p.y + p.vy * 30);
     let best=null,bestD2=150*150;
     for (const t of b.tanks) {
       const d2 = (t.x-cx)*(t.x-cx) + (t.y-cy)*(t.y-cy);
       if (d2 < bestD2) { bestD2=d2; best=t; }
     }
     if (best) {
-      const dx=best.x-p.x, dy=best.y-p.y;
+      const dx=best.x-Math.trunc(p.x), dy=best.y-Math.trunc(p.y);
       const k = Math.abs(dx)+Math.abs(dy) < 70 ? 5 : 10;
       p.vx=dx/(k*3); p.vy=dy/(k*3);
-      p.windAcc=0; p.grav=0; p.homed=true; p.homingTarget=best; // A41
+      p.windAcc=0; p.grav=0; p.homed=true; p.homingTarget=best; sfx("Homming.wav",0.5); // A06 鎖定時播 VA 0x40e6e8
     }
   }
   for (let s=0;s<3;s++) {
@@ -3315,10 +3318,11 @@ function stepProjectile(b, p) {
       }
     }
     // B4 VA 0x40e120/0x40c090 wobble：碰撞後 y+=3*wobble，每 6 tick 反號
-    if (p.wobble) {
-      p.y += 3 * p.wobble;
+    if (p.wobble) { // A05 先反號後位移 VA 0x40e13d
       if (++p.wobbleTick > 5) { p.wobbleTick = 0; p.wobble = -p.wobble; }
+      p.y += 3 * p.wobble;
     }
+    p.x = Math.trunc(p.x); p.y = Math.trunc(p.y); // B03 tick末量化 VA 0x407578
   }
   return false;
 }
@@ -3438,6 +3442,8 @@ function impact(b, p, x, y, directTank) {
     explode(b,x,y,rad,atk,owner,{amplified:p.amplified,weaponByte:p.weaponByte,fxTank:owner.id,fxWeapon:p.weapon});
     p.pierceStages--;
     if (p.pierceStages > 0) {
+      p.x=x; p.y=y; // A07 續飛起點=命中像素、回退本substep加速 VA 0x407122
+      if (!p.tornadoCaptured) { p.vx-=p.windAcc/3; p.vy-=(p.grav??GRAV)/3; }
       centerCamOn(b,{x,y});
       checkBattleEnd(b);
       return false;
@@ -3707,7 +3713,7 @@ function updateObjects(b, dt, seg) {
     // 衛星 VA 0x40ca50：下降13tick、鎖定6+11tick、雷射10tick，r66/atk270
     b.satellites = b.satellites.filter(sat => {
       sat.t += dt;
-      if (sat.phase === "descend" && sat.t >= 39) { sat.phase="lock"; sat.t=0; }
+      if (sat.phase === "descend" && sat.t >= 39) { sat.phase="lock"; sat.t=0; const gy2=groundY(b,sat.x,48); sat.y=gy2==null?960:Math.min(gy2,960); } // A09 目標y下降結束才算 VA 0x40ca84
       else if (sat.phase === "lock") {
         if (!sat.lockChecked && sat.t >= 18) {
           sat.lockChecked = true;
@@ -3736,19 +3742,24 @@ function updateObjects(b, dt, seg) {
         centerCamOn(b,fb);
         if (fb.t >= 111) { fb.phase="fall"; fb.t=0; }
       } else {
-        // R49-08 落箱物理 VA 0x40b770：每tick y+=vy、vy++（位移1,2,3…）
-        fb.vy += dt/3; fb.y += (fb.vy - 2/3) * dt/3; // 先加速後移動+扣半步，3frame合計=vy_tick
-        fb.x += b.wind*dt/60; // x漂移wind/20每tick
+        // C2 tick步進 VA 0x40b770：y+=vy;vy++;x+=floor(wind/2)/10；落地y>gy
+        fb.heliT = (fb.heliT || 0) + dt;
+        if (fb.heliT >= 78 && !fb._heliDone) { fb._heliDone = true; stopSfx("heli.wav"); }
         centerCamOn(b,fb);
-        if (fb.y >= 960 || fb.x < 0 || fb.x >= b.worldW) {
-          b.fallingBomb = null; stopSfx("heli.wav");
-          if (!b.ended) beginTurn(b, fb.pendingFirst);
-        } else {
-          const gy = groundY(b,fb.x,fb.y);
-          if (gy != null && fb.y >= gy) {
-            b.groundBoxes.push({x:fb.x, y:gy, bornAt:b.time});
-            b.fallingBomb = null; stopSfx("heli.wav");
+        if (fb.t % 3 === 0) {
+          if (fb.y >= 960 || fb.x < 0 || fb.x >= b.worldW) {
+            b.fallingBomb = null;
             if (!b.ended) beginTurn(b, fb.pendingFirst);
+          } else {
+            const yPrev = fb.y;
+            fb.y += fb.vy; fb.vy++;
+            fb.x += Math.floor(b.wind/2)/10;
+            const gy = groundY(b, Math.trunc(fb.x), yPrev - 2);
+            if (gy != null && fb.y > gy) {
+              b.groundBoxes.push({x:Math.trunc(fb.x), y:gy, bornAt:b.time});
+              b.fallingBomb = null;
+              if (!b.ended) beginTurn(b, fb.pendingFirst);
+            }
           }
         }
       }
@@ -5069,14 +5080,15 @@ function updateBattle(b, dt) {
   }
   if (b.time % 3 === 0) {
     for (const t of b.tanks) {
-      if (!t.alive) continue;
-      if (!t.falling && (t.action === 0 || t.action === 11 || t.action === 6)) {
+      // C7 觸發面 VA 0x40ab95：action12/10/5/7或fallSpeed!=0；死者亦下落
+      if (!t.falling && (t.action === 0 || t.action === 11)) {
         const gy0 = groundY(b, t.x, t.y - 15);
         if (gy0 == null || gy0 - t.y > 1) {
           t.falling = true; t.fallSpeed = 1; t.vy = 1;
         }
       }
-      if (!t.falling) continue;
+      if (!t.falling && ![12,10,5,7].includes(t.action) && !t.fallSpeed) continue;
+      if (!t.falling) { t.falling = true; if (!t.fallSpeed) t.fallSpeed = 1; }
       const gy = groundY(b, t.x, t.y - 15) ?? 10000;
       const fs = t.fallSpeed || 1;
       if (t.y + fs < gy) { t.fallSpeed = fs + 1; t.y += t.fallSpeed; }
@@ -5431,15 +5443,16 @@ function drawBattle() {
   // ion衛星 A42四state幀公式 VA 0x40c8a0
   for (const sat of b.satellites) {
     const x=sat.x-b.camX, y=sat.y-b.camY;
-    const satY = sat.phase === "descend" ? y - 220 + sat.t * (120/39)
-      : sat.phase === "laser" ? y - 100 - sat.t : y - 100;
+    // C3 絕對y：下降0->52(4/tick)、鎖定48、上升48-5/tick VA 0x40c8a0
+    const satY = (sat.phase === "descend" ? 4*Math.ceil(sat.t/3)
+      : sat.phase === "laser" ? 48 - 5*Math.ceil(sat.t/3) : 48) - b.camY;
     if (sat.phase === "descend") drawFx("ion", 0, x, satY);
     else if (sat.phase === "lock" && sat.t < 18)
       drawFx("ion", Math.floor(sat.t / 3), x, satY); // state2幀0-5
     else if (sat.phase === "lock") {
       drawFx("ion", 6 + (tick % 4), x, satY); // state3頂部幀6-9
       const beam = 10 + (tick % 4); // 光束幀10-13，24px平鋪 VA 0x40c9d1
-      for (let yy = satY + 26; yy < y; yy += 24) drawFx("ion", beam, x, yy);
+      for (let yy = 48 - b.camY; yy <= y; yy += 24) drawFx("ion", beam, x, yy); // C3 光束48起平鋪
     } else drawFx("ion", 0, x, satY); // state4固定幀0上升
   }
   if (b.fallingBomb) {
@@ -5448,13 +5461,13 @@ function drawBattle() {
     if (fb.phase === "warn") {
       // A46 state1每tick換幀、state2每2tick VA 0x40d3f0
       const frame = fb.t < 78 ? Math.floor(fb.t / 3) % 10
-        : (26 + Math.floor((fb.t - 78) / 6)) % 10;
-      drawFx("transfer", frame, x, 50, {flip});
+        : Math.floor((fb.t - 78) / 6) % 10; // C4 state2幀由0起 VA 0x40d4b4
+      drawFx("transfer", frame, x, (fb.t < 78 ? 2*Math.floor(fb.t/3) : 50) - b.camY, {flip}); // C4 下降段
       drawFx("here", Math.floor(tick/2) % 4, x, VIEW_H - 6); // 落點提示【適配重用】
     } else {
-      if (fb.t < 78) // state4每tick換幀、y=50-counter
-        drawFx("transfer", Math.floor(fb.t / 3) % 10, x,
-               50 - Math.floor(fb.t / 3) * 2, {flip});
+      if ((fb.heliT||0) < 78) // C4 state4 x固定spawn、滿26tick才消失
+        drawFx("transfer", Math.floor((fb.heliT||0) / 3) % 10, (fb.heliX??fb.x)-b.camX,
+               50 - Math.floor((fb.heliT||0) / 3) * 2 - b.camY, {flip});
       if (!drawFx("item", 1 + (tick % 8), x, y)) {
         ctx.fillStyle = "#ffe98a"; ctx.fillRect(x-13,y-13,26,26);
       }
