@@ -148,7 +148,7 @@
   /* 第十輪地圖選擇：mapRandomSel={id:-1|-(主題索引+2),theme:主題名|null} 為
    * 原版負 ID 隨機列選取狀態（EVIDENCE10_MAP M05）；實際抽圖原版在伺服器，
    * 單機於開始時本地抽選（非原版，報告標明）。selectedMap 保留上一張實圖。 */
-  var mapRandomSel = null, dlgActions = null, selMapState = null;
+  var mapRandomSel = { id: -1, theme: null }, dlgActions = null, selMapState = null; /* R43 使用者指定單機功能:預設全域隨機,每次進遊戲重抽205圖池;選圖選實圖後該場固定 */
   var roomOrder = null, roomSelGlobal = 0, shopReturnState = null;
   var equipPageMax = 0, chanBlinkTimer = null;
   var timeLimit = 180, dropRate = 0.38, teamSel = 0, effects = [], footprints = [];
@@ -1339,11 +1339,20 @@
   var drawnRandomMap = null; /* A12-045 抽圖結果與 selectedMap 分離 */
   function drawRandomMap() {
     if (!mapRandomSel) return selectedMap;
-    var pool = mapPoolNames();
+    /* R43 使用者指定:全域隨機池=全部205圖(不分練習池);主題隨機限該主題。
+     * 依目前上場人數過濾人數上限不足圖,避免抽到開不了的圖(單機取捨揭露);
+     * 避免與上一場同圖,讓每次進去明顯不同。 */
+    var pool = existingMapNames();
     if (mapRandomSel.theme)
       pool = pool.filter(function (n) {
         return mapTheme(n) === mapRandomSel.theme; });
-    if (!pool.length) return selectedMap; /* A11-082 fallback 限同池，不跨練習/Ladder */
+    var total43 = openEnemyCount() + (mode === '2p' ? 2 : 1);
+    var cap43 = pool.filter(function (n) {
+      return MAP_META10[n] && MAP_META10[n][3] >= total43; });
+    if (cap43.length) pool = cap43;
+    if (pool.length > 1 && drawnRandomMap)
+      pool = pool.filter(function (n) { return n !== drawnRandomMap; });
+    if (!pool.length) return selectedMap;
     drawnRandomMap = pool[Math.floor(Math.random() * pool.length)];
     return drawnRandomMap; /* 不覆寫 selectedMap */
   }
@@ -5686,19 +5695,9 @@
         validateCreate();
         return;
       }
-      mapRandomSel = null;
-      if (roomMode === 'practice') {
-        var practice = practicePoolNames();
-        /* A12-024 練習保留上次地圖(仍在練習池時) */
-        if (practice.length && practice.indexOf(selectedMap) < 0)
-          selectedMap = practice.indexOf('Village01') >= 0 ? 'Village01' : practice[0];
-      } else if (roomMode === 'quick') {
-        var names = mapPoolNames();
-        /* A12-024 快速保留上次抽圖,不每次重抽 */
-        if (names.length) selectedMap = (lastQuickMap &&
-          names.indexOf(lastQuickMap) >= 0) ? lastQuickMap
-          : (lastQuickMap = names[Math.floor(Math.random() * names.length)]);
-      }
+      /* R43 每次進準備頁預設全域隨機(使用者指定單機功能):
+       * 準備頁顯示隨機選擇,開始時自205圖池重抽;想固定圖在選地圖選實圖。 */
+      mapRandomSel = { id: -1, theme: null };
       setBgm('music/Fx/MP3/Prepare.mp3');
       show('screen-prepare');
       fillPrep(true);
@@ -7275,6 +7274,9 @@
         if (selMapComparator(list[i], list[j], sortId, dir)) {
           var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
         }
+    /* R43 全域隨機 -1 永遠第一列(Comparator證據意圖;交換排序不保證,明確前移) */
+    for (var k = 0; k < list.length; k++)
+      if (list[k].id === -1) { list.unshift(list.splice(k, 1)[0]); break; }
     return list;
   }
   function selMapMaxTop() {
@@ -7297,9 +7299,9 @@
       if (mapRandomSel ? e.id === mapRandomSel.id : e.map === selectedMap)
         curIdx = i;
     });
+    /* R43 開選圖先看到第一列全域隨機選擇,可先選隨機地圖(top=0,不捲到目前圖) */
     selMapState = { list: list, selected: -1, sortId: 1500, dir: 1,
-      top: Math.max(0, Math.min(Math.max(0, list.length - 15),
-        curIdx < 0 ? 0 : curIdx)), wheelAcc: 0 };
+      top: 0, wheelAcc: 0 };
     dlgOpen = true;
     dlgActions = null;
     lastDlgFocus = document.activeElement;
@@ -8179,6 +8181,8 @@
     showWebDlg: showWebDlg, drawRandomMap: drawRandomMap,
     get chanSelRow() { return chanSelRow; },
     get drawnRandomMap() { return drawnRandomMap; },
+    get roomMode() { return roomMode; }, set roomMode(v) { roomMode = v; },
+    get mapName() { return mapName; }, openEnemyCount: openEnemyCount,
     get teamSel() { return teamSel; }, set teamSel(v) { teamSel = v; },
     teamColorIdx: teamColorIdx, get aiTeam() { return aiTeam; }, aiTeamOf: aiTeamOf, get aiColor() { return aiColor; }, aiColorOf: aiColorOf, equippedGood: equippedGood,
     get audio() { return { muted: muted, bgmMuted: bgmMuted, bgmPath: bgmPath,
