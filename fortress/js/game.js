@@ -118,6 +118,10 @@ const S = {
   chatMode: 0, // VA 0x427e25：0=全體(F7) 1=隊伍(F8)
   selStage: storeInt("f2_stage", 0, -1, 10),
   cpuCount: storeInt("f2_cpu", 1, 1, 7),
+  // F04 房間容量獨立欄位（原版 [+0x4914]=4/6/8 VA 0x43135d 起），
+  // 與實際人數 cpuCount 分開；建房對話開啟預設 8（VA 0x431325）
+  roomCap: [4,6,8].includes(storeInt("f2_roomcap", 8, 4, 8))
+    ? storeInt("f2_roomcap", 8, 4, 8) : 8,
   difficulty: ["easy","normal","hard"].includes(store.get("f2_diff")) ? store.get("f2_diff") : "normal",
   cpuTeams: (() => { try {
     const a = JSON.parse(store.get("f2_cpu_teams") || "null");
@@ -155,6 +159,7 @@ function persist() {
   store.set("f2_inv", JSON.stringify(S.inventory));
   store.set("f2_tank", S.selTank); store.set("f2_stage", S.selStage);
   store.set("f2_cpu", S.cpuCount); store.set("f2_diff", S.difficulty);
+  store.set("f2_roomcap", S.roomCap || 8); // F04
   store.set("f2_cpu_teams", JSON.stringify(S.cpuTeams));
   store.set("f2_items", S.itemsOn ? "1" : "0");
   store.set("f2_sound", S.soundOn ? "1" : "0");
@@ -211,7 +216,12 @@ function loadImg(key, src) {
   im.onload = done;
   im.onerror = () => { // 解碼/載入失敗重試（大包同時解碼偶有失敗，舊版直接放棄變黑畫面）
     if (++tries <= 3) setTimeout(() => { im.removeAttribute("src"); im.src = mapAsset(src); }, 300 * tries);
-    else done();
+    else { done();
+      // P-03【適配觸發】關鍵 UI 底圖/sheet 載入失敗進 error 致命畫面
+      // （原版狀態8 VA 0x41c760；一般 fx 失敗維持 fallback 不觸發）
+      if (/^(screen_|ui_)/.test(key) && S.screen !== "error")
+        showFatalError();
+    }
   };
   im.src = mapAsset(src); return im;
 }
@@ -225,7 +235,7 @@ for (let i=1;i<=13;i++) {
   for (let p=0;p<8;p++) loadImg(`bullet${i}_${p}`, `image/bullet${String(i).padStart(2,"0")}_${p}.png`);
 }
 for (let i=0;i<36;i++) loadImg("item_"+i, "image/item_"+String(i).padStart(2,"0")+".png");
-["login","lobby","wait","chat","shop","option","result","play","playitem","sitem","mouse","terror","tshop"] // P47-01 rank 改走 fx_rank（slot100 VA 0x40fd63）
+["login","lobby","wait","chat","shop","option","result","play","playitem","sitem","mouse"] // P47-01 rank 改走 fx_rank（slot100 VA 0x40fd63）；v54 移除 ui_terror/ui_tshop 重複提取載入（對話走 fx_terror/fx_tshop，audit54_assets §3.3）
   .forEach(k => loadImg("ui_"+k, "image/ui_"+k+".png"));
 ["wait","login","shop","result"].forEach(k => loadImg("banner_"+k, "image/banner_"+k+".png"));
 for (let i=0;i<12;i++) { loadImg("explo_"+i, "image/explo_"+String(i).padStart(2,"0")+".png");
@@ -545,12 +555,12 @@ function drawFrameRaw(sheet, idx, x, y) { // 不加 ox/oy（格子圖示）
   if (!img || !m || !img.complete || !img.naturalWidth) return;
   ctx.drawImage(img, m.x, m.y, m.w, m.h, x, y, m.w, m.h);
 }
-// E05 extra icon+rank 位移模式：extra byte 非零時先畫 sprite 200+byte、
- // rank 右移 6px，否則 rank 在基準位（FIND 258/chat 66/wait 26,526/
- // result 126,y-6）。extra byte 語意與 icon 圖集【待證據】不 invent，
- // 目前呼叫端 extra=0 只走基準位，公式預留。
+// E05 extra byte（server 紀錄 rank 後一 byte，解析 VA 0x43b100/0x43b7a0/
+// 0x43ba70/0x43bb00）：非零時原版畫 sprite 200+byte 並 rank 右移 6px，
+// 但 slot 200 全映像無載入（loader 0x439e30 無 push 0xc8），繪製靜默
+// 跳過，實際效果僅 rank +6px（audit54 §1）。byte 業務名稱屬 server
+// 語意【待證據】。單機無 server 紀錄，呼叫端 extra=0【適配】。
 function drawRankExtra(rankByte, x, y, extraByte) {
-  // if (extraByte) drawFx(<待證據圖集>, 200 + extraByte, x - 6, y);
   drawFx("rank", rankByte, x + (extraByte ? 6 : 0), y);
 }
 // 原版 TIIME 點陣字（taiwan-12-12 + ENG-8-16 子集，js/font.js）
@@ -611,10 +621,13 @@ function txtBitmap(s, x, y, o, color) {
 // VA 0x44db8c 索引[96,1,2,3,116,108,60,4]；名牌文字直接用 palette 色（11 張 stage .pal 實測全同）
 const TEAM_COLORS = ["#ffffff","#ffff00","#ff0000","#0000ff",
                      "#7f57bf","#5b9793","#a7874b","#cfff6f"];
-// 坦克染色基色：.pal type2 blend 查表 page2 table[teamIdx][src=255] 實測結果（stage00000.pal），
-// 原版查表結果為柔和色而非純色剪影（白隊→灰綠、藍隊→紫藍），逐像素再混 src 細節【近似適配】
-const TEAM_TINT = [[187,203,191],[211,179,47],[199,103,51],[87,51,163],
-                   [143,95,171],[119,137,147],[155,135,119],[167,199,135]];
+// B54-1 blend 有效頁定案（audit54_blend §1.3，推翻前案）：
+// resultIdx=table[3-mode][bg][src]；mode1 隱形→page2 src≈0.3、
+// mode2 道具停用→page1 src≈0.5、mode3 隊伍染色→page0 src≈0.7。
+// 隊伍色 RGB（TEAM_COLORS 同表 VA 0x44db8c）僅供 blend54 資料未載入
+// 時 fallback 0.7*src+0.3*隊伍色【適配明標】，正常走精確預烘焙。
+const TEAM_RGB = [[255,255,255],[255,255,0],[255,0,0],[0,0,255],
+                  [127,87,191],[91,151,147],[167,135,75],[207,255,111]];
 function byteLen(str){ let n=0; for(const ch of String(str)) n+=ch.codePointAt(0)<128?1:2; return n; } // T45 Big5 byte 計
 function clipBytes(str,max){ let out="",n=0; for(const ch of String(str)){ const w=ch.codePointAt(0)<128?1:2; if(n+w>max)break; out+=ch;n+=w; } return out; }
 function padName12(name){ const n=clipBytes(name,12); return n+" ".repeat(Math.max(0,12-byteLen(n))); } // T35 %-12s
@@ -865,22 +878,25 @@ function fedit(id, x, y, w, h, value, maxlen, label, oninput, opts = {}) {
     // 越界/末欄 Enter/Esc 送事件（option=存檔回 lobby，其餘 blur）
     const fields = [...ui.querySelectorAll("input.fedit")].filter(f => f.style.display !== "none" && !f.readOnly);
     const idx = fields.indexOf(inp);
-    const exitField = () => {
-      if (S.screen === "option") { persist(); setScreen("lobby"); }
+    // F07 option：確認事件 0x1000001 寫回、Esc 事件 0x1000002 丟棄
+    // VA 0x426bcf；opts.onExit(kind) 區分，其餘畫面 blur
+    const exitField = kind => {
+      if (opts.onExit) opts.onExit(kind);
+      else if (S.screen === "option") { commitOption(); setScreen("lobby"); }
       else inp.blur();
     };
     if (e.key === "Tab") {
       e.preventDefault();
       const nxt = fields[idx + (e.shiftKey ? -1 : 1)];
-      if (nxt) { nxt.focus(); nxt.select && nxt.select(); } else exitField();
+      if (nxt) { nxt.focus(); nxt.select && nxt.select(); } else exitField("confirm");
     } else if (e.key === "Enter") {
       if (opts.onEnter) { e.preventDefault(); opts.onEnter(); }
       else {
         e.preventDefault();
         const nxt = fields[idx + 1];
-        if (nxt) { nxt.focus(); nxt.select && nxt.select(); } else exitField();
+        if (nxt) { nxt.focus(); nxt.select && nxt.select(); } else exitField("confirm");
       }
-    } else if (e.key === "Escape") exitField();
+    } else if (e.key === "Escape") exitField("esc");
     else if (e.key === "ArrowUp" || e.key === "ArrowDown") e.preventDefault(); // subclass 吞 Up/Down
   });
   inp.addEventListener("pointerdown", e => e.stopPropagation());
@@ -896,8 +912,32 @@ function showDialog(name, frame, ms) {
 function showDialogTicks(name, frame, ticks) {
   S.dialog = { name, frame, until: ticks < 0 ? Infinity : performance.now() + (ticks + 1) * 50 };
 }
-// P47-10 terror 幀2,4,5,6,7,8,9,10 有路徑（0,1,3 不畫）；單機觸發情境【適配】
+// P-02 terror 僅幀10 有直接對話呼叫（id310 VA 0x42d341，server
+// 連線失敗）；幀0-9 經 error 狀態8 sprite=[global+0x78]+300
+// （VA 0x41c7e3）顯示，寫入點未逐一整理【待證據】不自行指定觸發。
+// 單機以幀10 接 server timeout 列【適配觸發明標】
 function showTerror(frame) { showDialogTicks("terror", frame, 10); }
+// P-03 error 致命畫面（狀態8 init VA 0x41c760：底圖 slot1000、
+// EXIT sprite1001 (572,452)、terror 對話 timeout10 VA 0x41c7e3；
+// GM08 為 error 畫面曲）。觸發情境與 EXIT 回 login 為【適配】
+// （原版 EXIT 結束程式 VA 0x41c880）；terror 幀號未知時不猜不畫。
+function showFatalError(terrorFrame) {
+  setScreen("error");
+  if (terrorFrame != null) showTerror(terrorFrame);
+}
+function uiError() {
+  buildMobilePanel("error");
+  hitBtn("errExit", 572, 452, 68, 29, "EXIT 離開（回登入）",
+    () => setScreen("login"), { cls: "cellhit", sfxPair: 3 });
+}
+function drawError() {
+  drawScreenBg("error"); // screen_error 幀0 640x480 VA 0x41c8d0
+  const b = UI_BTNS.find(v => v.id === "errExit");
+  const off = !b ? 0 : b.disabled ? 3 : pressBtn === b ? 1
+    : hoverBtn === b ? 2 : 0; // EXIT 四態幀1-4 VA 0x40240f
+  drawFx("error", 1 + off, 572, 452);
+  drawButtons();
+}
 function uiServer() {
   buildMobilePanel("server");
   // UF-093..106 server四鈕狀態幀走fx（ui_sheets無server，舊bmpBtn靜默不畫bug）
@@ -910,7 +950,14 @@ function uiServer() {
   // IN-22 VA 0x42cce6：點列選取、再點同列（已連線列）才進入
   for (let i = 0; i < 4; i++)
     hitBtn("srvRow" + i, 130, 184 + 16 * i, 430, 16, "選擇伺服器列 " + (i + 1),
-      () => { if (S.srvSel === i) { // S04 歡迎原文 VA 0x44fe78起（單機列對應Alpha【適配】）
+      () => { if (S.srvSel === i) {
+          // P-02【適配觸發】Beta timeout 列再點=連線失敗 terror 幀10
+          // （VA 0x42d341）；Gamma Full 列=tlogin 幀2 超過允許人數
+          // （id322 VA 0x42ce32）；Alpha Check 列僅提示【適配】
+          if (i === 2) { showTerror(10); return; }
+          if (i === 3) { showDialog("tlogin", 2); return; }
+          if (i === 1) { toast("Alpha 檢查中…（單機適配）", 1400); return; }
+          // S04 歡迎原文 VA 0x44fe78起（單機列對應Alpha【適配】）
           S.welcomeMsg = "歡迎進入 " + ["Alpha","Alpha","Beta","Gamma"][i] + " 坦克決戰區";
           setScreen("login");
         } else S.srvSel = i; },
@@ -931,17 +978,19 @@ function drawServer() {
   const big = IMG["tank_big_" + S.selTank];
   if (big && big.complete && big.naturalWidth) ctx.drawImage(big, 316, 265);
   // 單機伺服器列表【適配假資料】：列 y=190+16n、名稱x144、狀態x410
-  // T30 列 y190+16n、選取色255=(44,68,92)/未選19/滿員84、狀態 %5dms
+  // T30 列 y190+16n、狀態 %5dms（列色見下 E25 audit54 定案）
   // E25 值：>0正常、-1 Check..、-2 timeout、999 Full（0x42c998）
   const rows = [["單機伺服器（本機）", "    1ms", 1], ["Alpha", "Check..", -1],
                 ["Beta", "timeout", -2], ["Gamma", "F u l l", 999]]; // S04 與歡迎字串大小寫一致
   const sel = S.srvSel || 0;
   rows.forEach((r, i) => {
     const y = 190 + 16 * i;
-    // E25 色：值>0選取255/未選19；-1 Check色84；Full flag0強制84；
-    // -2 timeout色索引10（server調色盤RGB【待證據】不猜，暫沿用選取/未選色）
-    const col = (r[2] === -1 || r[2] >= 999) ? "rgb(83,95,108)"
-      : i === sel ? "rgb(44,68,92)" : "rgb(230,207,146)";
+    // E25 色 VA 0x42c998-0x42c9f6（branchless，audit54 推翻 audit53）：
+    // 值>0 選取19=(230,207,146)/未選255=(44,68,92)；-1 Check 色10=
+    // (104,153,40)；-2 timeout/Full(flag0) 色84=(83,95,108)，皆 server.pal
+    const col = r[2] === -1 ? "rgb(104,153,40)"
+      : (r[2] === -2 || r[2] >= 999) ? "rgb(83,95,108)"
+      : i === sel ? "rgb(230,207,146)" : "rgb(44,68,92)";
     if (i === 0) txt(">", 136, y, { size: 12, color: col, shadow: false }); // E25 >僅已連線列（本機列【適配】）
     txt(r[0], 144, y, { size: 12, color: col, shadow: false });
     txt(r[1], 410, y, { size: 12, color: col, shadow: false });
@@ -1023,6 +1072,7 @@ function setScreen(name) {
   else if (name === "battle") uiBattle();
   else if (name === "result") uiResult();
   else if (name === "help") uiHelp();
+  else if (name === "error") uiError(); // P-03
   if (["login","lobby","chat","option","wait","shop","result","server","load"].includes(name) &&
       !(name === "wait" && S.createDlg) && // E15 建房對話期間底層停用
       !isPortraitCoarse()) // E04 server/load 橫幅補熱區 (169,1,468,60)
@@ -1155,7 +1205,8 @@ function buildMobilePanel(kind) {
     pw.placeholder = "PASSWORD（單機免填）";
     wrap.appendChild(pw);
     row(btn("LOGIN 確定改名", () => {
-          S.playerName = inp.value.trim() || S.playerName;
+          if (!inp.value.trim()) { showDialog("tlogin", 3); return; } // P-01
+          S.playerName = inp.value.trim();
           store.set("f2_name", S.playerName);
           S.idChange = false; setScreen("login");
         }, "mr-start"),
@@ -1168,11 +1219,7 @@ function buildMobilePanel(kind) {
     inp.oninput = () => { if (byteLen(inp.value) > 12) inp.value = clipBytes(inp.value, 12);
       S.playerName = inp.value.trim() || "玩家"; store.set("f2_name", S.playerName); };
     wrap.appendChild(inp);
-    const start = () => {
-      ensureAudio();
-      S.playerName = inp.value.trim() || "玩家";
-      store.set("f2_name", S.playerName); setScreen("lobby");
-    };
+    const start = () => loginSequence(inp.value); // D54-10
     row(btn("LOGIN", start, "mr-start"),
         btn("ID CHANGE", () => { S.idChange = true; setScreen("login"); }),
         btn("NEW ID", () => confirmOverlay("重置戰績、金幣與道具？", "重置", () => {
@@ -1188,9 +1235,9 @@ function buildMobilePanel(kind) {
     row(btn("OPTION 設定", () => setScreen("option")),
         btn("EXIT 登入", () => setScreen("login")));
   } else if (kind === "wait") {
-    title(`${S.warTitle || "單機房間"}（${S.cpuCount + 1} 人）`);
-    row(btn("CREATE 建立房間", () => { setScreen("chat"); }, "mr-start"));
-    row(btn("WAIT ROOM 進入房間", () => setScreen("chat")));
+    title(`${S.warTitle || "單機房間"}（${S.cpuCount + 1} 人／容量 ${S.roomCap || 8}）`);
+    row(btn("CREATE 建立房間", () => createRoomEnter(), "mr-start"));
+    row(btn("WAIT ROOM 進入房間", () => tryEnterRoom()));
     row(btn("SHOP 商店", () => { S.shopFrom = "wait"; setScreen("shop"); }),
         btn("EXIT 大廳", () => setScreen("lobby")));
   } else if (kind === "shop") {
@@ -1234,22 +1281,24 @@ function buildMobilePanel(kind) {
           }),
         btn(`隊伍色 ${S.teamColor ? "開" : "關"}`, () => {
           S.teamColor = !S.teamColor; persist(); setScreen("option"); }));
+    const tmp = optionSnapshot(); // F07 手機欄位同暫存、EXIT 才寫回
     const wt = document.createElement("input");
-    wt.className = "mr-input"; wt.value = S.warTitle || "";
+    wt.className = "mr-input"; wt.value = tmp.warTitle || "";
     wt.placeholder = "WAR TITLE 房名"; // S12 byte截斷20
-    wt.oninput = () => { if (byteLen(wt.value) > 20) wt.value = clipBytes(wt.value, 20); };
-    wt.onchange = () => { S.warTitle = clipBytes(wt.value, 20); persist(); };
+    wt.oninput = () => { if (byteLen(wt.value) > 20) wt.value = clipBytes(wt.value, 20);
+      tmp.warTitle = wt.value; };
     wrap.appendChild(wt);
     for (let i = 0; i < 8; i++) {
       const m = document.createElement("input");
-      m.className = "mr-input"; m.value = S.macros[i] || "";
+      m.className = "mr-input"; m.value = tmp.macros[i] || "";
       m.placeholder = `巨集 Ctrl+F${i + 1}（最多60 bytes）`; // S12
       const idx = i;
-      m.oninput = () => { if (byteLen(m.value) > 60) m.value = clipBytes(m.value, 60); };
-      m.onchange = () => { S.macros[idx] = clipBytes(m.value, 60); persist(); };
+      m.oninput = () => { if (byteLen(m.value) > 60) m.value = clipBytes(m.value, 60);
+        tmp.macros[idx] = m.value; };
       wrap.appendChild(m);
     }
-    row(btn("EXIT 大廳", () => setScreen("lobby"), "mr-start")).classList.add("mr-sticky");
+    row(btn("EXIT 大廳", () => { commitOption(); setScreen("lobby"); },
+      "mr-start")).classList.add("mr-sticky");
   } else if (kind === "result") {
     // v26：豎版標題只顯示勝隊，避免長結算文案擠壓/換行
     title(!S.battle ? "結算" : S.battle.winner === "draw" ? "平手"
@@ -1257,6 +1306,9 @@ function buildMobilePanel(kind) {
     row(btn("START 再來一局", () => startBattle(), "mr-start"));
     row(btn("JOIN 回大廳", () => { setScreen("lobby"); musicForScreen(); }),
         btn("EXIT 回房間", () => setScreen("chat")));
+  } else if (kind === "error") {
+    title("ERROR 致命錯誤（素材載入失敗）");
+    row(btn("EXIT 回登入", () => setScreen("login"), "mr-start"));
   } else if (kind === "help") {
     title("操作說明");
     const d = document.createElement("div"); d.className = "mr-rows";
@@ -1271,6 +1323,27 @@ function buildMobilePanel(kind) {
 }
 
 // ---------------- Login ----------------
+// D54-10 login 連線狀態字串群接入（原文 VA 0x44fdd0/0x44fd3c/
+// 0x44fd98）；單機假登入時序 350ms/步為【適配】。空 ID→tlogin3
+// 非登記ID（VA 0x424f58）【適配觸發，P-01】
+function loginSequence(rawName) {
+  if (S._loginBusy) return;
+  const name = String(rawName || "").trim();
+  if (!name) { showDialog("tlogin", 3); return; }
+  ensureAudio();
+  S.playerName = clipBytes(name, 12);
+  store.set("f2_name", S.playerName);
+  S._loginBusy = true;
+  const steps = ["正與遊戲主機連接中 請稍等一下",
+                 "已經與遊戲主機連接上了", "祝您今天過的愉快"];
+  S.loginStatus = steps[0];
+  steps.slice(1).forEach((t, i) =>
+    setTimeout(() => { S.loginStatus = t; }, 350 * (i + 1)));
+  setTimeout(() => {
+    S.loginStatus = null; S._loginBusy = false;
+    if (S.screen === "login") setScreen("lobby");
+  }, 350 * steps.length);
+}
 function uiLogin() {
   buildMobilePanel("login");
   // v6.1: ID 輸入欄入幀29底線內（底線絕對 x251-369/y183、ID 標籤
@@ -1280,12 +1353,7 @@ function uiLogin() {
   inp.addEventListener("keydown", e => {
     if (e.key === "Enter") { e.preventDefault(); start(); }
   });
-  function start() {
-    ensureAudio();
-    S.playerName = inp.value.trim() || "玩家";
-    store.set("f2_name", S.playerName);
-    setScreen("lobby");
-  }
+  function start() { loginSequence(inp.value); } // D54-10
   if (S.idChange) {
     inp.style.display = "none";
     // v7: ID CHANGE 原版對話（幀13+14+15=293，見 drawLogin）輸入欄
@@ -1299,7 +1367,8 @@ function uiLogin() {
       "FORTRESS2 ID", () => {});
     fid.readOnly = true;
     const done = () => {
-      S.playerName = idInp.value.trim() || "玩家";
+      if (!idInp.value.trim()) { showDialog("tlogin", 3); return; } // P-01
+      S.playerName = idInp.value.trim();
       store.set("f2_name", S.playerName);
       S.idChange = false; setScreen("login");
     };
@@ -1374,7 +1443,8 @@ function drawLogin() {
     txt('如您已加入會員,可以選按下方的"Login"按鈕登入', 320, 404, { size: 12, align: "center" });
     txt('如您未申請 ID 請選擇下方的"NEW ID"按鈕註冊申請', 320, 420, { size: 12, align: "center" });
     txt("本軟體所有的權利皆隸屬於C.C.R公司 MARS 小組所有", 320, 436, { size: 11, align: "center" });
-    if (S.welcomeMsg) txt(S.welcomeMsg, 320, 388, { size: 12, align: "center", color: "#ffe98a" });
+    if (S.loginStatus) txt(S.loginStatus, 320, 388, { size: 12, align: "center", color: "#ffe98a" }); // D54-10
+    else if (S.welcomeMsg) txt(S.welcomeMsg, 320, 388, { size: 12, align: "center", color: "#ffe98a" });
   }
   { // P50-04 欄位型 caret 恆顯示 VA 0x406461（counter 無遞增點）
     const ae = document.activeElement;
@@ -1385,9 +1455,15 @@ function drawLogin() {
     }
   }
   if (S.loginRetry) {
-    drawFx("retry", 9, 217, 181);
-    drawFx("retry", 1, 236, 277); // RETRY sprite2001
-    drawFx("retry", 5, 343, 277); // CANCEL sprite2005
+    drawFx("retry", 9, 217, 181); // 對話框 VA 0x424ad6
+    // P-04 RETRY sprite2001 (236,277)/CANCEL sprite2005 (343,277)
+    // 狀態公式 base+state（VA 0x423a61/0x40240f：0正常/1按下/2hover/
+    // 3停用）；幀0 韓文版定案不畫
+    const off = id => { const b = UI_BTNS.find(v => v.id === id);
+      return !b ? 0 : b.disabled ? 3 : pressBtn === b ? 1
+        : hoverBtn === b ? 2 : 0; };
+    drawFx("retry", 1 + off("retryOk"), 236, 277);
+    drawFx("retry", 5 + off("retryCancel"), 343, 277);
   }
   drawButtons();
 }
@@ -1474,10 +1550,11 @@ function uiLobby() {
 function drawNoticePanel() {
   drawFrameRaw("lobby", 21, 5, 72);
   // E06 標題裁切 x18..620/y86..100、左對齊捲動、色255綠
-  // （0x422690/0x42045e）；長文 VA 0x44f710 即標題捲動內容，
-  // 維護標題 VA 0x44f700 接於其前【串接適配】，捲速【待證據】暫2px/tick。
-  // 原 (37,337) 長文塊移除，不再壓列區。
-  { const scroll = "系統正在維護中　為這裡是Fortress2會員專用的佈告欄。為避免別人使用上的不便，請大家注意使用時的禮儀。如果任意撰寫不雅的文字或謠言等內容，將會受到處罰。";
+  // （0x422690/0x42045e）。D54-02：捲動只用長文 entry0 VA 0x44f710；
+  // 維護標題 entry1「系統正在維護中」VA 0x44f700 為獨立條目，
+  // 單機無維護狀態不串接不顯示（更正 audit49 S05 Processing.. 為
+  // EN entry1 非 TW）。捲速【待證據】暫2px/tick。
+  { const scroll = "為這裡是Fortress2會員專用的佈告欄。為避免別人使用上的不便，請大家注意使用時的禮儀。如果任意撰寫不雅的文字或謠言等內容，將會受到處罰。";
     ctx.save(); ctx.beginPath(); ctx.rect(18, 86, 602, 14); ctx.clip();
     const span = textW(scroll, 12) + 602;
     txt(scroll, 620 - ((Math.floor(S.uiTick / 3) * 2) % span), 86,
@@ -1522,8 +1599,12 @@ function drawLobby() {
     { const d = new Date(); // S10 日期格式 VA 0x44fb40（內容本機【適配】）
       const p2 = n => String(n).padStart(2, "0");
       txt(`Date : ${d.getFullYear()}/${p2(d.getMonth()+1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`, 360, 97, o); }
-    txt(`Title : 勝 ${S.wins} 敗 ${S.losses}`, 43, 112, o);
-    txt(`Cnt : ${String(S.wins + S.losses).padStart(6, " ")}`, 426, 112, o);
+    // F08 Title 緩衝上限50字 VA 0x422db4（內容【適配】）；Cnt 為
+    // u16 VA 0x422bc4，0xffff 為無資料 sentinel 不顯示數字
+    txt(clipBytes(`Title : 勝 ${S.wins} 敗 ${S.losses}`, 50), 43, 112, o);
+    { const cnt = (S.wins + S.losses) & 0xffff;
+      txt(cnt === 0xffff ? "Cnt :       "
+        : `Cnt : ${String(cnt).padStart(6, " ")}`, 426, 112, o); }
     // T11 清單列 (36,140+12i) 綠字【內容適配】
     txt(clipText(`${S.playerName}　勝${S.wins} 敗${S.losses} 金幣${S.gold}`, 520, 12), 36, 140, o);
   } else if (S.lobbyPanel === "find") {
@@ -1547,7 +1628,8 @@ function drawLobby() {
       txt(String(1).padStart(9, " "), 173, 131, o);
       drawRankExtra(rankByteFromWins(S.wins), 258, 131, 0); // E09 rank無extra (258,y)
       txt(clipText(S.playerName, 120, 12), 276, 131, o);
-      txt(String(S.wins * 100 - S.losses * 30).padStart(12, " "), 404, 131, o);
+      // F09 分數適配定義非負，FIND 與 chat 統一夾0（原版 %12d 有號）
+      txt(String(Math.max(0, S.wins * 100 - S.losses * 30)).padStart(12, " "), 404, 131, o);
     } else if (q) // E09 未找到色255綠，位置【適配】；S10 VA 0x4541ac
       txt(`${q} 不在本遊戲主機`, 276, 131, { ...o, color: "#00ff00" });
   }
@@ -1574,14 +1656,36 @@ const HELP_CMD_LINES = [ // S03 /h九列原文 VA 0x454274-0x4543d0（「輔註�
 ];
 function exidList() { try { const a = JSON.parse(store.get("f2_exid") || "[]");
   return Array.isArray(a) ? a : []; } catch(e) { return []; } }
-function sendRoomChat(raw) { // S03 wait/房間指令解析（回應字串原文、內容單機【適配】）
+function exlistRows(push) { // D54-08 名單列 %-14s VA 0x450dd4，每列5個
+  const list = exidList();
+  for (let i = 0; i < list.length; i += 5)
+    push(list.slice(i, i + 5)
+      .map(n => n + " ".repeat(Math.max(0, 14 - byteLen(n)))).join(""));
+}
+function sendRoomChat(raw, inChatRoom) {
   if (!raw) return;
+  // D54-04 chat 房間無斜線指令解析（VA 0x41b734 起：僅 " 私聊與
+  // 一般聊天，斜線開頭當一般文字）；私聊回顯 <%-12s> VA 0x44e8e4
+  if (inChatRoom) {
+    if (raw.startsWith('"')) {
+      const mm = raw.slice(1).match(/^(\S+)\s+(.*)$/s);
+      if (mm) {
+        roomChatPush(`<${padName12(S.playerName)}> ${filterFourword(mm[2])}`, 0);
+        return;
+      }
+    }
+    roomChatPush(`<${padName12(S.playerName)}> ${filterFourword(raw)}`, 0);
+    return; // D53-02 自送無聲 VA 0x42a7f3
+  }
+  // wait 指令解析（回應字串原文、內容單機【適配】）
   const push = t => roomChatPush(t, 3);
   let m;
   if (/^\/(h|H|\?)\s*$/.test(raw)) { HELP_CMD_LINES.forEach(push); return; }
   if (/^\/(exlist|EXLIST)\s*$/.test(raw)) {
-    push(`總共隔離了 ${exidList().length} 個區域的聊天要求`); return; // VA 0x454244
+    push(`總共隔離了 ${exidList().length} 個區域的聊天要求`); // VA 0x454244
+    exlistRows(push); return; // D54-08
   }
+  if (/^\/(ex|EX)\s*$/.test(raw)) return; // D54-05 無參數無聲 VA 0x433ef7
   if ((m = raw.match(/^\/(ex|EX)\s+(.+)$/))) {
     const name = clipBytes(m[2].trim(), 12);
     const list = exidList(); const at = list.indexOf(name);
@@ -1591,8 +1695,10 @@ function sendRoomChat(raw) { // S03 wait/房間指令解析（回應字串原文
   }
   if ((m = raw.match(/^\/(w|W)\s+(.+)$/))) {
     const q = m[2].trim();
-    if (byteLen(q) < 1 || byteLen(q) > 12) push("所輸入的ID字元太短或太長了"); // VA 0x4541c0
-    else if (q === S.playerName) push(`${q} 使用者在閒置遊戲區`); // VA 0x45420c
+    // D54-07 先印尋找列 VA 0x454234；本機裸句 VA 0x454224；
+    // 長度門檻訊息屬 /wg 非 /w（移除誤用）
+    push(`尋找 ${q} 使用者`);
+    if (q === S.playerName) push("在閒置遊戲區");
     else if (/^電腦[1-7]$/.test(q)) push(`${q} 使用者在 1 號的遊戲區`); // VA 0x454178【內容適配】
     else push(`${q} 不在本遊戲主機`); // VA 0x4541ac
     return;
@@ -1602,10 +1708,18 @@ function sendRoomChat(raw) { // S03 wait/房間指令解析（回應字串原文
     push("好友區已搜尋完畢"); return; // VA 0x4541f8
   }
   if ((m = raw.match(/^\/(wg|WG)\s+(.+)$/))) {
-    push(`找尋 ${m[2].trim()}`); push("團體會員區已搜尋完畢"); return; // VA 0x4541f0/0x454160
+    const q = m[2].trim();
+    // D54-06 參數 byte 長須 3-9（VA 0x433596，訊息 VA 0x4541c0）；
+    // 成員列 %s 在閒置的遊戲室 VA 0x4541dc 單機無團體資料不列【適配】
+    if (byteLen(q) <= 2 || byteLen(q) >= 10) push("所輸入的ID字元太短或太長了");
+    else { push(`找尋 ${q}`); push("團體會員區已搜尋完畢"); } // VA 0x4541f0/0x454160
+    return;
   }
   if ((m = raw.match(/^\/(go|GO)\s*(\d*)\s*$/))) {
-    push("移至 1 遊戲區"); setScreen("chat"); return; // VA 0x454264【流程適配】
+    // D54-05 參數須 1-1000，否則無聲返回 VA 0x433cf9/0x434221
+    const n = Number(m[2]);
+    if (n >= 1 && n <= 1000) { push(`移至 ${n} 遊戲區`); setScreen("chat"); } // VA 0x454264【內容適配】
+    return;
   }
   if (raw.startsWith('"')) {
     const mm = raw.slice(1).match(/^(\S+)\s+(.*)$/s);
@@ -1613,11 +1727,12 @@ function sendRoomChat(raw) { // S03 wait/房間指令解析（回應字串原文
     else push("您所使用的命令是錯誤的,請在閒置的遊戲區中用 /h 查看命令列表確認.");
     return;
   }
-  if (raw.startsWith("/")) { // VA 0x450a78 等待區版無效命令
-    push("您所使用的命令是錯誤的,請在閒置的遊戲區中用 /h 查看命令列表確認."); return;
-  }
+  // D54-05 未知斜線指令當一般聊天送出 [%-12s] VA 0x43352d
+  // （長版無效命令 VA 0x450a78 屬戰鬥指令表，非 wait 回應）
   const text = filterFourword(raw);
-  roomChatPush(`<${padName12(S.playerName)}> ${text}`, 0); // D53-02 自送無聲 VA 0x42a7f3
+  if (raw.startsWith("/"))
+    roomChatPush(`[${padName12(S.playerName)}] ${text}`, 0);
+  else roomChatPush(`<${padName12(S.playerName)}> ${text}`, 0); // D53-02 自送無聲 VA 0x42a7f3
 }
 function sendRoomMacro(n) { // 冷卻40tick=2s、空巨集無聲、過濾（IN-16/17）
   const now = performance.now();
@@ -1628,11 +1743,29 @@ function sendRoomMacro(n) { // 冷卻40tick=2s、空巨集無聲、過濾（IN-1
   roomChatPush(`<${padName12(S.playerName)}> ${filterFourword(text)}`, 0);
 }
 // ---------------- Wait 房間列表 ----------------
+// P-01 t 組對話觸發【適配明標】：素材/幀/座標為原版（對話框
+// VA 0x405550 263x124 置中），單機觸發情境為適配對照：
+// 建房無標題→tlobby0（VA 0x41f91d）、包廂開設錯誤→twait1
+// （VA 0x4350c6）、密碼錯誤→twait2（VA 0x4355e9）、登入 ID
+// 問題→tlogin3（VA 0x424f58）。tshop2 伺服器錯誤單機無對應不接。
+function createRoomEnter() {
+  if (!String(S.warTitle || "").trim()) { showDialog("tlobby", 0); return false; }
+  if (S.cpuCount + 1 > (S.roomCap || 8)) { showDialog("twait", 1); return false; }
+  S.createDlg = false; S.joinPwDlg = false; S._pwOk = true;
+  setScreen("chat"); return true;
+}
+function tryEnterRoom() {
+  if (S.cpuCount + 1 > (S.roomCap || 8)) { showDialog("twait", 1); return false; }
+  if (S.roomPassword && !S._pwOk) {
+    S.joinPwDlg = true; setScreen("wait"); return false;
+  }
+  setScreen("chat"); return true;
+}
 function uiWait() {
   buildMobilePanel("wait");
   const roomBtn = hitBtn("room0", 11, 78, 245, 47, "單機房間 進入（雙擊加入）",
     () => { S.roomSel = true; }, { cls: "cellhit" }); // IN-21 單擊選取、雙擊加入
-  roomBtn.el.addEventListener("dblclick", () => setScreen("chat"));
+  roomBtn.el.addEventListener("dblclick", () => tryEnterRoom()); // P-01
   // T17 輸入欄 (20,426)；Enter 送出【單機適配呈現】
   const winp = fedit("waitChat", 20, 426, 560, 16, "", 64, "聊天輸入（Enter 送出）",
     () => {}, { onEnter: () => { sendRoomChat(winp.value); winp.value = ""; } });
@@ -1641,8 +1774,10 @@ function uiWait() {
   bmpBtn("bServer", 0, 452, "wait", 39, "SERVER 回大廳",
     () => setScreen("lobby"), { sfxPair: 1 });
   bmpBtn("bCreate", 94, 452, "wait", 4, "CREATE 建立單機房",
-    () => {
-           S.createDlg = !S.createDlg; setScreen("wait"); }, { sfxPair: 1 });
+    () => { S.createDlg = !S.createDlg;
+           // F04 建房對話開啟預設容量8、id14 選取態 VA 0x431325
+           if (S.createDlg) { S.roomCap = 8; persist(); }
+           setScreen("wait"); }, { sfxPair: 1 });
   if (S.createDlg) { // 建房欄位 VA 0x43119c/0x4311c4【適配流程】
     fedit("createTitle", 178, 146, 200, 16, S.warTitle || "", 20, "房名",
       v => { S.warTitle = v; persist(); });
@@ -1651,12 +1786,27 @@ function uiWait() {
       v => { S.roomPassword = v; }, { password: true }); // UF-032/067 密碼旗標來源【適配】
     // V53 建立/取消移至容量鈕(220/245/270,215 VA 0x4312d9)左右空位，不再重疊【適配位置：原版無此二文字鈕，Enter確認】
     hitBtn("createOk", 172, 212, 44, 24, "建立房間",
-      () => { S.createDlg = false; setScreen("chat"); }, { cls: "cellhit" });
+      () => createRoomEnter(), { cls: "cellhit" }); // P-01 無標題/超容量對話
     hitBtn("createCancel", 293, 212, 44, 24, "取消建房",
       () => { S.createDlg = false; setScreen("wait"); }, { cls: "cellhit" });
   }
+  if (S.joinPwDlg && !S.createDlg) { // P-01 加入密碼房欄位 VA 0x4345e4【流程適配】
+    const pwInp = fedit("joinPw", 190, 175, 140, 16, "", 12, "房間密碼",
+      () => {}, { password: true,
+        onEnter: () => {
+          if (pwInp.value === S.roomPassword) {
+            S._pwOk = true; S.joinPwDlg = false; setScreen("chat");
+          } else showDialog("twait", 2); // 密碼錯誤 VA 0x4355e9
+        } });
+    hitBtn("joinOk", 182, 205, 44, 24, "確認密碼",
+      () => { if (pwInp.value === S.roomPassword) {
+                S._pwOk = true; S.joinPwDlg = false; setScreen("chat");
+              } else showDialog("twait", 2); }, { cls: "cellhit" });
+    hitBtn("joinCancel", 250, 205, 44, 24, "取消加入",
+      () => { S.joinPwDlg = false; setScreen("wait"); }, { cls: "cellhit" });
+  }
   bmpBtn("bWaitRoom", 185, 452, "wait", 16, "WAIT ROOM 進入房間",
-    () => setScreen("chat"), { sfxPair: 2 });
+    () => tryEnterRoom(), { sfxPair: 2 });
   bmpBtn("bShop", 480, 452, "wait", 12, "SHOP 商店",
     () => { S.shopFrom = "wait"; setScreen("shop"); }, { sfxPair: 1 });
   bmpBtn("btnExit", 573, 452, "wait", 8, "EXIT 回大廳",
@@ -1669,18 +1819,21 @@ function uiWait() {
   bmpBtn("wUserDn", 596, 228, "wait", 48, "使用者列表下捲", noop("使用者列表"));
   // V53 容量鈕4/6/8：原版僅建房對話內建立 id12/13/14 (220/245/270,215) sprite1052/1055/1058
   // VA 0x4312d9/0x4312fd/0x431320，handler設容量[+0x4914]=4/6/8 VA 0x43135d/0x43139f/0x4313e1
+  // F04 徽章 handler 只寫容量 [+0x4914]=4/6/8 與按鈕 state
+  // （VA 0x43135d/0x43139f/0x4313e1），不改實際人數 cpuCount
   if (S.createDlg) [[52,220,4],[55,245,6],[58,270,8]].forEach(([f,x,cap],i) =>
     bmpBtn("wBadge" + i, x, 215, "wait", f, `房間容量 ${cap} 人`,
-      () => { S.badgeSel = i; S.cpuCount = cap - 1; persist(); setScreen("wait"); },
-      { selected: S.cpuCount + 1 === cap }));
+      () => { S.badgeSel = i; S.roomCap = cap; persist(); setScreen("wait"); },
+      { selected: (S.roomCap || 8) === cap }));
   bmpBtn("wRefresh", 561, 229, "wait", 67, "重新整理使用者列表",
     noop("重新整理使用者列表"));
   bmpBtn("wChatUp", 600, 282, "wait", 31, "聊天上捲", noop("聊天捲動"));
   bmpBtn("wChatDn", 600, 377, "wait", 35, "聊天下捲", noop("聊天捲動"));
-  if (S.createDlg) { // E15 對話開啟停用底層（0x4026e0(...,0) 0x4311f2起）
+  if (S.createDlg || S.joinPwDlg) { // E15 對話開啟停用底層（0x4026e0(...,0) 0x4311f2起）
     // 只留對話內建立/取消/容量鈕；房間格、主鈕、捲動、徽章外控制全停用
     // （disabled 同步繪製停用幀+3、pickBtn 跳過、DOM 不可點/不可聚焦）
-    const keep = new Set(["createOk", "createCancel", "wBadge0", "wBadge1", "wBadge2"]);
+    const keep = new Set(["createOk", "createCancel", "wBadge0", "wBadge1", "wBadge2",
+                          "joinOk", "joinCancel"]);
     for (const b of UI_BTNS) if (!keep.has(b.id)) {
       b.disabled = true; if (b.el) b.el.disabled = true;
     }
@@ -1694,14 +1847,16 @@ function drawWait() {
   if (S.roomSel) drawFrameRaw("wait", 1, 11, 78); // E12 選取框僅選取房間時畫
   // v6: 房號置中房號欄 x18-38、房名對齊上條 y82-95、圖示中心對齊上條
   // T13 房號 [%3d] (24,84) 選取紅、房名 (56,84) 色255
-  txt("[  1]", 24, 84, { size: 12, color: "#ff0000", shadow: false });
+  // F02 房號色：選取=2紅、未選=1黃 VA 0x431d99-0x431da6
+  txt("[  1]", 24, 84, { size: 12, shadow: false,
+        color: S.roomSel ? "#ff0000" : "#ffff00" });
   txt(clipText(S.warTitle || "單機房間", 152, 12), 56, 84,
       { size: 12, color: "#00ff00", shadow: false });
   // UF-057/058 狀態橫條28 WAITING/29 PLAYING/30 FULL VA 0x431e09【觸發適配】
   drawFrameRaw("wait", (S.battle && !S.battle.ended) ? 29
-    : (S.cpuCount + 1 >= 8 ? 30 : 28), 22, 101);
-  drawFrameRaw("wait", 64 + (S.cpuCount + 1 > 6 ? 2 : S.cpuCount + 1 > 4 ? 1 : 0),
-               133, 84); // VA 0x431e20 容量 (133,84)
+    : (S.cpuCount + 1 >= (S.roomCap || 8) ? 30 : 28), 22, 101);
+  // F04 容量圖示 sprite1064+(cap-4)/2 VA 0x431e20，依 roomCap
+  drawFrameRaw("wait", 64 + (((S.roomCap || 8) - 4) / 2), 133, 84);
   drawFrameRaw("wait", S.itemsOn ? 61 : 62, 153, 84); // VA 0x431e5c 模式
   drawFrameRaw("wait", S.roomPassword ? 74 : 75, 173, 84); // UF-067 鎖74有密碼/75無 VA 0x431eb3
   // UF-068..072 wait76-80群組橫條原版無引用：v49移除（不再誤繪）
@@ -1724,11 +1879,14 @@ function drawWait() {
   const users = [S.playerName,
     ...Array.from({ length: S.cpuCount }, (_, i) => `電腦${i + 1}`)];
   // E13 使用者列 y82+14i 至多10列（人數上限8為CPU數【適配】）、
-  // rank x526（extra時520+532見E05）、名x544、自己色48/他人19（朋友81無資料）
+  // rank x526（extra時520+532見E05）、名x544；F03 自己色48=
+  // (211,233,255)、他人色18/255 旗標分（VA 0x43258e，wait!!.pal
+  // 量測色18=(239,227,174)、色255=(0,255,0)；旗標語意【待證據】，
+  // 單機電腦列取色18 分支【適配明標】，朋友色81 無資料未接）
   users.slice(0, 10).forEach((n, i) => {
     drawRankExtra(i === 0 ? rankByteFromWins(S.wins) : 0, 526, 82 + i * 14, 0);
     txt(clipText(n, 88, 12), 544, 82 + i * 14,
-        { size: 12, color: i === 0 ? "rgb(211,233,255)" : "rgb(230,207,146)", shadow: false });
+        { size: 12, color: i === 0 ? "rgb(211,233,255)" : "rgb(239,227,174)", shadow: false });
   });
   // v7: 聊天區改原版聊天紀錄式呈現（系統/玩家訊息列）；tank_big 見 E11
   // T16 標題 (20,248) 色255、影 (20,249) 色0
@@ -1762,6 +1920,11 @@ function drawWait() {
     if (S.joinPwDlg) drawFrame("wait", 73, 182, 169); // 加入密碼房欄位 VA 0x4345e4
     txt("建立", 194, 218, { size: 12, bold: true, align: "center" }); // V53 容量鈕左空位
     txt("取消", 315, 218, { size: 12, bold: true, align: "center" }); // V53 容量鈕右空位
+  }
+  if (S.joinPwDlg && !S.createDlg) { // P-01 密碼欄位幀73 VA 0x4345e4
+    drawFrame("wait", 73, 182, 169);
+    txt("確認", 204, 211, { size: 12, bold: true, align: "center" });
+    txt("取消", 272, 211, { size: 12, bold: true, align: "center" });
   }
   drawButtons();
 }
@@ -1870,7 +2033,7 @@ function buildMobileRoom() {
   acts.appendChild(btn("START 開始", () => {
     ensureAudio(); startBattle(); }, "mr-start"));
   acts.appendChild(btn("SHOP", () => { S.shopFrom = "chat"; setScreen("shop"); }));
-  acts.appendChild(btn("EXIT", () => setScreen("wait")));
+  acts.appendChild(btn("EXIT", () => { S._pwOk = false; setScreen("wait"); }));
   wrap.appendChild(acts);
   ui.appendChild(wrap);
 }
@@ -1878,7 +2041,7 @@ function uiChat() {
   buildMobileRoom();
   // IN-17 房內聊天輸入【座標適配：原版欄位座標未追，置玩家列下方】
   const cinp = fedit("roomChat", 14, 306, 330, 14, "", 64, "聊天輸入（Enter 送出）",
-    () => {}, { onEnter: () => { sendRoomChat(cinp.value); cinp.value = ""; } });
+    () => {}, { onEnter: () => { sendRoomChat(cinp.value, true); cinp.value = ""; } }); // D54-04
   // v32 頂欄自訂房間人數（自己1玩家＋電腦）：◀ ▶ 調總人數2-8
   hitBtn("cpuMinus", 332, 66, 26, 22, "減少人數",
     () => { S.cpuCount = Math.max(1, S.cpuCount - 1); persist(); setScreen("chat"); },
@@ -1980,13 +2143,13 @@ function uiChat() {
   bmpBtn("bShop", 480, 452, "chat", 6, "SHOP 商店",
     () => { S.shopFrom = "chat"; setScreen("shop"); }, { sfxPair: 1 });
   bmpBtn("btnExit", 572, 452, "chat", 2, "EXIT 回房間列表",
-    () => setScreen("wait"), { sfxPair: 3 });
+    () => { S._pwOk = false; setScreen("wait"); }, { sfxPair: 3 }); // P-01 再入需密碼
 }
 function drawChat() {
   drawScreenBg("chat");
   // VA 0x41a068：人數圖示(450,68)、道具開關(470,68) f165開/f166關、
   // 鎖(490,68) f167/f168、房名 x520
-  drawFrameRaw("chat", 162 + (S.cpuCount + 1 > 6 ? 2 : S.cpuCount + 1 > 4 ? 1 : 0), 450, 68);
+  drawFrameRaw("chat", 162 + (((S.roomCap || 8) - 4) / 2), 450, 68); // F04 依 roomCap VA 0x41a018
   drawFrameRaw("chat", S.itemsOn ? 165 : 166, 470, 68);
   drawFrameRaw("chat", S.roomPassword ? 167 : 168, 490, 68); // UF-032 鎖167/168 VA 0x41a098
   txt(clipText(S.warTitle || "單機房間", 100, 12), 520, 71,
@@ -2007,11 +2170,10 @@ function drawChat() {
                 team: S.cpuTeams[i] });
   rows.forEach((r, i) => {
     const y = 93 + 29 * i; // VA 0x419930
-    // UF-046..048 房主橘球193(38,y-2)／就緒綠條195／未就緒紅條194(43,y) VA 0x4199ed
-    // （取代誤畫171；電腦視為就緒、房主恆就緒【適配】）
-    if (i === 0) drawFrameRaw("chat", 193, 38, y - 2);
-    const ready = i > 0 || S.isHost === false ? (i > 0 || S.ready) : true;
-    if (ready) drawFrameRaw("chat", 195, 43, y);
+    // F01 房主列 MASTER 幀193 與 READY 互斥 VA 0x4199d9-0x419a44：
+    // 房主只畫193、非房主依 ready 畫195/194 閃爍（電腦視為就緒【適配】）
+    if (i === 0 && S.isHost !== false) drawFrameRaw("chat", 193, 38, y - 2);
+    else if (i > 0 || S.ready) drawFrameRaw("chat", 195, 43, y);
     else if (Math.floor(S.uiTick / 3) % 20 < 10) drawFrameRaw("chat", 194, 43, y);
     if (r.tank && r.tank <= 12) drawFrameRaw("chat", 147 + r.tank, 10, y);
     else if (r.tank === 13) drawFrameRaw("chat", 147, 10, y);
@@ -2020,7 +2182,9 @@ function drawChat() {
     txt(clipText(r.name, 72, 12), 89, y, { size: 12, color: "rgb(0,103,0)", shadow: false });
     txt(clipText(r.name, 72, 12), 88, y, { size: 12, color: TEAM_COLORS[r.team], shadow: false });
     // E16 狀態 x168 依原版狀態色：store色1黃/gaming色2紅/result色3藍
-    // （0x419b28）、適配標題色4；S11 字串【觸發適配】
+    // （0x419b28）、適配標題色4；S11 字串【觸發適配】。D54-09：
+    // Now gaming VA 0x44e8b8 單機無指派路徑（戰鬥中不在 chat 畫面），
+    // 色對應保留為死分支明標，不宣稱三種狀態都已接
     const status = i === 0 && S.roomStatus ? S.roomStatus : r.status;
     txt(status, 168, y, { size: 12, shadow: false,
       color: status === "In the store" ? "#ffff00"
@@ -2141,7 +2305,7 @@ function uiShop() {
       // IN-15 雙擊上半格=BUY id2 VA 0x42f219（下半 SELL 對已配備格見下）
       cell.el.addEventListener("dblclick", e => {
         const pt = stageXY(e);
-        S.shopSel = shopItemAt(c, r); S.shopKind = "shop";
+        S.shopSel = shopItemAt(c, r); S.shopKind = "shop"; S.shopTouched = true; // F05
         const buy = UI_BTNS.find(b => b.id === "bBuy");
         if (pt.y < 88 + 84 * r + 37 && buy && buy.action) {
           sfx("Push2.wav", 0.5, { force: true }); // D53-05 雙擊確認僅一次
@@ -2149,16 +2313,16 @@ function uiShop() {
         }
       });
     }
+    // F06 捲動 handler 只改捲動偏移 mod 件數 VA 0x42ee05，
+    // 不改選取 id/價格/說明
     bmpBtn(`arrowL_${c}`, [63,166,269,372][c], 333, "shop", 49,
       `分類${c + 1} 上捲`,
       () => { const n = SHOP_GROUPS[c][1].length;
-              S.shopScroll[c] = (S.shopScroll[c] - 1 + n) % n;
-              S.shopSel = shopItemAt(c, 0); S.shopKind = "shop"; });
+              S.shopScroll[c] = (S.shopScroll[c] - 1 + n) % n; });
     bmpBtn(`arrowR_${c}`, [115,219,321,424][c], 333, "shop", 13,
       `分類${c + 1} 下捲`,
       () => { const n = SHOP_GROUPS[c][1].length;
-              S.shopScroll[c] = (S.shopScroll[c] + 1) % n;
-              S.shopSel = shopItemAt(c, 0); S.shopKind = "shop"; });
+              S.shopScroll[c] = (S.shopScroll[c] + 1) % n; });
   }
   for (let i = 0; i < 4; i++) {
     const invBtn = hitBtn(`inv_${i}`, [231, 291, 351, 411][i], 384, 54, 49, `已配備格 ${i + 1}（雙擊退回）`,
@@ -2186,9 +2350,10 @@ function uiShop() {
   }
   bmpBtn("bBuy", 0, 452, "shop", 5, "BUY 購買", () => {
     const it = ITEM_DEFS[S.shopSel];
-    if (S.shopKind !== "shop") return;
+    if (!S.shopTouched || S.shopKind !== "shop") return; // F05 未選取不買
     if (S.inventory.length >= 4) { showDialog("tshop", 0); return; }
     if (S.gold < it.price) { showDialog("tshop", 1); return; }
+    // P-01 tshop 幀2 伺服器錯誤（VA 0x42f59b）單機無對應，不接明標
     S.gold -= it.price; S.inventory.push(it.id);
     persist();
   }, { disabled: false, sfxPair: 1 }); // D53-04 BUY sprite1005 建立 VA 0x42df91 pair1
@@ -2207,7 +2372,9 @@ function uiShop() {
   }, { sfxPair: 3 }); // D53-04 shop EXIT pair3
 }
 function drawDigits(sheet, base, value, x, y, step, pad) {
-  const s = String(Math.max(0, Math.floor(value))).padStart(pad, " ");
+  // F10 原版固定字數迴圈（result 6/chat 8/shop 10），超寬只畫前
+  // pad 字（含前導空格位）VA 0x42aea6 起，不向右溢出欄位
+  const s = String(Math.max(0, Math.floor(value))).padStart(pad, " ").slice(0, pad);
   [...s].forEach((ch, i) => {
     if (ch !== " ") drawFrame(sheet, base + (+ch), x + i * step, y);
   });
@@ -2220,20 +2387,23 @@ function drawShop() {
       const im = IMG["item_" + id];
       if (im && im.complete && im.naturalWidth)
         ctx.drawImage(im, 63 + 103 * c, 88 + 84 * r, 79, 73);
-      if (S.shopKind === "shop" && id === S.shopSel)
+      // F05 初始選取 -1 VA 0x42e639：未觸碰無選取框
+      if (S.shopTouched && S.shopKind === "shop" && id === S.shopSel)
         drawFrameRaw("shop", 17, 62 + 103 * c, 87 + 84 * r);
     }
   }
   S.inventory.forEach((id, i) => {
     // v46: 原版已配備格 x=231/291/351/411、y=384（VA 0x42f024 迴圈，步進60）
     drawFrameRaw("sitem", id, [231, 291, 351, 411][i], 384);
-    if (S.shopKind === "inv" && S.shopInvSel === i)
+    if (S.shopTouched && S.shopKind === "inv" && S.shopInvSel === i) // F05
       drawFrameRaw("shop", 18, [230, 290, 350, 410][i], 383);
   });
   drawDigits("shop", 19, S.gold, 38, 407, 8, 10); // 金幣base19 VA 0x42f163
-  // UF-073..092 價格數字：商店選取base29／已配備base39 VA 0x42f0e1（舊誤用19）
-  drawDigits("shop", S.shopKind === "shop" ? 29 : 39,
-             ITEM_DEFS[S.shopSel].price, 128, 407, 8, 10);
+  // UF-073..092 價格數字：商店選取base29／已配備base39 VA 0x42f0e1；
+  // F05 價格值 -1 整欄不畫 VA 0x42f0b1，未選取價格欄空白
+  if (S.shopTouched)
+    drawDigits("shop", S.shopKind === "shop" ? 29 : 39,
+               ITEM_DEFS[S.shopSel].price, 128, 407, 8, 10);
   const it = ITEM_DEFS[S.shopSel];
   // S06 未選/初始顯示招呼原文 VA 0x451b38；E20 說明無物品名行
   // （0x42f181），移除重構短名行回復 y=229-8n（原多一行全段上移8px）
@@ -2245,7 +2415,7 @@ function drawShop() {
     txt(s, 548, y0 + i * 16,
         { size: 12, align: "center", color: "#000000", shadow: false })); // 色87黑
   for (const b of UI_BTNS) {
-    if (b.id === "bBuy") b.disabled = S.shopKind !== "shop";
+    if (b.id === "bBuy") b.disabled = !S.shopTouched || S.shopKind !== "shop"; // F05
     if (b.id === "bSell") b.disabled = S.shopKind !== "inv";
     if (b.el) b.el.disabled = !!b.disabled;
   }
@@ -2285,19 +2455,43 @@ function wrapTextPx(s, maxW, size = 12) { // v6 依像素寬換行
 }
 
 // ---------------- Option ----------------
+// F07 option 欄位暫存：進畫面快照、oninput 只寫暫存；EXIT 與末欄
+// Enter/Tab 越界（事件 0x1000001 VA 0x426c0a）才寫回 S+persist；
+// Esc（0x1000002 VA 0x426bed）丟棄編輯回 lobby。開關鈕即時生效。
+let optionTemp = null;
+function optionSnapshot() {
+  if (!optionTemp) optionTemp = { warTitle: S.warTitle || "",
+    macros: [...S.macros], buddy: [...S.buddy] };
+  return optionTemp;
+}
+function commitOption() {
+  if (optionTemp) {
+    S.warTitle = optionTemp.warTitle;
+    S.macros = [...optionTemp.macros];
+    S.buddy = [...optionTemp.buddy];
+    optionTemp = null;
+  }
+  persist();
+}
+function discardOption() { optionTemp = null; }
 function uiOption() {
+  const tmp = optionSnapshot();
   buildMobilePanel("option");
-  fedit("warTitle", 68, 120, 522, 15, S.warTitle || "", 20, "WAR TITLE 房名",
-    v => { S.warTitle = v; persist(); });
+  const onExit = kind => {
+    if (kind === "esc") discardOption(); else commitOption();
+    setScreen("lobby");
+  };
+  fedit("warTitle", 68, 120, 522, 15, tmp.warTitle, 20, "WAR TITLE 房名",
+    v => { tmp.warTitle = v; }, { onExit });
   for (let i = 0; i < 8; i++)
-    fedit("macro" + i, 137, 177 + 16 * i, 451, 14, S.macros[i] || "", 60,
-      `巨集 Ctrl+F${i + 1}`, v => { S.macros[i] = v; persist(); });
+    fedit("macro" + i, 137, 177 + 16 * i, 451, 14, tmp.macros[i] || "", 60,
+      `巨集 Ctrl+F${i + 1}`, v => { tmp.macros[i] = v; }, { onExit });
   for (let r = 0; r < 4; r++)
     for (let c = 0; c < 5; c++) {
       const i = r * 5 + c;
       fedit("buddy" + i, 73 + 104 * c, 347 + 16 * r, 90, 14,
-        S.buddy[i] || "", 12, `BUDDY ${i + 1}`,
-        v => { S.buddy[i] = v; persist(); });
+        tmp.buddy[i] || "", 12, `BUDDY ${i + 1}`,
+        v => { tmp.buddy[i] = v; }, { onExit });
     }
   bmpBtn("optAuto", 71, 430, "option", 17, "AUTO SERVER",
     () => { S.autoServer = !S.autoServer; persist(); }); // IN-08 VA 0x426dca
@@ -2312,7 +2506,7 @@ function uiOption() {
             });
   // D53-04 option 開關鈕 pair2、EXIT pair3
   bmpBtn("bBack", 572, 452, "option", 10, "EXIT 回大廳",
-    () => setScreen("lobby"), { sfxPair: 3 });
+    () => { commitOption(); setScreen("lobby"); }, { sfxPair: 3 }); // F07 EXIT 寫回 VA 0x426cf4
 }
 function drawOption() {
   drawScreenBg("option");
@@ -2324,8 +2518,9 @@ function drawOption() {
   // E23 TV幀 1033+(counter/3)%3 每幀停留3 ticks（0x426f30）；uiTick/3=tick
   drawFrameRaw("option", 33 + (Math.floor(S.uiTick / 9) % 3), 7, 59);
   if (isPortraitCoarse()) {
-    txt(clipText(S.warTitle || "", 516, 12), 70, 120, { size: 12 });
-    S.macros.forEach((m, i) => {
+    const tmp = optionTemp || S; // F07 暫存顯示
+    txt(clipText(tmp.warTitle || "", 516, 12), 70, 120, { size: 12 });
+    tmp.macros.forEach((m, i) => {
       if (m) txt(clipText(m, 444, 11), 139, 177 + 16 * i, { size: 11 });
     });
   }
@@ -2435,9 +2630,9 @@ function drawResult() {
           { size: 13, bold: true, color: "rgb(54,0,0)", shadow: false });
       txt(clipText(t.name, 105, 13), 140, y - 10,
           { size: 13, bold: true, color: TEAM_COLORS[t.team ?? 0], shadow: false });
-      if (!draw && winnerSide && (b.displayReward || 0) > 0) {
-        drawDigits("result", 33, b.displayReward, 255, y, 10, 6);
-        const coins = Math.floor(b.displayReward / 5000);
+      if (!draw && winnerSide) { // F10 勝隊列恆畫 %6d（含0）VA 0x42ae83
+        drawDigits("result", 33, b.displayReward || 0, 255, y, 10, 6);
+        const coins = Math.floor((b.displayReward || 0) / 5000);
         const step = coins ? Math.min(36, Math.floor(170 / coins)) : 36;
         for (let c = 0; c < coins; c++)
           drawFrame("result", 32, 350 + c * step, y);
@@ -2994,8 +3189,10 @@ function nextTurn(b, first) {
   b._deferEnd = 0;
   if (checkBattleEnd(b)) return;
   // T48-07 先擲風力/天氣/落箱，有落箱只進event、結算延至落地 VA 0x415670
-  if (!first) { updateWind(b); rollWeather(b); }
-  else if (b.stageIdx === 0) rollWeather(b);
+  // audit54 §3：首回合同管線（0x6100 房主生成 0x415190，套用 0x415670
+  // 無首回合分支；ctor 本地隨機 wind 0x42751b 必須靠廣播覆寫才同步），
+  // 故不分首回合一律 updateWind+rollWeather（stage0 增幅恆生在內部）。
+  updateWind(b); rollWeather(b);
   if (S.itemsOn && Math.random() < 1/15) {
     let target = null;
     for (let k=0;k<8 && !target;k++) {
@@ -3029,7 +3226,7 @@ function beginTurn(b, first) {
   if (!alive.length) { checkBattleEnd(b); return; }
   const minD = Math.min(...alive.map(t=>t.delayAcc));
   const ties = alive.filter(t=>t.delayAcc===minD);
-  const cur = ties[b.turnSerial % ties.length] /* P50-01【適配】原版 next slot 由 server 0x6110 指定 VA 0x42890f，client 無 tie 規則 */;
+  const cur = ties[b.turnSerial % ties.length] /* P50-01【適配】delay 封包送 server VA 0x414314，next slot 由 server 0x6110[11] 指定 VA 0x415670，首 slot 由 0x6000 請求後 server 指定；client 無 tie/首攻規則（audit54 §8 仍卡 server） */;
   b.current = cur;
   b.turnSerial++;
   cur.active = {};
@@ -3407,7 +3604,9 @@ function spawnPendingShot(b) {
   sfx(`Fire${t.id}-${t.weapon}.wav`, 0.8); // P49-02 Fire音於pose5 VA 0x4090af
 }
 function stepBallistic(p) {
-  // VA 0x407100：原版每tick移動後加速；9子步領先4a/9，位移扣除補償【適配近似 A10】
+  // VA 0x407100：原版每tick整段移動→取樣→加速。9子步+4a/9補償使
+  // tick末位置/速度與原版等價（audit54 §5 證明）；tick內取樣點與事件
+  // 時機為近似【適配 A10】，精確版須改 tick 模型（audit54 §5 規格）。
   const cx = p.tornadoCaptured ? 0 : 4*p.windAcc/3;
   const cy = p.tornadoCaptured ? 0 : 4*(p.grav ?? GRAV)/3;
   p.x += (p.vx-cx)/3; p.y += (p.vy-cy)/3; p.t++;
@@ -3497,9 +3696,12 @@ function stepProjectile(b, p) {
         if (p.y < 50) { // 釋放，恢復一般加速度
           p.tornadoCaptured = false;
           p.windAcc = b.wind/900; p.grav = GRAV;
-        } else { // 反 vx 並沿速度推進回界內（同 tick 完成）
+        } else { // 反 vx 並沿速度推進回界內，x/y 同步（VA 0x40728b/0x407306
+          // 每圈 x100+=vx100 且 y100+=vy100，audit54 §4；同 tick 完成）
           p.vx = -p.vx;
-          while (p.x < tx-40 || p.x > tx+40) p.x += p.vx*3;
+          while (Math.trunc(p.x) < tx-40 || Math.trunc(p.x) > tx+40) {
+            p.x += p.vx*3; p.y += p.vy*3;
+          }
         }
       }
     } else {
@@ -3512,7 +3714,9 @@ function stepProjectile(b, p) {
           }
         } else {
           // 捕捉瞬間改速（px/tick 單位，現行 vx/vy 為 px/frame 須 ÷3 存回）
-          let vxT = p.vx*3, vyT = -Math.abs(p.vy*3);
+          // audit54 §5：原版捕捉在加速前（VA 0x407145），現行 tick 末已
+          // 加速，先扣回本 tick 加速度（風 wind/100、重力 1 px/tick）
+          let vxT = p.vx*3 - b.wind/100, vyT = -Math.abs(p.vy*3 - 1);
           if (vyT > -10) vyT = -10;
           vxT = vxT === 0 ? -7 : Math.sign(vxT) * clamp(Math.abs(vxT), 7, 15);
           p.vx = vxT/3; p.vy = vyT/3;
@@ -3522,10 +3726,11 @@ function stepProjectile(b, p) {
       }
     }
     // B4 VA 0x40e120/0x40c090 wobble：碰撞後 y+=3*wobble，每 6 tick 反號
-    if (p.wobble) { // A05 先反號後位移 VA 0x40e13d
+    if (p.wobble && p._wobbleSkipAge !== p.age) { // A05 先反號後位移 VA 0x40e13d
       if (++p.wobbleTick > 5) { p.wobbleTick = 0; p.wobble = -p.wobble; }
       p.y += 3 * p.wobble;
     }
+    if (p._wobbleSkipAge === p.age) p._wobbleSkipAge = -1; // impact 已套用（audit54 §5）
     p.x = Math.trunc(p.x); p.y = Math.trunc(p.y); // B03 tick末量化 VA 0x407578
   }
   return false;
@@ -3538,6 +3743,15 @@ function clearEffects(t, names) {
 }
 function impact(b, p, x, y, directTank) {
   const owner = p.owner;
+  // audit54 §5：原版 wobble 在碰撞後、爆炸前 y+=3*w（VA 0x40e120），
+  // 現行 impact 於子步觸發尚未套用本 tick wobble，於此補上（含反號
+  // tick）；directTank 已以 wobble 前 y 判定，與原版一致。pierce 續飛
+  // 時標記本 tick 已套用，tick 段不重複（狀態推進與 tick 段相同）。
+  if (p.wobble) {
+    if (++p.wobbleTick > 5) { p.wobbleTick = 0; p.wobble = -p.wobble; }
+    y += 3 * p.wobble;
+    p._wobbleSkipAge = p.age + ((3 - (p.age % 3)) % 3);
+  }
   if (p.itemShot != null) b._lastItemShot = p.itemShot; // P47-09 bytes[4] 判定
   const item = p.itemShot;
   // D53-08 基底 bullet update 先播 Bomb（VA 0x40713c），子類爆炸函式才做
@@ -3737,7 +3951,9 @@ function trySteal(b, actor, itemId) {
     S.gold = Math.min(999999999, S.gold + ITEM_DEFS[itemId].price); persist();
   }
   thief.itemup = { id:itemId, t:0 }; setAction(thief, 6);
-  // v52 竊取不搶鏡頭（原版 setFocus 無竊取呼叫點）
+  // audit54 §7：竊取攔截對竊取者 setFocus flag=1 snap（VA 0x415a7f/
+  // 0x4162ee，推翻 v52 誤判）；_camHold 為 HTML 適配守衛，原版無條件
+  if (!b._camHold) centerCamOn(b, thief, 1);
   toast(`${thief.name} 竊取了 ${ITEM_DEFS[itemId].name}！`, 2600);
   refreshHudItems();
   return thief;
@@ -4686,6 +4902,7 @@ function submitChatInput(b) {
     // IN-19 指令 /ex /exlist / 與 " 私聊 VA 0x429272【單機回應適配】
     if (/^\/(exlist|EXLIST)\s*$/.test(raw)) { // S02 VA 0x450abc
       pushChatLog(b, `您總共隔離了 ${exidList().length} 個區域的聊天要求`, 5, false);
+      exlistRows(t => pushChatLog(b, t, 5, false)); // D54-08
     } else if (/^\/(ex|EX)\s+/.test(raw)) {
       const name = clipBytes(raw.replace(/^\/(ex|EX)\s+/, "").trim(), 12);
       const list = exidList();
@@ -4852,16 +5069,18 @@ function drawHud(b) {
   const wOff = (btn, sel) => sel ? 1 : pressBtn === btn ? 1 : hoverBtn === btn ? 2 : 0;
   drawFrameRaw("play", wbase + wOff(w1Btn, hud.weapon === 1), 3, 456);
   drawFrameRaw("play", wbase + 3 + wOff(w2Btn, hud.weapon === 2), 121, 456);
-  // H09 道具格（VA 0x4181ef：x176+28i y391 不裁切；不可用疊色81 底＋變暗圖示，
-  // 0x438110 實際效果待證據 P05，半透明為【適配】近似）
+  // H09 道具格（VA 0x4181ef：x176+28i y391 不裁切；道具模式關時
+  // 填色81 rect 後 blend mode2 疊圖示 VA 0x418251-0x41829e，B54-3 精確）
   if (me) { // R49-10 變暗條件僅道具模式關閉 VA 0x4181ef；模式開任何回合正常繪製
     for (let i = 0; i < 4; i++) {
       const id = me.items[i], x = 176 + 28 * i;
       if (id != null) {
         if (!S.itemsOn) {
           ctx.fillStyle = "rgb(119,137,147)"; ctx.fillRect(x, 391, 26, 24);
-          ctx.save(); ctx.globalAlpha = 0.5; // blend mode2名目0.5【適配近似】
-          drawFrameRaw("playitem", id, x, 391); ctx.restore();
+          const dis = disabledItemFx(id, b.stageIdx);
+          if (dis) ctx.drawImage(dis.cv, x, 391);
+          else { ctx.save(); ctx.globalAlpha = 0.5; // 資料未載入 fallback【適配】
+            drawFrameRaw("playitem", id, x, 391); ctx.restore(); }
         } else drawFrameRaw("playitem", id, x, 391);
       }
       const btn = hudBtn("hItem" + i);
@@ -4934,7 +5153,10 @@ function filterFourword(text) {
   const words = D.fourword || [];
   if (!text || !words.length) return text;
   const hay = String(text).toLowerCase();
-  const hit = words.some(w => w && hay.includes(String(w).toLowerCase()));
+  // D54-03 含 ? 的詞為原表死詞（正規化 VA 0x416640 丟棄標點、
+  // 檢查 VA 0x43c2b0 字面比對無萬用），過濾時排除，打問號不整串換
+  const hit = words.some(w => w && !String(w).includes("?") &&
+    hay.includes(String(w).toLowerCase()));
   if (!hit) return text;
   const syms = "!@#$%^&*-+=|\\`?~"; // 符號表 VA 0x457660
   return [...String(text)].map(() =>
@@ -4982,9 +5204,10 @@ ensureAudio(); logoSkip(); return;
     if (S.screen === "battle") { showPauseOverlay(); return; }
     if (S.screen === "shop") { setScreen(S.shopFrom || "lobby"); return; }
     if (S.screen === "help") { setScreen(S.helpFrom || "login"); return; }
+    if (S.screen === "error") { setScreen("login"); return; } // P-03【適配】同 EXIT
     if (S.screen === "wait") { setScreen("lobby"); return; }
     if (S.screen === "chat") { setScreen("wait"); return; }
-    if (S.screen === "option") { setScreen("lobby"); return; }
+    if (S.screen === "option") { discardOption(); setScreen("lobby"); return; } // F07 Esc 丟棄
     if (S.screen === "lobby" && S.lobbyPanel) { S.lobbyPanel = null; setScreen("lobby"); return; } // IN-14 面板 Esc
     if (S.screen === "lobby") { setScreen("login"); return; } // 【適配】
     if (S.screen === "result") { setScreen("chat"); return; }
@@ -5085,8 +5308,11 @@ ensureAudio(); logoSkip(); return;
 window.addEventListener("keyup", e => {
   if (e.key === "PrintScreen" && ["battle","chat","wait"].includes(S.screen)) {
     // persist P48-23 普通PrintScreen提示 VA 0x4290f6；Alt=舉報（單機無伺服器【適配】）
-    // S01 舉報TW原文 VA 0x44e068/0x44e0c8/0x44e0ec（單機註記明標適配）
-    let msg = "可以利用 ALT+PrtSC 鍵列印本畫面並寄到本公司來申請亦可,如您有安全上的考量.";
+    // D54-01 battle 用戰鬥表版多「您」VA 0x450b14，chat/wait 用
+    // 房間表版 VA 0x44e068（更正 audit49 S01 只列後者）
+    let msg = S.screen === "battle"
+      ? "您可以利用 ALT+PrtSC 鍵列印本畫面並寄到本公司來申請亦可,如您有安全上的考量."
+      : "可以利用 ALT+PrtSC 鍵列印本畫面並寄到本公司來申請亦可,如您有安全上的考量.";
     if (e.altKey) {
       S._reportCount = (S._reportCount || 0) + 1;
       msg = S._reportCount > 2 ? "請注意!!同一畫面資訊請勿發送兩次."
@@ -5147,6 +5373,8 @@ window.addEventListener("keyup", e => {
     if (k === "x") act("bBack");
   } else if (S.screen === "server") {
     if (k === "x") act("srvExit");
+  } else if (S.screen === "error") {
+    if (k === "x") act("errExit"); // P-03
   }
 });
 window.addEventListener("blur", clearKeysAndCharge);
@@ -5334,17 +5562,35 @@ function updateBattle(b, dt) {
   b.texts = b.texts.filter(t => ++t.t < 95);
   if (b.projectiles.length) {
     const hadProj = b.projectiles.length;
-    b.projectiles = b.projectiles.filter(p => !stepProjectile(b, p));
+    // audit54 §6 主彈轉移 VA 0x414150/0x402cf0：逐顆結算（生成序）、
+    // 死亡當下立即轉移給第一顆存活者其餘清 main；已步進新主彈本
+    // tick 不 snap（focus 停上一 tick），未步進者本 tick 稍後 snap。
+    const stepped = new Set();
+    b.projectiles = b.projectiles.filter(p => {
+      const dead = stepProjectile(b, p);
+      stepped.add(p);
+      if (dead && p.main) {
+        let transferred = false;
+        for (const q of b.projectiles) {
+          if (q === p) continue;
+          q.main = !transferred;
+          if (!transferred) q._justTransferred = stepped.has(q);
+          transferred = true;
+        }
+      }
+      return !dead;
+    });
     if (hadProj && !b.projectiles.length) b._mineDue = true; // R49-20 結算frame同tick查地雷
-    // v52 主彈轉移 VA 0x414150：主彈消滅後第一顆存活者接手跟隨
-    if (b.projectiles.length && !b.projectiles.some(p => p.main))
-      b.projectiles[0].main = true;
     if (b.projectiles.length && !b._camHold) {
-      // 僅主彈跟隨、每 tick flag=1 snap（VA 0x4073c9 ebx=1）；t9w2 兩主彈取後者
-      const mains = b.projectiles.filter(p => p.main);
+      // 主彈每 tick flag=1 snap（VA 0x4073c9 ebx=1），以主彈 age%3
+      // 對齊其 tick 邊界（與 stepProjectile tick 段同相位）；t9w2
+      // 兩主彈取後更新者；剛接手且已步進者本 tick 不 snap
+      const mains = b.projectiles.filter(p =>
+        p.main && !p._justTransferred && p.age % 3 === 0);
       const p = mains[mains.length - 1];
       if (p) setFocus(b, p.tornadoCaptured ? p.tornadoX : p.x, p.y, 1);
     }
+    b.projectiles.forEach(p => { p._justTransferred = false; });
   }
   // R49-20 地雷/地面箱段在finishFlying之前（同tick檢查 VA 0x40e850）；
   // R49-21 每tick檢查一次（tickBoundary守衛；結算frame額外一次【適配明標】）
@@ -5574,7 +5820,7 @@ function drawLogo() {
 function drawScreenBg(name) {
   ctx.fillStyle = "#0a1128"; ctx.fillRect(0, 0, W, H);
   const key = { login: "login", lobby: "lobby", wait: "wait", chat: "chat",
-                shop: "shop", option: "option", help: "error",
+                shop: "shop", option: "option", help: "error", error: "error",
                 result: (S.battle && S.battle.winner === "player")
                   ? "result" : "result_lose" }[name];
   if (key) drawImageFit(IMG["screen_" + key], 0, 0, W, H);
@@ -5631,21 +5877,33 @@ function drawTank(b, t) {
   // v45 char 296 幀全動作繪製（evidence_char.md §10）：主層朝左、
   // 翻轉層朝右（sheet 偶數主層/奇數翻轉層），原尺寸 hot spot、y-1
   const frameOff = charFrameOffset(b, t);
-  const charName = "char" + String(t.id).padStart(2,"0");
-  const sheetIdx = frameOff * 2 + (t.facing === 1 ? 1 : 0);
-  const cmeta = FX[charName] && FX[charName][sheetIdx];
-  const invisible = effectActive(t,"invisible") || t.effects.invisible > 0;
   const me0 = b.tanks.find(v => v.isPlayer);
+  // B54-8 傻瓜狀態繪製替換 VA 0x408819 起：本機傻瓜 counter!=0 時
+  // 全員以本機 tankType＋本機隊伍色繪製，名牌/HP 亦同（位置/動作/
+  // 存活仍為各坦克自身）
+  const stupid = me0 && effectPresent(me0, "stupidity");
+  const disp = stupid ? me0 : t;
+  const charName = "char" + String(disp.id).padStart(2,"0");
+  const sheetIdx = frameOff * 2 + (t.facing === 1 ? 1 : 0);
+  const invisible = effectActive(t,"invisible") || t.effects.invisible > 0;
   const sameTeam = me0 && t.team === me0.team;
   // P48-15 霧中敵方整台不畫 VA 0x408777（除霧不使個人霧中敵人可見）
   if (me0 && !sameTeam && (b.fogRounds > 0 || effectPresent(me0,"fog"))) return; // R49-18
   if (invisible && !sameTeam) return; // W39 敵隱形整台不畫 VA 0x4087b3
   ctx.save();
-  if (invisible) ctx.globalAlpha = 0.7; // W40 同隊隱形 src權重~0.7 VA 0x438110 mode1
-  if (S.teamColor) {
-    // IN-09/W41 隊伍色剪影+blend page2 VA 0x4088c0；v49.1 改查表柔和基色逐像素混 src，
-    // 避免純色剪影（使用者截圖回報）【blend 近似適配】
-    const tint = blendedTeamFx(charName, sheetIdx, t.team);
+  // B54-4 同隊隱形 mode1→page2 src≈0.3（VA 0x4088a8/0x408994），且
+  // 隱形分支優先於隊伍染色不疊加；bg 為任意底層不可精確預烘焙，
+  // alpha0.3 為【適配近似，量化地板 MAE≈25.9】
+  if (invisible) {
+    ctx.globalAlpha = 0.3;
+    if (!drawFx(charName, sheetIdx, x, y - 1)) {
+      ctx.fillStyle = t.isPlayer ? "#ffd75a" : "#ff7a5a";
+      ctx.fillRect(x-20, y-20, 40, 20);
+    }
+  } else if (S.teamColor) {
+    // B54-2 隊伍染色 mode3→page0、bg=隊伍色索引常數（VA 0x40890a/
+    // 0x4089e9），blend54_data.js 逐 stage 精確預烘焙
+    const tint = blendedTeamFx(charName, sheetIdx, disp.team, b.stageIdx);
     if (tint) ctx.drawImage(tint.cv, x + tint.ox, y - 1 + tint.oy);
     else drawFx(charName, sheetIdx, x, y - 1);
   } else if (!drawFx(charName, sheetIdx, x, y - 1)) {
@@ -5663,18 +5921,18 @@ function drawTank(b, t) {
   const barY = (y + 4 > 330) ? y - 46 : y + 4; // VA 0x408a7e
   if (t.alive) {
     ctx.fillStyle = "rgb(255,255,255)"; ctx.fillRect(x - 16, barY, 32, 6);
-    const w = Math.trunc(30 * Math.max(0, t.hp) / t.maxHp);
+    const w = Math.trunc(30 * Math.max(0, disp.hp) / disp.maxHp); // B54-8 HP 亦同
     if (w > 0) {
       ctx.fillStyle = w >= 10 ? "rgb(71,127,51)" : "rgb(251,51,39)";
       ctx.fillRect(x - 15, barY + 1, w, 4);
     }
   }
-  const nameLen = byteLen(t.name);
+  const nameLen = byteLen(disp.name); // B54-8 名牌亦同
   const edi = x - 3 * nameLen - 8; // VA 0x408c3b
-  drawFx("rank", t.rankByte ?? 0, edi, barY + 10); // P47-01 id=100+rankByte
-  txt(t.name, edi + 17, barY + 10, { size: 12, color: "#000000", shadow: false });
-  txt(t.name, edi + 16, barY + 10,
-      { size: 12, color: TEAM_COLORS[t.team], shadow: false });
+  drawFx("rank", disp.rankByte ?? 0, edi, barY + 10); // P47-01 id=100+rankByte
+  txt(disp.name, edi + 17, barY + 10, { size: 12, color: "#000000", shadow: false });
+  txt(disp.name, edi + 16, barY + 10,
+      { size: 12, color: TEAM_COLORS[disp.team], shadow: false });
   // 效果圖示字串【適配 W54】置名牌右側
   const effIcons = [];
   if (t.shieldTimer > 0) effIcons.push("盾");
@@ -5696,7 +5954,7 @@ function drawTank(b, t) {
   if (t.poisonAttach) effIcons.push("毒雲");
   if (t.autoDouble) effIcons.push("雙");
   if (effIcons.length)
-    txt(effIcons.join(""), edi + 16 + textW(t.name, 12) + 4, barY + 10,
+    txt(effIcons.join(""), edi + 16 + textW(disp.name, 12) + 4, barY + 10,
         { size: 12, color: "#bcd0ff" });
   // T41 傷害數字：40tick、y-50起每tick上升1、紅36/回復59、無前綴不淡出
   if (t.dmgNum && t.dmgNum.t < 120 && t.dmgNum.value !== 0) {
@@ -5714,31 +5972,98 @@ function drawTank(b, t) {
   }
 }
 const tintCache = new Map();
-function blendedTeamFx(name, frame, team) {
+// B54-2/B54-3 blend54 精確查表（js/blend54_data.js，證據見
+// research/audit54_blend.md）：隊伍染色 mode3→page0 bg=隊伍色索引
+// （VA 0x40890a）；道具停用 mode2→page1 bg=索引81（VA 0x41829e）。
+// char/playitem PNG 為 stage0 palette 無損烘焙，RGB 反查 src 索引
+// 位置；白色 96/255 歧義取 96（255 的 64px 明標，audit54_blend §3.1）
+let blend54 = null;
+function blend54Init() {
+  if (blend54 || !window.F2BLEND54) return blend54;
+  const D = window.F2BLEND54;
+  const dec = str => Uint8Array.from(atob(str), c => c.charCodeAt(0));
+  const keyMap = b64 => { const k = dec(b64), m = new Map();
+    for (let i = 0; i < k.length / 3; i++) {
+      const key = (k[i*3] << 16) | (k[i*3+1] << 8) | k[i*3+2];
+      if (!m.has(key)) m.set(key, i); } return m; };
+  blend54 = { dict: dec(D.dictB64), charKey: keyMap(D.charKeyB64),
+    itemKey: keyMap(D.itemKeyB64), teamRes: dec(D.teamResB64),
+    itemRes: dec(D.itemResB64), nChar: D.charSrc.length,
+    nItem: D.itemSrc.length };
+  return blend54;
+}
+function origImg(key) { // 繞過 applyStagePalette 換色，取 stage0 烘焙原圖
+  const hit = palSwapped.find(([k]) => k === key);
+  return hit ? hit[1] : IMG[key];
+}
+function exactBlendFx(img, sx, sy, w, h, keyMap, res, resBase) {
+  const B = blend54Init();
+  if (!B || !img || !img.complete || !img.naturalWidth) return null;
+  const cv2 = document.createElement("canvas");
+  cv2.width = Math.max(1, w); cv2.height = Math.max(1, h);
+  const g = cv2.getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, sx, sy, w, h, 0, 0, w, h);
+  try {
+    const d = g.getImageData(0, 0, cv2.width, cv2.height), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      if (!px[i+3]) continue;
+      const pos = keyMap.get((px[i] << 16) | (px[i+1] << 8) | px[i+2]);
+      if (pos == null) continue; // 未知色保留原色（不猜）
+      const di = res[resBase + pos] * 3;
+      px[i] = B.dict[di]; px[i+1] = B.dict[di+1]; px[i+2] = B.dict[di+2];
+    }
+    g.putImageData(d, 0, 0);
+  } catch (e) { return null; }
+  return cv2;
+}
+function blendedTeamFx(name, frame, team, stageIdx) {
   const meta = FX[name]; if (!meta || !meta.length) return null;
-  const im = IMG["fx_" + name];
-  if (!im || !im.complete || !im.naturalWidth) return null;
   const f = meta[((frame % meta.length) + meta.length) % meta.length];
-  const key = name + ":" + frame + ":team" + team;
+  const stage = Math.min(10, Math.max(0, stageIdx || 0));
+  const key = name + ":" + frame + ":team" + team + ":stage" + stage;
   let hit = tintCache.get(key);
   if (!hit) {
-    const cv2 = document.createElement("canvas");
-    cv2.width = Math.max(1, f[2]); cv2.height = Math.max(1, f[3]);
-    const g = cv2.getContext("2d", { willReadFrequently: true });
-    g.drawImage(im, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
-    try {
-      const img = g.getImageData(0, 0, cv2.width, cv2.height), d = img.data;
-      const base = TEAM_TINT[team & 7];
-      for (let i = 0; i < d.length; i += 4) {
-        if (!d[i + 3]) continue;
-        // 查表 page2 src 權重~0.3；取 0.42 保本體細節【適配】，基色已含查表柔化
-        d[i]     = base[0] * 0.58 + d[i] * 0.42;
-        d[i + 1] = base[1] * 0.58 + d[i + 1] * 0.42;
-        d[i + 2] = base[2] * 0.58 + d[i + 2] * 0.42;
-      }
-      g.putImageData(img, 0, 0);
-    } catch (e) { return null; }
+    const B = blend54Init();
+    let cv2 = B && exactBlendFx(origImg("fx_" + name), f[0], f[1], f[2], f[3],
+      B.charKey, B.teamRes, ((stage * 8) + (team & 7)) * B.nChar);
+    if (!cv2) { // 資料未載入 fallback：0.7*src+0.3*隊伍色【適配明標】
+      const im = IMG["fx_" + name];
+      if (!im || !im.complete || !im.naturalWidth) return null;
+      cv2 = document.createElement("canvas");
+      cv2.width = Math.max(1, f[2]); cv2.height = Math.max(1, f[3]);
+      const g = cv2.getContext("2d", { willReadFrequently: true });
+      g.drawImage(im, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+      try {
+        const img = g.getImageData(0, 0, cv2.width, cv2.height), d = img.data;
+        const base = TEAM_RGB[team & 7];
+        for (let i = 0; i < d.length; i += 4) {
+          if (!d[i + 3]) continue;
+          d[i]     = base[0] * 0.3 + d[i] * 0.7;
+          d[i + 1] = base[1] * 0.3 + d[i + 1] * 0.7;
+          d[i + 2] = base[2] * 0.3 + d[i + 2] * 0.7;
+        }
+        g.putImageData(img, 0, 0);
+      } catch (e) { return null; }
+    }
     hit = { cv: cv2, ox: f[4], oy: f[5] };
+    if (tintCache.size > 400) tintCache.clear();
+    tintCache.set(key, hit);
+  }
+  return hit;
+}
+// B54-3 道具停用精確變暗：底色索引81=(119,137,147) 由呼叫端先填，
+// 此 canvas 透明像素留底色（VA 0x418251 填 rect 後疊圖示）
+function disabledItemFx(id, stageIdx) {
+  const m = frameMeta("playitem", id); if (!m) return null;
+  const stage = Math.min(10, Math.max(0, stageIdx || 0));
+  const key = "disabledItem:" + id + ":stage" + stage;
+  let hit = tintCache.get(key);
+  if (!hit) {
+    const B = blend54Init();
+    const cv2 = B && exactBlendFx(origImg("ui_playitem"), m.x, m.y, m.w, m.h,
+      B.itemKey, B.itemRes, stage * B.nItem);
+    if (!cv2) return null; // 資料未載入時呼叫端 fallback alpha0.5【適配】
+    hit = { cv: cv2, w: m.w, h: m.h };
     if (tintCache.size > 400) tintCache.clear();
     tintCache.set(key, hit);
   }
@@ -5765,11 +6090,14 @@ function tintedFx(name, frame, color) {
   return hit;
 }
 function fogAlphaFor(b, t) {
-  // P47-12 霧=palette idx128-255 向白混合40% VA 0x43a030；
-  // alpha0.40 近似【適配】，全場/個人相同不疊加
+  // B54-5 霧=palette idx128-255 向白 60%（VA 0x4017ee push 0x3c、
+  // 公式 0x43a030）；本機死亡後以 40% 重建（VA 0x428948）故死亡後
+  // 0.40。overlay 為【適配近似】（stage0 低索引層/leave 等殘差明標，
+  // audit54_blend §5.1），全場/個人相同不疊加
   if (!t) return 0;
   if (effectActive(t,"defog")) return 0;
-  return (b.fogRounds > 0 || effectPresent(t,"fog")) ? 0.40 : 0; // R49-18
+  if (!(b.fogRounds > 0 || effectPresent(t,"fog"))) return 0; // R49-18
+  return (t.isPlayer && !t.alive) ? 0.40 : 0.60;
 }
 function drawBattle() {
   const b = S.battle;
@@ -5824,6 +6152,13 @@ function drawBattle() {
   const fgDrawH = Math.max(0, Math.min(st.fg.h, 960 - st.fg.oy));
   if (b.fgCanvas && fgDrawH > 0) ctx.drawImage(b.fgCanvas, 0, 0, st.fg.w, fgDrawH, st.fg.ox - b.camX, st.fg.oy - b.camY, st.fg.w, fgDrawH);
   if (b.indCanvas && fgDrawH > 0) ctx.drawImage(b.indCanvas, 0, 0, st.fg.w, fgDrawH, st.fg.ox - b.camX, st.fg.oy - b.camY, st.fg.w, fgDrawH);
+  // B54-5 霧 overlay 移至 fg/ind 之後、ion/tanks 之前：stage 層
+  // （idx128-255）向白 60%，坦克/HUD/文字（低索引）不再被洗白
+  { const fogA = fogAlphaFor(b, b.tanks.find(t=>t.isPlayer) || b.current);
+    if (fogA > 0) {
+      ctx.fillStyle = `rgba(255,255,255,${fogA})`;
+      ctx.fillRect(0, 0, W, VIEW_H);
+    } }
   // ion衛星 A42四state幀公式 VA 0x40c8a0
   for (const sat of b.satellites) {
     const x=sat.x-b.camX, y=sat.y-b.camY;
@@ -5835,7 +6170,9 @@ function drawBattle() {
       drawFx("ion", Math.floor(sat.t / 3), x, satY); // state2幀0-5
     else if (sat.phase === "lock") {
       drawFx("ion", 6 + (tick % 4), x, satY); // state3頂部幀6-9
-      const beam = 10 + (tick % 4); // 光束幀10-13，24px平鋪 VA 0x40c9d1
+      // P-05 光束 id=0x7a8+flagOffset+(counter%4) VA 0x40c9b4：
+      // 道具32 flag=1 幀10-13；坦克10w2 增幅 flag=0 幀14-17（16x24）
+      const beam = (sat.amplifiedDamage ? 14 : 10) + (tick % 4);
       for (let yy = 48 - b.camY; yy <= y; yy += 24) drawFx("ion", beam, x, yy); // C3 光束48起平鋪
     } else drawFx("ion", 0, x, satY); // state4固定幀0上升
   }
@@ -5973,18 +6310,8 @@ function drawBattle() {
     }
     ctx.restore();
   }
-  // v50 霧分界修復：原版 palette 霧 idx128-255 向白40% VA 0x43a030，HUD低索引不變；
-  // alpha近似【適配】改繪於 texts/HUD 前，底部48px漸層淡出消除硬分界線
-  const fogA = fogAlphaFor(b, b.tanks.find(t=>t.isPlayer) || b.current);
-  if (fogA > 0) {
-    const grad = ctx.createLinearGradient(0, VIEW_H - 48, 0, VIEW_H);
-    grad.addColorStop(0, `rgba(255,255,255,${fogA})`);
-    grad.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = `rgba(255,255,255,${fogA})`;
-    ctx.fillRect(0, 0, W, VIEW_H - 48);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, VIEW_H - 48, W, 48);
-  }
+  // B54-5 霧 overlay 已移至 fg 後 tanks 前（見上）；本機死亡染色
+  // 維持 'color' 近似【適配】，ImageData 精確公式待裁決不自行處理
   ctx.textAlign = "center"; ctx.font = "900 15px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif";
   for (const t of b.texts) { // R16 浮動文字【適配】
     ctx.globalAlpha = 1 - t.t/95;
@@ -6043,6 +6370,7 @@ function draw() {
   else if (S.screen === "result") drawResult();
   else if (S.screen === "server") drawServer();
   else if (S.screen === "load") drawLoad();
+  else if (S.screen === "error") drawError(); // P-03
   // P49-19 序位：元素0 < 橫幅10000 < 按鈕/欄位/對話65534 < 游標65535 VA 0x411819
   _deferBtnDraw = false;
   if (["login","lobby","wait","chat","shop","option","result","server","load","help"].includes(S.screen))
@@ -6133,4 +6461,5 @@ window.__F2__ = { S, D, ITEM_DEFS, SHOP_GROUPS, startBattle, useItem,
   createPoisonCloud, afterShot, beginTurn, trySteal,
   slopeFor, tankPose, effectiveAngle, initialVelocity, damageTankRaw, checkBattleEnd,
   shotOffsets, delayLevel, groundY, finishTour, applyStagePalette,
-  spawnPendingShot, setFocus, stepCamera, centerCamOn, BGM_TITLES, stageBgmIndex, HELP_CMD_LINES, sendRoomChat };
+  spawnPendingShot, setFocus, stepCamera, centerCamOn, BGM_TITLES, stageBgmIndex, HELP_CMD_LINES, sendRoomChat,
+  showFatalError, showTerror, loginSequence, blend54Init, blendedTeamFx, disabledItemFx, fogAlphaFor };
