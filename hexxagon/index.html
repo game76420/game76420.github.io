@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Hexxagon - rubies vs. pearls</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="menu-open">
+
+<canvas id="gameCanvas" width="1280" height="800"></canvas>
+
+<div class="status" id="status"></div>
+
+<div class="hud-scores" aria-label="score">
+  <div class="score-row"><span id="score1">3</span><i class="bar bar-ruby"></i></div>
+  <div class="score-row"><span id="score2">3</span><i class="bar bar-pearl"></i></div>
+</div>
+
+<div class="controls">
+  <div class="btn" id="reset-btn">QUIT</div>
+  <div class="btn" id="undo-btn">UNDO</div>
+</div>
+
+<div class="setup-modal" id="setup-modal">
+  <div class="setup-card">
+    <h1 class="game-title">HEXXAGON</h1>
+
+    <div class="sides">
+      <div class="side side-ruby selected" id="side-ruby" title="Play as Rubies">
+        <div class="side-name">RUBIES</div>
+        <svg class="side-gem" viewBox="0 0 100 70" aria-hidden="true">
+          <defs>
+            <radialGradient id="rubyGrad" cx="42%" cy="38%" r="75%">
+              <stop offset="0%" stop-color="#ff6a5e"/><stop offset="35%" stop-color="#f40000"/>
+              <stop offset="78%" stop-color="#b80000"/><stop offset="100%" stop-color="#7d0000"/>
+            </radialGradient>
+          </defs>
+          <polygon points="28,8 72,8 94,28 84,56 60,66 40,66 16,56 6,28" fill="url(#rubyGrad)"/>
+          <polygon points="28,8 72,8 82,26 66,50 34,50 18,26" fill="#ff2a1e" opacity=".55"/>
+          <polygon points="34,14 66,14 74,26 62,44 38,44 26,26" fill="#e80000"/>
+          <polygon points="28,8 40,20 26,26 18,26" fill="#ffb3a3" opacity=".8"/>
+          <polyline points="18,26 82,26 66,50 34,50 18,26" fill="none" stroke="#8f0000" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="side side-pearl" id="side-pearl" title="Play as Pearls">
+        <div class="side-name">PEARLS</div>
+        <svg class="side-gem" viewBox="0 0 100 70" aria-hidden="true">
+          <defs>
+            <radialGradient id="pearlGrad" cx="50%" cy="62%" r="62%">
+              <stop offset="0%" stop-color="#ffffff"/><stop offset="38%" stop-color="#fdfaff"/>
+              <stop offset="62%" stop-color="#c9b8ff"/><stop offset="82%" stop-color="#5a6cff"/>
+              <stop offset="94%" stop-color="#d400c8"/><stop offset="100%" stop-color="#8a0090"/>
+            </radialGradient>
+          </defs>
+          <circle cx="50" cy="36" r="31" fill="url(#pearlGrad)" stroke="#fff" stroke-width="3"/>
+          <ellipse cx="38" cy="20" rx="10" ry="6" fill="#fff" opacity=".9" transform="rotate(-24 38 20)"/>
+          <circle cx="60" cy="16" r="3.4" fill="#fff" opacity=".85"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="mode-rows">
+      <div class="mode-row selected" data-mode="pve"><span class="mode-box"></span><span class="mode-text">PLAYER <em>vs.</em> COMPUTER</span></div>
+      <div class="mode-row" data-mode="pvp"><span class="mode-box"></span><span class="mode-text">PLAYER <em>vs.</em> PLAYER</span></div>
+      <div class="mode-row" data-mode="aivai"><span class="mode-box"></span><span class="mode-text">COMPUTER <em>vs.</em> COMPUTER</span></div>
+    </div>
+
+    <div class="setup-actions">
+      <div class="btn btn-start" id="start-btn">START GAME</div>
+    </div>
+  </div>
+</div>
+
+<script src="js/game.js"></script>
+</body>
+</html>

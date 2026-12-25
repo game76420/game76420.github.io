@@ -1,0 +1,128 @@
+/* Hexxagon visual remake: layout/colours observed from hexxagon.com, re-implemented in CSS. */
+* { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; overflow: hidden; background: #000; color: #fff;
+  font-family: "Arial Narrow", "Helvetica Neue Condensed", Arial, sans-serif;
+  /* starfield (own CSS, no copied assets) */
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 22%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 84% 14%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 93% 62%, #fff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 6% 78%, #ddd 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 70% 90%, #fff 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 34% 8%, #ccc 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 55% 94%, #eee 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 24% 92%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 97% 34%, #fff 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 3% 44%, #bbb 50%, transparent 51%);
+}
+canvas#gameCanvas {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block;
+  cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
+  transition: opacity .25s ease;
+}
+body.menu-open canvas#gameCanvas { opacity: 0; pointer-events: none; }
+body.menu-open .status, body.menu-open .hud-scores, body.menu-open .controls { display: none; }
+
+.status {
+  position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 0; right: 0;
+  text-align: center; font-size: clamp(17px, 2.6vmin, 26px); font-weight: 700;
+  letter-spacing: .22em; color: #fff; text-shadow: 0 2px 8px #000, 0 0 14px rgba(212,0,200,.65);
+  pointer-events: none; z-index: 5;
+}
+.hud-scores {
+  position: fixed; right: calc(18px + env(safe-area-inset-right));
+  bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; pointer-events: none;
+  font-size: 26px; font-weight: 700; line-height: 1.25; text-align: right;
+  text-shadow: 0 2px 5px #000;
+}
+.score-row { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
+.score-row .bar { display: inline-block; width: 7px; height: 22px; }
+.bar-ruby { background: #f40000; }
+.bar-pearl { background: #2f7bff; }
+
+.controls {
+  position: fixed; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex; justify-content: space-between;
+  padding: 0 calc(18px + env(safe-area-inset-left)) 0 calc(18px + env(safe-area-inset-right));
+  pointer-events: none; z-index: 8;
+}
+.btn {
+  pointer-events: auto; cursor: pointer; user-select: none; text-align: center;
+  background: linear-gradient(#ffffff, #d9d9d9 55%, #bdbdbd);
+  color: #111; font-weight: 700; letter-spacing: .06em;
+  font-size: clamp(17px, 2.6vmin, 24px); padding: 7px 26px 8px;
+  border: 2px solid #d400c8; border-radius: 6px;
+  box-shadow: 0 4px 0 rgba(0,0,0,.85), inset 0 1px 0 #fff;
+}
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.85); }
+.btn.disabled { opacity: .35; pointer-events: none; }
+
+/* ---- menu, like the original purple panel ---- */
+.setup-modal {
+  position: fixed; inset: 0; z-index: 10; display: flex;
+  align-items: center; justify-content: center; padding: 12px;
+}
+.setup-modal.hidden { display: none; }
+.setup-card {
+  position: relative; width: min(880px, 94vw);
+  margin-top: 9vh; padding: 15vh 6% 4.5vh;
+  background:
+    radial-gradient(1.5px 1.5px at 18% 62%, rgba(255,180,255,.55) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 78% 40%, rgba(255,180,255,.45) 50%, transparent 51%),
+    radial-gradient(2px 2px at 62% 82%, rgba(255,180,255,.4) 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 30% 88%, rgba(255,180,255,.45) 50%, transparent 51%),
+    linear-gradient(#6d1168 0%, #56094f 45%, #3d0638 100%);
+  border-radius: 6px; box-shadow: 0 0 60px rgba(140,0,140,.35);
+  text-align: center;
+}
+.game-title {
+  position: absolute; left: 0; right: 0; top: -0.62em; margin: 0;
+  font-size: clamp(44px, 11.5vw, 118px); font-weight: 300; letter-spacing: .14em;
+  line-height: 1; transform: scaleX(.74) scaleY(1.9); transform-origin: top center;
+  background: linear-gradient(#ffffff 30%, #cfcfcf 78%, #9a9a9a);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  pointer-events: none; white-space: nowrap;
+}
+.sides { display: flex; justify-content: center; gap: 16%; margin-bottom: 3.2vh; }
+.side { cursor: pointer; opacity: .92; padding: 4px 10px; border-radius: 8px; }
+.side .side-name { font-size: clamp(20px, 3.6vmin, 32px); font-weight: 700; letter-spacing: .08em; }
+.side-ruby .side-name { color: #ff3b30; }
+.side-pearl .side-name { color: #9aa8ff; }
+.side-gem { width: clamp(64px, 13vmin, 104px); height: auto; margin-top: 6px;
+  filter: drop-shadow(0 5px 5px rgba(0,0,0,.55)); }
+.side.selected { outline: 2px solid rgba(255,255,255,.0); }
+.side.selected .side-gem { filter: drop-shadow(0 0 12px rgba(255,255,255,.55)) drop-shadow(0 5px 5px rgba(0,0,0,.55)); }
+body[data-mode="pvp"] .side, body[data-mode="aivai"] .side { cursor: default; }
+
+.mode-rows { display: inline-block; text-align: left; margin-bottom: 3.6vh; }
+.mode-row {
+  display: flex; align-items: center; gap: 22px; cursor: pointer; user-select: none;
+  font-size: clamp(20px, 3.8vmin, 33px); font-weight: 700; letter-spacing: .05em;
+  color: rgba(255,255,255,.42); padding: 5px 2px; white-space: nowrap;
+}
+.mode-row em { font-style: normal; font-weight: 400; font-size: .72em; margin: 0 .55em; }
+.mode-row .mode-box {
+  flex: none; width: .95em; height: .78em; border: 3px solid #2b2b2b; border-radius: 2px;
+  background: linear-gradient(#8f8f8f, #5c5c5c); box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
+}
+.mode-row.selected { color: #fff; }
+.mode-row.selected .mode-box {
+  border-color: #ff00d4; background: linear-gradient(#f2f2f2, #c9c9c9);
+}
+.setup-actions { display: flex; justify-content: center; }
+.btn-start { width: min(460px, 86%); padding: 10px 20px 11px; font-size: clamp(21px, 4vmin, 32px); }
+
+@media (max-aspect-ratio: 3/4) {
+  .setup-card { padding-top: 13vh; margin-top: 7vh; }
+  .sides { gap: 10%; }
+  .mode-row { gap: 14px; font-size: clamp(18px, 5.4vw, 28px); }
+  .hud-scores { font-size: 21px; bottom: 68px; }
+}
+@media (max-height: 480px) {
+  .setup-card { margin-top: 12vh; padding-top: 16vh; padding-bottom: 3vh; }
+  .sides { margin-bottom: 1.6vh; } .mode-rows { margin-bottom: 2vh; }
+  .side-gem { width: clamp(48px, 11vmin, 72px); }
+}
