@@ -118,7 +118,8 @@ body[data-mode="pvp"] .side, body[data-mode="aivai"] .side { cursor: default; }
 @media (max-aspect-ratio: 3/4) {
   .setup-card { padding-top: 13vh; margin-top: 7vh; }
   .sides { gap: 10%; }
-  .mode-row { gap: 14px; font-size: clamp(18px, 5.4vw, 28px); }
+  .mode-row { gap: 10px; font-size: clamp(15px, 4.55vw, 28px); }
+  .mode-row em { margin: 0 .3em; }
   .hud-scores { font-size: 21px; bottom: 68px; }
 }
 @media (max-height: 480px) {
