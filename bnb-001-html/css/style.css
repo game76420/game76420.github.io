@@ -1,0 +1,1156 @@
+/* 第十九輪（承第十八輪）：無自創選單/頂部 HUD；畫面本體即原版 800x600 背景（4:3）。
+ * 主要按鈕座標為第四輪反編譯證實的絕對像素（EVIDENCE4 §1：控制項建立
+ * 參數 +0x18 left/+0x1c top，right/bottom 自動=圖框尺寸）。
+ * 換算：left% = x/8，top% = y/6，height cqw = 圖高/8（1cqw=畫面寬1%）。
+ * R21 B複核：登入/商店分類/Timer/結算列/AI等級鈕座標已證實；
+ * 側欄玩家列、結算原點/肖像、對話框原點等仍未校正，禁止宣稱一模一樣
+ * （證據 round21_evidence/B_coords.md）。 */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#005ca5;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;cursor:auto}
+#wrap{width:min(100vw,133.333dvh);margin:0 auto}
+.screen{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;container-type:inline-size;background:#005ca5 center/100% 100% no-repeat}
+.hidden{display:none!important}
+/* R32 背景由JS setStageBg設定 */
+/* R32 背景由JS setStageBg設定 */
+/* R32 背景由JS setStageBg設定 */
+/* R32 背景由JS setStageBg設定 */
+/* R32 背景由JS setStageBg設定 */
+/* R32 背景由JS setStageBg設定 */
+.img-only{position:absolute;background:none;border:0;padding:0;cursor:pointer;line-height:0}
+.img-only img{display:block;height:100%;width:auto;pointer-events:none}
+.img-only:focus-visible{outline:.35cqw solid #ffd23e;outline-offset:.2cqw}
+.selected img{filter:drop-shadow(0 0 .8cqw #ffd23e) brightness(1.12)}
+.mode-btn{left:3.5%;height:9.125cqw}
+.login-table{position:absolute;left:26.5%;top:62.5%;width:49.25%}
+.login-input{position:absolute;left:50.6%;width:13.2%;height:4.2%;border:0;background:transparent;color:#123;font-size:1.9cqw;line-height:1.4;padding:0 .6cqw;outline:none}
+.login-btn{top:90%;height:4.125cqw}
+.login-new{left:30%}
+.login-ok{left:43.75%}
+.login-exit{left:57.5%}
+.chan{top:5%;height:3.375cqw}
+.chan-normal{left:68.5%}
+.chan-free{left:75.875%}
+.chan-premium{left:83.25%}
+.chan-special{left:90.625%}
+.chan-sel{position:absolute;left:72.5%;top:13.333%;width:21.625cqw;pointer-events:none}
+.chan-arrow{height:4.875cqw}
+.chan-left00{left:24.125%;top:78.667%}
+.chan-right00{left:39%;top:78.667%}
+.chan-left01{left:77.75%;top:67%;height:2.875cqw}
+.chan-right01{left:83.625%;top:67%;height:2.875cqw}
+.chan-tool{top:70.667%;height:3.875cqw}
+.chan-patch{left:16%}
+.chan-download{left:29.125%}
+.chan-remove{left:42.25%}
+.chan-enter{left:75%;top:76%;height:4.625cqw}
+.chan-bbs{left:75%;top:83.333%;height:4.625cqw}
+.chan-back{left:75%;top:90.667%;height:4.625cqw}
+.room-top{top:0;height:8.625cqw}
+.room-showall{left:28.5%}
+.room-create{left:42.625%}
+.room-quick{left:56.75%}
+.room-shop{left:70.875%}
+.room-practice{left:85%}
+.room-tab{top:14%;height:3cqw}
+.room-all{left:79%}
+.room-friends{left:84.5%}
+.room-guild{left:90%}
+.room-arrow{top:58.833%;height:2.875cqw}
+.room-left{left:32.375%}
+.room-right{left:38.125%}
+.room-left2{left:81.875%}
+.room-right2{left:87.625%}
+.room-side{left:78.375%;height:4.375cqw}
+.room-myinfo{top:69.667%}
+.room-bbs{top:76.5%}
+.room-back{top:83.333%}
+.room-whisper{left:65.125%;top:93.167%;height:3.625cqw}
+#room-cells{position:absolute;inset:0;pointer-events:none}
+#room-cells button{pointer-events:auto}
+#room-cells .room-cell{position:absolute;background:none;border:0;padding:0;cursor:pointer;line-height:0}
+#room-cells .room-cell>img{width:100%;height:100%;display:block}
+#room-cells .room-info{position:absolute;background:none;border:0;padding:0;cursor:pointer;line-height:0;height:3.25cqw}
+#room-cells .room-info img{height:100%;width:auto;display:block}
+/* R20 移除被證實座標組全覆寫的 shop-cat 死定義 */
+#shop-sub{position:absolute;left:3.4%;top:21.9%;display:flex;gap:.7cqw}
+.shop-bag-btn{left:62%;top:47.5%;height:3.625cqw}
+.shop-buyall{left:88.5%;top:46%;height:2.875cqw}
+.shop-back2{left:88.625%;top:45.833%;height:2.875cqw} /* M01 JS 單一控制顯示 *//* 與 BtBuyAll 同座標(708,276)，原版切換顯示 */
+.shop-lucci{left:86%;top:52%;height:2.5cqw}
+#shop-items{position:absolute;inset:0;pointer-events:none}
+.shop-item{pointer-events:auto}
+.shop-item{position:absolute}
+.shop-item .shop-icon{position:absolute;left:6%;top:8%;height:62%;width:auto;max-width:34%}
+.shop-item .shop-buy{position:absolute;cursor:pointer;height:2.625cqw}
+.shop-item .shop-price{position:absolute;right:6%;top:6%;font-size:1.9cqw;color:#ffe98a;text-shadow:0 .15cqw .2cqw #003}
+.shop-item .shop-owned{position:absolute;left:47%;bottom:9%;font-size:1.8cqw;color:#cfeaff;text-shadow:0 .15cqw .2cqw #003}
+.shop-arrow{top:84.833%;height:2.875cqw}
+.shop-left{left:19.75%}
+.shop-right{left:34.75%}
+.shop-info{left:15.5%;top:91.833%;height:4.625cqw}
+.shop-present{left:31.125%;top:91.833%;height:4.625cqw}
+.shop-charge{left:87.5%;top:83.167%;height:4.25cqw}
+.shop-back{left:85.5%;top:95.167%;height:3cqw}
+#shop-char{position:absolute;left:73%;top:18.5%;width:9%}
+#shop-equip{position:absolute;inset:0;pointer-events:none}
+#shop-equip img{position:absolute;height:5.6cqw;width:auto}
+#shop-bag{position:absolute;left:61.6%;top:56.4%;width:35.2%;height:20.4%;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr}
+#shop-bag .bag-slot{position:relative;overflow:hidden}
+#shop-bag img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:68%;width:auto}
+#shop-bag .bag-count{position:absolute;right:6%;bottom:4%;font-size:1.7cqw;color:#ffe98a;text-shadow:0 .15cqw .2cqw #003}
+.shop-num{position:absolute;font-size:2.1cqw;color:#ffe98a;text-align:right;text-shadow:0 .15cqw .2cqw #003}
+#prep-seats{position:absolute;inset:0;pointer-events:none}
+.prep-seat{pointer-events:auto}
+.prep-seat{position:absolute;width:12.375cqw;height:12.375cqw;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.prep-seat img{height:88%;width:auto;max-width:96%}
+.prep-seat .seat-team{position:absolute;left:4%;top:3%;height:24%}
+.prep-seat .seat-level{position:absolute;right:2%;bottom:2%;height:26%;width:auto}
+#prep-chars{position:absolute;inset:0;pointer-events:none}
+#prep-chars button{position:absolute;width:12cqw;height:8.875cqw;background:none;border:0;padding:0;cursor:pointer;line-height:0;pointer-events:auto}
+#prep-chars button .cell-bg{position:absolute;inset:0;width:100%;height:100%}
+#prep-chars button .cell-char{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:92%;width:auto}
+#prep-chars button.selected{outline:.4cqw solid #ffd23e;border-radius:.6cqw}
+.prep-selrand{left:73.375%;top:20.333%;height:8.875cqw}
+#prep-map-preview{position:absolute;left:71%;top:53.333%;width:26.25%;height:13%}
+#prep-theme{position:absolute;left:62.5%;top:63.5%;height:3.2cqw;width:auto}
+#prep-team{position:absolute;left:61.25%;top:72.667%;width:35.875%;height:7.5%;display:flex;align-items:center;gap:.5cqw}
+#prep-team img{height:4.2cqw;width:auto;cursor:pointer}
+.prep-ready{left:71%;top:85.5%;height:4.625cqw}
+.prep-back{left:85.5%;top:95.167%;height:3cqw}
+#prep-practice{position:absolute;inset:0;pointer-events:none}
+#prep-practice .lv-btn{pointer-events:auto}
+#prep-practice .lv-btn{position:absolute;background:none;border:0;padding:0;cursor:pointer;line-height:0;width:2.625cqw;height:2.25cqw} /* R21 B: Bt_LevelUp/Down frame21x18 表0x574768 */
+#prep-practice .lv-btn img{height:100%;width:100%;display:block}
+#prep-practice .lv-num{position:absolute;font-size:2cqw;color:#ffe98a;text-shadow:0 .15cqw .2cqw #003;pointer-events:none}
+#prep-practice .title-practice{position:absolute;left:34%;top:1%;height:5cqw;width:auto;pointer-events:none}
+#game{position:absolute;left:1.4%;top:6.8%;width:75%;aspect-ratio:600/520}
+.game-exit{left:81.125%;top:92.5%;height:4.625cqw;z-index:8}
+.game-shop{left:59.375%;top:95.5%;height:2.75cqw;z-index:5}
+.glyph{position:absolute;left:38.9%;top:36%;transform:translate(-50%,-50%);display:flex;z-index:6;pointer-events:none}
+.glyph img{height:8.8cqw;width:auto}
+#side-panel{position:absolute;left:77.8%;top:6.2%;width:21%;height:88%}
+#side-time{position:absolute;right:4%;top:.4%;display:flex;align-items:center;gap:0} /* R21 B: Timer字距14 Fx 0x443b02 */
+#side-time img{height:1.375cqw;width:auto;margin-right:-.125cqw} /* R21 B: digit frame15x11,字距14 */
+.gauge{position:absolute;left:2%;top:4.8%;width:96%;height:2.9cqw;overflow:hidden}
+.gauge img{position:absolute;left:0;top:0;width:100%;height:100%}
+#gauge-img{object-fit:fill}
+#side-players{position:absolute;left:0;top:11%;width:100%}
+.side-player{position:relative;height:6.1cqw;margin-bottom:.55cqw}
+.side-player img.portrait{position:absolute;left:1%;top:0;height:100%;width:auto}
+.side-player img.level{position:absolute;left:34%;top:8%;height:34%;width:auto}
+.side-player img.flag{position:absolute;right:2%;top:0;height:42%;width:auto}
+.side-player.dead img.portrait{filter:grayscale(1) brightness(.75)}
+#side-abilities{position:absolute;left:6%;top:71%;width:90%;display:flex;flex-wrap:wrap;gap:.6cqw}
+#side-abilities .ab{position:relative;height:4.6cqw}
+#side-abilities .ab img{height:100%;width:auto}
+#side-abilities .ab span{position:absolute;right:-.4cqw;bottom:-.5cqw;font-size:1.6cqw;color:#ffe98a;text-shadow:0 .15cqw .2cqw #003}
+#side-items{position:absolute;left:6%;top:83%;width:90%;display:flex;flex-wrap:wrap;gap:.6cqw}
+#side-items .ab{position:relative;height:4.2cqw}
+#side-items .ab img{height:100%;width:auto}
+#side-items .ab span{position:absolute;right:-.4cqw;bottom:-.5cqw;font-size:1.6cqw;color:#ffe98a;text-shadow:0 .15cqw .2cqw #003}
+#overlay{position:absolute;inset:0;z-index:7;background:rgba(0,38,84,.42);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5cqw;cursor:pointer}
+#overlay-img{display:flex}
+#overlay-img img{height:9.5cqw;width:auto}
+#overlay-portrait{height:11.5cqw;width:auto}
+/* ===== 第五輪：證實座標補齊（EVIDENCE5）＋全頁大按鈕 ===== */
+/* 登入 Single/Dual 模式別座標（CA 0x40b5b0）：edit 84x12、模式鈕 */
+.mode-btn{height:8.875cqw;z-index:2}
+.mode-single{left:26.25%;top:72.167%}
+.mode-dual{left:64.875%;top:72.167%}
+#screen-login.dual .mode-single{left:19.75%}
+#screen-login.dual .mode-dual{left:71.625%}
+.login-input{z-index:2;left:50.25%;width:10.5%;height:2%;font-size:1.7cqw}
+.login-id{top:75.5%}
+.login-pw{top:80.333%}
+#screen-login.dual .login-id,#screen-login.dual .login-pw{left:44.125%}
+.login-id2{left:56.5%;top:75.5%}
+.login-pw2{left:56.5%;top:80.333%}
+/* 聊天輸入證實矩形（EVIDENCE5 §2.5） */
+.chat-input{position:absolute;border:0;background:rgba(255,255,255,.08);color:#123;
+  font-size:1.6cqw;line-height:1;padding:0 .5cqw;outline:none}
+.room-chat{left:19.375%;top:94.5%;width:45.75%;height:2%}
+.prep-chat{left:18.875%;top:90%;width:31.25%;height:2%}
+.game-chat{left:3.125%;top:89.833%;width:54.75%;height:2%;z-index:6}
+/* 商店六分類證實座標（top86；30/93/156/219/282/367） */
+.shop-cat{top:14.333%;height:3.625cqw}
+.shop-cat-item{left:3.75%}
+.shop-cat-chacc{left:11.625%}
+.shop-cat-acc{left:19.5%}
+.shop-cat-emot{left:27.375%}
+.shop-cat-discount{left:35.25%}
+.shop-cat-bag{left:45.875%}
+#shop-sub{position:absolute;inset:0;pointer-events:none}
+#shop-sub .shop-sub-btn{pointer-events:auto;top:19.5%}
+#shop-sub .shop-sub-btn{position:absolute;height:2.875cqw}
+/* 商店右欄 Mine 四鈕（487/550/613/676,306） */
+.shop-mine{top:51%;height:3.625cqw}
+.shop-mine-item{left:60.875%}
+.shop-mine-chacc{left:68.75%}
+.shop-mine-acc{left:76.625%}
+.shop-mine-emot{left:84.5%}
+/* inventory 左右鈕（590/637,470） */
+.shop-char-arrow{top:78.333%;height:3.5cqw}
+.shop-char-left{left:73.75%}
+.shop-char-right{left:79.625%}
+/* 頁碼（205/244,514）與餘額數字（590,506 / 595,543） */
+.shop-page-num{position:absolute;left:25.625%;top:85.667%;width:8%;font-size:2cqw;
+  color:#ffe98a;text-shadow:0 .15cqw .2cqw #003;pointer-events:none}
+.shop-points{left:73.75%;top:84.333%;width:13%}
+.shop-coins{left:74.375%;top:90.5%;width:18%}
+/* 購物車 10 列公式（EVIDENCE5 §1.3） */
+#shop-cart{position:absolute;inset:0;pointer-events:none}
+#shop-cart button{pointer-events:auto}
+#shop-cart .cart-row{position:absolute;left:5%;width:52%;height:3.667%}
+#shop-cart .cart-qty{position:absolute;left:62%;top:0;font-size:1.9cqw;color:#ffe98a}
+#shop-cart button{position:absolute;background:none;border:0;padding:0;cursor:pointer;line-height:0}
+#shop-cart button img{display:block;height:100%;width:auto}
+#shop-cart .cart-plus{left:33.75%;height:1.625cqw}
+#shop-cart .cart-minus{left:33.75%;height:1.625cqw}
+#shop-cart .cart-del{left:46.375%;height:2.75cqw}
+#shop-cart .cart-sel{left:5%;height:2.75cqw}
+#shop-cart .cart-empty-btn{left:41.25%;top:59.833%;height:4.625cqw}
+#shop-cart .cart-purchase-btn{left:15.75%;top:68.333%;height:4.625cqw}
+#shop-cart .cart-goshop-btn{left:30.875%;top:68.333%;height:4.625cqw}
+/* 遊戲頁首證實座標（20,10 / 42,10 / 133,15） */
+#game-theme{position:absolute;left:2.5%;top:1.667%;height:3.2cqw;width:auto;z-index:5}
+#game-mapname{position:absolute;left:5.25%;top:1.667%;width:22.5%;height:2.667%;z-index:5}
+#game-mode-img{position:absolute;left:16.625%;top:2.5%;height:2.6cqw;width:auto;z-index:5}
+/* 側欄證實錨點：列 x660、y69+43i；Timer 分(707,43)秒(739,43)；Gauge 錨(662,524) */
+#side-panel{left:0;top:0;width:100%;height:100%;pointer-events:none}
+#side-time{position:absolute;left:88.375%;top:7.167%;right:auto}
+#side-time .t-min{display:inline-block;width:4cqw}
+#side-time .t-sec{margin-left:0}
+.gauge{left:82.75%;top:87.333%;width:16%;height:2.4cqw}
+#side-players{position:absolute;inset:0;width:100%;height:100%}
+.side-player{position:absolute;left:82.5%;width:17.5%;height:5.375cqw;margin:0}
+.side-player img.portrait{left:0}
+.side-player img.level{left:-3.25cqw;top:-.625cqw;height:42%}
+.side-player img.flag{left:5.875cqw;right:auto;top:.125cqw;height:46%}
+.side-player .side-name{position:absolute;left:5.5cqw;top:2.625cqw;font-size:1.55cqw;
+  color:#eaf6ff;text-shadow:0 .12cqw .18cqw #003;white-space:nowrap}
+#side-abilities{left:82.75%;top:72%;width:16.5%}
+#side-items{left:82.75%;top:79.5%;width:16.5%}
+#side-abilities .ab,#side-items .ab{display:inline-block}
+.game-shop{z-index:8}
+/* 結算面板 540x270 相對座標（絕對原點未證實，置中） */
+#result-panel{position:relative;width:67.5cqw;height:33.75cqw;
+  background:rgba(0,44,96,.88);border:.35cqw solid #7fd0ff;border-radius:1cqw}
+#result-panel .rp-head{position:absolute;top:1.625cqw;height:2cqw;width:auto}
+#result-panel .rp-row{position:absolute;left:0;width:100%;height:3.125cqw}
+#result-panel .rp-row .rp-name{position:absolute;left:15.375cqw;top:.375cqw;font-size:1.9cqw;color:#fff}
+#result-panel .rp-row .rp-num{position:absolute;top:.375cqw;font-size:1.9cqw;color:#ffe98a}
+#result-panel .rp-row .rp-rank{position:absolute;left:1.5cqw;top:0;height:3cqw;width:auto}
+#chat-balloon{position:absolute;z-index:9;pointer-events:none;transform:translate(-50%,-100%)}
+#chat-balloon img{display:block;width:26cqw;height:auto}
+#chat-balloon span{position:absolute;inset:8% 10% 22%;font-size:2cqw;color:#123;
+  overflow:hidden;word-break:break-all;line-height:1.25}
+/* ===== 全頁大按鈕：窄寬或粗指標顯示，總高 fit 100dvh 不捲動 ===== */
+#touch{display:none}
+@media (max-width:820px), (pointer:coarse){
+  html,body{height:100vh;height:100dvh;overflow:hidden}
+  #wrap{display:flex;flex-direction:column;height:100vh;height:100dvh;width:100vw;
+    --touch-h:clamp(215px,40dvh,420px)}
+  .screen{flex:none;margin:0 auto;
+    width:min(100vw,calc((100dvh - var(--touch-h))*4/3))}
+  #touch{display:flex;flex-direction:column;flex:1;min-height:0;background:#005ca5;
+    padding:2.5vw 3vw calc(2.5vw + env(safe-area-inset-bottom))}
+  #touch-pages{display:grid;grid-template-columns:1fr 1fr;gap:2.5vw;flex:1;min-height:0}
+  #touch-pages:empty{display:none}
+  .touch-page-btn{border:2px solid rgba(255,255,255,.55);background:rgba(0,90,170,.92);
+    color:#fff;border-radius:16px;font-size:21px;font-weight:700;min-height:56px;
+    touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  .touch-page-btn:active,.touch-page-btn.pressed{background:#ffb400;color:#123}
+  .touch-page-btn.wide{grid-column:1/-1}
+  #touch-game{display:flex;flex-direction:column;flex:1;min-height:0}
+  #touch-game.hidden{display:none!important}
+  #touch-main{display:flex;justify-content:space-between;align-items:center;gap:3vw;flex:1;min-height:0}
+  #touch-right{display:flex;flex-direction:column;align-items:center;gap:2.5vw}
+  .touch-btn{border:2px solid rgba(255,255,255,.55);background:rgba(0,70,140,.85);color:#fff;
+    border-radius:16px;font-size:20px;font-weight:700;touch-action:none;
+    user-select:none;-webkit-user-select:none}
+  .touch-btn.pressed{background:#ffb400;color:#123}
+  .touch-balloon{width:min(34vw,22dvh);height:min(34vw,22dvh);border-radius:50%;
+    font-size:26px;background:rgba(0,140,220,.9)}
+  .touch-item{width:min(27vw,18dvh);height:min(15vw,10dvh)}
+  #touch-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:2.5vw;margin-top:2.5vw}
+  #touch-actions .touch-btn{height:min(14vw,9dvh);min-height:48px;font-size:17px}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+  #wrap{flex-direction:row;--touch-h:0px}
+  .screen{width:min(calc(100dvh*4/3),64vw);margin:auto 0}
+  #touch{padding:2vh 2vw}
+  .touch-balloon{width:min(18vw,34dvh);height:min(18vw,34dvh)}
+}
+
+/* ===== 第六輪：每頁大按鈕原版圖放大＋子狀態＋短螢幕不裁切 ===== */
+.prep-shop{left:62%;top:95.3%;width:8.875%}
+#dlg-overlay{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,20,60,.45)}
+#dlg-overlay.hidden{display:none}
+#dlg-img{max-width:78%;max-height:78%;object-fit:contain}
+#dlg-close{position:absolute;right:6%;top:8%;width:9%}
+#touch-pages{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2vw;width:100%;height:100%;align-content:stretch}
+#touch-pages.cols2{grid-template-columns:repeat(2,1fr)}
+#touch-pages.cols3{grid-template-columns:repeat(3,1fr)}
+.touch-page-btn{min-height:0;height:100%;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;overflow:hidden}
+.touch-page-btn.wide{grid-column:span 2}
+.touch-page-btn img{max-width:100%;max-height:72%;object-fit:contain;pointer-events:none}
+.touch-page-btn .tb-label{font-size:clamp(11px,3.4vw,17px);line-height:1.05;pointer-events:none}
+.touch-page-btn.selected{outline:3px solid #ffd83d;outline-offset:-3px;background:#0a6fd6}
+.touch-page-btn.disabled{filter:grayscale(1);opacity:.55}
+.touch-page-btn:active{transform:scale(.97)}
+@media (max-height:560px){.touch-page-btn .tb-label{font-size:11px}.touch-page-btn img{max-height:62%}}
+canvas#game{image-rendering:pixelated}
+
+/* 第六輪結算原點證實 (50,200)（EVIDENCE6 F6-19/20）＋滑入 */
+#overlay{position:absolute;inset:0}
+#result-panel{position:absolute;left:6.25%;top:33.333%}
+#overlay-img{position:absolute;left:21.25%;top:12.17%}
+.touch-btn.disabled{filter:grayscale(1);opacity:.5}
+.touch-btn img{height:55%;object-fit:contain;pointer-events:none;display:block;margin:0 auto}
+
+/* ===== 第七輪：對話框/Gauge/商店狀態/大按鈕欄數/游標（座標未校正者標明） ===== */
+#wrap{position:relative;container-type:inline-size}
+html,body{cursor:auto}
+button:hover,.prep-seat:hover,#prep-team img:hover{cursor:pointer}
+#dlg-overlay{position:absolute;left:0;top:0;width:100%;height:75cqw;max-height:100%;z-index:60}
+#dlg-text{position:absolute;left:50%;top:62%;transform:translateX(-50%);max-width:72%;
+  background:rgba(0,38,84,.85);color:#fff;font-size:2cqw;padding:.8cqw 1.4cqw;
+  border-radius:.8cqw;text-align:center;z-index:2}
+#dlg-list{position:absolute;left:50%;top:24%;transform:translateX(-50%);z-index:2;
+  display:flex;flex-direction:column;gap:.4cqw;max-height:34cqw;overflow:auto}
+#dlg-list img{height:6cqw;width:auto;margin:0 auto}
+#dlg-actions{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);z-index:3;
+  display:flex;flex-wrap:wrap;gap:1cqw;justify-content:center;max-width:94%}
+#dlg-actions .dlg-action{position:relative;height:5.5cqw;display:flex;flex-direction:column;
+  align-items:center;color:#fff;font-size:1.5cqw;text-shadow:0 .15cqw .2cqw #003}
+#dlg-actions .dlg-action img{height:72%;width:auto}
+#dlg-actions .dlg-action.disabled-btn{filter:grayscale(1);opacity:.55}
+#dlg-wait-num{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);
+  height:7cqw;width:auto;z-index:2}
+.disabled-btn{filter:grayscale(1);opacity:.6}
+.gauge{left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.gauge img{position:absolute;object-fit:contain}
+#gauge-bg{left:82.75%;top:87.333%;width:22cqw;height:8.625cqw;opacity:.0}
+#gauge-num{position:absolute;font-size:2.2cqw;color:#ffe98a;font-weight:700;
+  text-shadow:0 .15cqw .2cqw #003;z-index:3}
+.itembox{position:relative;display:inline-block;height:4.2cqw}
+.itembox img{height:100%;width:auto}
+.itembox .itembox-cursor{position:absolute;left:0;top:0}
+#shop-decor{position:absolute;inset:0;pointer-events:none}
+#shop-decor img{position:absolute;height:4.5cqw;width:auto;max-width:10cqw;object-fit:contain;opacity:.95}
+.shop-item .shop-selectbox{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#shop-bag .bag-slot-bg{height:92%;width:92%;max-width:92%;object-fit:fill;opacity:.9}
+#shop-cart .cart-selectbox{position:absolute;left:0;top:0;height:100%;width:auto;pointer-events:none}
+#shop-cart .cart-scroll-up,#shop-cart .cart-scroll-down{height:2.25cqw}
+.room-name{position:absolute;left:8%;top:18%;font-size:2.2cqw;color:#123;font-weight:700;
+  text-shadow:0 .1cqw .1cqw #fff;pointer-events:none}
+ .chat-input{  background-size:100% 100%;background-color:transparent}
+.chat-balloon-dyn{position:absolute;z-index:9;pointer-events:none;transform:translate(-50%,-100%)}
+.chat-balloon-dyn img{display:block;width:26cqw;height:auto}
+.chat-balloon-dyn span{position:absolute;inset:8% 10% 22%;font-size:2cqw;color:#123;
+  overflow:hidden;word-break:break-all;line-height:1.25}
+#result-panel{background:rgba(0,44,96,.55)}
+#result-panel .rp-pat{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:.92}
+#prep-map-preview,#game-mapname,.side-player img.portrait,#overlay-portrait{image-rendering:pixelated}
+.prep-shop{height:2.75cqw}
+#screen-prepare.dual .prep-shop{left:63.75%;top:95.333%} /* 雙人(510,572)證實 */
+#main.dual .game-shop{left:64.375%;top:95.667%} /* 雙人(515,574)證實 */
+.game-shop{left:59.375%;top:95.5%} /* 單人(475,573)證實 */
+@keyframes rpSlide{from{transform:translateY(66cqw)}to{transform:translateY(0)}}
+#result-panel.rp-slide{animation:rpSlide .9s cubic-bezier(.2,.8,.3,1)}
+@media (max-width:820px), (pointer:coarse){
+  #touch-pages.cols5{grid-template-columns:repeat(5,1fr)}
+  #touch-pages.cols6{grid-template-columns:repeat(6,1fr)}
+  #touch-pages.cols5 .tb-label,#touch-pages.cols6 .tb-label{font-size:clamp(10px,2.8vw,14px)}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+  #touch{padding-left:calc(2vw + env(safe-area-inset-left));
+    padding-right:calc(2vw + env(safe-area-inset-right))}
+  #touch-pages{grid-template-columns:repeat(2,1fr)}
+}
+.side-player img.portrait-handle{position:absolute;left:3.2cqw;top:0;height:42%;width:auto}
+
+/* round8 layout H07/M01/M02 */
+@media (orientation:landscape) and (max-height:500px){
+ #touch-game{gap:1vw} #touch-main{gap:1vw;min-width:0}
+ #btn-balloon{width:min(15vw,30dvh);height:min(15vw,30dvh)}
+ #touch-pages.cols5,#touch-pages.cols6{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-height:560px){ #touch-actions button{min-height:40px} }
+
+/* ===== 第九輪覆蓋區塊（H05/M01-M03/L12-L14/新元素）===== */
+#dlg-overlay{left:0;transform:none;width:min(100%,133.33dvh);height:min(75cqw,100dvh)}
+#dlg-box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:62.5cqw;height:37.5cqw;max-width:100%}
+#dlg-img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:fill}
+#dlg-text{top:auto;bottom:18%;max-width:88%}
+#dlg-list{top:16%;max-height:52%}
+#dlg-actions{bottom:2%;width:96%;max-width:96%}
+#dlg-close{right:1%;top:1%;width:7%}
+#dlg-wait-num{top:42%}
+.portrait-layers{position:relative;display:inline-block}
+.portrait-layers img.portrait{position:absolute;left:0;top:0;height:100%;width:auto}
+.portrait-layers img.portrait:first-child{position:relative}
+.side-player .portrait-layers{position:absolute;left:0;top:0;height:100%}
+#result-panel .rp-row .portrait-layers{position:absolute;left:56.75cqw;top:0;height:3.4cqw}
+#overlay-portrait-wrap{position:absolute;left:50%;top:30%;transform:translateX(-50%);height:11.5cqw}
+#overlay-portrait-wrap .portrait-layers{height:11.5cqw}
+.prep-seat .seat-slot-bg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.prep-char .portrait-layers{height:100%}
+.cell-char .portrait-layers{height:100%}
+.prep-whisper{left:50%;top:88.667%;height:2.75cqw} /* BtWhisper(400,532) */
+.prep-openclose{left:85.5%;top:5.333%;height:2.75cqw} /* Open/Close(684,32) */
+.side-player .side-name{max-width:12cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#result-panel .rp-row .rp-name{max-width:38cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+@media (pointer:coarse){
+  .login-input,.chat-input{font-size:16px} /* L12 iOS 聚焦不縮放 */
+}
+@media (orientation:landscape) and (max-height:500px){
+  #touch-main{gap:.6vw}
+  #btn-balloon,.touch-balloon{width:min(12vw,25dvh);height:min(12vw,25dvh)}
+  .touch-item{width:min(11vw,22dvh);height:min(7vw,14dvh)}
+  #touch-actions{gap:.6vw}
+  #touch-actions .touch-btn{min-height:36px;height:min(9vw,16dvh)}
+}
+@media (max-height:560px) and (orientation:portrait){
+  .touch-balloon{width:min(24vw,16dvh);height:min(24vw,16dvh)}
+  #touch-actions:has(#btn-p2-balloon-touch:not(.hidden)){grid-template-columns:repeat(5,1fr)}
+  #touch-actions .touch-btn{min-height:40px}
+}
+
+/* ===== 第九輪補強：推定補幀接線（ImgTeam/ResultImg/Gauge/Shadow，逐幀用途未證實）===== */
+#prep-team .team-cell{position:relative;height:4.2cqw;line-height:0}
+#prep-team .team-cell .team-btn{height:100%;width:auto;cursor:pointer}
+#prep-team .team-marker{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.side-player .side-name{max-width:6.8cqw}
+#result-panel .rp-outcome{position:absolute;left:1.5cqw;top:1.2cqw;height:2.6cqw;width:auto}
+#result-panel .rp-row .rp-expbar{position:absolute;left:12.625cqw;top:-.125cqw;width:43.75cqw;height:2.5cqw;opacity:.38;pointer-events:none}
+#result-panel .rp-num{display:flex;gap:.08cqw;align-items:center}
+#result-panel .rp-num img{height:1.375cqw;width:auto}
+.gauge #gauge-bg{object-fit:fill;opacity:1}
+.gauge #gauge-bar-wrap{position:absolute;overflow:hidden;pointer-events:none}
+.gauge #gauge-bar-wrap img{position:static;display:block;width:10cqw;height:1.25cqw;max-width:none}
+#gauge-num{display:flex;gap:.1cqw;z-index:3}
+#gauge-num img{position:static;height:3.875cqw;width:1.75cqw;object-fit:fill}
+
+/* ===== 第十輪：地圖選擇證據版面（EVIDENCE10_MAP/MAPDATA）＋審計修正 ===== */
+/* Prepare 地圖區：BtSelMap(495,320)66x58、主題大圖 frame0(587,316)84x65、
+   名稱(678,326)/MapSize(678,342)/MapMax(678,358)；無預覽縮圖（F10-D12） */
+.prep-selmap{left:61.875%;top:53.333%;height:7.25cqw}
+#prep-theme{left:73.375%;top:52.667%;width:10.5cqw;height:8.125cqw;object-fit:contain;pointer-events:none}
+.prep-map-info{position:absolute;left:84.75%;font-size:1.55cqw;line-height:1.15;color:#123;
+  font-weight:700;white-space:nowrap;pointer-events:none;text-shadow:0 .1cqw .1cqw #fff}
+#prep-map-name{top:54.333%}
+#prep-map-size{top:57%}
+#prep-map-max{top:59.667%}
+#prep-ability-panel{position:absolute;left:4.625%;top:55%;width:20cqw;height:10cqw;
+  object-fit:contain;pointer-events:none;opacity:.95}
+#prep-team{width:35.875%;gap:.3cqw}
+#prep-team .team-cell{height:3.6cqw}
+#prep-team img{height:3.6cqw}
+.prep-chat{width:30%}
+/* 遊戲 header 主題小圖示 frame1 (20,10)12x12、名稱(42,10)（F10-D06） */
+#game-theme{left:2.5%;top:1.667%;width:1.5cqw;height:1.5cqw;object-fit:contain}
+.game-chat{width:52%}
+#side-abilities{top:70%}
+#side-items{top:78.5%}
+/* 大廳房間格證據相對座標：圖示+(105,52)12x12、名稱+(121,52)、人數+(232,52) */
+#room-cells .room-cell .room-theme{position:absolute;left:38.18%;top:67.53%;width:1.5cqw;height:1.5cqw;object-fit:contain;pointer-events:none}
+#room-cells .room-cell .room-name{left:44%;top:67.53%;display:flex;align-items:center;pointer-events:none}
+#room-cells .room-cell .room-name img{height:1.6cqw;width:auto;margin-right:-.25cqw}
+/* R17 房間格中文地圖名 CxUni canvas：去底色、高度對齊原字母圖 */
+#room-cells .room-cell .room-name .cx12-text{height:1.6cqw;width:auto;background:transparent;border-radius:0}
+#room-cells .room-cell .room-players{position:absolute;left:84.36%;top:67.53%;display:flex;align-items:center;pointer-events:none}
+#room-cells .room-cell .room-players img{height:1.6cqw;width:auto;margin-right:-.2cqw}
+#room-cells .room-cell .room-status{position:absolute;left:3%;top:8%;height:2.2cqw;width:auto;pointer-events:none}
+#room-cells .room-cell .room-num{position:absolute;left:3%;top:52%;display:flex;pointer-events:none}
+#room-cells .room-cell .room-num img{height:1.5cqw;width:auto}
+#room-cells .room-info{z-index:3}
+/* 選地圖對話框 DlgSelMap(236,91)327x418 內部絕對座標（相對 % 由 JS 依 327x418 換算） */
+#dlg-list.selmap{left:0;top:0;transform:none;width:100%;height:100%;max-height:none;overflow:visible;display:block}
+.selmap-ctrl{position:absolute;background:none;border:0;padding:0;cursor:pointer;line-height:0}
+.selmap-ctrl img{display:block;width:100%;height:100%;pointer-events:none}
+.selmap-ctrl.selected{outline:.3cqw solid #ffd23e;outline-offset:-.3cqw}
+.selmap-row{position:absolute;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.selmap-row .selbar-bg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.selmap-row .selmap-icon{position:absolute;top:7%;width:5.6%;height:80%;object-fit:contain;pointer-events:none}
+.selmap-row .selmap-name{position:absolute;top:8%;font-size:1.5cqw;line-height:1.2;color:#123;font-weight:700;white-space:nowrap;overflow:hidden;pointer-events:none}
+.selmap-row .selmap-size{position:absolute;top:8%;font-size:1.5cqw;line-height:1.2;color:#123;white-space:nowrap;pointer-events:none}
+.selmap-row .selmap-players{position:absolute;top:8%;font-size:1.5cqw;line-height:1.2;color:#123;white-space:nowrap;pointer-events:none}
+.selmap-row.selected-row .selmap-name,.selmap-row.selected-row .selmap-size,
+.selmap-row.selected-row .selmap-players{color:#7a2d00}
+.selmap-scroll{position:absolute;touch-action:none}
+.selmap-scroll .scroll-arrow{position:absolute;left:0;width:100%;background:none;border:0;padding:0;cursor:pointer;line-height:0}
+.selmap-scroll .scroll-arrow img{display:block;width:100%;height:100%;pointer-events:none}
+.selmap-scroll .scroll-track{position:absolute;left:18%;width:64%;background:rgba(0,60,120,.35);border-radius:.6cqw;cursor:pointer}
+.selmap-scroll .scroll-thumb{position:absolute;left:0;width:100%;cursor:grab;line-height:0}
+.selmap-scroll .scroll-thumb img{display:block;width:100%;height:100%;pointer-events:none}
+/* 對話框 actions 證據座標定位（action.x/y 時） */
+#dlg-actions .dlg-action.coord{position:absolute;height:auto}
+#dlg-actions .dlg-action.coord img{width:100%;height:100%}
+#dlg-actions .dlg-action.coord span{position:absolute;left:50%;bottom:-1.9cqw;transform:translateX(-50%);white-space:nowrap}
+/* 商店/購物袋 */
+#shop-cart .cart-total{position:absolute;left:5%;top:54%;font-size:1.9cqw;color:#ffe98a;
+  text-shadow:0 .15cqw .2cqw #003;pointer-events:none}
+#shop-char{max-height:16cqw;object-fit:contain}
+.shop-item .shop-price{display:flex;align-items:center;gap:.1cqw}
+.shop-item .shop-price img{height:2cqw;width:auto}
+.shop-page-num{display:flex;align-items:center;gap:.1cqw}
+.shop-page-num img{height:1.8cqw;width:auto}
+#shop-equip .equip-cell{position:absolute;height:5.6cqw;width:5.6cqw}
+#shop-equip .equip-cell>img:first-child{position:absolute;left:0;top:0;height:100%;width:100%;object-fit:contain}
+#shop-equip .equip-cell .equip-count{position:absolute;right:0;bottom:0;font-size:1.6cqw;color:#ffe98a;text-shadow:0 .15cqw .2cqw #003}
+/* 結算肖像不壓面板 */
+#overlay-portrait-wrap{top:23%;height:9.5cqw}
+/* P2 豎版觸控列 */
+#touch-p2{display:grid;grid-template-columns:repeat(5,1fr);gap:2vw;margin-top:2vw}
+#touch-p2.hidden{display:none!important}
+#touch-p2 .touch-btn{min-height:44px;font-size:16px}
+@media (max-width:820px), (pointer:coarse){
+  #touch-pages.cols3{grid-template-columns:repeat(3,1fr)}
+}
+
+.prep-seat{position:absolute}
+.prep-seat .seat-nameplate{position:absolute;left:6%;bottom:3%;width:10.875cqw;height:2.625cqw;object-fit:fill;pointer-events:none} /* R21 B: PrepareImg名牌87x21 */
+.prep-seat .seat-charname{position:absolute;left:50%;bottom:4.5%;transform:translateX(-50%);height:1.875cqw;width:auto;max-width:10.875cqw;object-fit:contain;pointer-events:none} /* R21 B: 角色名高15,不溢名牌87 */
+.prep-seat .seat-ready{position:absolute;left:50%;top:4%;transform:translateX(-50%);height:2.2cqw;width:auto;pointer-events:none}
+.prep-seat .seat-flag{position:absolute;right:3%;top:3%;height:3.4cqw;width:auto;pointer-events:none}
+.prep-seat .seat-q{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:5cqw;width:auto;pointer-events:none;opacity:.85}
+#prep-practice .lv-num{display:flex;align-items:center}
+#prep-practice .lv-num img{height:1.8cqw;width:auto}
+.prep-map-info img{height:1.6cqw;width:auto;vertical-align:-.3cqw}
+/* selmap 內圖不受 #dlg-list img 通則影響 */
+#dlg-list.selmap .selmap-ctrl img{height:100%;width:100%;margin:0}
+#dlg-list.selmap .selmap-row .selbar-bg{height:100%;width:100%;margin:0}
+#dlg-list.selmap .selmap-row .selmap-icon{height:80%;width:5.6%;margin:0}
+#dlg-list.selmap .selmap-scroll img{height:100%;width:100%;margin:0}
+.prep-map-info{font-size:1.25cqw} /* R19 單機修正：原版字級未證實，縮至尺寸行不跨灰框內緣 x=763（起點 x=678 有證據不動） */
+.prep-seat .seat-char{position:absolute;left:50%;top:6%;transform:translateX(-50%);height:66%;width:auto;pointer-events:none}
+.prep-map-info img{height:1.5cqw;width:auto;vertical-align:-.2cqw}
+.portrait-layers{position:relative;display:inline-block}
+.portrait-layers img{height:100%;width:auto;display:block}
+.portrait-layers img.portrait-adjust{position:absolute;left:0;top:0}
+#overlay-portrait-wrap{height:9.5cqw}
+#overlay-portrait-wrap .portrait-layers{height:9.5cqw}
+#shop-equip>img:first-child{opacity:.28!important}
+
+/* ===== 第十一輪：座標更正（EVIDENCE11_COORDS）＋審計修正 ===== */
+/* LoginTable Single(204,404)393x129 / Dual(152,404)499x129 證實 */
+.login-table{left:25.5%;top:67.333%;width:49.25cqw;height:16.25cqw;object-fit:fill} /* R21 B: LoginTable00 394x130 CA 0x40ac35 */
+#screen-login.dual .login-table{left:19%;width:62.5cqw} /* R21 B: LoginTable01 500x130 CA 0x40ac1b */
+.mode-btn{height:9.125cqw} /* R21 B: BtSingle/Dual frame73x73 CA 0x40b5b0 */
+.login-input{height:1.5cqw;min-height:14px;font-size:1.35cqw;line-height:1.5cqw;padding:0 .4cqw;box-sizing:border-box}
+@media (pointer:coarse){.login-input{font-size:13px;line-height:16px;min-height:16px}.chat-input{font-size:16px}}
+/* SelChannelImg 13列 (580,80+23i)172x22，top 由 JS 依選取列移動 */
+.chan-sel{left:72.5%;width:21.5cqw;height:2.75cqw;object-fit:fill}
+/* 購物袋合計移出6列區（列188+22i，末列底320/600=53.3%） */
+#shop-cart .cart-total{top:55.5%}
+#shop-bag{display:none}
+#shop-bag.on{display:grid}
+/* 側欄能力圖示限高不壓 items/gauge */
+#side-abilities{max-height:7%;overflow:hidden}
+#side-abilities .ab{height:3.2cqw}
+#side-items{max-height:7%;overflow:hidden}
+/* 結算肖像與 Win 字/面板錯開 */
+#overlay-portrait-wrap{top:21.5%;height:8.5cqw}
+#overlay-portrait-wrap .portrait-layers{height:8.5cqw}
+/* 選地圖列字級依舞台單位 --u（JS 設定，12px@800） */
+.selmap-row .selmap-name,.selmap-row .selmap-size,.selmap-row .selmap-players{font-size:calc(var(--u,1px)*12)}
+/* 對話框 coord 標籤不溢出框底 */
+#dlg-actions .dlg-action.coord span{bottom:auto;top:100%;font-size:1.2cqw}
+#dlg-actions .dlg-action.coord{overflow:visible}
+/* WhisperLog（layout 表證實座標，JS 定位） */
+.whisper-log{position:absolute;inset:0;pointer-events:none;z-index:6}
+.whisper-log button{position:absolute;background:none;border:0;padding:0;cursor:pointer;line-height:0;pointer-events:auto}
+.whisper-log button img{display:block;width:100%;height:100%}
+.whisper-log .whisper-item span{left:8%;top:50%;transform:translateY(-50%);position:absolute;color:#123;font-size:1.5cqw;font-weight:700;white-space:nowrap;pointer-events:none;text-shadow:0 .1cqw .1cqw #fff}
+.whisper-log .whisper-item:disabled{opacity:.45}
+/* Level 圖示列 */
+.level-icons{display:inline-flex;align-items:center;gap:.1cqw}
+.level-icons img{height:1.875cqw;width:auto}
+.level-fx{position:relative;text-align:center;line-height:3.875cqw;width:6.125cqw;height:3.875cqw;margin:0 auto}
+.level-fx .level-rotate,.level-fx .level-twinkle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+.level-fx .level-rotate{height:1.875cqw;width:auto}
+.level-fx .level-twinkle{height:3.875cqw;width:auto}
+/* 對話框內編輯欄（證據座標，JS 以 % 定位） */
+.dlg-edit{position:absolute;border:0;background:rgba(255,255,255,.85);color:#123;font-size:1.4cqw;padding:0 .3cqw;box-sizing:border-box;z-index:3}
+.dlg-field-label{position:absolute;color:#fff;font-size:1.4cqw;z-index:3;pointer-events:none;text-shadow:0 .1cqw .15cqw #003}
+/* 準備座位游標標記/鍵盤焦點 */
+.prep-seat.seat-cursor{outline:.35cqw solid #ffd83d;outline-offset:-.35cqw}
+.prep-seat:focus-visible,#prep-team .team-btn:focus-visible{outline:.3cqw solid #fff;outline-offset:1px}
+button:focus-visible,input:focus-visible{outline:.3cqw solid #ffd83d;outline-offset:1px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){
+  #result-panel.rp-slide{animation:none}
+  .touch-page-btn:active{transform:none}
+}
+/* 商店目前幣別標示（既有餘額區旁） */
+#shop-currency{position:absolute;left:73.75%;top:80.5%;font-size:1.7cqw;color:#ffe98a;font-weight:700;text-shadow:0 .15cqw .2cqw #003;pointer-events:none;z-index:5}
+/* 大按鈕短螢幕：標籤可讀下限、圖縮小 */
+@media (max-height:560px){.touch-page-btn .tb-label{font-size:10px;line-height:1}.touch-page-btn img{max-height:55%}}
+.shop-buy{background:none;border:0;padding:0;cursor:pointer}
+.shop-buy img{width:100%;height:auto;display:block}
+.shop-buy:disabled{cursor:default;opacity:.85}
+#dlg-actions.coord-mode{inset:0;left:0;top:0;bottom:0;height:100%;width:100%;max-width:none;transform:none;pointer-events:none}
+#dlg-actions.coord-mode .dlg-action{pointer-events:auto}
+.selmap-row .selmap-name,.selmap-row .selmap-size,.selmap-row .selmap-players{font-size:calc(var(--u,1.28px)*11)}
+
+/* ===== 第十二輪 AUDIT12 + 素材接線 + CxUni ===== */
+/* A12-001/002/012 遊戲動作鈕標籤不裁切、P2 五欄(不限短螢幕) */
+#touch-actions .touch-btn{font-size:clamp(13px,4vw,17px);white-space:nowrap;
+  overflow:hidden;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:1px;padding:2px}
+#touch-actions .touch-btn img{height:45%;width:auto;max-width:90%;object-fit:contain}
+#touch-actions:has(#btn-p2-balloon-touch:not(.hidden)){grid-template-columns:repeat(5,1fr)}
+.touch-page-btn .tb-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.touch-page-btn img{max-height:58%}
+.touch-page-btn.small img{max-height:45%}
+.touch-page-btn:disabled{filter:grayscale(1);opacity:.55}
+#touch-p2{display:grid;grid-template-columns:repeat(4,1fr);gap:2vw;margin-top:2vw}
+#touch-p2.hidden{display:none}
+#touch-p2 .touch-btn{height:min(12vw,8dvh);min-height:44px;font-size:15px;white-space:nowrap;overflow:hidden}
+/* A12-017 頻道分類鈕寬 60/800 */
+.chan{width:7.5cqw}
+.chan img{width:100%;height:100%;object-fit:contain}
+/* A12-018 頻道清單列 (580,80+23i)172x22 單機模擬列 */
+#chan-rows{position:absolute;left:72.5%;top:13.333%;width:21.5cqw;z-index:4}
+.chan-row{display:block;width:100%;height:3.833cqh;min-height:2.75cqw;
+  background:rgba(0,60,120,.55);color:#fff;border:0;text-align:left;
+  font-size:1.5cqw;font-weight:700;cursor:pointer;padding:0 .6cqw;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chan-row[aria-selected="true"]{background:rgba(255,180,0,.75);color:#123}
+.chan-row .cx12-text{vertical-align:middle;margin-left:.4cqw}
+/* A12-046 能力面板 (320,45)160x80;名牌相對(50,7);條 x54 h11 */
+#prep-ability-panel{position:absolute;left:40%;top:7.5%;width:20cqw;height:10cqw;
+  pointer-events:none;opacity:.98}
+#prep-ability-panel .ab-bg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill}
+#prep-ability-panel .ab-name{position:absolute;left:31.25%;top:8.75%;width:62.5%;height:auto}
+#prep-ability-panel .ab-bar{position:absolute;left:33.75%;height:13.75%}
+#prep-cemetery{position:absolute;left:73.375%;top:63%;width:5cqw;height:4cqw;
+  object-fit:contain;pointer-events:none;opacity:.9}
+#prep-cemetery.hidden{display:none}
+#prep-cx{position:absolute;left:40%;top:18.5%;pointer-events:none}
+/* A12-032 購物袋合計單一位置(列區下方) */
+#shop-cart .cart-total{top:55.5%}
+/* 素材接線條與背景縮圖(座標未校正,對話框內) */
+#dlg-list{max-height:62%;overflow:auto}
+.cx12-text{background:rgba(255,255,255,.78);border-radius:2px;image-rendering:pixelated}
+#result-panel .cx12-text{vertical-align:middle}
+#shop-cart .cart-total .cx12-text{height:1.6cqw;width:auto;vertical-align:middle}
+/* A12-072 reduced-motion 擴充 */
+@media (prefers-reduced-motion:reduce){
+  #result-panel.rp-slide{animation:none}
+  .touch-page-btn:active,.touch-btn:active{transform:none}
+  *{scroll-behavior:auto!important}
+}
+/* A12-007 登入鍵盤:輸入框不被豎版大按鈕遮擋 */
+@media (pointer:coarse) and (orientation:portrait){
+  #screen-login:focus-within{margin-bottom:18dvh}
+}
+
+/* ===== R16 小視窗修正 ===== */
+#result-panel{background:transparent;border:0;border-radius:0}
+.rp-pat-grid{position:absolute;inset:0;display:grid;grid-template-columns:1.25cqw 1fr 1.25cqw;grid-template-rows:1.25cqw 1fr 1.25cqw;opacity:.9;pointer-events:none}
+.rp-pat-grid img{width:100%;height:100%;object-fit:fill;image-rendering:pixelated;display:block}
+#result-panel .rp-row .portrait-layers{height:2.875cqw} /* R24 F11 */
+#result-panel .rp-name{max-width:14cqw;text-shadow:0 .1cqw .2cqw #000}
+#result-panel .rp-num{text-shadow:0 .1cqw .2cqw #000}
+#result-panel .rp-expbar{opacity:.18}
+.cx12-text{height:1.75cqw;width:auto;max-width:100%}
+#dlg-box{background:rgba(0,32,80,.92)}
+#dlg-actions .dlg-action.coord span{display:none}
+.chat-input{background-repeat:repeat;background-size:auto}
+.shop-item .shop-selectbox{object-fit:contain}
+#shop-bag .bag-slot-bg{object-fit:contain}
+#gauge-num img{width:auto}
+.chat-balloon-dyn img{display:none}
+.chat-balloon-dyn span{position:static;display:block;background:rgba(255,255,255,.95);border:.25cqw solid #123;border-radius:1.2cqw;padding:.6cqw 1cqw;max-width:30cqw;word-break:break-all}
+#dlg-list img{max-height:18cqw;object-fit:contain}
+img{image-rendering:pixelated}
+
+#dlg-list .cx12-text{display:none}
+#dlg-text{pointer-events:none}
+
+/* R16 圓形虛擬搖桿 */
+#joystick{position:relative;width:min(46vw,30dvh);height:min(46vw,30dvh);border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.18) 0 34%,rgba(0,40,100,.55) 35% 68%,rgba(120,200,255,.35) 69% 100%);border:.8vw solid rgba(180,225,255,.8);box-shadow:inset 0 0 4vw rgba(0,0,0,.45);touch-action:none;flex:none}
+#joystick-knob{position:absolute;left:50%;top:50%;width:42%;height:42%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#bfe6ff,#1e7fd6 65%,#0b4d8f);border:.6vw solid rgba(255,255,255,.85);box-shadow:0 1vw 2vw rgba(0,0,0,.5);transform:translate(-50%,-50%);pointer-events:none}
+#joystick.pressed{border-color:#ffe98a}
+
+/* ===== R23 G/C 框架座標 + H 提示移除 ===== */
+/* G1-2 地圖原點(20,40) Fx 0x443c02; G1-4 模式圖高23 */
+#game{left:2.5%;top:6.667%}
+#game-mode-img{height:2.875cqw}
+/* C1/G1-7 側欄肖像42x31(660,rowY) Fx 0x4435b0表0x574250;
+ * Handle(660,rowY); 等級圖示(707,rowY+1) Fx 0x4435f9;
+ * 名字(704,rowY+21) Fx 0x44366f 維持; 排名牌/旗幟一般模式移除(JS) */
+.side-player .portrait-layers{left:0;top:0;height:3.875cqw;width:5.25cqw}
+.side-player .portrait-layers img.portrait{height:100%;width:100%;object-fit:fill}
+.side-player img.portrait-handle{left:0;top:0;width:5.25cqw;height:3.875cqw}
+.side-player img.level{left:5.875cqw;top:.125cqw;height:1.875cqw;width:auto}
+/* G1-8 ItemBox框(647,439)136x94 Fx 0x443a47 */
+#itembox-frame{position:absolute;left:80.875%;top:73.167%;width:17cqw;height:11.75cqw;pointer-events:none;z-index:1}
+#side-abilities,#side-items{z-index:2}
+/* G1-8 gauge數量 ResultImg x+數字14x11 Fx 0x48ba6f */
+#gauge-num{gap:0}
+#gauge-num img{height:1.375cqw;width:1.75cqw;object-fit:fill}
+/* C5 準備名牌 seat+(6,10)86x20 Fx 0x4a3010; 名稱 seatY+14寬86置中 */
+.prep-seat .seat-nameplate{left:.75cqw;top:1.25cqw;bottom:auto;width:10.75cqw;height:2.5cqw}
+.prep-seat .seat-playername{position:absolute;left:.75cqw;top:1.75cqw;width:10.75cqw;text-align:center;font-size:1.55cqw;color:#fff;text-shadow:0 .12cqw .18cqw #003;white-space:nowrap;overflow:hidden;pointer-events:none;z-index:2}
+.prep-seat .seat-charname{bottom:4.5%}
+/* G2 結算: 名次高20 frame15+列序; 每列勝負標籤x35; 經驗% x330;
+ * 右側讚語x450/454取代肖像; 數字gap0字距14 */
+#result-panel .rp-row .rp-rank{height:2.5cqw}
+#result-panel .rp-row .rp-outcome-row{position:absolute;left:4.375cqw;top:0;height:2.5cqw;width:auto}
+#result-panel .rp-row .rp-exp{position:absolute;left:41.25cqw;top:.375cqw;display:flex;gap:0}
+#result-panel .rp-row .rp-exp img{height:1.375cqw;width:1.75cqw}
+#result-panel .rp-row .rp-exp img.rp-dot{width:.875cqw}
+#result-panel .rp-row .rp-level{position:absolute;left:51.25cqw;top:.25cqw;height:2.25cqw;width:auto}
+#result-panel .rp-row .rp-praise{position:absolute;left:56.25cqw;top:.125cqw;height:2.25cqw;width:auto}
+#result-panel .rp-row .rp-local{position:absolute;left:-1.125cqw;top:0;width:5.875cqw;height:3.25cqw}
+#result-panel .rp-num{gap:0}
+#result-panel .rp-num img{width:1.75cqw}
+/* G2-6 Win/Lose大字(186,73)高69 表0x575178 */
+#overlay-img{left:23.25%;top:12.167%}
+#overlay-img img{height:8.625cqw}
+/* H 對話框按鈕圖外中文label移除(圖內已有字,aria保留) */
+#dlg-actions .dlg-action span{display:none}
+/* H 豎版: 有圖示按鈕不顯示重複中文label,純文字鈕保留 */
+.touch-page-btn img+.tb-label{display:none}
+.side-player .side-name{max-width:8.5cqw;font-size:1.4cqw}
+.prep-seat .seat-char{top:24%;height:58%}
+#result-panel .rp-row .rp-praise{max-width:11cqw;object-fit:contain;object-position:left center}
+#result-panel .rp-row .rp-local{z-index:0}
+#result-panel .rp-row .rp-outcome-row{z-index:1}
+/* R24 C5 LevelIcons 三層 17x15 */
+#result-panel .rp-row .rp-level{position:absolute;left:51.25cqw;top:.25cqw;width:2.125cqw;height:1.875cqw}
+#result-panel .rp-row .rp-level img{position:absolute;inset:0;width:100%;height:100%}
+.side-player .level{position:absolute;left:5.875cqw;top:.125cqw;width:2.125cqw;height:1.875cqw}
+.side-player .level img{position:absolute;inset:0;width:100%;height:100%}
+/* R24 C4 讚語成對幀閃爍 (Fx 0x494ff9 計時%6<3) */
+#result-panel .rp-row .rp-praise-wrap{position:absolute;top:.125cqw;height:2.25cqw}
+#result-panel .rp-row .rp-praise-wrap .rp-praise{position:absolute;left:0;top:0;height:2.25cqw;width:auto;max-width:11cqw;object-fit:contain;object-position:left center}
+#result-panel .rp-row .rp-praise-0{animation:rpPraiseBlink .36s steps(1) infinite}
+#result-panel .rp-row .rp-praise-1{animation:rpPraiseBlink .36s steps(1) infinite reverse}
+@keyframes rpPraiseBlink{0%,49%{opacity:1}50%,100%{opacity:0}}
+
+/* ===== R25 面板破版修正 ===== */
+#dlg-close.hidden{display:none}
+#dlg-list img{height:auto;max-height:5cqw!important;max-width:24%!important}
+#dlg-actions .dlg-action.coord img{width:100%;height:100%}
+.dlg-edit:disabled{background:transparent;color:transparent}
+.touch-page-btn .tb-label{font-size:clamp(14px,4vw,20px);font-weight:700;color:#fff}
+
+/* ===== R26 商店街+桌機（證據 round26_evidence/SHOP_EVIDENCE_A.md） ===== */
+/* 入口座標對調修正:準備(475,573)/(515,574),遊戲(496,572)/(510,572) */
+.prep-shop{left:59.375%;top:95.5%}
+#screen-prepare.dual .prep-shop{left:64.375%;top:95.667%}
+.game-shop{left:62%;top:95.333%}
+#main.dual .game-shop{left:63.75%;top:95.333%}
+/* 子分類高20px=2.5cqw;物品欄箭頭44x23=2.875cqw (590,470)/(637,470) */
+#shop-sub .shop-sub-btn{height:2.5cqw}
+.shop-char-arrow{top:78.333%;height:2.875cqw}
+.shop-char-left{left:73.75%}.shop-char-right{left:79.625%}
+/* 選取框原尺寸79x51靠圖示區,不再拉伸整格207x86 */
+.shop-item .shop-selectbox{inset:auto;left:1%;top:6%;width:9.875cqw;height:6.375cqw;object-fit:fill;pointer-events:none}
+/* 持有數格+(84,59) */
+.shop-item .shop-owned{left:40.6%;bottom:auto;top:68.6%}
+/* 餘額數字起點 Cash(590,506) Lucci(595,543)左對齊不溢出 */
+.shop-num{text-align:left;font-size:1.9cqw}
+.shop-points{left:73.75%;top:84.333%;width:auto}
+.shop-coins{left:74.375%;top:90.5%;width:auto}
+/* 換角色 BtSelBomber(580,135) */
+.shop-selbomber{left:72.5%;top:22.5%;height:3.625cqw}
+/* 購物籃列控件:選列(40,+1)203x18,+/-(270,0/+9)19x10,刪除(371,-1)46x21 */
+#shop-cart .cart-row{left:5%;width:52%;height:3.667%}
+#shop-cart .cart-sel{left:5%;height:2.25cqw;width:25.375cqw}
+#shop-cart .cart-sel img{width:100%;height:100%;object-fit:fill;opacity:.35}
+#shop-cart .cart-plus{left:33.75%;height:1.25cqw}
+#shop-cart .cart-minus{left:33.75%;height:1.25cqw}
+#shop-cart .cart-del{left:46.375%;height:2.625cqw}
+#shop-cart .cart-icon{position:absolute;left:1.5cqw;top:0;height:2.5cqw;width:auto}
+#shop-cart .cart-unit{position:absolute;left:21.5cqw;top:.2cqw;font-size:1.6cqw;color:#ffe98a}
+#shop-cart .cart-qty{left:29.5cqw;top:.2cqw;font-size:1.6cqw}
+#shop-cart .cart-line{position:absolute;left:38.5cqw;top:.2cqw;font-size:1.6cqw;color:#ffe98a}
+#shop-cart .cart-check{position:absolute;left:0;top:.3cqw;height:1.875cqw;width:1.875cqw}
+#shop-cart .cart-total{left:0;top:56.667%;width:100%;font-size:1.8cqw}
+#shop-cart .cart-total .tot-cash{position:absolute;left:26.25%}
+#shop-cart .cart-total .tot-lucci{position:absolute;left:47.5%}
+#shop-cart .cart-empty-btn{height:3.875cqw}
+/* 持有欄格61x54絕對(510/572/634/696,347/403),不疊面板圖 */
+#shop-equip .equip-cell{width:7.625cqw;height:6.75cqw}
+#shop-equip .equip-cell>img:first-child{object-fit:fill;opacity:.9}
+/* 桌機:舞台置中完整顯示,背景色與原版藍一致 */
+#wrap{width:min(100vw,133.333dvh);margin:0 auto}
+@media (min-width:1024px) and (pointer:fine){#touch{display:none!important}}
+
+#dlg-list:has(.shop-popup-fields){left:0;top:0;transform:none;width:100%;height:100%;max-height:none;overflow:visible;pointer-events:none}
+.shop-popup-fields{position:absolute;inset:0}
+/* R26 截圖複核微調 */
+.shop-selbomber{height:8.875cqw;z-index:1}
+#shop-char{z-index:2;pointer-events:none}
+.shop-item .shop-selectbox{opacity:.55}
+.shop-item .shop-icon{z-index:1}
+.shop-item .shop-price{font-size:1.6cqw}
+.shop-item .shop-price img{height:1.9cqw;width:auto;vertical-align:-.3cqw}
+#shop-cart .cart-unit{left:20cqw}
+#shop-cart .cart-qty{left:31cqw}
+#shop-cart .cart-line{left:36.5cqw}
+#shop-cart .cart-total{top:55%}
+#shop-cart .cart-total .tot-cash,#shop-cart .cart-total .tot-lucci{top:0}
+.shop-num{line-height:1}
+.shop-coins{top:89.8%}
+
+/* ===== R27 人物座標熱修(證據 round27_evidence/CHAR_PREVIEW_EVIDENCE.md) ===== */
+/* 原版人物SetPos(586,102)@0x464e67 -> 動畫錨(598,196) -> 幀左上(590,130)57x68。
+ * BtSelBomber(580,135)96x71深藍框為原版可見按鈕,不透明化、不移位;
+ * 原版人物本就偏左、腳底貼青框下緣,非置中。修正前(584,111)寬72放大上移。 */
+#shop-char{left:73.75%;top:21.6667%;width:7.125%;max-height:none;transform:none}
+.shop-selbomber{opacity:1}
+/* 準備座位人物原版 seat+(4,28)57x68(0x455699同SetPos機制),取消置中縮小 */
+.prep-seat .seat-char{left:0.5cqw;top:3.5cqw;width:7.125cqw;height:8.5cqw;transform:none}
+/* R28 座標快修(EF):BUY寬46、Lucci餘額y543、表情選取框79x28 */
+.shop-item .shop-buy{width:5.75cqw;height:2.625cqw}
+.shop-item .shop-buy img{width:100%;height:100%;object-fit:fill}
+.shop-coins{top:90.5%}
+.shop-selectbox{width:9.875cqw;height:auto}
+
+/* R29 裝備預覽/名片套用/AI隊徽 */
+.equip-overlay{position:absolute;pointer-events:none;z-index:3}
+.shop-preview-acc{left:72%;top:29%;width:5%;opacity:.9;z-index:3}
+.shop-preview-chacc{left:78.5%;top:20.5%;width:4.5%}
+.shop-preview-emot{left:71.8%;top:20.5%;width:4.5%}
+.prep-seat .seat-equip-acc{position:absolute;left:2%;bottom:16%;height:30%;pointer-events:none}
+.prep-seat .seat-equip-chacc{position:absolute;right:2%;top:16%;height:30%;pointer-events:none}
+.prep-seat .seat-equip-emot{position:absolute;left:2%;top:16%;height:26%;pointer-events:none}
+.prep-seat .ai-team-badge{cursor:pointer;pointer-events:auto;z-index:4}
+
+/* ===== R30 道具欄UI熱修(證據 round30_evidence/) ===== */
+/* 遊戲側欄:原版只有ItemBox單槽+當前道具+xNN,移除能力/道具兩列 */
+#side-abilities,#side-items{display:none!important}
+/* 計時/名牌 line-height 防豎版下沉 */
+#side-time{line-height:0}
+#side-time img{display:block}
+.side-name{line-height:1}
+/* 商店入口座標對調修正:準備單人(496,572)雙人(510,572);
+ * 遊戲單人(475,573)雙人(515,574)(Fx 0x452920/0x445230) */
+.prep-shop{left:62%;top:95.333%}
+#screen-prepare.dual .prep-shop{left:63.75%;top:95.333%}
+.game-shop{left:59.375%;top:95.5%}
+#main.dual .game-shop{left:64.375%;top:95.667%}
+/* 商店四角面板114x89+24槽圖示26x42 */
+#shop-slots30{position:absolute;inset:0;pointer-events:none;z-index:1}
+.shop-panel30{position:absolute;width:14.25cqw;height:11.125cqw}
+.shop-slot-icon30{position:absolute;width:3.25cqw;height:5.25cqw;object-fit:fill;z-index:2}
+.shop-preview-acc,.shop-preview-chacc,.shop-preview-emot{display:none!important}
+/* 持有格:圖示原尺寸41x68格+(10,2);選取框62x57;標記格+(0,-5);數量格+(40,38) */
+#shop-equip .equip-cell .equip-icon30{position:absolute;left:1.25cqw;top:.25cqw;width:5.125cqw;height:8.5cqw;object-fit:fill}
+#shop-equip .equip-cell .equip-sel30{position:absolute;left:0;top:0;width:7.75cqw;height:7.125cqw}
+#shop-equip .equip-cell .equip-mark30{position:absolute;left:0;top:-.625cqw;height:1.625cqw;width:auto;z-index:2}
+#shop-equip .equip-cell .equip-count{left:5cqw;top:4.75cqw;right:auto;bottom:auto;font-size:1.5cqw;line-height:1}
+/* 商品格圖示原尺寸格+(20,10)41x68 */
+.shop-item .shop-icon{left:2.5cqw;top:1.25cqw;width:5.125cqw;height:8.5cqw;max-width:none;object-fit:fill}
+/* 餘額數字幀:Cash黃15x20步距16,Lucci綠10x14步距10 */
+.shop-num{display:flex;line-height:0}
+.shop-num .bal-cash{width:2cqw;height:2.5cqw;object-fit:fill}
+.shop-num .bal-lucci{width:1.25cqw;height:1.75cqw;object-fit:fill}
+#shop-equip .equip-cell>img.equip-icon30{left:1.25cqw;top:.25cqw;width:5.125cqw;height:8.5cqw}
+#shop-equip .equip-cell>img.equip-sel30{width:7.75cqw;height:7.125cqw}
+#shop-equip .equip-cell>img.equip-mark30{width:auto;height:1.625cqw}
+#side-time img{display:inline-block;vertical-align:top}
+#side-time .t-min,#side-time .t-sec{display:inline-flex;line-height:0}
+.gauge #gauge-old,.gauge #gauge-new{z-index:2}
+#gauge-num{z-index:3}
+
+/* ===== R31 商店人物座標複核(證據 round31_evidence/COORD_EVIDENCE.md) =====
+ * 量測偏差0:人物(590,130)57x68、BtSelBomber(580,135)96x71、面板114x89
+ * 皆原版座標,三層不共心為原版版面不移位;僅鎖定尺寸防縮放漂移,
+ * BtSelBomber補toggle淡青持久態(frame003,JS shopSelBomberToggle)。 */
+#shop-char{height:8.5cqw}
+.shop-selbomber{width:12cqw}
+.shop-selbomber img{width:100%;height:100%;object-fit:fill}
+
+/* R32 破圖防呆:無src圖不顯示破圖圖示/邊框(atlas等待中),src填入自動恢復 */
+img:not([src]),img[src=""]{visibility:hidden}
+/* R32 對話框按鈕圖失敗被移除時,文字label必須可見可點,不留空白死框 */
+#dlg-actions .dlg-action.coord:not(:has(img)) span{display:block}
+
+/* R33 防空白死框:按鈕圖未載入/失敗時文字標籤可見可點 */
+#dlg-actions .dlg-action.label-fallback33 span{display:block!important;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;color:#fff;font-size:1.6cqw;font-weight:700;text-shadow:0 .15cqw .2cqw #003;background:rgba(0,80,160,.85);border:.2cqw solid #9fd8ff;border-radius:.6cqw;padding:.5cqw 1.2cqw;z-index:5;pointer-events:none}
+#dlg-actions .dlg-action.label-fallback33{cursor:pointer}
+#dlg-text:not(.hidden){display:block!important;z-index:6}
+
+/* ===== R35 UI修正(證據 round35_evidence/) =====
+ * C: R25通則#dlg-list img max-width:24%!important把選地圖按鈕圖壓到24%
+ * (OK 101->24.2等值),selmap/shop彈窗豁免,回原版尺寸101x33等。 */
+#dlg-list.selmap img{max-width:none!important;max-height:none!important}
+#dlg-list:has(.shop-popup-fields) img{max-width:none!important;max-height:none!important}
+/* B字體: 房間格元素回原比例(狀態圖94x22高22=2.75cqw,數字/地圖名14=1.75cqw;
+ * 舊2.2/1.6cqw縮小80%/91%造成縮小模糊) */
+#room-cells .room-cell .room-status{height:2.75cqw}
+#room-cells .room-cell .room-name img{height:1.75cqw}
+#room-cells .room-cell .room-name .cx12-text{height:1.75cqw}
+#room-cells .room-cell .room-players img{height:1.75cqw}
+#room-cells .room-cell .room-num img{height:1.75cqw}
+/* B豎版舞台<800縮小:pixelated最近鄰丟像素斷筆,改平滑;遊戲canvas維持pixelated */
+@media (max-width:820px){img{image-rendering:auto}canvas#game{image-rendering:pixelated}}
+/* R35 準備頁(D證據):隊徽縮小避名牌、AI名稱內縮、名牌alpha、空座黑罩/問號、
+ * 能力面板z序與角色名原生、選角框內縮、隊伍圖示原尺寸34x37 */
+.prep-seat .ai-team-badge{left:1%;top:1%;height:24%}
+.prep-seat .seat-playername.ai-name35{left:3.25cqw;width:8.125cqw;font-size:1.4cqw}
+.prep-seat .seat-nameplate{opacity:.75}
+.prep-seat .seat-shade35{opacity:.1}
+.prep-seat .seat-q{left:.5cqw;top:3.5cqw;width:7.125cqw;height:8.5cqw;opacity:1;transform:none}
+.prep-seat .seat-charname{max-width:12.375cqw}
+#prep-seats{z-index:2}
+#prep-ability-panel{z-index:1}
+#prep-ability-panel .ab-name{width:auto;height:1.875cqw}
+#prep-chars button.selected{outline:.25cqw solid #ffd23e;outline-offset:-.25cqw}
+#prep-team{padding:.5cqw 0 0 .5cqw;gap:0;align-items:flex-start}
+#prep-team .team-cell{width:4.25cqw;height:4.625cqw}
+#prep-team .team-btn{width:100%;height:100%;object-fit:fill}
+
+/* ===== R37 熱修 ===== */
+.chat-input{background:#0079d6!important;background-repeat:no-repeat!important;color:#fff;caret-color:#fff}
+.dlg-edit{background:#0079d6!important;color:#fff;caret-color:#fff}
+input:focus-visible{outline:none!important}
+.prep-chat{width:31.25%!important}
+.game-chat{width:54.75%!important}
+#result-panel{aspect-ratio:2/1}
+#result-panel .rp-local{left:-1.5cqw!important;top:-.125cqw!important}
+#result-panel .rp-praise{height:2.125cqw!important}
+.cx12-text{image-rendering:auto!important}
+.pause-label{color:#fff;font-size:4cqw;font-weight:700;text-align:center;text-shadow:0 .2cqw .3cqw #003;line-height:1.3}
+.pause-label small{font-size:1.8cqw;font-weight:400}
+.seat-playername,.side-player .side-name,.prep-map-info,.chan-row,.whisper-item span{text-shadow:none!important}
+body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif}
+
+/* R38 遊戲聊天框原版TempChatEdit平時隱藏,Enter顯示(Fx0x4452fa隱藏/0x43ae90 Enter),顯示時TextBox藍底#0079d6 */
+
+/* ===== R38 UI全面核對修正 ===== */
+#result-panel{overflow:hidden}
+.rp-pat-grid{grid-template-columns:1.25cqw minmax(0,1fr) 1.25cqw;grid-template-rows:1.25cqw minmax(0,1fr) 1.25cqw}
+.rp-pat-grid img{min-width:0;min-height:0}
+.touch-page-btn img+.tb-label{display:block}
+.touch-page-btn img{max-height:55%}
+.shop-item .shop-icon{object-fit:contain}
+#overlay-img:has(.pause-label){left:2.5%;width:75%;top:32%;justify-content:center}
+#overlay-img{gap:1.6cqw}
+.shop-points,.shop-coins{background:#00558f;padding-right:.4cqw}
+@media (max-width:820px){.whisper-arrow{max-width:4cqw;max-height:4cqw}}
+
+/* ===== R39 音樂/UI（UI_AUDIT 餘項） ===== */
+/* #22 結算三字原版起點 186/280/365、總寬至413（R37證據§1.6）：
+   容器 left23.25% 已對 186，三字改絕對定位逐字對齊，不再貼齊 */
+#overlay-img:has(>img:nth-child(3):last-child){width:28.375cqw;height:8.625cqw}
+#overlay-img:has(>img:nth-child(3):last-child)>img{position:absolute;top:0}
+#overlay-img:has(>img:nth-child(3):last-child)>img:nth-child(1){left:0}
+#overlay-img:has(>img:nth-child(3):last-child)>img:nth-child(2){left:11.75cqw}
+#overlay-img:has(>img:nth-child(3):last-child)>img:nth-child(3){left:22.375cqw}
+/* #11 座位名牌超寬省略，不被座位框硬裁 */
+.prep-seat .seat-playername{text-overflow:ellipsis;max-width:calc(100% - 1.5cqw)}
+.prep-seat .seat-playername.ai-name35{max-width:calc(100% - 4cqw)}
+/* #4 800x600 等矮視窗觸控層：搖桿/水球/道具依 dvh 收縮，
+   右欄(道具+間距+水球)與搖桿不壓 actions 列（原 212px > 可用126px） */
+@media (max-width:820px) and (max-height:700px){
+  #wrap{--touch-h:clamp(180px,38dvh,300px)}
+  #joystick{width:min(30vw,16dvh);height:min(30vw,16dvh)}
+  .touch-balloon{width:min(24vw,13dvh);height:min(24vw,13dvh);font-size:20px}
+  .touch-item{width:min(24vw,20dvh);height:min(10vw,6dvh)}
+  #touch-right{gap:1.5vw}
+  #touch-actions .touch-btn{height:min(10vw,7dvh);min-height:40px}
+}
+
+/* R39 商店商品中文名稱 */
+.shop-item .shop-name{position:absolute;left:43%;top:36%;max-width:55%;font-size:1.7cqw;font-weight:700;color:#fff;text-shadow:0 .15cqw .2cqw #003;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:1}
+.shop-popup-name{position:absolute;left:6%;top:8.5%;font-size:2.2cqw;font-weight:700;color:#123;white-space:nowrap}
+#shop-cart .cart-name{position:absolute;left:5.5cqw;top:.2cqw;width:14cqw;font-size:1.6cqw;color:#fff;text-shadow:0 .1cqw .15cqw #003;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== R39 結算UI（證據 round39_evidence/RESULT_UI39.md） =====
+ * 1) 九宮格磚原圖11x11含右/下1px透明邊（不透明10x10，原版10px步進平鋪
+ *    Fx0x494b20）；拉伸至520x250時透明邊放大成右/下約47/23px缺口，
+ *    黑填與右/下邊框分離。磚圖放大11/10並以grid裁切，不透明部恰填滿格。
+ * 2) 面板alpha原版0x80（Fx0x494b3a push $0x80 call 0x50e8c0）=0.502，
+ *    非現行0.9近全黑。3) R38 overflow:hidden在面板會裁掉伸出左緣12px的
+ *    本機牌（draw x-9,ox3，圖面-12..35）；裁切改放九宮格層。
+ * 4) 結算時移除非原版全屏藍色遮罩（原版僅面板alpha，底部LUCCI/老街/
+ *    EXIT不被蓋）；暫停（結算面板隱藏）維持原遮罩。
+ * 5) 經驗條frame38原版不透明繪製（Fx0x494e3b call 0x50e290），opacity回1。
+ * 6) 名次19x20/勝負65x20明定寬高，不依atlas自然尺寸膨脹。 */
+#result-panel{overflow:visible}
+.rp-pat-grid{overflow:hidden;opacity:.502}
+.rp-pat-grid img{transform:scale(1.1);transform-origin:0 0}
+#overlay:has(>#result-panel:not(.hidden)){background:transparent}
+#result-panel .rp-row .rp-expbar{opacity:1}
+#result-panel .rp-row .rp-rank{width:2.375cqw;height:2.5cqw}
+#result-panel .rp-row .rp-outcome-row{width:8.125cqw;height:2.5cqw}
+#result-panel .rp-row .rp-praise-wrap{height:2.125cqw}
+
+/* ===== R39 遊戲框(證據 round39_evidence/GAME_FRAME.md) =====
+ * canvas 含溢出邊距(左16/上48/右16/下8,原版blit無地圖裁剪區,
+ * 頂列人物頭部蓋過藍框不被切);15x13預設地圖原點(20,40)扣邊距。
+ * 小地圖(Village00 13x11)由JS雙軸置中覆寫left/top/width。 */
+#game{left:.5%;top:-1.333%;width:79%;aspect-ratio:632/576;z-index:1}
+
+/* ===== R40 UI餘項（證據 round40_evidence/UI_CONTENT40.md） =====
+ * #6 商店餘額鬼影：R38遮罩僅數字寬，右側背景888鬼影仍露（R39截圖）。
+ * 框內色取樣Shop CAStage (0,89,155)=#00599b；點數框內緣至x~692、
+ * LUCCI框至x~772，遮罩寬12.5/22cqw恰覆鬼影不蓋框線/儲值鈕。
+ * #17 價格：flex下「Cash 」尾空格被摺疊致Cash50貼死、位數不同間距不一；
+ * gap固定.45cqw統一，移除text-shadow暈邊（FONT_EVIDENCE）。前綴證據0x465059。
+ * #8/#16 頻道箭頭(slot8無作用F6-04)與大廳「全部」原圖皆不透明藍鈕，
+ * 半透明灰化全來自.disabled-btn雙重處理；還原原圖呈現（仍disabled不可點）。 */
+.shop-points{width:12.5cqw;background:#00599b;padding:.375cqw .4cqw .375cqw 0;margin-top:-.375cqw}
+.shop-coins{width:22cqw;background:#00599b;padding:.375cqw .4cqw .375cqw 0;margin-top:-.375cqw}
+.shop-item .shop-price{gap:.45cqw;text-shadow:none;align-items:center}
+#btn-chan-left.disabled-btn,#btn-chan-right.disabled-btn,#btn-room-all.disabled-btn{opacity:1;filter:none}
+
+/* ===== R40-E 商店人物歪斜置中（證據 round40_evidence/SHOP_CHAR40.md） =====
+ * 查證：截圖歪斜為原版三層不共心（青框(586,102)98x98中心(634.5,150.5)、
+ * BtSelBomber(580,135)96x71中心(628,170.5)、人物(590,130)57x68中心(618.5,164)），
+ * 非豎版縮放/裁切造成（截圖比例與原版幾何吻合，見報告量測）。
+ * 使用者再次圈出要求置中：本區塊為明標之視覺置中修正，偏離原版座標——
+ * 人物與 BtSelBomber 改與亮青預覽框同心(634.5,150.5)：
+ * 人物(606,116.5)57x68（原版+16,-13.5）、按鈕(586.5,115)96x71（原版+6.5,-20）。
+ * 全部改 cqw（1cqw=舞台寬1%=原版8px）鎖定，桌機/手機豎版同比例不漂移；
+ * 如需回復原版座標，移除本區塊即可（R27/R31 座標仍在上方）。 */
+#screen-shop #shop-char{left:75.75cqw;top:14.5625cqw;width:7.125cqw;height:8.5cqw;max-height:none;object-fit:fill;transform:none}
+#screen-shop .shop-selbomber{left:73.3125cqw;top:14.375cqw;width:12cqw;height:8.875cqw}
+#screen-shop .shop-selbomber img{width:100%;height:100%;object-fit:fill}
+
+/* ===== R40-G 桌機暫停/結算可見按鈕（PLAY40#2/#3）=====
+ * 功能/圖同豎版既有組（繼續 Bt_Ok、再玩一局 BtStart、回準備 Bt_Back），
+ * 不自創面板；置於遊戲區(寬75%)中央，結算列在面板下方(80.5%，
+ * 面板底約78%、EXIT/老街列92.5%起，不重疊)，暫停列在標示下方。
+ * 豎版已有下方大按鈕同功能，舞台內不重複顯示。 */
+#overlay-actions{position:absolute;left:0;width:75%;display:flex;justify-content:center;gap:2cqw;z-index:9}
+#overlay-actions.is-pause{top:54%}
+#overlay-actions.is-over{top:80.5%}
+#overlay-actions .overlay-action{position:relative;background:none;border:0;padding:0;cursor:pointer;line-height:0;height:4.625cqw}
+#overlay-actions .overlay-action img{display:block;height:100%;width:auto;pointer-events:none}
+#overlay-actions .overlay-action span{position:absolute;top:calc(100% + .3cqw);left:50%;transform:translateX(-50%);background:rgba(0,44,96,.88);border-radius:.6cqw;padding:.15cqw .9cqw;color:#fff;font-size:1.7cqw;font-weight:700;text-shadow:0 .15cqw .25cqw #003;pointer-events:none;white-space:nowrap}
+#overlay-actions .overlay-action:focus-visible{outline:.35cqw solid #ffd23e;outline-offset:.2cqw}
+@media (max-width:820px){#overlay-actions{display:none!important}}
+
+/* ===== R41-B 橫豎版佈局（證據 round41_evidence/FIX41_B.md；PLAY40 問題6,7,8,9）=====
+ * #6 根因：寬<=820 一律啟用豎版觸控列，640x480 橫向桌機小視窗也中招，
+ *   舞台被壓到 397x298、17~20 顆按鈕塞進 182px 高，鈕高最小 8~19px。
+ *   橫向+細指標（滑鼠）改回桌機版面：舞台依高 fit、觸控列不顯示，
+ *   原版舞台按鈕本身可點；暫停/結算可見鈕（R40-G）在小視窗也不再被
+ *   max-width:820 誤藏。橫向+粗指標（手機橫拿）改右側欄：舞台 62vw、
+ *   按鈕 3 欄、列高下限 44px，塞不下時欄內捲動，永不壓扁。
+ * #7 豎版遊戲：4:3 舞台在 390x844 上限即全寬 390x293（面積 34.6%），
+ *   再放大必裁側欄，故不裁切；改控制列分佈——
+ *   space-evenly 均分（上方空白 153px->約85px、搖桿與動作列間
+ *   154px->約85px），不再有一整片中段空白，
+ *   搖桿/水球尺寸維持原值並加 dvh 上限（PLAY40 指過大，不再放大）。
+ * #8 豎版準備標籤：cols5/6 改 4 欄加寬，標籤允許兩行換行
+ *   （取消 nowrap+ellipsis 截斷），圖示讓高給標籤；列高下限防壓扁。
+ * #9 能力面板原版座標 (320,45)160x80（A12-046 證實）會壓標題下緣與
+ *   座位3 上緣；明標視覺修正：縮至 (324,46)128x64，恰落在標題底
+ *   (y46) 與座位頂 (y110) 之間、右緣 452 不入角色選擇區，移除本
+ *   區塊即回復原版座標。座位角色名圖（最寬 91x15）縮至 78 寬並左移，
+ *   不再被右下等級圖示壓住尾字；AI 名牌字級微縮保 ComputerN 全顯。 */
+
+/* #6a 橫向桌機小視窗：舞台 fit 高、無觸控列 */
+@media (orientation:landscape) and (pointer:fine){
+  html,body{height:auto;overflow:visible}
+  #wrap{display:block;height:auto;width:min(100vw,133.333dvh);margin:0 auto}
+  .screen{width:100%;margin:0 auto}
+  #touch{display:none!important}
+  #overlay-actions{display:flex}
+}
+/* #6b 橫向觸控裝置：右側欄 3 欄、列高下限、欄內捲動不壓扁 */
+@media (orientation:landscape) and (pointer:coarse){
+  #wrap{flex-direction:row;height:100dvh;width:100vw;--touch-h:0px}
+  .screen{flex:none;width:min(calc(100dvh*4/3),62vw);margin:auto 0}
+  #touch{flex:1 1 auto;min-width:0;padding:2vh 2vw;overflow:hidden}
+  #touch-pages,#touch-pages.cols2,#touch-pages.cols3,#touch-pages.cols5,#touch-pages.cols6{
+    grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(44px,1fr);gap:1.2vh 1.2vw;
+    align-content:start;overflow-y:auto;min-height:0}
+  #touch .touch-page-btn{min-height:44px} /* 勝後方通則 52px */
+  .touch-page-btn.wide{grid-column:1/-1}
+  #touch-main{flex-direction:column;justify-content:center;gap:2vh;min-height:0}
+  #joystick{width:min(26vw,32dvh);height:min(26vw,32dvh)}
+  #touch-right{flex-direction:row;align-items:center;gap:2vw}
+  .touch-balloon{width:min(15vw,24dvh);height:min(15vw,24dvh)}
+  .touch-item{width:min(14vw,22dvh);height:min(15vw,24dvh)}
+  #touch-actions{grid-template-columns:repeat(4,1fr);gap:1.2vw;margin-top:1.5vh}
+  #touch-actions .touch-btn{min-height:44px;height:min(11vw,14dvh)}
+}
+/* #8 標籤換行不截斷（所有觸控情境）；列高下限防壓扁 */
+.touch-page-btn .tb-label{white-space:normal;overflow:visible;text-overflow:clip;
+  overflow-wrap:anywhere;word-break:break-all;line-height:1.15;max-width:100%}
+@media (max-width:820px),(pointer:coarse){
+  #touch-pages{grid-auto-rows:minmax(52px,1fr);align-content:start;
+    overflow-y:auto;min-height:0}
+  .touch-page-btn{min-height:52px}
+  .touch-page-btn img{max-height:46%}
+}
+/* #7+#8 豎版：準備/商店多鈕改 4 欄；遊戲控制 space-evenly 均分 */
+@media (orientation:portrait) and (max-width:820px),
+       (orientation:portrait) and (pointer:coarse){
+  #touch-pages.cols5,#touch-pages.cols6{grid-template-columns:repeat(4,1fr)}
+  #touch-pages.cols5 .tb-label,#touch-pages.cols6 .tb-label{
+    font-size:clamp(11px,3.2vw,14px)}
+  #touch-game{justify-content:space-evenly}
+  #touch-main{flex:none;align-items:center}
+  #joystick{width:min(46vw,23dvh);height:min(46vw,23dvh)}
+  .touch-balloon{width:min(34vw,17dvh);height:min(34vw,17dvh)}
+  .touch-item{width:min(30vw,15dvh);height:min(16vw,8dvh)}
+  #touch-actions .touch-btn{height:min(16vw,8dvh);min-height:56px}
+}
+/* #9 能力面板不遮擋（明標偏離原版座標，見區塊頭）+ 座位名不截斷 */
+#prep-ability-panel{left:40.5%;top:7.667%;width:16cqw;height:8cqw;z-index:1}
+#prep-ability-panel .ab-name{height:1.5cqw;width:auto;max-width:62%}
+.prep-seat .seat-charname{left:43%;bottom:5%;width:9.75cqw;max-width:9.75cqw;
+  height:auto;max-height:1.875cqw;object-fit:contain;z-index:3}
+.prep-seat .seat-level{height:21%;right:1%;bottom:1.5%;z-index:1}
+.prep-seat .seat-playername{font-size:1.45cqw}
+.prep-seat .seat-playername.ai-name35{left:3.1cqw;width:8.6cqw;
+  max-width:8.6cqw;font-size:1.32cqw}
+.prep-map-info{max-width:14.5cqw;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== R41-B 稽核追加（13 視窗 x 9 狀態 Playwright 掃描實測）=====
+ * a) 640x480 暫停/結算鈕仍被 max-width:820 的 display:none!important
+ *    誤藏（上方 display:flex 非 important 不敵）；改 :not(.hidden) +
+ *    !important，hidden 時仍隱藏。
+ * b) 少鈕頁（暫停5鈕/結算4鈕/登入7鈕）列高被 1fr 拉到 129~291px
+ *    巨鈕；列高改 minmax(44px,118px) + safe center，鈕高有上限、
+ *    多鈕頁仍自動收縮：320x568 大廳/商店 6 列由捲動 331>312 改
+ *    全列可見（列約49px）。
+ * c) 橫向觸控大廳 cols4 未被上方 3 欄覆寫（選擇器漏列），844x390
+ *    大廳列高 52px、捲動 449>374；補 cols4、列 minmax(42px,96px)。
+ * d) 平板橫向 1024x768 舞台僅 635x476（62vw）、上下各 146px 空白；
+ *    高>=600 時舞台放寬至 74vw（758x568），觸控欄 266px 仍夠 3 欄。
+ * e) 豎版道具鈕圖+字高於鈕高（320 寬鈕高45px），「道具」字溢出被
+ *    水球鈕壓住；改 flex 置中、圖 38%、字 16px。動作列字級/圖高
+ *    隨寬收縮。觸控鈕補鍵盤 focus 可見框；橫向欄補 safe-area。 */
+@media (orientation:landscape) and (pointer:fine){
+  #overlay-actions:not(.hidden){display:flex!important}
+}
+@media (max-width:820px),(pointer:coarse){
+  #touch #touch-pages{grid-auto-rows:minmax(44px,118px);
+    align-content:safe center}
+  #touch .touch-page-btn{min-height:44px}
+  .touch-item{display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:0;font-size:16px;overflow:hidden}
+  .touch-item img{height:38%}
+  #touch-actions .touch-btn{font-size:clamp(13px,4.2vw,17px)}
+  #touch-actions .touch-btn img{height:42%}
+  .touch-page-btn:focus-visible,.touch-btn:focus-visible{
+    outline:3px solid #ffd83d;outline-offset:-3px}
+  #touch-pages{scrollbar-width:thin}
+}
+@media (orientation:landscape) and (pointer:coarse){
+  #touch{padding-left:calc(2vw + env(safe-area-inset-left));
+    padding-right:calc(2vw + env(safe-area-inset-right))}
+  #touch #touch-pages,#touch #touch-pages.cols2,#touch #touch-pages.cols3,
+  #touch #touch-pages.cols4,#touch #touch-pages.cols5,#touch #touch-pages.cols6{
+    grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(42px,96px);
+    gap:.8vh 1.2vw;align-content:safe center}
+  #touch .touch-page-btn{min-height:42px}
+}
+@media (orientation:landscape) and (pointer:coarse) and (min-height:600px){
+  .screen{width:min(calc(100dvh*4/3),74vw)}
+}

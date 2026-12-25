@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>彈水阿給</title>
+<meta name="description" content="彈水阿給 BnB_001 HTML 單機重製，解壓雙擊 index.html 即可玩">
+<meta name="theme-color" content="#00599b">
+<link rel="icon" type="image/webp" href="extracted/image/Fx/Icon/Set_defaulticon_frames/frame_000.webp">
+<link rel="stylesheet" href="css/style.css?v=fixed41">
+<!-- R41-C 效能(index層): 三支JS在body尾才被發現,head先preload平行抓取
+     (href須與script src逐字相同含?v=,否則重複下載);file://下preload
+     僅為提示,不支援時忽略,不影響雙擊開啟。defer不加:script已在body尾,
+     defer只會延後engine並打亂尾端補丁script順序。 -->
+<link rel="preload" as="script" fetchpriority="high" href="js/data36.js?v=fixed41">
+<link rel="preload" as="script" href="js/ai.js?v=fixed41">
+<link rel="preload" as="script" href="js/engine.js?v=fixed41">
+<!-- R41-C: 登入後下一頁頻道背景idle預抓(prefetch低優先,不搶首屏) -->
+<link rel="prefetch" as="image" href="extracted/image/Cx/StageChannel/CAStage.webp">
+<!-- R39 首屏: 登入舞台背景(JS 設定)提前高優先抓取 -->
+<link rel="preload" as="image" fetchpriority="high" href="extracted/image/Cx/StageLogin/CAStage.webp">
+<!-- 第十二輪效能: 關鍵 JSON 在 head 即平行抓取(engine 取用 __bnbEarly;
+     link preload as=fetch 實測與 fetch 重複下載,故改此法) -->
+<script>
+window.__bnbEarly = {}; window.__bnbBuild = 'fixed41';
+try { console.log('[BnB] build fixed41'); } catch (e) {}
+if (!window.__bnbData36 && location.protocol !== 'file:') { /* R36 內嵌資料優先;R34 空間 iframe 可能是 blob:/about: 等非 http protocol,仍可 fetch 相對路徑;只擋 file: */
+  var __ej = function (u, prio) {
+    /* R27 空間搬移防呆:原路徑與 assets/ 前綴都試,任一成功即可 */
+    var urls = [u, 'assets/' + u];
+    var attempt = function (i) {
+      if (i >= urls.length) return Promise.resolve(null);
+      return fetch(urls[i], { credentials: 'omit', priority: prio,
+          signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout)
+            ? AbortSignal.timeout(10000) : undefined })
+        .then(function (r) {
+          if (!r.ok) return attempt(i + 1);
+          /* R34 記錄成功前綴:engine 據此校正 ASSET_PREFIX,
+             不再靠推導(推導錯時 readJson 全滅卡 DlgWait) */
+          var k = urls[i].indexOf('ext' + 'racted/'); /* 拆字防搬移改寫 */
+          if (k >= 0) window.__bnbEarly.prefix = urls[i].slice(0, k);
+          return r.json();
+        })
+        .catch(function () { return attempt(i + 1); });
+    };
+    return attempt(0);
+  };
+  /* R39: 只 early 抓 manifest(前綴校正/無內嵌時必需);
+     ObjectTable/CxUniGlyphs 已內嵌 data36,early 重抓為重複請求,
+     無內嵌時 engine readJson 會平行抓取,不影響。 */
+  window.__bnbEarly.manifest = __ej('extracted/manifest.json', 'high');
+}
+</script>
+
+<style>
+/* ===== R41-C index層修正(證據 round41_evidence/FIX41_C.md;不改js/css) ===== */
+/* 問題10 箭頭疊圖: BtLeft00/Right00 slot8無作用(EVIDENCE6 F6-04),
+   座標(193,472)/(312,472)未證實且壓住橫幅文字;停用無作用鈕隱藏,
+   DOM/aria保留。清單翻頁箭頭Left01/Right01不受影響。 */
+#btn-chan-left,#btn-chan-right{display:none!important}
+/* 問題11a 大廳人數分母: ChannelImg frame047原版8字形正確,
+   1.75cqw平滑縮放糊掉腰部看似0;放大+pixelated+拉開間距,
+   左移避免溢出房間格右緣。 */
+#room-cells .room-cell .room-players{left:79.5%}
+#room-cells .room-cell .room-players img{height:2.05cqw;margin-right:0;image-rendering:pixelated}
+/* 問題11b 大廳聊天泡泡: engine定left42%/top82%+translate(-50%,-100%)
+   落在聊天區中央;下移至輸入框正上方(輸入框top94.5%)。 */
+#screen-room .chat-balloon-dyn{transform:translate(-50%,-100%) translateY(8.2cqw)}
+/* 問題12 商店購買對話框: 商品名移入標題下深藍名條(原left6/top8.5
+   壓住淡水印標題「購買」),名條深底改淺字;標題以同字覆寫提高對比
+   (字面與原版底圖水印相同,非新文字);等級/功能為伺服器目錄欄位,
+   證據包無值,以「—」明示不自創。 */
+.shop-popup-name{left:9%!important;top:20.2%!important;color:#eaf6ff!important}
+.r41-shop-title{position:absolute;left:8.7%;top:10%;font-size:3.4cqw;font-weight:700;color:#e8f7ff;text-shadow:0 .15cqw .15cqw rgba(0,40,80,.65);white-space:nowrap;pointer-events:none}
+.r41-shop-field{position:absolute;left:52%;font-size:2cqw;font-weight:700;color:#123;pointer-events:none}
+.r41-shop-level{top:26.3%}
+.r41-shop-func{top:31%}
+.r41-shop-owned{font-weight:700}
+
+/* R41-C 全面檢視:index層可用性。圖片不可拖曳/選取(避免拖出鬼影圖
+   干擾點擊);鍵盤焦點可見框(原版圖鈕無焦點指示)。 */
+#wrap img{-webkit-user-drag:none;user-select:none}
+#wrap button:focus-visible,#wrap input:focus-visible{outline:.35cqw solid #ffe45e;outline-offset:.15cqw}
+.r41-present-title{position:absolute;left:8.7%;top:9%;font-size:3.4cqw;font-weight:700;color:#e8f7ff;text-shadow:0 .15cqw .15cqw rgba(0,40,80,.65);white-space:nowrap;pointer-events:none;z-index:5}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <!-- 登入：Cx/StageLogin 背景 + LoginTable00 + 原版按鈕圖（證據：unpacked/image/Cx/StageLogin/） -->
+  <section id="screen-login" class="screen">
+    <button type="button" id="btn-mode-single" class="img-only mode-btn mode-single" aria-label="1P"><img decoding="async" fetchpriority="high" alt="1P" data-sprite="Cx/StageLogin/BtSingleMode" data-has004="1" src="extracted/image/Cx/StageLogin/BtSingleMode_frames/frame_000.webp"></button>
+    <button type="button" id="btn-mode-dual" class="img-only mode-btn mode-dual" aria-label="2P"><img decoding="async" fetchpriority="high" alt="2P" data-sprite="Cx/StageLogin/BtDualMode" data-has004="1" src="extracted/image/Cx/StageLogin/BtDualMode_frames/frame_000.webp"></button>
+    <img decoding="async" fetchpriority="high" id="login-table" class="login-table" alt="" src="extracted/image/Cx/StageLogin/LoginTable00_frames/frame_000.webp">
+    <input id="login-id" class="login-input login-id" autocomplete="username" spellcheck="false" autocapitalize="off" enterkeyhint="go" maxlength="12" aria-label="遊戲帳號">
+    <input id="login-pw" class="login-input login-pw" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="off" enterkeyhint="go" maxlength="8" aria-label="帳號密碼">
+    <input id="login-id2" class="login-input login-id2 hidden" autocomplete="off" maxlength="12" aria-label="玩家2遊戲帳號">
+    <input id="login-pw2" class="login-input login-pw2 hidden" type="password" autocomplete="off" maxlength="8" aria-label="玩家2帳號密碼">
+    <button type="button" id="btn-login" class="img-only login-btn login-ok" aria-label="啟動遊戲"><img decoding="async" fetchpriority="high" alt="啟動遊戲" data-sprite="Cx/StageLogin/BtLoginOk" data-has004="1" src="extracted/image/Cx/StageLogin/BtLoginOk_frames/frame_000.webp"></button>
+    <button type="button" id="btn-newid" class="img-only login-btn login-new" aria-label="申請帳號"><img decoding="async" fetchpriority="high" alt="申請帳號" data-sprite="Cx/StageLogin/BtLoginNewId" data-has004="1" src="extracted/image/Cx/StageLogin/BtLoginNewId_frames/frame_000.webp"></button>
+    <button type="button" id="btn-exit" class="img-only login-btn login-exit" aria-label="離開"><img decoding="async" fetchpriority="high" alt="離開" data-sprite="Cx/StageLogin/BtLoginExit" data-has004="1" src="extracted/image/Cx/StageLogin/BtLoginExit_frames/frame_000.webp"></button>
+  </section>
+
+  <!-- 頻道：Cx/StageChannel 背景，右側頻道清單槽位放原版頻道按鈕 -->
+  <section id="screen-channel" class="screen hidden">
+    <!-- 座標證實：CA Channel Init 0x426990 / Fx 0x4ca4d0（EVIDENCE4 §1.2） -->
+    <button type="button" id="btn-chan-normal" class="img-only chan chan-normal" aria-label="新手" data-chan="normal"><img loading="lazy" decoding="async" fetchpriority="low" alt="新手" data-sprite="Cx/StageChannel/BtNormal" src="extracted/image/Cx/StageChannel/BtNormal_frames/frame_000.webp"></button>
+    <button type="button" id="btn-chan-free" class="img-only chan chan-free" aria-label="無差別" data-chan="free"><img loading="lazy" decoding="async" fetchpriority="low" alt="無差別" data-sprite="Cx/StageChannel/BtFree" src="extracted/image/Cx/StageChannel/BtFree_frames/frame_000.webp"></button>
+    <button type="button" id="btn-chan-premium" class="img-only chan chan-premium" aria-label="優惠" data-chan="premium"><img loading="lazy" decoding="async" fetchpriority="low" alt="優惠" data-sprite="Cx/StageChannel/BtPremium" src="extracted/image/Cx/StageChannel/BtPremium_frames/frame_000.webp"></button>
+    <button type="button" id="btn-chan-special" class="img-only chan chan-special" aria-label="特殊" data-chan="special"><img loading="lazy" decoding="async" fetchpriority="low" alt="特殊" data-sprite="Cx/StageChannel/BtSpecial" src="extracted/image/Cx/StageChannel/BtSpecial_frames/frame_000.webp"></button>
+    <div id="chan-rows"></div>
+    <img loading="lazy" decoding="async" fetchpriority="low" id="chan-sel" class="chan-sel" alt="" src="extracted/image/Cx/StageChannel/SelChannelImg_frames/frame_001.webp">
+    <button type="button" id="btn-chan-left" class="img-only chan-arrow chan-left00" aria-label="頻道左箭頭（無作用）" ><img loading="lazy" decoding="async" fetchpriority="low" alt="頻道左箭頭" data-sprite="Cx/StageChannel/BtLeft00" data-has004="1" src="extracted/image/Cx/StageChannel/BtLeft00_frames/frame_000.webp"></button>
+    <button type="button" id="btn-chan-right" class="img-only chan-arrow chan-right00" aria-label="頻道右箭頭（無作用）" ><img loading="lazy" decoding="async" fetchpriority="low" alt="頻道右箭頭" data-sprite="Cx/StageChannel/BtRight00" data-has004="1" src="extracted/image/Cx/StageChannel/BtRight00_frames/frame_000.webp"></button>
+    <button type="button" id="btn-chan-left01" class="img-only chan-arrow chan-left01" aria-label="清單上一頁" ><img loading="lazy" decoding="async" fetchpriority="low" alt="清單上一頁" data-sprite="Cx/StageChannel/BtLeft01" data-atlas="image/Fx/Shop/BtLeft_frames/frame_000.webp"></button>
+    <button type="button" id="btn-chan-right01" class="img-only chan-arrow chan-right01" aria-label="清單下一頁" ><img loading="lazy" decoding="async" fetchpriority="low" alt="清單下一頁" data-sprite="Cx/StageChannel/BtRight01" data-atlas="image/Fx/Shop/BtRight_frames/frame_000.webp"></button>
+    <button type="button" id="btn-chan-patch" class="img-only chan-tool chan-patch" aria-label="遊戲更新" ><img loading="lazy" decoding="async" fetchpriority="low" alt="遊戲更新" data-sprite="Cx/StageChannel/BtPatch" data-has004="1" src="extracted/image/Cx/StageChannel/BtPatch_frames/frame_000.webp"></button>
+    <button type="button" id="btn-chan-download" class="img-only chan-tool chan-download" aria-label="下載新版本" ><img loading="lazy" decoding="async" fetchpriority="low" alt="下載新版本" data-sprite="Cx/StageChannel/BtDownload" data-has004="1" src="extracted/image/Cx/StageChannel/BtDownload_frames/frame_000.webp"></button>
+    <button type="button" id="btn-chan-remove" class="img-only chan-tool chan-remove" aria-label="解除安裝" ><img loading="lazy" decoding="async" fetchpriority="low" alt="解除安裝" data-sprite="Cx/StageChannel/BtRemove" data-has004="1" src="extracted/image/Cx/StageChannel/BtRemove_frames/frame_000.webp"></button>
+    <button type="button" id="btn-enter" class="img-only chan-enter" aria-label="進入" ><img loading="lazy" decoding="async" fetchpriority="low" alt="進入" data-sprite="Cx/StageChannel/BtEnter" data-has004="1" src="extracted/image/Cx/StageChannel/BtEnter_frames/frame_000.webp"></button>
+    <button type="button" id="btn-chan-bbs" class="img-only chan-bbs" aria-label="彈水補給站" ><img loading="lazy" decoding="async" fetchpriority="low" alt="彈水補給站" data-sprite="Cx/StageChannel/BtBbs" data-has004="1" src="extracted/image/Cx/StageChannel/BtBbs_frames/frame_000.webp"></button>
+    <button type="button" id="btn-channel-back" class="img-only chan-back" aria-label="離開" ><img loading="lazy" decoding="async" fetchpriority="low" alt="離開" data-sprite="Cx/StageChannel/BtExit" data-has004="1" src="extracted/image/Cx/StageChannel/BtExit_frames/frame_000.webp"></button>
+  </section>
+
+  <!-- 大廳：Fx/Channel 背景 + 原版按鈕圖；線上功能無伺服器面板證據，不自創面板 -->
+  <section id="screen-room" class="screen hidden">
+    <!-- 座標證實：Fx Lobby Init 0x44a980、房間槽表 0x5742b0（EVIDENCE4 §1.2/1.3） -->
+    <div id="room-cells"></div>
+    <button type="button" id="btn-room-showall" class="img-only room-top room-showall" aria-label="顯示全部" ><img loading="lazy" decoding="async" fetchpriority="low" alt="顯示全部" data-sprite="Fx/Channel/BtShowAll" data-has004="1" src="extracted/image/Fx/Channel/BtShowAll_frames/frame_000.webp"></button>
+    <button type="button" class="img-only room-top room-create room-go" data-room="create" aria-label="開啟新局"><img loading="lazy" decoding="async" fetchpriority="low" alt="開啟新局" data-sprite="Fx/Channel/BtCreate" data-has004="1" src="extracted/image/Fx/Channel/BtCreate_frames/frame_000.webp"></button>
+    <button type="button" class="img-only room-top room-quick room-go" data-room="quick" aria-label="快速加入"><img loading="lazy" decoding="async" fetchpriority="low" alt="快速加入" data-sprite="Fx/Channel/BtQuickJoin" data-has004="1" src="extracted/image/Fx/Channel/BtQuickJoin_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop" class="img-only room-top room-shop" aria-label="彈水老街" ><img loading="lazy" decoding="async" fetchpriority="low" alt="彈水老街" data-sprite="Fx/Channel/BtShop" data-has004="1" src="extracted/image/Fx/Channel/BtShop_frames/frame_000.webp"></button>
+    <button type="button" class="img-only room-top room-practice room-go" data-room="practice" aria-label="練習模式"><img loading="lazy" decoding="async" fetchpriority="low" alt="練習模式" data-sprite="Fx/Channel/BtPractice" data-has004="1" src="extracted/image/Fx/Channel/BtPractice_frames/frame_000.webp"></button>
+    <button type="button" id="btn-room-all" class="img-only room-tab room-all" aria-label="全部" ><img loading="lazy" decoding="async" fetchpriority="low" alt="全部" data-sprite="Fx/Channel/BtAll" src="extracted/image/Fx/Channel/BtAll_frames/frame_000.webp"></button>
+    <button type="button" id="btn-friends" class="img-only room-tab room-friends" aria-label="朋友" ><img loading="lazy" decoding="async" fetchpriority="low" alt="朋友" data-sprite="Fx/Channel/BtFriends" src="extracted/image/Fx/Channel/BtFriends_frames/frame_000.webp"></button>
+    <button type="button" id="btn-guild" class="img-only room-tab room-guild" aria-label="公會" ><img loading="lazy" decoding="async" fetchpriority="low" alt="公會" data-sprite="Fx/Channel/BtGuild" src="extracted/image/Fx/Channel/BtGuild_frames/frame_000.webp"></button>
+    <button type="button" id="btn-room-left" class="img-only room-arrow room-left" aria-label="上一頁" ><img loading="lazy" decoding="async" fetchpriority="low" alt="上一頁" data-sprite="Fx/Channel/BtLeft" data-atlas="image/Fx/Shop/BtLeft_frames/frame_000.webp"></button>
+    <button type="button" id="btn-room-right" class="img-only room-arrow room-right" aria-label="下一頁" ><img loading="lazy" decoding="async" fetchpriority="low" alt="下一頁" data-sprite="Fx/Channel/BtRight" data-atlas="image/Fx/Shop/BtRight_frames/frame_000.webp"></button>
+    <button type="button" id="btn-room-left2" class="img-only room-arrow room-left2" aria-label="左" ><img loading="lazy" decoding="async" fetchpriority="low" alt="左" data-sprite="Fx/Channel/BtLeft" data-atlas="image/Fx/Shop/BtLeft_frames/frame_000.webp"></button>
+    <button type="button" id="btn-room-right2" class="img-only room-arrow room-right2" aria-label="右" ><img loading="lazy" decoding="async" fetchpriority="low" alt="右" data-sprite="Fx/Channel/BtRight" data-atlas="image/Fx/Shop/BtRight_frames/frame_000.webp"></button>
+    <button type="button" id="btn-myinfo" class="img-only room-side room-myinfo" aria-label="個人資料" ><img loading="lazy" decoding="async" fetchpriority="low" alt="個人資料" data-sprite="Fx/Channel/BtMyInfo" data-has004="1" src="extracted/image/Fx/Channel/BtMyInfo_frames/frame_000.webp"></button>
+    <button type="button" id="btn-room-bbs" class="img-only room-side room-bbs" aria-label="彈水補給站" ><img loading="lazy" decoding="async" fetchpriority="low" alt="彈水補給站" data-sprite="Fx/Channel/BtBbs" data-has004="1" src="extracted/image/Fx/Channel/BtBbs_frames/frame_000.webp"></button>
+    <button type="button" id="btn-room-back" class="img-only room-side room-back" aria-label="離開" ><img loading="lazy" decoding="async" fetchpriority="low" alt="離開" data-sprite="Fx/Channel/BtExit" data-has004="1" src="extracted/image/Fx/Channel/BtExit_frames/frame_000.webp"></button>
+    <div id="whisper-log-room" class="whisper-log" aria-label="密語紀錄"></div>
+    <input id="room-chat" maxlength="60" class="chat-input room-chat" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-label="聊天輸入">
+    <button type="button" id="btn-whisper" class="img-only room-whisper" aria-label="密語" ><img loading="lazy" decoding="async" fetchpriority="low" alt="密語" data-sprite="Fx/Channel/BtWhisper" data-has004="1" src="extracted/image/Fx/Channel/BtWhisper_frames/frame_000.webp"></button>
+  </section>
+
+  <!-- 商店：Fx/Shop 背景 2x4 商品槽位 + 右欄道具欄/購物袋槽位 -->
+  <section id="screen-shop" class="screen hidden">
+    <button type="button" id="btn-shop-cat-item" class="img-only shop-cat shop-cat-item" aria-label="道具"><img loading="lazy" decoding="async" fetchpriority="low" alt="道具" data-sprite="Fx/Shop/BtItem" data-atlas="image/Fx/Shop/BtItem_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-cat-acc" class="img-only shop-cat shop-cat-acc" aria-label="背景樣式"><img loading="lazy" decoding="async" fetchpriority="low" alt="背景樣式" data-sprite="Fx/Shop/BtAccessory" data-atlas="image/Fx/Shop/BtAccessory_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-cat-emot" class="img-only shop-cat shop-cat-emot" aria-label="表情"><img loading="lazy" decoding="async" fetchpriority="low" alt="表情" data-sprite="Fx/Shop/BtEmotion" data-atlas="image/Fx/Shop/BtEmotion_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-cat-chacc" class="img-only shop-cat shop-cat-chacc" aria-label="裝備飾品"><img loading="lazy" decoding="async" fetchpriority="low" alt="裝備飾品" data-sprite="Fx/Shop/BtChAcc" data-atlas="image/Fx/Shop/BtChAcc_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-cat-discount" class="img-only shop-cat shop-cat-discount" aria-label="套裝販賣"><img loading="lazy" decoding="async" fetchpriority="low" alt="套裝販賣" data-sprite="Fx/Shop/BtDiscount" src="extracted/image/Fx/Shop/BtDiscount_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-cat-bag" class="img-only shop-cat shop-cat-bag" aria-label="購物籃"><img loading="lazy" decoding="async" fetchpriority="low" alt="購物籃" data-sprite="Fx/Shop/BtShoppingBag" src="extracted/image/Fx/Shop/BtShoppingBag_frames/frame_000.webp"></button>
+    <div id="shop-cart" class="hidden"></div>
+    <div id="shop-page-num" class="shop-page-num"></div>
+    <button type="button" id="btn-shop-mine-item" class="img-only shop-mine shop-mine-item" aria-label="道具欄"><img loading="lazy" decoding="async" fetchpriority="low" alt="道具欄" data-sprite="Fx/Shop/BtItemMine" src="extracted/image/Fx/Shop/BtItemMine_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-mine-chacc" class="img-only shop-mine shop-mine-chacc" aria-label="裝備飾品欄"><img loading="lazy" decoding="async" fetchpriority="low" alt="裝備飾品欄" data-sprite="Fx/Shop/BtChAccMine" src="extracted/image/Fx/Shop/BtChAccMine_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-mine-acc" class="img-only shop-mine shop-mine-acc" aria-label="背景樣式欄"><img loading="lazy" decoding="async" fetchpriority="low" alt="背景樣式欄" data-sprite="Fx/Shop/BtAccessoryMine" src="extracted/image/Fx/Shop/BtAccessoryMine_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-mine-emot" class="img-only shop-mine shop-mine-emot" aria-label="表情欄"><img loading="lazy" decoding="async" fetchpriority="low" alt="表情欄" data-sprite="Fx/Shop/BtEmotionMine" src="extracted/image/Fx/Shop/BtEmotionMine_frames/frame_000.webp"></button>
+    <div id="shop-decor"></div>
+    <div id="shop-sub"></div>
+    <div id="shop-items"></div>
+    <button type="button" id="btn-shop-left" class="img-only shop-arrow shop-left" aria-label="上一頁"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-sprite="Fx/Shop/BtLeft" data-atlas="image/Fx/Shop/BtLeft_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-right" class="img-only shop-arrow shop-right" aria-label="下一頁"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-sprite="Fx/Shop/BtRight" data-atlas="image/Fx/Shop/BtRight_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-present" class="img-only shop-bottom shop-present" aria-label="送禮"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-sprite="Fx/Shop/BtPresent" data-has004="1" src="extracted/image/Fx/Shop/BtPresent_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-info" class="img-only shop-info" aria-label="詳細說明" ><img loading="lazy" decoding="async" fetchpriority="low" alt="詳細說明" data-sprite="Fx/Shop/BtInfo" data-has004="1" src="extracted/image/Fx/Shop/BtInfo_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-back" class="img-only shop-back" aria-label="離開"><img loading="lazy" decoding="async" fetchpriority="low" alt="離開" data-sprite="Fx/Shop/BtExit" data-has004="1" src="extracted/image/Fx/Prepare/BtExit_frames/frame_000.webp"></button>
+    <img loading="lazy" decoding="async" fetchpriority="low" id="shop-char" alt="">
+    <button type="button" id="btn-shop-selbomber" class="img-only shop-selbomber" aria-label="換角色"><img loading="lazy" decoding="async" fetchpriority="low" alt="換角色" data-sprite="Fx/Prepare/BtSelBomber" src="extracted/image/Fx/Prepare/BtSelBomber_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-char-left" class="img-only shop-char-arrow shop-char-left" aria-label="物品欄上一頁"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-sprite="Fx/Shop/BtLeft" data-atlas="image/Fx/Shop/BtLeft_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-char-right" class="img-only shop-char-arrow shop-char-right" aria-label="物品欄下一頁"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-sprite="Fx/Shop/BtRight" data-atlas="image/Fx/Shop/BtRight_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-buyall" class="img-only shop-buyall" aria-label="全部購買"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-sprite="Fx/Shop/BtBuyAll" data-has004="1" src="extracted/image/Fx/Shop/BtBuyAll_frames/frame_000.webp"></button>
+    <div id="shop-equip"></div>
+    <div id="shop-bag"></div>
+    <button type="button" id="btn-shop-back2" class="img-only shop-back2" aria-label="造型初始" ><img loading="lazy" decoding="async" fetchpriority="low" alt="造型初始" data-sprite="Fx/Shop/BtBack" data-has004="1" src="extracted/image/Fx/Shop/BtBack_frames/frame_000.webp"></button>
+    <button type="button" id="btn-shop-charge" class="img-only shop-charge" aria-label="儲值" ><img loading="lazy" decoding="async" fetchpriority="low" alt="儲值" data-sprite="Fx/Shop/BtCharge" data-has004="1" src="extracted/image/Fx/Shop/BtCharge_frames/frame_000.webp"></button>
+    <div id="shop-points" class="shop-num shop-points"></div>
+    <div id="shop-coins" class="shop-num shop-coins"></div>
+    <div id="shop-currency" class="sr-only" aria-label="目前幣別：Lucci"></div>
+  </section>
+
+  <!-- 準備：Fx/Prepare 背景 8 座位槽位 + 角色選擇/地圖槽位 -->
+  <section id="screen-prepare" class="screen hidden">
+    <div id="prep-seats"></div>
+    <div id="prep-chars"></div>
+    <button type="button" id="btn-sel-rand" class="img-only prep-tool prep-selrand" aria-label="隨機角色"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-sprite="Fx/Prepare/BtSelRandBomber" src="extracted/image/Fx/Prepare/BtSelRandBomber_frames/frame_000.webp"></button>
+    <button type="button" id="btn-sel-map" class="img-only prep-selmap" aria-label="選擇地圖"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-sprite="Fx/Prepare/BtSelMap" data-has004="1" src="extracted/image/Fx/Prepare/BtSelMap_frames/frame_000.webp"></button>
+    <div id="prep-team"></div>
+    <img loading="lazy" decoding="async" fetchpriority="low" id="prep-theme" alt="">
+    <div id="prep-map-name" class="prep-map-info"></div>
+    <div id="prep-map-size" class="prep-map-info"></div>
+    <div id="prep-map-max" class="prep-map-info"></div>
+    <div id="prep-ability-panel" aria-label="能力面板"></div>
+    <img loading="lazy" decoding="async" fetchpriority="low" id="prep-cemetery" class="hidden" alt="公墓主題">
+    <div id="prep-cx"></div>
+    <div id="prep-practice" class="hidden"></div>
+    <div id="whisper-log-prep" class="whisper-log" aria-label="密語紀錄"></div>
+    <input id="prep-chat" maxlength="60" class="chat-input prep-chat" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-label="聊天輸入">
+    <button type="button" id="btn-ready" class="img-only prep-ready" aria-label="準備完成"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-sprite="Fx/Prepare/BtReady" data-has004="1" src="extracted/image/Fx/Prepare/BtReady_frames/frame_000.webp"></button>
+    <button type="button" id="btn-prep-shop" class="img-only prep-shop" aria-label="彈水老街"><img loading="lazy" decoding="async" fetchpriority="low" alt="彈水老街" data-sprite="Fx/Prepare/BtShop" data-has004="1" src="extracted/image/Fx/Prepare/BtShop_frames/frame_000.webp"></button>
+    <button type="button" id="btn-prep-back" class="img-only prep-back" aria-label="離開"><img loading="lazy" decoding="async" fetchpriority="low" alt="離開" data-sprite="Fx/Prepare/BtExit" data-has004="1" src="extracted/image/Fx/Prepare/BtExit_frames/frame_000.webp"></button>
+    <button type="button" id="btn-prep-whisper" class="img-only prep-whisper" aria-label="密語"><img loading="lazy" decoding="async" fetchpriority="low" alt="密語" data-sprite="Fx/Prepare/BtWhisper" data-has004="1" src="extracted/image/Fx/Channel/BtWhisper_frames/frame_000.webp"></button>
+    <button type="button" id="btn-prep-openclose" class="img-only prep-openclose" aria-label="座位開關"><img loading="lazy" decoding="async" fetchpriority="low" alt="座位開關" data-sprite="Fx/Prepare/BtOpenSlot" data-has004="1" src="extracted/image/Fx/Prepare/BtOpenSlot_frames/frame_000.webp"></button>
+  </section>
+
+  <!-- 遊戲：Fx/Game 背景，畫布 600x520（15x13 格）+ 右側欄槽位 -->
+  <section id="main" class="screen hidden">
+    <img loading="lazy" decoding="async" fetchpriority="low" id="game-theme" alt="">
+    <canvas id="game-mapname" width="180" height="16"></canvas>
+    <img loading="lazy" decoding="async" fetchpriority="low" id="game-mode-img" alt="" data-atlas="image/Fx/Etc/GameModeImg_frames/frame_000.webp">
+    <canvas id="game" width="600" height="520" role="img" aria-label="遊戲畫面"></canvas>
+    <input id="game-chat" maxlength="60" class="chat-input game-chat hidden" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-label="聊天輸入">
+        <div id="glyph-start" class="glyph hidden"></div>
+    <div id="glyph-hurry" class="glyph hidden"></div>
+    <button type="button" id="btn-game-exit" class="img-only game-exit" aria-label="離開"><img loading="lazy" decoding="async" fetchpriority="low" alt="EXIT" data-sprite="Fx/Game/BtExit" data-has004="1" data-atlas="image/Fx/Game/BtExit_frames/frame_000.webp"></button>
+    <button type="button" id="btn-game-shop" class="img-only game-shop" aria-label="彈水老街" ><img loading="lazy" decoding="async" fetchpriority="low" alt="彈水老街" data-sprite="Fx/Prepare/BtShop" data-has004="1" src="extracted/image/Fx/Prepare/BtShop_frames/frame_000.webp"></button>
+    <div id="side-panel">
+      <div id="side-time"></div>
+      <div class="gauge"><img loading="lazy" decoding="async" fetchpriority="low" id="gauge-bg" class="hidden" alt="" data-atlas="image/Fx/Game/GaugeBg_frames/frame_000.webp"><img loading="lazy" decoding="async" fetchpriority="low" id="gauge-power" class="hidden" alt="" data-atlas="image/Fx/Game/GaugeImg_frames/frame_000.webp"><div id="gauge-bar-wrap" class="hidden"><img loading="lazy" decoding="async" fetchpriority="low" id="gauge-bar" alt="" data-atlas="image/Fx/Game/GaugeImg_frames/frame_003.webp"></div><img loading="lazy" decoding="async" fetchpriority="low" id="gauge-tick" class="hidden" alt="" data-atlas="image/Fx/Game/GaugeImg_frames/frame_001.webp"><img loading="lazy" decoding="async" fetchpriority="low" id="gauge-old" class="hidden" alt=""><img loading="lazy" decoding="async" fetchpriority="low" id="gauge-new" class="hidden" alt=""><img loading="lazy" decoding="async" fetchpriority="low" id="gauge-num-bg" class="hidden" alt="" data-atlas="image/Fx/Game/GaugeImg_frames/frame_004.webp"><span id="gauge-num" class="hidden"></span></div>
+      <img loading="lazy" decoding="async" fetchpriority="low" id="itembox-frame" alt="" data-atlas="image/Fx/Game/ItemBox00_frames/frame_000.webp"><div id="side-players"></div>
+      <div id="side-abilities"></div>
+      <div id="side-items"></div>
+    </div>
+    <div id="overlay" class="hidden">
+      <div id="overlay-img"></div>
+      <div id="result-panel" class="hidden"></div>
+      <div id="overlay-portrait-wrap"></div>
+      <!-- R40-G 桌機暫停/結算可見按鈕：功能與圖同豎版既有組
+           （繼續=Bt_Ok、再玩一局=BtStart、回準備=Bt_Back），不自創面板 -->
+      <div id="overlay-actions" class="hidden">
+        <button type="button" id="btn-overlay-continue" class="overlay-action hidden" aria-label="繼續"><img loading="lazy" decoding="async" alt="" data-sprite="Fx/Dialog/Bt_Ok" data-has004="1" src="extracted/image/Fx/Dialog/Bt_Ok_frames/frame_000.webp"><span>繼續</span></button>
+        <button type="button" id="btn-overlay-again" class="overlay-action hidden" aria-label="再玩一局"><img loading="lazy" decoding="async" alt="" data-sprite="Fx/Prepare/BtStart" data-has004="1" src="extracted/image/Fx/Prepare/BtStart_frames/frame_000.webp"><span>再玩一局</span></button>
+        <button type="button" id="btn-overlay-prepare" class="overlay-action hidden" aria-label="回準備"><img loading="lazy" decoding="async" alt="" data-sprite="Fx/Dialog/Bt_Back" data-has004="1" src="extracted/image/Fx/Dialog/Bt_Back_frames/frame_000.webp"><span>回準備</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 手機豎版專用大按鈕（使用者要求，非原版 UI）：登入頁起所有頁面下方
+       直接可見、不用捲動；每頁按鈕依該頁原版功能不同，遊戲頁為方向/水球 -->
+  <div id="dlg-overlay" class="hidden" role="dialog" aria-modal="true"><div id="dlg-box"><img loading="lazy" decoding="async" fetchpriority="low" id="dlg-img" alt=""><img loading="lazy" decoding="async" fetchpriority="low" id="dlg-wait-num" class="hidden" alt=""><div id="dlg-text" class="hidden"></div><div id="dlg-list" class="hidden"></div><div id="dlg-actions"></div><button type="button" id="dlg-close" class="img-only" aria-label="關閉"><img loading="lazy" decoding="async" fetchpriority="low" alt="關閉" data-sprite="Cx/Dialog/BtClose" data-has004="1" src="extracted/image/Cx/Dialog/BtClose_frames/frame_000.webp"></button></div></div>
+  <div id="live-region" class="sr-only" aria-live="polite"></div>
+  <div id="touch">
+    <div id="touch-pages"></div>
+    <div id="touch-game" class="hidden">
+    <div id="touch-main">
+      <div id="joystick" role="application" aria-label="虛擬搖桿"><div id="joystick-knob"></div></div>
+      <div id="touch-right">
+        <button type="button" id="btn-item-touch" class="touch-btn touch-item" aria-label="使用道具"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-atlas="image/Fx/Item/Pushpin_frames/frame_000.webp">道具</button>
+        <button type="button" id="btn-balloon" class="touch-btn touch-balloon" aria-label="放水球"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-atlas="image/Fx/Item/Bomb_frames/frame_000.webp">水球</button>
+      </div>
+    </div>
+    <div id="touch-actions">
+      <button type="button" id="btn-throw-touch" class="touch-btn" aria-label="丟球"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-atlas="image/Fx/Item/Punch_frames/frame_000.webp">丟球</button>
+      <button type="button" id="btn-detonate-touch" class="touch-btn" aria-label="引爆"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-atlas="image/Fx/Item/RadioBomb_frames/frame_000.webp">引爆</button>
+      <button type="button" id="btn-spring-touch" class="touch-btn" aria-label="彈簧鑽頭"><img loading="lazy" decoding="async" fetchpriority="low" alt="" data-atlas="image/Fx/Item/Spring_frames/frame_000.webp"><span id="spring-label">彈簧鑽頭</span></button>
+      <button type="button" id="btn-pause-touch" class="touch-btn" aria-label="暫停">暫停</button>
+      <button type="button" id="btn-p2-balloon-touch" class="touch-btn hidden" aria-label="P2放水球">P2水球</button>
+    </div>
+    <div id="touch-p2" class="hidden">
+      <button type="button" class="touch-btn p2-dir" data-p2dir="ArrowLeft" aria-label="P2左">P2◀</button>
+      <button type="button" class="touch-btn p2-dir" data-p2dir="ArrowUp" aria-label="P2上">P2▲</button>
+      <button type="button" class="touch-btn p2-dir" data-p2dir="ArrowDown" aria-label="P2下">P2▼</button>
+      <button type="button" class="touch-btn p2-dir" data-p2dir="ArrowRight" aria-label="P2右">P2▶</button>
+      <button type="button" id="btn-p2-item-touch" class="touch-btn" aria-label="P2道具">P2道具</button>
+      <button type="button" id="btn-p2-throw-touch" class="touch-btn" aria-label="P2丟球">P2丟球</button>
+      <button type="button" id="btn-p2-detonate-touch" class="touch-btn" aria-label="P2引爆">P2引爆</button>
+      <button type="button" id="btn-p2-spring-touch" class="touch-btn" aria-label="P2彈簧鑽頭">P2彈簧</button>
+    </div>
+    </div>
+  </div>
+</div>
+<script src="js/data36.js?v=fixed41"></script>
+<script src="js/ai.js?v=fixed41"></script>
+<script src="js/engine.js?v=fixed41"></script>
+
+<script>
+/* ===== R41-C index層補丁(不改js/css;證據 round41_evidence/FIX41_C.md) ===== */
+(function () {
+  /* 問題10 頻道預設: engine預設free(無差別);PLAY40指出登入後應停
+     「新手」。原版預設值證據未查得(未解,見報告),單機預設改新手:
+     啟動時點一次新手頁籤+頻道列選取,之後使用者切換/返回皆保留。 */
+  try {
+    var normal = document.querySelector('.chan[data-chan="normal"]');
+    if (normal) normal.click();
+    var row = document.querySelector('#chan-rows .chan-row');
+    if (row) row.click();
+  } catch (e) {}
+  /* 問題12 商店購買對話框空欄/x0/標題淡: engine產生的
+     .shop-popup-fields出現時補欄位。標題依對話框高度判別底圖
+     (Popup_Buy* h=454/8=56.75cqw、Popup_Discount h=498/8=62.25cqw;
+     Info/ShBag不覆寫,維持原版淡水印並於報告揭露)。 */
+  function patchShopPopup() {
+    var f = document.querySelector('.shop-popup-fields');
+    if (!f || f.dataset.r41) return;
+    f.dataset.r41 = '1';
+    var box = document.getElementById('dlg-box');
+    var h = box ? parseFloat(box.style.height) : 0;
+    var actCount = document.querySelectorAll('#dlg-actions button').length;
+    var isInfoBag = Math.abs(h - 56.5) < 0.01;
+    var title = Math.abs(h - 56.75) < 0.01 ? '購買'
+      : Math.abs(h - 62.25) < 0.01 ? '組合商品'
+      : isInfoBag ? (actCount <= 1 ? '購物籃' : '詳細說明') : '';
+    if (isInfoBag) {
+      /* Popup_Info/ShBag 底圖只有等級/功能/價格欄(價格列y~45%),
+         無餘額欄;engine共用Buy欄位致價格錯位、餘額浮在價格列。
+         價格移至價格列,餘額隱藏。 */
+      f.querySelectorAll('span').forEach(function (sp) {
+        if (/^(Cash|Lucci) /.test(sp.textContent.trim())) sp.style.top = '44.2%';
+        else if (/^\d+$/.test(sp.textContent.trim())) sp.style.display = 'none';
+      });
+    }
+    if (title) {
+      var t = document.createElement('span');
+      t.className = 'r41-shop-title'; t.textContent = title;
+      f.appendChild(t);
+    }
+    [['r41-shop-field r41-shop-level', '等級'],
+     ['r41-shop-field r41-shop-func', '功能']].forEach(function (cfg) {
+      var el = document.createElement('span');
+      el.className = cfg[0]; el.textContent = '—';
+      el.setAttribute('aria-label', cfg[1] + '：無伺服器資料');
+      f.appendChild(el);
+    });
+    /* x0 -> 持有 x0: 明示為持有數量,非購買數量 */
+    f.querySelectorAll('span').forEach(function (sp) {
+      if (/^x\d+$/.test(sp.textContent.trim())) {
+        sp.textContent = '持有 ' + sp.textContent.trim();
+        sp.classList.add('r41-shop-owned');
+        sp.style.left = '9%';
+      }
+    });
+  }
+  function patchPresentTitle() {
+    var box = document.getElementById('dlg-box');
+    if (!box || !document.getElementById('present-id') ||
+        box.querySelector('.r41-present-title')) return;
+    var t = document.createElement('span');
+    t.className = 'r41-present-title'; t.textContent = '贈送';
+    box.appendChild(t);
+    var iv = setInterval(function () {
+      if (!document.getElementById('present-id')) { t.remove(); clearInterval(iv); }
+    }, 400);
+  }
+  var list = document.getElementById('dlg-overlay');
+  if (list && window.MutationObserver) {
+    new MutationObserver(function () { patchShopPopup(); patchPresentTitle(); })
+      .observe(list, { childList: true, subtree: true });
+  }
+  patchShopPopup();
+})();
+</script>
+</body>
+</html>

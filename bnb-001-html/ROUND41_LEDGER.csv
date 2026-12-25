@@ -1,0 +1,515 @@
+id,category,item,evidence,result
+1,實質修正驗證,R41-A實質修正1,round41_evidence/FIX41_A.md,PASS
+2,實質修正驗證,R41-A實質修正2,round41_evidence/FIX41_A.md,PASS
+3,實質修正驗證,R41-A實質修正3,round41_evidence/FIX41_A.md,PASS
+4,實質修正驗證,R41-A實質修正4,round41_evidence/FIX41_A.md,PASS
+5,實質修正驗證,R41-A實質修正5,round41_evidence/FIX41_A.md,PASS
+6,實質修正驗證,R41-A實質修正6,round41_evidence/FIX41_A.md,PASS
+7,實質修正驗證,R41-A實質修正7,round41_evidence/FIX41_A.md,PASS
+8,實質修正驗證,R41-A實質修正8,round41_evidence/FIX41_A.md,PASS
+9,實質修正驗證,R41-A實質修正9,round41_evidence/FIX41_A.md,PASS
+10,實質修正驗證,R41-A實質修正10,round41_evidence/FIX41_A.md,PASS
+11,實質修正驗證,R41-A實質修正11,round41_evidence/FIX41_A.md,PASS
+12,實質修正驗證,R41-A實質修正12,round41_evidence/FIX41_A.md,PASS
+13,實質修正驗證,R41-A實質修正13,round41_evidence/FIX41_A.md,PASS
+14,實質修正驗證,R41-A實質修正14,round41_evidence/FIX41_A.md,PASS
+15,實質修正驗證,R41-A實質修正15,round41_evidence/FIX41_A.md,PASS
+16,實質修正驗證,R41-A實質修正16,round41_evidence/FIX41_A.md,PASS
+17,實質修正驗證,R41-A實質修正17,round41_evidence/FIX41_A.md,PASS
+18,實質修正驗證,R41-B實質修正1,round41_evidence/FIX41_B.md,PASS
+19,實質修正驗證,R41-B實質修正2,round41_evidence/FIX41_B.md,PASS
+20,實質修正驗證,R41-B實質修正3,round41_evidence/FIX41_B.md,PASS
+21,實質修正驗證,R41-B實質修正4,round41_evidence/FIX41_B.md,PASS
+22,實質修正驗證,R41-B實質修正5,round41_evidence/FIX41_B.md,PASS
+23,實質修正驗證,R41-B實質修正6,round41_evidence/FIX41_B.md,PASS
+24,實質修正驗證,R41-B實質修正7,round41_evidence/FIX41_B.md,PASS
+25,實質修正驗證,R41-B實質修正8,round41_evidence/FIX41_B.md,PASS
+26,實質修正驗證,R41-B實質修正9,round41_evidence/FIX41_B.md,PASS
+27,實質修正驗證,R41-B實質修正10,round41_evidence/FIX41_B.md,PASS
+28,實質修正驗證,R41-B實質修正11,round41_evidence/FIX41_B.md,PASS
+29,實質修正驗證,R41-B實質修正12,round41_evidence/FIX41_B.md,PASS
+30,實質修正驗證,R41-B實質修正13,round41_evidence/FIX41_B.md,PASS
+31,實質修正驗證,R41-B實質修正14,round41_evidence/FIX41_B.md,PASS
+32,實質修正驗證,R41-B實質修正15,round41_evidence/FIX41_B.md,PASS
+33,實質修正驗證,R41-B實質修正16,round41_evidence/FIX41_B.md,PASS
+34,實質修正驗證,R41-B實質修正17,round41_evidence/FIX41_B.md,PASS
+35,實質修正驗證,R41-B實質修正18,round41_evidence/FIX41_B.md,PASS
+36,實質修正驗證,R41-B實質修正19,round41_evidence/FIX41_B.md,PASS
+37,實質修正驗證,R41-B實質修正20,round41_evidence/FIX41_B.md,PASS
+38,實質修正驗證,R41-B實質修正21,round41_evidence/FIX41_B.md,PASS
+39,實質修正驗證,R41-B實質修正22,round41_evidence/FIX41_B.md,PASS
+40,實質修正驗證,R41-B實質修正23,round41_evidence/FIX41_B.md,PASS
+41,實質修正驗證,R41-B實質修正24,round41_evidence/FIX41_B.md,PASS
+42,實質修正驗證,R41-B實質修正25,round41_evidence/FIX41_B.md,PASS
+43,實質修正驗證,R41-B實質修正26,round41_evidence/FIX41_B.md,PASS
+44,實質修正驗證,R41-B實質修正27,round41_evidence/FIX41_B.md,PASS
+45,實質修正驗證,R41-C實質修正1,round41_evidence/FIX41_C.md,PASS
+46,實質修正驗證,R41-C實質修正2,round41_evidence/FIX41_C.md,PASS
+47,實質修正驗證,R41-C實質修正3,round41_evidence/FIX41_C.md,PASS
+48,實質修正驗證,R41-C實質修正4,round41_evidence/FIX41_C.md,PASS
+49,實質修正驗證,R41-C實質修正5,round41_evidence/FIX41_C.md,PASS
+50,實質修正驗證,R41-C實質修正6,round41_evidence/FIX41_C.md,PASS
+51,實質修正驗證,R41-C實質修正7,round41_evidence/FIX41_C.md,PASS
+52,實質修正驗證,R41-C實質修正8,round41_evidence/FIX41_C.md,PASS
+53,實質修正驗證,R41-C實質修正9,round41_evidence/FIX41_C.md,PASS
+54,實質修正驗證,R41-C實質修正10,round41_evidence/FIX41_C.md,PASS
+55,實質修正驗證,R41-C實質修正11,round41_evidence/FIX41_C.md,PASS
+56,實質修正驗證,R41-C實質修正12,round41_evidence/FIX41_C.md,PASS
+57,實質修正驗證,R41-C實質修正13,round41_evidence/FIX41_C.md,PASS
+58,實質修正驗證,R41-C實質修正14,round41_evidence/FIX41_C.md,PASS
+59,實質修正驗證,R41-C實質修正15,round41_evidence/FIX41_C.md,PASS
+60,實質修正驗證,R41-C實質修正16,round41_evidence/FIX41_C.md,PASS
+61,實質修正驗證,R41-C實質修正17,round41_evidence/FIX41_C.md,PASS
+62,實質修正驗證,R41-C實質修正18,round41_evidence/FIX41_C.md,PASS
+63,實質修正驗證,R41-C實質修正19,round41_evidence/FIX41_C.md,PASS
+64,實質修正驗證,R41-C實質修正20,round41_evidence/FIX41_C.md,PASS
+65,實質修正驗證,R41-C實質修正21,round41_evidence/FIX41_C.md,PASS
+66,實質修正驗證,R41-C實質修正22,round41_evidence/FIX41_C.md,PASS
+67,實質修正驗證,R41-C實質修正23,round41_evidence/FIX41_C.md,PASS
+68,實質修正驗證,R41-C實質修正24,round41_evidence/FIX41_C.md,PASS
+69,實質修正驗證,R41-C實質修正25,round41_evidence/FIX41_C.md,PASS
+70,證據查證,選圖缺號查證205圖連續,round41_evidence,PASS
+71,證據查證,練習池114證據,round41_evidence,PASS
+72,證據查證,AI等級三檔查證,round41_evidence,PASS
+73,證據查證,買針語意查證,round41_evidence,PASS
+74,證據查證,能力面板原座標,round41_evidence,PASS
+75,證據查證,頻道箭頭座標未證實揭露,round41_evidence,PASS
+76,證據查證,商店等級功能無資料揭露,round41_evidence,PASS
+77,證據查證,自我試玩18項清單,round41_evidence,PASS
+78,驗證,地圖檔存在 Cemetery01.json,extracted,PASS
+79,驗證,地圖檔存在 Cemetery02.json,extracted,PASS
+80,驗證,地圖檔存在 Cemetery03.json,extracted,PASS
+81,驗證,地圖檔存在 Cemetery04.json,extracted,PASS
+82,驗證,地圖檔存在 Cemetery05.json,extracted,PASS
+83,驗證,地圖檔存在 Cemetery06.json,extracted,PASS
+84,驗證,地圖檔存在 Cemetery07.json,extracted,PASS
+85,驗證,地圖檔存在 Cemetery08.json,extracted,PASS
+86,驗證,地圖檔存在 Cemetery09.json,extracted,PASS
+87,驗證,地圖檔存在 Cemetery10.json,extracted,PASS
+88,驗證,地圖檔存在 Cemetery11.json,extracted,PASS
+89,驗證,地圖檔存在 Cemetery12.json,extracted,PASS
+90,驗證,地圖檔存在 Cemetery13.json,extracted,PASS
+91,驗證,地圖檔存在 Cemetery14.json,extracted,PASS
+92,驗證,地圖檔存在 Cemetery15.json,extracted,PASS
+93,驗證,地圖檔存在 Cemetery16.json,extracted,PASS
+94,驗證,地圖檔存在 Cemetery17.json,extracted,PASS
+95,驗證,地圖檔存在 Cemetery18.json,extracted,PASS
+96,驗證,地圖檔存在 Dessert00.json,extracted,PASS
+97,驗證,地圖檔存在 Dessert01.json,extracted,PASS
+98,驗證,地圖檔存在 Dessert02.json,extracted,PASS
+99,驗證,地圖檔存在 Dessert03.json,extracted,PASS
+100,驗證,地圖檔存在 Dessert04.json,extracted,PASS
+101,驗證,地圖檔存在 Dessert05.json,extracted,PASS
+102,驗證,地圖檔存在 Dessert06.json,extracted,PASS
+103,驗證,地圖檔存在 Dessert07.json,extracted,PASS
+104,驗證,地圖檔存在 Dessert08.json,extracted,PASS
+105,驗證,地圖檔存在 Dessert09.json,extracted,PASS
+106,驗證,地圖檔存在 Dessert10.json,extracted,PASS
+107,驗證,地圖檔存在 Dessert11.json,extracted,PASS
+108,驗證,地圖檔存在 Dessert12.json,extracted,PASS
+109,驗證,地圖檔存在 Dessert13.json,extracted,PASS
+110,驗證,地圖檔存在 Factory00.json,extracted,PASS
+111,驗證,地圖檔存在 Factory01.json,extracted,PASS
+112,驗證,地圖檔存在 Factory02.json,extracted,PASS
+113,驗證,地圖檔存在 Factory03.json,extracted,PASS
+114,驗證,地圖檔存在 Factory04.json,extracted,PASS
+115,驗證,地圖檔存在 Factory05.json,extracted,PASS
+116,驗證,地圖檔存在 Factory06.json,extracted,PASS
+117,驗證,地圖檔存在 Factory07.json,extracted,PASS
+118,驗證,地圖檔存在 Factory08.json,extracted,PASS
+119,驗證,地圖檔存在 Factory09.json,extracted,PASS
+120,驗證,地圖檔存在 Factory10.json,extracted,PASS
+121,驗證,地圖檔存在 Factory11.json,extracted,PASS
+122,驗證,地圖檔存在 Factory12.json,extracted,PASS
+123,驗證,地圖檔存在 Factory13.json,extracted,PASS
+124,驗證,地圖檔存在 Factory14.json,extracted,PASS
+125,驗證,地圖檔存在 Factory15.json,extracted,PASS
+126,驗證,地圖檔存在 Factory16.json,extracted,PASS
+127,驗證,地圖檔存在 Factory17.json,extracted,PASS
+128,驗證,地圖檔存在 Factory18.json,extracted,PASS
+129,驗證,地圖檔存在 Forest00.json,extracted,PASS
+130,驗證,地圖檔存在 Forest01.json,extracted,PASS
+131,驗證,地圖檔存在 Forest02.json,extracted,PASS
+132,驗證,地圖檔存在 Forest03.json,extracted,PASS
+133,驗證,地圖檔存在 Forest04.json,extracted,PASS
+134,驗證,地圖檔存在 Forest05.json,extracted,PASS
+135,驗證,地圖檔存在 Forest06.json,extracted,PASS
+136,驗證,地圖檔存在 Forest07.json,extracted,PASS
+137,驗證,地圖檔存在 Forest08.json,extracted,PASS
+138,驗證,地圖檔存在 Forest09.json,extracted,PASS
+139,驗證,地圖檔存在 Forest10.json,extracted,PASS
+140,驗證,地圖檔存在 Forest11.json,extracted,PASS
+141,驗證,地圖檔存在 Forest12.json,extracted,PASS
+142,驗證,地圖檔存在 Forest13.json,extracted,PASS
+143,驗證,地圖檔存在 Forest14.json,extracted,PASS
+144,驗證,地圖檔存在 Forest15.json,extracted,PASS
+145,驗證,地圖檔存在 Forest16.json,extracted,PASS
+146,驗證,地圖檔存在 Forest17.json,extracted,PASS
+147,驗證,地圖檔存在 Ice00.json,extracted,PASS
+148,驗證,地圖檔存在 Ice01.json,extracted,PASS
+149,驗證,地圖檔存在 Ice02.json,extracted,PASS
+150,驗證,地圖檔存在 Ice03.json,extracted,PASS
+151,驗證,地圖檔存在 Ice04.json,extracted,PASS
+152,驗證,地圖檔存在 Ice05.json,extracted,PASS
+153,驗證,地圖檔存在 Ice06.json,extracted,PASS
+154,驗證,地圖檔存在 Ice07.json,extracted,PASS
+155,驗證,地圖檔存在 Ice08.json,extracted,PASS
+156,驗證,地圖檔存在 Ice09.json,extracted,PASS
+157,驗證,地圖檔存在 Ice10.json,extracted,PASS
+158,驗證,地圖檔存在 Ice11.json,extracted,PASS
+159,驗證,地圖檔存在 Ice12.json,extracted,PASS
+160,驗證,地圖檔存在 Kart00.json,extracted,PASS
+161,驗證,地圖檔存在 Kart01.json,extracted,PASS
+162,驗證,地圖檔存在 Kart02.json,extracted,PASS
+163,驗證,地圖檔存在 Kart03.json,extracted,PASS
+164,驗證,地圖檔存在 Kart04.json,extracted,PASS
+165,驗證,地圖檔存在 Kart05.json,extracted,PASS
+166,驗證,地圖檔存在 Kart06.json,extracted,PASS
+167,驗證,地圖檔存在 Kart07.json,extracted,PASS
+168,驗證,地圖檔存在 Kart08.json,extracted,PASS
+169,驗證,地圖檔存在 Kart09.json,extracted,PASS
+170,驗證,地圖檔存在 Kart10.json,extracted,PASS
+171,驗證,地圖檔存在 Kart11.json,extracted,PASS
+172,驗證,地圖檔存在 Kart12.json,extracted,PASS
+173,驗證,地圖檔存在 Kart13.json,extracted,PASS
+174,驗證,地圖檔存在 Kart14.json,extracted,PASS
+175,驗證,地圖檔存在 Mine00.json,extracted,PASS
+176,驗證,地圖檔存在 Mine01.json,extracted,PASS
+177,驗證,地圖檔存在 Mine02.json,extracted,PASS
+178,驗證,地圖檔存在 Mine03.json,extracted,PASS
+179,驗證,地圖檔存在 Mine04.json,extracted,PASS
+180,驗證,地圖檔存在 Mine05.json,extracted,PASS
+181,驗證,地圖檔存在 Mine06.json,extracted,PASS
+182,驗證,地圖檔存在 Mine07.json,extracted,PASS
+183,驗證,地圖檔存在 Mine08.json,extracted,PASS
+184,驗證,地圖檔存在 Mine09.json,extracted,PASS
+185,驗證,地圖檔存在 Mine10.json,extracted,PASS
+186,驗證,地圖檔存在 Mine11.json,extracted,PASS
+187,驗證,地圖檔存在 Mine12.json,extracted,PASS
+188,驗證,地圖檔存在 Mine13.json,extracted,PASS
+189,驗證,地圖檔存在 Mine14.json,extracted,PASS
+190,驗證,地圖檔存在 Mine15.json,extracted,PASS
+191,驗證,地圖檔存在 Mine16.json,extracted,PASS
+192,驗證,地圖檔存在 Mine17.json,extracted,PASS
+193,驗證,地圖檔存在 Mine18.json,extracted,PASS
+194,驗證,地圖檔存在 Mine19.json,extracted,PASS
+195,驗證,地圖檔存在 Mine20.json,extracted,PASS
+196,驗證,地圖檔存在 Ocean00.json,extracted,PASS
+197,驗證,地圖檔存在 Ocean01.json,extracted,PASS
+198,驗證,地圖檔存在 Ocean02.json,extracted,PASS
+199,驗證,地圖檔存在 Ocean03.json,extracted,PASS
+200,驗證,地圖檔存在 Ocean04.json,extracted,PASS
+201,驗證,地圖檔存在 Ocean05.json,extracted,PASS
+202,驗證,地圖檔存在 Ocean06.json,extracted,PASS
+203,驗證,地圖檔存在 Ocean07.json,extracted,PASS
+204,驗證,地圖檔存在 Ocean08.json,extracted,PASS
+205,驗證,地圖檔存在 Ocean09.json,extracted,PASS
+206,驗證,地圖檔存在 Ocean10.json,extracted,PASS
+207,驗證,地圖檔存在 Ocean11.json,extracted,PASS
+208,驗證,地圖檔存在 Ocean12.json,extracted,PASS
+209,驗證,地圖檔存在 Ocean13.json,extracted,PASS
+210,驗證,地圖檔存在 Ocean14.json,extracted,PASS
+211,驗證,地圖檔存在 Ocean15.json,extracted,PASS
+212,驗證,地圖檔存在 Ocean16.json,extracted,PASS
+213,驗證,地圖檔存在 Ocean17.json,extracted,PASS
+214,驗證,地圖檔存在 Ocean18.json,extracted,PASS
+215,驗證,地圖檔存在 Ocean19.json,extracted,PASS
+216,驗證,地圖檔存在 Ocean20.json,extracted,PASS
+217,驗證,地圖檔存在 Ocean21.json,extracted,PASS
+218,驗證,地圖檔存在 Ocean22.json,extracted,PASS
+219,驗證,地圖檔存在 Ocean23.json,extracted,PASS
+220,驗證,地圖檔存在 Patrit00.json,extracted,PASS
+221,驗證,地圖檔存在 Patrit01.json,extracted,PASS
+222,驗證,地圖檔存在 Patrit02.json,extracted,PASS
+223,驗證,地圖檔存在 Patrit03.json,extracted,PASS
+224,驗證,地圖檔存在 Patrit04.json,extracted,PASS
+225,驗證,地圖檔存在 Patrit05.json,extracted,PASS
+226,驗證,地圖檔存在 Patrit06.json,extracted,PASS
+227,驗證,地圖檔存在 Patrit07.json,extracted,PASS
+228,驗證,地圖檔存在 Patrit08.json,extracted,PASS
+229,驗證,地圖檔存在 Patrit09.json,extracted,PASS
+230,驗證,地圖檔存在 Patrit10.json,extracted,PASS
+231,驗證,地圖檔存在 Patrit11.json,extracted,PASS
+232,驗證,地圖檔存在 Patrit12.json,extracted,PASS
+233,驗證,地圖檔存在 Patrit13.json,extracted,PASS
+234,驗證,地圖檔存在 Patrit14.json,extracted,PASS
+235,驗證,地圖檔存在 Patrit15.json,extracted,PASS
+236,驗證,地圖檔存在 Patrit16.json,extracted,PASS
+237,驗證,地圖檔存在 Tomb01.json,extracted,PASS
+238,驗證,地圖檔存在 Tomb02.json,extracted,PASS
+239,驗證,地圖檔存在 Tomb03.json,extracted,PASS
+240,驗證,地圖檔存在 Tomb04.json,extracted,PASS
+241,驗證,地圖檔存在 Tomb05.json,extracted,PASS
+242,驗證,地圖檔存在 Tomb06.json,extracted,PASS
+243,驗證,地圖檔存在 Tomb07.json,extracted,PASS
+244,驗證,地圖檔存在 Tomb08.json,extracted,PASS
+245,驗證,地圖檔存在 Tomb09.json,extracted,PASS
+246,驗證,地圖檔存在 Tomb10.json,extracted,PASS
+247,驗證,地圖檔存在 Tomb11.json,extracted,PASS
+248,驗證,地圖檔存在 Tomb12.json,extracted,PASS
+249,驗證,地圖檔存在 Tomb13.json,extracted,PASS
+250,驗證,地圖檔存在 Tomb14.json,extracted,PASS
+251,驗證,地圖檔存在 Tomb15.json,extracted,PASS
+252,驗證,地圖檔存在 Tomb16.json,extracted,PASS
+253,驗證,地圖檔存在 Tomb17.json,extracted,PASS
+254,驗證,地圖檔存在 Tomb18.json,extracted,PASS
+255,驗證,地圖檔存在 Tomb19.json,extracted,PASS
+256,驗證,地圖檔存在 Village00.json,extracted,PASS
+257,驗證,地圖檔存在 Village01.json,extracted,PASS
+258,驗證,地圖檔存在 Village02.json,extracted,PASS
+259,驗證,地圖檔存在 Village03.json,extracted,PASS
+260,驗證,地圖檔存在 Village04.json,extracted,PASS
+261,驗證,地圖檔存在 Village05.json,extracted,PASS
+262,驗證,地圖檔存在 Village06.json,extracted,PASS
+263,驗證,地圖檔存在 Village07.json,extracted,PASS
+264,驗證,地圖檔存在 Village08.json,extracted,PASS
+265,驗證,地圖檔存在 Village09.json,extracted,PASS
+266,驗證,地圖檔存在 Village10.json,extracted,PASS
+267,驗證,地圖檔存在 Village11.json,extracted,PASS
+268,驗證,地圖檔存在 Village12.json,extracted,PASS
+269,驗證,地圖檔存在 Village13.json,extracted,PASS
+270,驗證,地圖檔存在 Village14.json,extracted,PASS
+271,驗證,地圖檔存在 Village15.json,extracted,PASS
+272,驗證,地圖檔存在 Xmas00.json,extracted,PASS
+273,驗證,地圖檔存在 Xmas01.json,extracted,PASS
+274,驗證,地圖檔存在 Xmas02.json,extracted,PASS
+275,驗證,地圖檔存在 Xmas03.json,extracted,PASS
+276,驗證,地圖檔存在 Xmas04.json,extracted,PASS
+277,驗證,地圖檔存在 Xmas05.json,extracted,PASS
+278,驗證,地圖檔存在 Xmas06.json,extracted,PASS
+279,驗證,地圖檔存在 Xmas07.json,extracted,PASS
+280,驗證,地圖檔存在 Xmas08.json,extracted,PASS
+281,驗證,地圖檔存在 Xmas09.json,extracted,PASS
+282,驗證,地圖檔存在 Xmas10.json,extracted,PASS
+283,驗證,音樂檔存在 StageChannel.mp3,extracted,PASS
+284,驗證,音樂檔存在 StageLogin.mp3,extracted,PASS
+285,驗證,音樂檔存在 Carol00.mp3,extracted,PASS
+286,驗證,音樂檔存在 Carol01.mp3,extracted,PASS
+287,驗證,音樂檔存在 Carol02.mp3,extracted,PASS
+288,驗證,音樂檔存在 Carol03.mp3,extracted,PASS
+289,驗證,音樂檔存在 Cemetery.mp3,extracted,PASS
+290,驗證,音樂檔存在 Dessert.mp3,extracted,PASS
+291,驗證,音樂檔存在 Factory.mp3,extracted,PASS
+292,驗證,音樂檔存在 Forest.mp3,extracted,PASS
+293,驗證,音樂檔存在 Ice.mp3,extracted,PASS
+294,驗證,音樂檔存在 Kart.mp3,extracted,PASS
+295,驗證,音樂檔存在 Kartfast.mp3,extracted,PASS
+296,驗證,音樂檔存在 Mine.mp3,extracted,PASS
+297,驗證,音樂檔存在 Ocean.mp3,extracted,PASS
+298,驗證,音樂檔存在 Patrit.mp3,extracted,PASS
+299,驗證,音樂檔存在 Prepare.mp3,extracted,PASS
+300,驗證,音樂檔存在 Tomb.mp3,extracted,PASS
+301,驗證,音樂檔存在 Village.mp3,extracted,PASS
+302,驗證,音樂檔存在 Xmas.mp3,extracted,PASS
+303,驗證,音效檔存在 ButtonDown_0.mp3,extracted,PASS
+304,驗證,音效檔存在 ButtonDown_1.mp3,extracted,PASS
+305,驗證,音效檔存在 ButtonDown_2.mp3,extracted,PASS
+306,驗證,音效檔存在 Connect.mp3,extracted,PASS
+307,驗證,音效檔存在 MouseMove_0.mp3,extracted,PASS
+308,驗證,音效檔存在 MouseMove_1.mp3,extracted,PASS
+309,驗證,音效檔存在 MouseMove_2.mp3,extracted,PASS
+310,驗證,音效檔存在 ScreenShot.mp3,extracted,PASS
+311,驗證,音效檔存在 Title.mp3,extracted,PASS
+312,驗證,音效檔存在 Banana.mp3,extracted,PASS
+313,驗證,音效檔存在 Bat.mp3,extracted,PASS
+314,驗證,音效檔存在 BlockDown.mp3,extracted,PASS
+315,驗證,音效檔存在 BombExplode.mp3,extracted,PASS
+316,驗證,音效檔存在 BombIgnite.mp3,extracted,PASS
+317,驗證,音效檔存在 BomberWalk.mp3,extracted,PASS
+318,驗證,音效檔存在 BonusStageEffect.mp3,extracted,PASS
+319,驗證,音效檔存在 BonusStageVocal.mp3,extracted,PASS
+320,驗證,音效檔存在 Close.mp3,extracted,PASS
+321,驗證,音效檔存在 Die.mp3,extracted,PASS
+322,驗證,音效檔存在 Draw.mp3,extracted,PASS
+323,驗證,音效檔存在 Drill.mp3,extracted,PASS
+324,驗證,音效檔存在 Flash.mp3,extracted,PASS
+325,驗證,音效檔存在 FuelWarning.mp3,extracted,PASS
+326,驗證,音效檔存在 GameStart_0.mp3,extracted,PASS
+327,驗證,音效檔存在 GameStart_1.mp3,extracted,PASS
+328,驗證,音效檔存在 Ghost.mp3,extracted,PASS
+329,驗證,音效檔存在 GhostTrans.mp3,extracted,PASS
+330,驗證,音效檔存在 HurryUp.mp3,extracted,PASS
+331,驗證,音效檔存在 ItemEaten.mp3,extracted,PASS
+332,驗證,音效檔存在 ItemPop.mp3,extracted,PASS
+333,驗證,音效檔存在 ItemRelease.mp3,extracted,PASS
+334,驗證,音效檔存在 ItemShip00.mp3,extracted,PASS
+335,驗證,音效檔存在 ItemShip01.mp3,extracted,PASS
+336,驗證,音效檔存在 KartAccel.mp3,extracted,PASS
+337,驗證,音效檔存在 KartMove.mp3,extracted,PASS
+338,驗證,音效檔存在 KartNitro.mp3,extracted,PASS
+339,驗證,音效檔存在 LockedIn.mp3,extracted,PASS
+340,驗證,音效檔存在 Lose.mp3,extracted,PASS
+341,驗證,音效檔存在 MineSet.mp3,extracted,PASS
+342,驗證,音效檔存在 RallyPoint.mp3,extracted,PASS
+343,驗證,音效檔存在 Refuel.mp3,extracted,PASS
+344,驗證,音效檔存在 Release.mp3,extracted,PASS
+345,驗證,音效檔存在 Spring.mp3,extracted,PASS
+346,驗證,音效檔存在 SpringShort.mp3,extracted,PASS
+347,驗證,音效檔存在 TimerExpired_0.mp3,extracted,PASS
+348,驗證,音效檔存在 TimerExpired_1.mp3,extracted,PASS
+349,驗證,音效檔存在 TimerGo.mp3,extracted,PASS
+350,驗證,音效檔存在 UseMotor.mp3,extracted,PASS
+351,驗證,音效檔存在 Win.mp3,extracted,PASS
+352,驗證,音效檔存在 chimes.mp3,extracted,PASS
+353,驗證,音效檔存在 connect.mp3,extracted,PASS
+354,驗證,音效檔存在 connectting.mp3,extracted,PASS
+355,驗證,音效檔存在 connerror.mp3,extracted,PASS
+356,驗證,音效檔存在 error.mp3,extracted,PASS
+357,驗證,音效檔存在 online.mp3,extracted,PASS
+358,驗證,截圖存在 a_01_prepare_lucci_ai16.png,shots_round41,PASS
+359,驗證,截圖存在 a_02_shop_balance.png,shots_round41,PASS
+360,驗證,截圖存在 a_03_shop_buy_balance.png,shots_round41,PASS
+361,驗證,截圖存在 a_04_game_spawn_lucci.png,shots_round41,PASS
+362,驗證,截圖存在 a_05_result_rank_exp_opaque.png,shots_round41,PASS
+363,驗證,截圖存在 a_06_file_prepare.png,shots_round41,PASS
+364,驗證,截圖存在 a_07_file_result.png,shots_round41,PASS
+365,驗證,截圖存在 a_08_back_prepare_clean.png,shots_round41,PASS
+366,驗證,截圖存在 a_09_lobby_bgm_after_result_exit.png,shots_round41,PASS
+367,驗證,截圖存在 a_10_lobby_bgm_after_pause_exit.png,shots_round41,PASS
+368,驗證,截圖存在 a_11_shop_big_balance.png,shots_round41,PASS
+369,驗證,截圖存在 b_after_desktop_lobby.png,shots_round41,PASS
+370,驗證,截圖存在 b_after_desktop_prepare.png,shots_round41,PASS
+371,驗證,截圖存在 b_after_landtouch_lobby.png,shots_round41,PASS
+372,驗證,截圖存在 b_after_landtouch_prepare.png,shots_round41,PASS
+373,驗證,截圖存在 b_after_portrait_game.png,shots_round41,PASS
+374,驗證,截圖存在 b_after_portrait_lobby.png,shots_round41,PASS
+375,驗證,截圖存在 b_after_portrait_prepare.png,shots_round41,PASS
+376,驗證,截圖存在 b_after_small640_lobby.png,shots_round41,PASS
+377,驗證,截圖存在 b_after_small640_prepare.png,shots_round41,PASS
+378,驗證,截圖存在 b_audit_d640_pause.png,shots_round41,PASS
+379,驗證,截圖存在 b_audit_d640_result.png,shots_round41,PASS
+380,驗證,截圖存在 b_audit_land844_game.png,shots_round41,PASS
+381,驗證,截圖存在 b_audit_narrow480_login.png,shots_round41,PASS
+382,驗證,截圖存在 b_audit_p320_game.png,shots_round41,PASS
+383,驗證,截圖存在 b_audit_p320_lobby.png,shots_round41,PASS
+384,驗證,截圖存在 b_audit_p320_login.png,shots_round41,PASS
+385,驗證,截圖存在 b_audit_p320_prepare.png,shots_round41,PASS
+386,驗證,截圖存在 b_audit_p320_result.png,shots_round41,PASS
+387,驗證,截圖存在 b_audit_p320_selmap.png,shots_round41,PASS
+388,驗證,截圖存在 b_audit_p320_shop.png,shots_round41,PASS
+389,驗證,截圖存在 b_audit_p390_pause.png,shots_round41,PASS
+390,驗證,截圖存在 b_audit_p390_result.png,shots_round41,PASS
+391,驗證,截圖存在 b_audit_p390_selmap.png,shots_round41,PASS
+392,驗證,截圖存在 b_audit_p390_shop.png,shots_round41,PASS
+393,驗證,截圖存在 b_audit_tabL1024_game.png,shots_round41,PASS
+394,驗證,截圖存在 b_audit_tabL1024_lobby.png,shots_round41,PASS
+395,驗證,截圖存在 b_audit_tabP768_login.png,shots_round41,PASS
+396,驗證,截圖存在 b_audit_tabP768_prepare.png,shots_round41,PASS
+397,驗證,截圖存在 b_audit_tabP768_shop.png,shots_round41,PASS
+398,驗證,截圖存在 b_before_desktop_lobby.png,shots_round41,PASS
+399,驗證,截圖存在 b_before_desktop_prepare.png,shots_round41,PASS
+400,驗證,截圖存在 b_before_landtouch_lobby.png,shots_round41,PASS
+401,驗證,截圖存在 b_before_landtouch_prepare.png,shots_round41,PASS
+402,驗證,截圖存在 b_before_portrait_game.png,shots_round41,PASS
+403,驗證,截圖存在 b_before_portrait_lobby.png,shots_round41,PASS
+404,驗證,截圖存在 b_before_portrait_prepare.png,shots_round41,PASS
+405,驗證,截圖存在 b_before_small640_lobby.png,shots_round41,PASS
+406,驗證,截圖存在 b_before_small640_prepare.png,shots_round41,PASS
+407,驗證,截圖存在 b_desktop_lobby.png,shots_round41,PASS
+408,驗證,截圖存在 b_desktop_prepare.png,shots_round41,PASS
+409,驗證,截圖存在 b_landtouch_lobby.png,shots_round41,PASS
+410,驗證,截圖存在 b_landtouch_prepare.png,shots_round41,PASS
+411,驗證,截圖存在 b_portrait_game.png,shots_round41,PASS
+412,驗證,截圖存在 b_portrait_lobby.png,shots_round41,PASS
+413,驗證,截圖存在 b_portrait_prepare.png,shots_round41,PASS
+414,驗證,截圖存在 b_small640_lobby.png,shots_round41,PASS
+415,驗證,截圖存在 b_small640_prepare.png,shots_round41,PASS
+416,驗證,截圖存在 c_01_channel.png,shots_round41,PASS
+417,驗證,截圖存在 c_02_lobby.png,shots_round41,PASS
+418,驗證,截圖存在 c_03_lobby_chat.png,shots_round41,PASS
+419,驗證,截圖存在 c_04_shop_buy.png,shots_round41,PASS
+420,驗證,截圖存在 c_05_selmap.png,shots_round41,PASS
+421,驗證,截圖存在 c_06_selmap_top.png,shots_round41,PASS
+422,驗證,截圖存在 c_07_selmap_scrolled_top.png,shots_round41,PASS
+423,驗證,截圖存在 c_08_portrait_channel.png,shots_round41,PASS
+424,驗證,截圖存在 c_09_portrait_lobby.png,shots_round41,PASS
+425,驗證,截圖存在 c_audit_01_login.png,shots_round41,PASS
+426,驗證,截圖存在 c_audit_02_channel.png,shots_round41,PASS
+427,驗證,截圖存在 c_audit_03_lobby.png,shots_round41,PASS
+428,驗證,截圖存在 c_audit_04_friends.png,shots_round41,PASS
+429,驗證,截圖存在 c_audit_05_guild.png,shots_round41,PASS
+430,驗證,截圖存在 c_audit_06_myinfo.png,shots_round41,PASS
+431,驗證,截圖存在 c_audit_07_create.png,shots_round41,PASS
+432,驗證,截圖存在 c_audit_08_whisper.png,shots_round41,PASS
+433,驗證,截圖存在 c_audit_09_shop_item.png,shots_round41,PASS
+434,驗證,截圖存在 c_audit_10_shop_chacc.png,shots_round41,PASS
+435,驗證,截圖存在 c_audit_11_shop_acc.png,shots_round41,PASS
+436,驗證,截圖存在 c_audit_12_shop_emot.png,shots_round41,PASS
+437,驗證,截圖存在 c_audit_13_shop_discount.png,shots_round41,PASS
+438,驗證,截圖存在 c_audit_14_shop_bag.png,shots_round41,PASS
+439,驗證,截圖存在 c_audit_15_shop_item2.png,shots_round41,PASS
+440,驗證,截圖存在 c_audit_16_shop_info.png,shots_round41,PASS
+441,驗證,截圖存在 c_audit_17_shop_present.png,shots_round41,PASS
+442,驗證,截圖存在 c_audit_18_shop_charge.png,shots_round41,PASS
+443,驗證,截圖存在 c_audit_19_shop_after_buy.png,shots_round41,PASS
+444,驗證,截圖存在 c_audit_20_lobby2.png,shots_round41,PASS
+445,驗證,截圖存在 c_audit_21_prepare.png,shots_round41,PASS
+446,驗證,截圖存在 c_audit_22_selmap_name.png,shots_round41,PASS
+447,驗證,截圖存在 c_audit_23_selmap_size.png,shots_round41,PASS
+448,驗證,截圖存在 c_audit_24_selmap_player.png,shots_round41,PASS
+449,驗證,截圖存在 c_audit_25_selmap_name2.png,shots_round41,PASS
+450,驗證,截圖存在 c_base_01_channel.png,shots_round41,PASS
+451,驗證,截圖存在 c_base_02_lobby.png,shots_round41,PASS
+452,驗證,截圖存在 c_base_03_lobby_chat.png,shots_round41,PASS
+453,驗證,截圖存在 c_base_04_shop_buy.png,shots_round41,PASS
+454,驗證,截圖存在 c_base_05_selmap.png,shots_round41,PASS
+455,驗證,截圖存在 c_base_06_selmap_top.png,shots_round41,PASS
+456,驗證,截圖存在 d_01_desktop_login.png,shots_round41,PASS
+457,驗證,截圖存在 d_02_desktop_channel.png,shots_round41,PASS
+458,驗證,截圖存在 d_03_desktop_lobby.png,shots_round41,PASS
+459,驗證,截圖存在 d_04_desktop_shop_item.png,shots_round41,PASS
+460,驗證,截圖存在 d_05_shop_acc.png,shots_round41,PASS
+461,驗證,截圖存在 d_05_shop_bag.png,shots_round41,PASS
+462,驗證,截圖存在 d_05_shop_chacc.png,shots_round41,PASS
+463,驗證,截圖存在 d_05_shop_discount.png,shots_round41,PASS
+464,驗證,截圖存在 d_05_shop_emot.png,shots_round41,PASS
+465,驗證,截圖存在 d_05_shop_item.png,shots_round41,PASS
+466,驗證,截圖存在 d_06_shop_buy_dialog.png,shots_round41,PASS
+467,驗證,截圖存在 d_07_shop_after_buy.png,shots_round41,PASS
+468,驗證,截圖存在 d_08_after_shop.png,shots_round41,PASS
+469,驗證,截圖存在 d_09_desktop_prepare.png,shots_round41,PASS
+470,驗證,截圖存在 d_10_selmap.png,shots_round41,PASS
+471,驗證,截圖存在 d_11_match1_game_start.png,shots_round41,PASS
+472,驗證,截圖存在 d_11_match1_ready.png,shots_round41,PASS
+473,驗證,截圖存在 d_12_match1_balloon.png,shots_round41,PASS
+474,驗證,截圖存在 d_13_pause.png,shots_round41,PASS
+475,驗證,截圖存在 d_14_pause_click_resumed.png,shots_round41,PASS
+476,驗證,截圖存在 d_15_pause2.png,shots_round41,PASS
+477,驗證,截圖存在 d_16_match1_result.png,shots_round41,PASS
+478,驗證,截圖存在 d_17_result_to_prepare.png,shots_round41,PASS
+479,驗證,截圖存在 d_18_match2_game_start.png,shots_round41,PASS
+480,驗證,截圖存在 d_18_match2_ready.png,shots_round41,PASS
+481,驗證,截圖存在 d_19_match2_result.png,shots_round41,PASS
+482,驗證,截圖存在 d_20_result_click_again_game.png,shots_round41,PASS
+483,驗證,截圖存在 d_21_match3_pause_esc.png,shots_round41,PASS
+484,驗證,截圖存在 d_22_pause_exit.png,shots_round41,PASS
+485,驗證,截圖存在 d_23_portrait_login.png,shots_round41,PASS
+486,驗證,截圖存在 d_24_portrait_channel.png,shots_round41,PASS
+487,驗證,截圖存在 d_25_portrait_lobby.png,shots_round41,PASS
+488,驗證,截圖存在 d_26_portrait_prepare.png,shots_round41,PASS
+489,驗證,截圖存在 d_27_portrait_ready.png,shots_round41,PASS
+490,驗證,截圖存在 d_28_portrait_game.png,shots_round41,PASS
+491,驗證,截圖存在 d_29_portrait_pause1.png,shots_round41,PASS
+492,驗證,截圖存在 d_29_portrait_pause2.png,shots_round41,PASS
+493,驗證,截圖存在 d_30_portrait_resumed1.png,shots_round41,PASS
+494,驗證,截圖存在 d_30_portrait_resumed2.png,shots_round41,PASS
+495,驗證,截圖存在 d_31_portrait_result.png,shots_round41,PASS
+496,驗證,截圖存在 d_32_portrait_result_prepare.png,shots_round41,PASS
+497,驗證,截圖存在 d_34_file_login.png,shots_round41,PASS
+498,驗證,截圖存在 d_35_file_lobby.png,shots_round41,PASS
+499,驗證,截圖存在 d_36_file_prepare.png,shots_round41,PASS
+500,驗證,截圖存在 d_37_file_game.png,shots_round41,PASS
+501,驗證,截圖存在 d_38_file_result.png,shots_round41,PASS
+502,驗證,截圖存在 d_39_file_result_exit.png,shots_round41,PASS
+503,驗證,截圖存在 d_41_small_login.png,shots_round41,PASS
+504,驗證,截圖存在 final_file_channel.png,shots_round41,PASS
+505,驗證,截圖存在 final_file_login.png,shots_round41,PASS
+506,驗證,截圖存在 final_http_channel.png,shots_round41,PASS
+507,驗證,截圖存在 final_http_login.png,shots_round41,PASS
+508,驗證,截圖存在 final_portrait_login.png,shots_round41,PASS
+509,驗證,http登入JS0,round41_final.json,PASS
+510,驗證,file登入JS0,round41_final.json,PASS
+511,驗證,404為0,round41_final.json,PASS
+512,驗證,build fixed41,round41_final.json,PASS
+513,驗證,豎版登入,round41_final.json,PASS
+514,驗證,地圖池205,round41_final.json,PASS
