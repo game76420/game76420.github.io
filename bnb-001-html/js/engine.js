@@ -1276,7 +1276,7 @@
     var v = attr ? attr.values : [];
     var speedLv = v[1] || 5;
     return { name: name, charKey: charKey, isPlayer: isPlayer, index: index,
-      x: gx * TILE + 20, y: gy * TILE + 20, dir: 'down', moving: false,
+      x: gx * TILE + 20, y: gy * TILE + 20, spawnGx: gx, spawnGy: gy, dir: 'down', moving: false, /* R45 出生格記錄 */
       speedLv: speedLv, maxSpeedLv: v[2] || 9,
       speed: speedLv / 0.03 + (isPlayer ? 0 : ({ easy: -12, normal: 0, hard: 10 }[difficulty] || 0)), /* 速度等級=px/tick（0x48ad70）；R15 非法 difficulty 不 NaN */
       aiReadyAt: elapsed + 2.3, /* R15 啟動延遲 >2300ms per-bot（證實） */
@@ -1585,6 +1585,15 @@
     }
     return false; /* 已重疊且不加深：允許脫困 */
   }
+  function ghostMove(e, d, dt) { /* R45: <=2px子步進+blockedAt,邊界夾擠 */
+    var dist = 150 * dt, steps = Math.max(1, Math.ceil(dist / 2));
+    for (var i = 0; i < steps; i++) {
+      var nx = Math.max(20, Math.min(COLS * TILE - 20, e.x + d[0] * dist / steps));
+      var ny = Math.max(20, Math.min(ROWS * TILE - 20, e.y + d[1] * dist / steps));
+      if (blockedAt(e, nx, ny)) break;
+      e.x = nx; e.y = ny;
+    }
+  }
   function moveEntity(e, dirName, dt) {
     e.moving = false;
     if (!dirName) return;
@@ -1606,8 +1615,8 @@
     if (e.kick && e.trapped <= 0) {
       var kt = tileOf(e), kb = balloonAt(kt.x + d[0], kt.y + d[1]);
       if (kb && !kb.slide && kb.id !== e.passId && !(e.passIds && e.passIds[kb.id]) &&
-          (d[0] > 0 ? e.x + 14 >= kb.gx * TILE : d[0] < 0 ? e.x - 14 <= (kb.gx + 1) * TILE :
-           d[1] > 0 ? e.y + 14 >= kb.gy * TILE : e.y - 14 <= (kb.gy + 1) * TILE)) { /* R24 S3 碰撞接觸才踢 Fx0x489f44 */
+          (d[0] > 0 ? e.x + 18 >= kb.gx * TILE : d[0] < 0 ? e.x - 18 <= (kb.gx + 1) * TILE :
+           d[1] > 0 ? e.y + 18 >= kb.gy * TILE : e.y - 18 <= (kb.gy + 1) * TILE /* R45 踢球門檻半徑16+2px接觸容差(子步進停在邊界前<2px) */)) { /* R24 S3 碰撞接觸才踢 Fx0x489f44 */
         var kx = kb.gx + d[0], ky = kb.gy + d[1];
         if (gridAt(kx, ky) === 0 && !balloonAt(kx, ky) &&
             !entities.some(function (o) { var ot = tileOf(o);
@@ -2187,17 +2196,14 @@
     } else if (player.ghost > 0 && dir) {
       /* 死亡後幽靈觀戰移動（Ghost 動畫證據；不影響比賽，行為推定） */
       var gd = DIRS[dir]; player.dir = dir; player.moving = true;
-      player.x = Math.max(20, Math.min(COLS * TILE - 20, player.x + gd[0] * 150 * dt));
-      player.y = Math.max(20, Math.min(ROWS * TILE - 20, player.y + gd[1] * 150 * dt));
+      ghostMove(player, gd, dt); /* R45 幽靈觀戰查碰撞不穿牆 */
     } else { player.moving = false;
       keys.Space = keys.KeyE = keys.KeyQ = keys.KeyR = keys.KeyF = false; }
     if (player2 && !player2.alive && player2.ghost > 0) {
       var gd2 = keys.ArrowUp ? 'up' : keys.ArrowDown ? 'down' :
         keys.ArrowLeft ? 'left' : keys.ArrowRight ? 'right' : null;
       player2.moving = !!gd2;
-      if (gd2) { player2.dir = gd2; var gv = DIRS[gd2];
-        player2.x = Math.max(20, Math.min(COLS * TILE - 20, player2.x + gv[0] * 150 * dt));
-        player2.y = Math.max(20, Math.min(ROWS * TILE - 20, player2.y + gv[1] * 150 * dt)); }
+      if (gd2) { player2.dir = gd2; ghostMove(player2, DIRS[gd2], dt); } /* R45 */
     }
     if (player2 && player2.alive && elapsed >= startLockUntil) {
       var dir2 = lastDir(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'], []);
@@ -2336,8 +2342,12 @@
         var cm = convName.match(/Conv[UDLR]([UDLR])/);
         var dirName = { U: 'up', D: 'down', L: 'left', R: 'right' }[cm ? cm[1] : 'R'];
         var d = DIRS[dirName];
-        var nx = e.x + d[0] * 55 * dt, ny = e.y + d[1] * 55 * dt;
-        if (!blockedAt(e, nx, ny)) { e.x = nx; e.y = ny; }
+        var cdist = 55 * dt, csteps = Math.max(1, Math.ceil(cdist / 2)); /* R45 輸送帶子步進防隧穿 */
+        for (var ci = 0; ci < csteps; ci++) {
+          var nx = e.x + d[0] * cdist / csteps, ny = e.y + d[1] * cdist / csteps;
+          if (blockedAt(e, nx, ny)) break;
+          e.x = nx; e.y = ny;
+        }
       }
     });
     balloons.slice().forEach(function (b) {
@@ -2353,7 +2363,8 @@
           var d = DIRS[b.slide], nx = b.gx + d[0], ny = b.gy + d[1];
           /* R21 A Pin停滑動球 (Fx 0x483b20 kind4): 跨入Pin格消耗Pin並停 */
           var pinH = hazards.filter(function (h) { return h.kind === 'pin' && h.gx === nx && h.gy === ny; })[0];
-          if (pinH && gridAt(nx, ny) === 0 && !balloonAt(nx, ny)) {
+          if (pinH && gridAt(nx, ny) === 0 && !balloonAt(nx, ny) &&
+              !entities.some(function (e) { var t = tileOf(e); return e.alive && t.x === nx && t.y === ny; })) { /* R45 Pin停球不入人物格 */
             hazards = hazards.filter(function (h) { return h !== pinH; });
             b.gx = nx; b.gy = ny; b.slide = null; play('mine');
           } else
@@ -8188,7 +8199,7 @@
     get spectateMode() { return spectateMode; },
     get aiLevels() { return aiLevels; },
     set difficulty(v) { difficulty = v; },
-    useTool: useTool, detonateRemote: detonateRemote, useItem: useItem,
+    useTool: useTool, detonateRemote: detonateRemote, useItem: useItem, blockedAt: blockedAt, gridAt: gridAt, ghostMove: ghostMove,
     throwBalloon: throwBalloon, moveEntity: moveEntity, pickup: pickup,
     get items2() { return items; }, get hazards() { return hazards; },
     renderShop2: renderShop,

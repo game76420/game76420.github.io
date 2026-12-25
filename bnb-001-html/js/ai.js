@@ -878,8 +878,9 @@ window.EnemyAI = (function () {
     if (!isFinite(bot.maxBalloons)) bot.maxBalloons = 1;
     if (!isFinite(bot.cooldown)) bot.cooldown = 0;
     if (!isFinite(bot.trapped)) bot.trapped = 0;
-    if (!isFinite(bot.x)) bot.x = 20;
-    if (!isFinite(bot.y)) bot.y = 20;
+    if (!isFinite(bot.x) || !isFinite(bot.y)) { /* R45 NaN回出生格,不瞬移(0,0)實體格 */
+      bot.x = (bot.spawnGx != null ? bot.spawnGx * 40 + 20 : 60);
+      bot.y = (bot.spawnGy != null ? bot.spawnGy * 40 + 20 : 60); }
     return bot;
   }
 
