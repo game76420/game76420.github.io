@@ -2726,6 +2726,7 @@
             def.frames[0][1] <= 1000) cells.statikAnim.push(ent);
       }
     }
+    cells.objects = cells.deco.concat(cells.statik).sort(function(a,b){return (a.y-b.y)||(a.x-b.x);}); /* R44 deco+static row-major */
     if (defsReady40) mapData._cells40 = cells; /* OT 未就緒不凍結分類 */
     else cells.statikAnim = cells.statik.slice();
     return cells;
@@ -2868,6 +2869,51 @@
     });
     passerUsed40.forEach(function (pi40) { passer40[pi40] = null; });
     }
+    /* R44 使用者「樹要能擋住房子」:原版 CGameMap::Draw 0x4139c0
+     * static/passable 同陣列逐列 row-major(證據 round44_evidence/
+     * LAYER_EVIDENCE.md,更正R25背景預合成誤讀)。deco(Herb草叢)
+     * 與 static(房子/樹/風車)合併依(gy,gx)逐格畫,下方草叢擋住
+     * 房子下緣;方塊仍先(R40)、動態仍後(R25)。 */
+    function drawObjectLayer44() {
+      if (cells40.deco.length) {
+        passerUsed40.length = 0;
+        entities.forEach(function (e) { if (e.alive) {
+          var et = tileOf(e);
+          if (et.x >= 0 && et.y >= 0 && et.x < COLS && et.y < ROWS) {
+            var pi40 = et.y * COLS + et.x;
+            if (!passer40[pi40]) passerUsed40.push(pi40);
+            passer40[pi40] = e; } } });
+      }
+      cells40.objects.forEach(function (ent) {
+        var gx = ent.x, gy = ent.y, cell = ent.cell;
+        if (cell.kind === 0) {
+          if (grid[gy][gx] !== 0) return;
+          var passer = passer40[gy * COLS + gx], deco = null;
+          if (passer) {
+            var vert = passer.dir === 'up' || passer.dir === 'down';
+            deco = cellImage(cell.object, vert ? 'ShakenVert' : 'ShakenHorz') ||
+              cellImage(cell.object, 'Pressed') || cellImage(cell.object, 'Glitter');
+          }
+          deco = deco || cellImage(cell.object,
+            ent.isStart && Math.floor(elapsed / 2) % 2 ? 'Goal' : 'Glitter') ||
+            cellImage(cell.object);
+          if (deco) drawSprite(deco, gx * TILE + 20, (gy + 1) * TILE, deco.naturalWidth || TILE);
+        } else if (grid[gy][gx] === 1) {
+          var sobj = cellImage(cell.object);
+          var iw = sobj && (sobj.naturalWidth || sobj.width);
+          var ih = sobj && (sobj.naturalHeight || sobj.height);
+          if (sobj && iw && ih) {
+            var w = sobj.naturalWidth || TILE;
+            ctx.drawImage(sobj, gx * TILE + 20 - w / 2,
+              (gy + 1) * TILE - w * ih / iw, w, w * ih / iw);
+          } else {
+            ctx.fillStyle = '#2e6b34';
+            ctx.fillRect(gx * TILE + 2, gy * TILE + 2, TILE - 4, TILE - 4);
+          }
+        }
+      });
+      passerUsed40.forEach(function (pi40) { passer40[pi40] = null; });
+    }
     /* UndergroundWater Safe/Dangerous OT 序（觸發：Waterway 地磚/水柱覆蓋，推定） */
     if (cells40.water.length) {
       /* R40 水柱覆蓋格集合只建一次(舊版每水格掃全部水柱格) */
@@ -3000,8 +3046,7 @@
     var midDone40 = false, scannerList40 = [];
     function drawMidLayer40() {
       if (midDone40) return; midDone40 = true;
-      drawDeco40();
-      drawStaticLayer40(cells40); /* R40 static 整層快取(見上) */
+      drawObjectLayer44(); /* R44 deco+static row-major */
       scannerList40.forEach(function (sc) {
         var simg = frameImage(sc.sprite, 0);
         if (simg) { ctx.globalAlpha = 0.75;
@@ -4252,6 +4297,10 @@
             im29.className=cfg[1]; im29.alt=''; im29.dataset.key=g29.key;
             setImgSrc(im29,'extracted/image/Fx/'+g29.img+'_frames/frame_000.webp');
             im29.onerror=function(){this.remove();};
+            if(cfg[0]==='emot'){im29.style.cursor='pointer';im29.title='表情';
+              im29.addEventListener('click',function(ev){ev.stopPropagation();
+                im29.animate([{transform:'scale(1)'},{transform:'scale(1.8) rotate(-8deg)'},{transform:'scale(1.8) rotate(8deg)'},{transform:'scale(1)'}],{duration:700});
+                play('button');});} /* R44 表情觸發(原版準備房觸發0x4a2b70,按鍵未解改點圖示揭露) */
             div.appendChild(im29);
           });
         }
@@ -6341,7 +6390,8 @@
                   shopState.equipped = shopState.equipped || {};
                   shopState.equipped[g.cat] = g.key; shopPreview[g.cat] = g.key; } }); }
           } else ok = shopDirectBuy(it, cur);
-          if (!ok && shopState[cur] < it.price) shopLowBalanceDlg(cur); /* R39 Cash/Lucci不足皆原版訊息,非韓文Popup_Charge */
+          if (!ok && shopState[cur] < it.price) shopLowBalanceDlg(cur);
+          else if (!ok) showNoticeDlg('已擁有套裝組成件，無法重複購買'); /* R44 套裝靜默失敗修正,訊息單機揭露 */ /* R39 Cash/Lucci不足皆原版訊息,非韓文Popup_Charge */
           play('button'); renderShop(); } },
       { sprite: 'Fx/Shop/BtPopup_Present', label: '送禮', has004: 1, x: 122, y: 364, w: 80, h: 37,
         disabled: cur !== 'cash', keepDisabled: true, fn: function () { shopPresentDlg(it, cur); } },

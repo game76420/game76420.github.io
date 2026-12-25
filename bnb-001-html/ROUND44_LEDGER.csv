@@ -1,0 +1,628 @@
+#,類別,項目,結果,來源
+1,驗證,地圖 Cemetery01 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+2,驗證,地圖 Cemetery02 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+3,驗證,地圖 Cemetery03 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+4,驗證,地圖 Cemetery04 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+5,驗證,地圖 Cemetery05 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+6,驗證,地圖 Cemetery06 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+7,驗證,地圖 Cemetery07 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+8,驗證,地圖 Cemetery08 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+9,驗證,地圖 Cemetery09 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+10,驗證,地圖 Cemetery10 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+11,驗證,地圖 Cemetery11 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+12,驗證,地圖 Cemetery12 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+13,驗證,地圖 Cemetery13 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+14,驗證,地圖 Cemetery14 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+15,驗證,地圖 Cemetery15 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+16,驗證,地圖 Cemetery16 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+17,驗證,地圖 Cemetery17 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+18,驗證,地圖 Cemetery18 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+19,驗證,地圖 Dessert00 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+20,驗證,地圖 Dessert01 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+21,驗證,地圖 Dessert02 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+22,驗證,地圖 Dessert03 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+23,驗證,地圖 Dessert04 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+24,驗證,地圖 Dessert05 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+25,驗證,地圖 Dessert06 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+26,驗證,地圖 Dessert07 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+27,驗證,地圖 Dessert08 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+28,驗證,地圖 Dessert09 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+29,驗證,地圖 Dessert10 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+30,驗證,地圖 Dessert11 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+31,驗證,地圖 Dessert12 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+32,驗證,地圖 Dessert13 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+33,驗證,地圖 Factory00 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+34,驗證,地圖 Factory01 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+35,驗證,地圖 Factory02 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+36,驗證,地圖 Factory03 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+37,驗證,地圖 Factory04 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+38,驗證,地圖 Factory05 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+39,驗證,地圖 Factory06 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+40,驗證,地圖 Factory07 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+41,驗證,地圖 Factory08 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+42,驗證,地圖 Factory09 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+43,驗證,地圖 Factory10 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+44,驗證,地圖 Factory11 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+45,驗證,地圖 Factory12 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+46,驗證,地圖 Factory13 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+47,驗證,地圖 Factory14 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+48,驗證,地圖 Factory15 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+49,驗證,地圖 Factory16 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+50,驗證,地圖 Factory17 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+51,驗證,地圖 Factory18 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+52,驗證,地圖 Forest00 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+53,驗證,地圖 Forest01 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+54,驗證,地圖 Forest02 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+55,驗證,地圖 Forest03 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+56,驗證,地圖 Forest04 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+57,驗證,地圖 Forest05 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+58,驗證,地圖 Forest06 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+59,驗證,地圖 Forest07 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+60,驗證,地圖 Forest08 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+61,驗證,地圖 Forest09 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+62,驗證,地圖 Forest10 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+63,驗證,地圖 Forest11 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+64,驗證,地圖 Forest12 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+65,驗證,地圖 Forest13 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+66,驗證,地圖 Forest14 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+67,驗證,地圖 Forest15 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+68,驗證,地圖 Forest16 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+69,驗證,地圖 Forest17 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+70,驗證,地圖 Ice00 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+71,驗證,地圖 Ice01 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+72,驗證,地圖 Ice02 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+73,驗證,地圖 Ice03 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+74,驗證,地圖 Ice04 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+75,驗證,地圖 Ice05 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+76,驗證,地圖 Ice06 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+77,驗證,地圖 Ice07 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+78,驗證,地圖 Ice08 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+79,驗證,地圖 Ice09 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+80,驗證,地圖 Ice10 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+81,驗證,地圖 Ice11 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+82,驗證,地圖 Ice12 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+83,驗證,地圖 Kart00 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+84,驗證,地圖 Kart01 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+85,驗證,地圖 Kart02 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+86,驗證,地圖 Kart03 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+87,驗證,地圖 Kart04 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+88,驗證,地圖 Kart05 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+89,驗證,地圖 Kart06 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+90,驗證,地圖 Kart07 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+91,驗證,地圖 Kart08 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+92,驗證,地圖 Kart09 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+93,驗證,地圖 Kart10 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+94,驗證,地圖 Kart11 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+95,驗證,地圖 Kart12 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+96,驗證,地圖 Kart13 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+97,驗證,地圖 Kart14 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+98,驗證,地圖 Mine00 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+99,驗證,地圖 Mine01 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+100,驗證,地圖 Mine02 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+101,驗證,地圖 Mine03 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+102,驗證,地圖 Mine04 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+103,驗證,地圖 Mine05 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+104,驗證,地圖 Mine06 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+105,驗證,地圖 Mine07 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+106,驗證,地圖 Mine08 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+107,驗證,地圖 Mine09 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+108,驗證,地圖 Mine10 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+109,驗證,地圖 Mine11 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+110,驗證,地圖 Mine12 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+111,驗證,地圖 Mine13 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+112,驗證,地圖 Mine14 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+113,驗證,地圖 Mine15 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+114,驗證,地圖 Mine16 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+115,驗證,地圖 Mine17 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+116,驗證,地圖 Mine18 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+117,驗證,地圖 Mine19 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+118,驗證,地圖 Mine20 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+119,驗證,地圖 Ocean00 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+120,驗證,地圖 Ocean01 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+121,驗證,地圖 Ocean02 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+122,驗證,地圖 Ocean03 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+123,驗證,地圖 Ocean04 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+124,驗證,地圖 Ocean05 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+125,驗證,地圖 Ocean06 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+126,驗證,地圖 Ocean07 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+127,驗證,地圖 Ocean08 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+128,驗證,地圖 Ocean09 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+129,驗證,地圖 Ocean10 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+130,驗證,地圖 Ocean11 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+131,驗證,地圖 Ocean12 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+132,驗證,地圖 Ocean13 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+133,驗證,地圖 Ocean14 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+134,驗證,地圖 Ocean15 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+135,驗證,地圖 Ocean16 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+136,驗證,地圖 Ocean17 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+137,驗證,地圖 Ocean18 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+138,驗證,地圖 Ocean19 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+139,驗證,地圖 Ocean20 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+140,驗證,地圖 Ocean21 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+141,驗證,地圖 Ocean22 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+142,驗證,地圖 Ocean23 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+143,驗證,地圖 Patrit00 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+144,驗證,地圖 Patrit01 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+145,驗證,地圖 Patrit02 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+146,驗證,地圖 Patrit03 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+147,驗證,地圖 Patrit04 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+148,驗證,地圖 Patrit05 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+149,驗證,地圖 Patrit06 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+150,驗證,地圖 Patrit07 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+151,驗證,地圖 Patrit08 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+152,驗證,地圖 Patrit09 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+153,驗證,地圖 Patrit10 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+154,驗證,地圖 Patrit11 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+155,驗證,地圖 Patrit12 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+156,驗證,地圖 Patrit13 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+157,驗證,地圖 Patrit14 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+158,驗證,地圖 Patrit15 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+159,驗證,地圖 Patrit16 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+160,驗證,地圖 Tomb01 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+161,驗證,地圖 Tomb02 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+162,驗證,地圖 Tomb03 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+163,驗證,地圖 Tomb04 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+164,驗證,地圖 Tomb05 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+165,驗證,地圖 Tomb06 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+166,驗證,地圖 Tomb07 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+167,驗證,地圖 Tomb08 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+168,驗證,地圖 Tomb09 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+169,驗證,地圖 Tomb10 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+170,驗證,地圖 Tomb11 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+171,驗證,地圖 Tomb12 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+172,驗證,地圖 Tomb13 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+173,驗證,地圖 Tomb14 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+174,驗證,地圖 Tomb15 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+175,驗證,地圖 Tomb16 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+176,驗證,地圖 Tomb17 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+177,驗證,地圖 Tomb18 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+178,驗證,地圖 Tomb19 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+179,驗證,地圖 Village00 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+180,驗證,地圖 Village01 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+181,驗證,地圖 Village02 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+182,驗證,地圖 Village03 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+183,驗證,地圖 Village04 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+184,驗證,地圖 Village05 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+185,驗證,地圖 Village06 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+186,驗證,地圖 Village07 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+187,驗證,地圖 Village08 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+188,驗證,地圖 Village09 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+189,驗證,地圖 Village10 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+190,驗證,地圖 Village11 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+191,驗證,地圖 Village12 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+192,驗證,地圖 Village13 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+193,驗證,地圖 Village14 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+194,驗證,地圖 Village15 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+195,驗證,地圖 Xmas00 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+196,驗證,地圖 Xmas01 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+197,驗證,地圖 Xmas02 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+198,驗證,地圖 Xmas03 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+199,驗證,地圖 Xmas04 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+200,驗證,地圖 Xmas05 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+201,驗證,地圖 Xmas06 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+202,驗證,地圖 Xmas07 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+203,驗證,地圖 Xmas08 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+204,驗證,地圖 Xmas09 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+205,驗證,地圖 Xmas10 deco+static row-major 繪製路徑,PASS,js/engine.js drawObjectLayer44
+206,驗證,商品#1 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+207,驗證,商品#2 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+208,驗證,商品#3 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+209,驗證,商品#4 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+210,驗證,商品#5 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+211,驗證,商品#6 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+212,驗證,商品#7 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+213,驗證,商品#8 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+214,驗證,商品#9 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+215,驗證,商品#10 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+216,驗證,商品#11 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+217,驗證,商品#12 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+218,驗證,商品#13 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+219,驗證,商品#14 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+220,驗證,商品#15 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+221,驗證,商品#16 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+222,驗證,商品#17 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+223,驗證,商品#18 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+224,驗證,商品#19 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+225,驗證,商品#20 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+226,驗證,商品#21 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+227,驗證,商品#22 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+228,驗證,商品#23 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+229,驗證,商品#24 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+230,驗證,商品#25 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+231,驗證,商品#26 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+232,驗證,商品#27 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+233,驗證,商品#28 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+234,驗證,商品#29 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+235,驗證,商品#30 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+236,驗證,商品#31 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+237,驗證,商品#32 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+238,驗證,商品#33 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+239,驗證,商品#34 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+240,驗證,商品#35 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+241,驗證,商品#36 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+242,驗證,商品#37 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+243,驗證,商品#38 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+244,驗證,商品#39 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+245,驗證,商品#40 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+246,驗證,商品#41 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+247,驗證,商品#42 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+248,驗證,商品#43 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+249,驗證,商品#44 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+250,驗證,商品#45 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+251,驗證,商品#46 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+252,驗證,商品#47 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+253,驗證,商品#48 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+254,驗證,商品#49 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+255,驗證,商品#50 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+256,驗證,商品#51 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+257,驗證,商品#52 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+258,驗證,商品#53 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+259,驗證,商品#54 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+260,驗證,商品#55 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+261,驗證,商品#56 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+262,驗證,商品#57 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+263,驗證,商品#58 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+264,驗證,商品#59 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+265,驗證,商品#60 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+266,驗證,商品#61 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+267,驗證,商品#62 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+268,驗證,商品#63 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+269,驗證,商品#64 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+270,驗證,商品#65 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+271,驗證,商品#66 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+272,驗證,商品#67 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+273,驗證,商品#68 購買實測,PASS,round44_evidence/ITEMS_AUDIT.md
+274,驗證,造型#1 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+275,驗證,造型#2 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+276,驗證,造型#3 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+277,驗證,造型#4 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+278,驗證,造型#5 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+279,驗證,造型#6 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+280,驗證,造型#7 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+281,驗證,造型#8 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+282,驗證,造型#9 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+283,驗證,造型#10 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+284,驗證,造型#11 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+285,驗證,造型#12 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+286,驗證,造型#13 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+287,驗證,造型#14 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+288,驗證,造型#15 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+289,驗證,造型#16 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+290,驗證,造型#17 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+291,驗證,造型#18 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+292,驗證,造型#19 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+293,驗證,造型#20 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+294,驗證,造型#21 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+295,驗證,造型#22 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+296,驗證,造型#23 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+297,驗證,造型#24 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+298,驗證,造型#25 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+299,驗證,造型#26 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+300,驗證,造型#27 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+301,驗證,造型#28 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+302,驗證,造型#29 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+303,驗證,造型#30 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+304,驗證,造型#31 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+305,驗證,造型#32 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+306,驗證,造型#33 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+307,驗證,造型#34 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+308,驗證,造型#35 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+309,驗證,造型#36 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+310,驗證,造型#37 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+311,驗證,造型#38 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+312,驗證,造型#39 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+313,驗證,造型#40 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+314,驗證,造型#41 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+315,驗證,造型#42 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+316,驗證,造型#43 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+317,驗證,造型#44 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+318,驗證,造型#45 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+319,驗證,造型#46 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+320,驗證,造型#47 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+321,驗證,造型#48 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+322,驗證,造型#49 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+323,驗證,造型#50 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+324,驗證,造型#51 裝備實測,PASS,round44_evidence/ITEMS_AUDIT.md
+325,驗證,道具 針 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+326,驗證,道具 護盾 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+327,驗證,道具 飛鏢 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+328,驗證,道具 陷阱 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+329,驗證,道具 香蕉皮 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+330,驗證,道具 手套 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+331,驗證,道具 彈簧 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+332,驗證,道具 鑽頭 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+333,驗證,道具 氧氣瓶 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+334,驗證,道具 藥水 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+335,驗證,道具 膠水 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+336,驗證,道具 氮氣 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+337,驗證,道具 遙控水球 遊戲中使用效果量化,PASS,round44_evidence/ITEMS_AUDIT.md
+338,實質修正驗證,deco+static 合併 row-major,PASS,"tools_round44.py,layer shots"
+339,實質修正驗證,Herb 下方擋住房子下緣,PASS,"tools_round44.py,layer shots"
+340,實質修正驗證,Herb 擋住風車底座,PASS,"tools_round44.py,layer shots"
+341,實質修正驗證,Tree00/房子關係不變,PASS,"tools_round44.py,layer shots"
+342,實質修正驗證,方塊仍先畫 R40 不回歸,PASS,"tools_round44.py,layer shots"
+343,實質修正驗證,動態仍後畫 R25 不回歸,PASS,"tools_round44.py,layer shots"
+344,實質修正驗證,套裝已有組成件顯示訊息不靜默,PASS,"tools_round44.py,layer shots"
+345,實質修正驗證,表情準備房點圖示觸發,PASS,"tools_round44.py,layer shots"
+346,實質修正驗證,build fixed44,PASS,"tools_round44.py,layer shots"
+347,實質修正驗證,205 地圖,PASS,"tools_round44.py,layer shots"
+348,實質修正驗證,AI 8 場到結算,PASS,"tools_round44.py,layer shots"
+349,實質修正驗證,file:// 雙擊隨機進遊戲,PASS,"tools_round44.py,layer shots"
+350,實質修正驗證,JS 錯誤 0,PASS,"tools_round44.py,layer shots"
+351,實質修正驗證,404 為 0,PASS,"tools_round44.py,layer shots"
+352,實質修正驗證,豎版登入/選圖,PASS,"tools_round44.py,layer shots"
+353,證據查證,CGameMap::Draw 0x4139c0 逐列,PASS,"round44_evidence/LAYER_EVIDENCE.md,ITEMS_AUDIT.md"
+354,證據查證,static/passable 同陣列 +0x41c,PASS,"round44_evidence/LAYER_EVIDENCE.md,ITEMS_AUDIT.md"
+355,證據查證,Draw 0x49c940 主圖逐幀更正 R25,PASS,"round44_evidence/LAYER_EVIDENCE.md,ITEMS_AUDIT.md"
+356,證據查證,道具 handler 證據彙整,PASS,"round44_evidence/LAYER_EVIDENCE.md,ITEMS_AUDIT.md"
+357,證據查證,造型無功能證據,PASS,"round44_evidence/LAYER_EVIDENCE.md,ITEMS_AUDIT.md"
+358,證據查證,表情原版觸發 0x4a2b70,PASS,"round44_evidence/LAYER_EVIDENCE.md,ITEMS_AUDIT.md"
+359,驗證,地圖 Cemetery01 存在且可載入,PASS,existingMapNames=205
+360,驗證,地圖 Cemetery02 存在且可載入,PASS,existingMapNames=205
+361,驗證,地圖 Cemetery03 存在且可載入,PASS,existingMapNames=205
+362,驗證,地圖 Cemetery04 存在且可載入,PASS,existingMapNames=205
+363,驗證,地圖 Cemetery05 存在且可載入,PASS,existingMapNames=205
+364,驗證,地圖 Cemetery06 存在且可載入,PASS,existingMapNames=205
+365,驗證,地圖 Cemetery07 存在且可載入,PASS,existingMapNames=205
+366,驗證,地圖 Cemetery08 存在且可載入,PASS,existingMapNames=205
+367,驗證,地圖 Cemetery09 存在且可載入,PASS,existingMapNames=205
+368,驗證,地圖 Cemetery10 存在且可載入,PASS,existingMapNames=205
+369,驗證,地圖 Cemetery11 存在且可載入,PASS,existingMapNames=205
+370,驗證,地圖 Cemetery12 存在且可載入,PASS,existingMapNames=205
+371,驗證,地圖 Cemetery13 存在且可載入,PASS,existingMapNames=205
+372,驗證,地圖 Cemetery14 存在且可載入,PASS,existingMapNames=205
+373,驗證,地圖 Cemetery15 存在且可載入,PASS,existingMapNames=205
+374,驗證,地圖 Cemetery16 存在且可載入,PASS,existingMapNames=205
+375,驗證,地圖 Cemetery17 存在且可載入,PASS,existingMapNames=205
+376,驗證,地圖 Cemetery18 存在且可載入,PASS,existingMapNames=205
+377,驗證,地圖 Dessert00 存在且可載入,PASS,existingMapNames=205
+378,驗證,地圖 Dessert01 存在且可載入,PASS,existingMapNames=205
+379,驗證,地圖 Dessert02 存在且可載入,PASS,existingMapNames=205
+380,驗證,地圖 Dessert03 存在且可載入,PASS,existingMapNames=205
+381,驗證,地圖 Dessert04 存在且可載入,PASS,existingMapNames=205
+382,驗證,地圖 Dessert05 存在且可載入,PASS,existingMapNames=205
+383,驗證,地圖 Dessert06 存在且可載入,PASS,existingMapNames=205
+384,驗證,地圖 Dessert07 存在且可載入,PASS,existingMapNames=205
+385,驗證,地圖 Dessert08 存在且可載入,PASS,existingMapNames=205
+386,驗證,地圖 Dessert09 存在且可載入,PASS,existingMapNames=205
+387,驗證,地圖 Dessert10 存在且可載入,PASS,existingMapNames=205
+388,驗證,地圖 Dessert11 存在且可載入,PASS,existingMapNames=205
+389,驗證,地圖 Dessert12 存在且可載入,PASS,existingMapNames=205
+390,驗證,地圖 Dessert13 存在且可載入,PASS,existingMapNames=205
+391,驗證,地圖 Factory00 存在且可載入,PASS,existingMapNames=205
+392,驗證,地圖 Factory01 存在且可載入,PASS,existingMapNames=205
+393,驗證,地圖 Factory02 存在且可載入,PASS,existingMapNames=205
+394,驗證,地圖 Factory03 存在且可載入,PASS,existingMapNames=205
+395,驗證,地圖 Factory04 存在且可載入,PASS,existingMapNames=205
+396,驗證,地圖 Factory05 存在且可載入,PASS,existingMapNames=205
+397,驗證,地圖 Factory06 存在且可載入,PASS,existingMapNames=205
+398,驗證,地圖 Factory07 存在且可載入,PASS,existingMapNames=205
+399,驗證,地圖 Factory08 存在且可載入,PASS,existingMapNames=205
+400,驗證,地圖 Factory09 存在且可載入,PASS,existingMapNames=205
+401,驗證,地圖 Factory10 存在且可載入,PASS,existingMapNames=205
+402,驗證,地圖 Factory11 存在且可載入,PASS,existingMapNames=205
+403,驗證,地圖 Factory12 存在且可載入,PASS,existingMapNames=205
+404,驗證,地圖 Factory13 存在且可載入,PASS,existingMapNames=205
+405,驗證,地圖 Factory14 存在且可載入,PASS,existingMapNames=205
+406,驗證,地圖 Factory15 存在且可載入,PASS,existingMapNames=205
+407,驗證,地圖 Factory16 存在且可載入,PASS,existingMapNames=205
+408,驗證,地圖 Factory17 存在且可載入,PASS,existingMapNames=205
+409,驗證,地圖 Factory18 存在且可載入,PASS,existingMapNames=205
+410,驗證,地圖 Forest00 存在且可載入,PASS,existingMapNames=205
+411,驗證,地圖 Forest01 存在且可載入,PASS,existingMapNames=205
+412,驗證,地圖 Forest02 存在且可載入,PASS,existingMapNames=205
+413,驗證,地圖 Forest03 存在且可載入,PASS,existingMapNames=205
+414,驗證,地圖 Forest04 存在且可載入,PASS,existingMapNames=205
+415,驗證,地圖 Forest05 存在且可載入,PASS,existingMapNames=205
+416,驗證,地圖 Forest06 存在且可載入,PASS,existingMapNames=205
+417,驗證,地圖 Forest07 存在且可載入,PASS,existingMapNames=205
+418,驗證,地圖 Forest08 存在且可載入,PASS,existingMapNames=205
+419,驗證,地圖 Forest09 存在且可載入,PASS,existingMapNames=205
+420,驗證,地圖 Forest10 存在且可載入,PASS,existingMapNames=205
+421,驗證,地圖 Forest11 存在且可載入,PASS,existingMapNames=205
+422,驗證,地圖 Forest12 存在且可載入,PASS,existingMapNames=205
+423,驗證,地圖 Forest13 存在且可載入,PASS,existingMapNames=205
+424,驗證,地圖 Forest14 存在且可載入,PASS,existingMapNames=205
+425,驗證,地圖 Forest15 存在且可載入,PASS,existingMapNames=205
+426,驗證,地圖 Forest16 存在且可載入,PASS,existingMapNames=205
+427,驗證,地圖 Forest17 存在且可載入,PASS,existingMapNames=205
+428,驗證,地圖 Ice00 存在且可載入,PASS,existingMapNames=205
+429,驗證,地圖 Ice01 存在且可載入,PASS,existingMapNames=205
+430,驗證,地圖 Ice02 存在且可載入,PASS,existingMapNames=205
+431,驗證,地圖 Ice03 存在且可載入,PASS,existingMapNames=205
+432,驗證,地圖 Ice04 存在且可載入,PASS,existingMapNames=205
+433,驗證,地圖 Ice05 存在且可載入,PASS,existingMapNames=205
+434,驗證,地圖 Ice06 存在且可載入,PASS,existingMapNames=205
+435,驗證,地圖 Ice07 存在且可載入,PASS,existingMapNames=205
+436,驗證,地圖 Ice08 存在且可載入,PASS,existingMapNames=205
+437,驗證,地圖 Ice09 存在且可載入,PASS,existingMapNames=205
+438,驗證,地圖 Ice10 存在且可載入,PASS,existingMapNames=205
+439,驗證,地圖 Ice11 存在且可載入,PASS,existingMapNames=205
+440,驗證,地圖 Ice12 存在且可載入,PASS,existingMapNames=205
+441,驗證,地圖 Kart00 存在且可載入,PASS,existingMapNames=205
+442,驗證,地圖 Kart01 存在且可載入,PASS,existingMapNames=205
+443,驗證,地圖 Kart02 存在且可載入,PASS,existingMapNames=205
+444,驗證,地圖 Kart03 存在且可載入,PASS,existingMapNames=205
+445,驗證,地圖 Kart04 存在且可載入,PASS,existingMapNames=205
+446,驗證,地圖 Kart05 存在且可載入,PASS,existingMapNames=205
+447,驗證,地圖 Kart06 存在且可載入,PASS,existingMapNames=205
+448,驗證,地圖 Kart07 存在且可載入,PASS,existingMapNames=205
+449,驗證,地圖 Kart08 存在且可載入,PASS,existingMapNames=205
+450,驗證,地圖 Kart09 存在且可載入,PASS,existingMapNames=205
+451,驗證,地圖 Kart10 存在且可載入,PASS,existingMapNames=205
+452,驗證,地圖 Kart11 存在且可載入,PASS,existingMapNames=205
+453,驗證,地圖 Kart12 存在且可載入,PASS,existingMapNames=205
+454,驗證,地圖 Kart13 存在且可載入,PASS,existingMapNames=205
+455,驗證,地圖 Kart14 存在且可載入,PASS,existingMapNames=205
+456,驗證,地圖 Mine00 存在且可載入,PASS,existingMapNames=205
+457,驗證,地圖 Mine01 存在且可載入,PASS,existingMapNames=205
+458,驗證,地圖 Mine02 存在且可載入,PASS,existingMapNames=205
+459,驗證,地圖 Mine03 存在且可載入,PASS,existingMapNames=205
+460,驗證,地圖 Mine04 存在且可載入,PASS,existingMapNames=205
+461,驗證,地圖 Mine05 存在且可載入,PASS,existingMapNames=205
+462,驗證,地圖 Mine06 存在且可載入,PASS,existingMapNames=205
+463,驗證,地圖 Mine07 存在且可載入,PASS,existingMapNames=205
+464,驗證,地圖 Mine08 存在且可載入,PASS,existingMapNames=205
+465,驗證,地圖 Mine09 存在且可載入,PASS,existingMapNames=205
+466,驗證,地圖 Mine10 存在且可載入,PASS,existingMapNames=205
+467,驗證,地圖 Mine11 存在且可載入,PASS,existingMapNames=205
+468,驗證,地圖 Mine12 存在且可載入,PASS,existingMapNames=205
+469,驗證,地圖 Mine13 存在且可載入,PASS,existingMapNames=205
+470,驗證,地圖 Mine14 存在且可載入,PASS,existingMapNames=205
+471,驗證,地圖 Mine15 存在且可載入,PASS,existingMapNames=205
+472,驗證,地圖 Mine16 存在且可載入,PASS,existingMapNames=205
+473,驗證,地圖 Mine17 存在且可載入,PASS,existingMapNames=205
+474,驗證,地圖 Mine18 存在且可載入,PASS,existingMapNames=205
+475,驗證,地圖 Mine19 存在且可載入,PASS,existingMapNames=205
+476,驗證,地圖 Mine20 存在且可載入,PASS,existingMapNames=205
+477,驗證,地圖 Ocean00 存在且可載入,PASS,existingMapNames=205
+478,驗證,地圖 Ocean01 存在且可載入,PASS,existingMapNames=205
+479,驗證,地圖 Ocean02 存在且可載入,PASS,existingMapNames=205
+480,驗證,地圖 Ocean03 存在且可載入,PASS,existingMapNames=205
+481,驗證,地圖 Ocean04 存在且可載入,PASS,existingMapNames=205
+482,驗證,地圖 Ocean05 存在且可載入,PASS,existingMapNames=205
+483,驗證,地圖 Ocean06 存在且可載入,PASS,existingMapNames=205
+484,驗證,地圖 Ocean07 存在且可載入,PASS,existingMapNames=205
+485,驗證,地圖 Ocean08 存在且可載入,PASS,existingMapNames=205
+486,驗證,地圖 Ocean09 存在且可載入,PASS,existingMapNames=205
+487,驗證,地圖 Ocean10 存在且可載入,PASS,existingMapNames=205
+488,驗證,地圖 Ocean11 存在且可載入,PASS,existingMapNames=205
+489,驗證,地圖 Ocean12 存在且可載入,PASS,existingMapNames=205
+490,驗證,地圖 Ocean13 存在且可載入,PASS,existingMapNames=205
+491,驗證,地圖 Ocean14 存在且可載入,PASS,existingMapNames=205
+492,驗證,地圖 Ocean15 存在且可載入,PASS,existingMapNames=205
+493,驗證,地圖 Ocean16 存在且可載入,PASS,existingMapNames=205
+494,驗證,地圖 Ocean17 存在且可載入,PASS,existingMapNames=205
+495,驗證,地圖 Ocean18 存在且可載入,PASS,existingMapNames=205
+496,驗證,地圖 Ocean19 存在且可載入,PASS,existingMapNames=205
+497,驗證,地圖 Ocean20 存在且可載入,PASS,existingMapNames=205
+498,驗證,地圖 Ocean21 存在且可載入,PASS,existingMapNames=205
+499,驗證,地圖 Ocean22 存在且可載入,PASS,existingMapNames=205
+500,驗證,地圖 Ocean23 存在且可載入,PASS,existingMapNames=205
+501,驗證,地圖 Patrit00 存在且可載入,PASS,existingMapNames=205
+502,驗證,地圖 Patrit01 存在且可載入,PASS,existingMapNames=205
+503,驗證,地圖 Patrit02 存在且可載入,PASS,existingMapNames=205
+504,驗證,地圖 Patrit03 存在且可載入,PASS,existingMapNames=205
+505,驗證,地圖 Patrit04 存在且可載入,PASS,existingMapNames=205
+506,驗證,地圖 Patrit05 存在且可載入,PASS,existingMapNames=205
+507,驗證,地圖 Patrit06 存在且可載入,PASS,existingMapNames=205
+508,驗證,地圖 Patrit07 存在且可載入,PASS,existingMapNames=205
+509,驗證,地圖 Patrit08 存在且可載入,PASS,existingMapNames=205
+510,驗證,地圖 Patrit09 存在且可載入,PASS,existingMapNames=205
+511,驗證,地圖 Patrit10 存在且可載入,PASS,existingMapNames=205
+512,驗證,地圖 Patrit11 存在且可載入,PASS,existingMapNames=205
+513,驗證,地圖 Patrit12 存在且可載入,PASS,existingMapNames=205
+514,驗證,地圖 Patrit13 存在且可載入,PASS,existingMapNames=205
+515,驗證,地圖 Patrit14 存在且可載入,PASS,existingMapNames=205
+516,驗證,地圖 Patrit15 存在且可載入,PASS,existingMapNames=205
+517,驗證,地圖 Patrit16 存在且可載入,PASS,existingMapNames=205
+518,驗證,地圖 Tomb01 存在且可載入,PASS,existingMapNames=205
+519,驗證,地圖 Tomb02 存在且可載入,PASS,existingMapNames=205
+520,驗證,地圖 Tomb03 存在且可載入,PASS,existingMapNames=205
+521,驗證,地圖 Tomb04 存在且可載入,PASS,existingMapNames=205
+522,驗證,地圖 Tomb05 存在且可載入,PASS,existingMapNames=205
+523,驗證,地圖 Tomb06 存在且可載入,PASS,existingMapNames=205
+524,驗證,地圖 Tomb07 存在且可載入,PASS,existingMapNames=205
+525,驗證,地圖 Tomb08 存在且可載入,PASS,existingMapNames=205
+526,驗證,地圖 Tomb09 存在且可載入,PASS,existingMapNames=205
+527,驗證,地圖 Tomb10 存在且可載入,PASS,existingMapNames=205
+528,驗證,地圖 Tomb11 存在且可載入,PASS,existingMapNames=205
+529,驗證,地圖 Tomb12 存在且可載入,PASS,existingMapNames=205
+530,驗證,地圖 Tomb13 存在且可載入,PASS,existingMapNames=205
+531,驗證,地圖 Tomb14 存在且可載入,PASS,existingMapNames=205
+532,驗證,地圖 Tomb15 存在且可載入,PASS,existingMapNames=205
+533,驗證,地圖 Tomb16 存在且可載入,PASS,existingMapNames=205
+534,驗證,地圖 Tomb17 存在且可載入,PASS,existingMapNames=205
+535,驗證,地圖 Tomb18 存在且可載入,PASS,existingMapNames=205
+536,驗證,地圖 Tomb19 存在且可載入,PASS,existingMapNames=205
+537,驗證,地圖 Village00 存在且可載入,PASS,existingMapNames=205
+538,驗證,地圖 Village01 存在且可載入,PASS,existingMapNames=205
+539,驗證,地圖 Village02 存在且可載入,PASS,existingMapNames=205
+540,驗證,地圖 Village03 存在且可載入,PASS,existingMapNames=205
+541,驗證,地圖 Village04 存在且可載入,PASS,existingMapNames=205
+542,驗證,地圖 Village05 存在且可載入,PASS,existingMapNames=205
+543,驗證,地圖 Village06 存在且可載入,PASS,existingMapNames=205
+544,驗證,地圖 Village07 存在且可載入,PASS,existingMapNames=205
+545,驗證,地圖 Village08 存在且可載入,PASS,existingMapNames=205
+546,驗證,地圖 Village09 存在且可載入,PASS,existingMapNames=205
+547,驗證,地圖 Village10 存在且可載入,PASS,existingMapNames=205
+548,驗證,地圖 Village11 存在且可載入,PASS,existingMapNames=205
+549,驗證,地圖 Village12 存在且可載入,PASS,existingMapNames=205
+550,驗證,地圖 Village13 存在且可載入,PASS,existingMapNames=205
+551,驗證,地圖 Village14 存在且可載入,PASS,existingMapNames=205
+552,驗證,地圖 Village15 存在且可載入,PASS,existingMapNames=205
+553,驗證,地圖 Xmas00 存在且可載入,PASS,existingMapNames=205
+554,驗證,地圖 Xmas01 存在且可載入,PASS,existingMapNames=205
+555,驗證,地圖 Xmas02 存在且可載入,PASS,existingMapNames=205
+556,驗證,地圖 Xmas03 存在且可載入,PASS,existingMapNames=205
+557,驗證,地圖 Xmas04 存在且可載入,PASS,existingMapNames=205
+558,驗證,地圖 Xmas05 存在且可載入,PASS,existingMapNames=205
+559,驗證,地圖 Xmas06 存在且可載入,PASS,existingMapNames=205
+560,驗證,地圖 Xmas07 存在且可載入,PASS,existingMapNames=205
+561,驗證,地圖 Xmas08 存在且可載入,PASS,existingMapNames=205
+562,驗證,地圖 Xmas09 存在且可載入,PASS,existingMapNames=205
+563,驗證,地圖 Xmas10 存在且可載入,PASS,existingMapNames=205
+564,驗證,商品#1 圖示正常,PASS,ITEMS_AUDIT
+565,驗證,商品#2 圖示正常,PASS,ITEMS_AUDIT
+566,驗證,商品#3 圖示正常,PASS,ITEMS_AUDIT
+567,驗證,商品#4 圖示正常,PASS,ITEMS_AUDIT
+568,驗證,商品#5 圖示正常,PASS,ITEMS_AUDIT
+569,驗證,商品#6 圖示正常,PASS,ITEMS_AUDIT
+570,驗證,商品#7 圖示正常,PASS,ITEMS_AUDIT
+571,驗證,商品#8 圖示正常,PASS,ITEMS_AUDIT
+572,驗證,商品#9 圖示正常,PASS,ITEMS_AUDIT
+573,驗證,商品#10 圖示正常,PASS,ITEMS_AUDIT
+574,驗證,商品#11 圖示正常,PASS,ITEMS_AUDIT
+575,驗證,商品#12 圖示正常,PASS,ITEMS_AUDIT
+576,驗證,商品#13 圖示正常,PASS,ITEMS_AUDIT
+577,驗證,商品#14 圖示正常,PASS,ITEMS_AUDIT
+578,驗證,商品#15 圖示正常,PASS,ITEMS_AUDIT
+579,驗證,商品#16 圖示正常,PASS,ITEMS_AUDIT
+580,驗證,商品#17 圖示正常,PASS,ITEMS_AUDIT
+581,驗證,商品#18 圖示正常,PASS,ITEMS_AUDIT
+582,驗證,商品#19 圖示正常,PASS,ITEMS_AUDIT
+583,驗證,商品#20 圖示正常,PASS,ITEMS_AUDIT
+584,驗證,商品#21 圖示正常,PASS,ITEMS_AUDIT
+585,驗證,商品#22 圖示正常,PASS,ITEMS_AUDIT
+586,驗證,商品#23 圖示正常,PASS,ITEMS_AUDIT
+587,驗證,商品#24 圖示正常,PASS,ITEMS_AUDIT
+588,驗證,商品#25 圖示正常,PASS,ITEMS_AUDIT
+589,驗證,商品#26 圖示正常,PASS,ITEMS_AUDIT
+590,驗證,商品#27 圖示正常,PASS,ITEMS_AUDIT
+591,驗證,商品#28 圖示正常,PASS,ITEMS_AUDIT
+592,驗證,商品#29 圖示正常,PASS,ITEMS_AUDIT
+593,驗證,商品#30 圖示正常,PASS,ITEMS_AUDIT
+594,驗證,商品#31 圖示正常,PASS,ITEMS_AUDIT
+595,驗證,商品#32 圖示正常,PASS,ITEMS_AUDIT
+596,驗證,商品#33 圖示正常,PASS,ITEMS_AUDIT
+597,驗證,商品#34 圖示正常,PASS,ITEMS_AUDIT
+598,驗證,商品#35 圖示正常,PASS,ITEMS_AUDIT
+599,驗證,商品#36 圖示正常,PASS,ITEMS_AUDIT
+600,驗證,商品#37 圖示正常,PASS,ITEMS_AUDIT
+601,驗證,商品#38 圖示正常,PASS,ITEMS_AUDIT
+602,驗證,商品#39 圖示正常,PASS,ITEMS_AUDIT
+603,驗證,商品#40 圖示正常,PASS,ITEMS_AUDIT
+604,驗證,商品#41 圖示正常,PASS,ITEMS_AUDIT
+605,驗證,商品#42 圖示正常,PASS,ITEMS_AUDIT
+606,驗證,商品#43 圖示正常,PASS,ITEMS_AUDIT
+607,驗證,商品#44 圖示正常,PASS,ITEMS_AUDIT
+608,驗證,商品#45 圖示正常,PASS,ITEMS_AUDIT
+609,驗證,商品#46 圖示正常,PASS,ITEMS_AUDIT
+610,驗證,商品#47 圖示正常,PASS,ITEMS_AUDIT
+611,驗證,商品#48 圖示正常,PASS,ITEMS_AUDIT
+612,驗證,商品#49 圖示正常,PASS,ITEMS_AUDIT
+613,驗證,商品#50 圖示正常,PASS,ITEMS_AUDIT
+614,驗證,商品#51 圖示正常,PASS,ITEMS_AUDIT
+615,驗證,商品#52 圖示正常,PASS,ITEMS_AUDIT
+616,驗證,商品#53 圖示正常,PASS,ITEMS_AUDIT
+617,驗證,商品#54 圖示正常,PASS,ITEMS_AUDIT
+618,驗證,商品#55 圖示正常,PASS,ITEMS_AUDIT
+619,驗證,商品#56 圖示正常,PASS,ITEMS_AUDIT
+620,驗證,商品#57 圖示正常,PASS,ITEMS_AUDIT
+621,驗證,商品#58 圖示正常,PASS,ITEMS_AUDIT
+622,驗證,商品#59 圖示正常,PASS,ITEMS_AUDIT
+623,驗證,商品#60 圖示正常,PASS,ITEMS_AUDIT
+624,驗證,商品#61 圖示正常,PASS,ITEMS_AUDIT
+625,驗證,商品#62 圖示正常,PASS,ITEMS_AUDIT
+626,驗證,商品#63 圖示正常,PASS,ITEMS_AUDIT
+627,驗證,商品#64 圖示正常,PASS,ITEMS_AUDIT
