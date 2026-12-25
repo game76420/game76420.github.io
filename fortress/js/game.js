@@ -1315,10 +1315,9 @@ function drawLogin() {
     txt("本軟體所有的權利皆隸屬於C.C.R公司 MARS 小組所有", 320, 436, { size: 11, align: "center" });
     if (S.welcomeMsg) txt(S.welcomeMsg, 320, 388, { size: 12, align: "center", color: "#ffe98a" });
   }
-  { // UF-137 login caret幀16：焦點欄位 x+6*byteLen、20tick前10tick VA 0x40647c
+  { // P50-04 欄位型 caret 恆顯示 VA 0x406461（counter 無遞增點）
     const ae = document.activeElement;
-    if (ae && ae.classList && ae.classList.contains("fedit") &&
-        Math.floor(S.uiTick / 3) % 20 < 10) {
+    if (ae && ae.classList && ae.classList.contains("fedit")) {
       const r = ae.getBoundingClientRect(), st = cv.getBoundingClientRect();
       const fx = (r.left - st.left) / st.width * W, fy = (r.top - st.top) / st.height * H;
       drawFrameRaw("login", 16, fx + 6 * byteLen(ae.value || ""), fy);
@@ -1461,7 +1460,7 @@ function drawLobby() {
     else if (fm === 1) { drawFrame("lobby", 93, 250, 199); drawFrame("lobby", 92, 250, 155); } // UF-053/054 雙欄
     else drawFrame("lobby", 82, 95, 105); // UF-051 TITLE欄
     { const ae = document.activeElement; // UF-049 lobby caret80
-      if (ae && ae.id === "findId" && Math.floor(S.uiTick / 3) % 20 < 10) {
+      if (ae && ae.id === "findId") { // P50-04 欄位型恆顯
         const ax = fm === 2 ? 95 : 250, ay = fm === 2 ? 105 : fm === 1 ? 199 : 175;
         drawFrameRaw("lobby", 80, ax + 6 * byteLen(ae.value || ""), ay); } }
     const o = { size: 12, color: "rgb(230,207,146)", shadow: false }; // T12 符合色19
@@ -1645,8 +1644,7 @@ function drawWait() {
   { const ae = document.activeElement; // UF-056 wait caret3：聊天欄(20+6*byteLen,426) VA 0x43272a
     if (ae && ae.id === "waitChat" && Math.floor(S.uiTick / 3) % 20 < 10)
       drawFrameRaw("wait", 3, 20 + 6 * byteLen(ae.value || ""), 426);
-    else if (ae && ae.classList && ae.classList.contains("fedit") &&
-             Math.floor(S.uiTick / 3) % 20 < 10) {
+    else if (ae && ae.classList && ae.classList.contains("fedit")) { // P50-04 欄位型恆顯
       const r = ae.getBoundingClientRect(), st = cv.getBoundingClientRect();
       drawFrameRaw("wait", 3,
         (r.left - st.left) / st.width * W + 6 * byteLen(ae.value || ""),
@@ -1994,10 +1992,11 @@ function drawChat() {
              14, 262, 15, { size: 12, color: "#00ff00", shadow: false });
   if (S.titleEdit) { // VA 0x4194a7 幀192 欄位錨點 (255,110)
     drawFrame("chat", 192, 255, 110);
-    // VA 0x419dc1 caret 幀1 x=168+6*len y=93+29*myIdx（單機 myIdx=0）
-    drawFrameRaw("chat", 1, 168 + 6 * (S.warTitle || "").length, 93);
+    // P50-04 直繪型 caret 20tick閃爍 VA 0x419dc1，x 以 byteLen 計
+    if (Math.floor(S.uiTick / 3) % 20 < 10)
+      drawFrameRaw("chat", 1, 168 + 6 * byteLen(S.warTitle || ""), 93);
   }
-  if (S.countdown != null) // VA 0x41a17d 幀169+(cnt/5)%2 (100,400)
+  if (S.countdown != null && S.countdown < 10) // P50-03 吉祥物僅最後199/600等比 VA 0x41a0e6
     drawFrame("chat", 169 + (Math.floor(S.countdown / 5) % 2), 100, 400);
   drawButtons();
 }
@@ -2877,7 +2876,7 @@ function beginTurn(b, first) {
   if (!alive.length) { checkBattleEnd(b); return; }
   const minD = Math.min(...alive.map(t=>t.delayAcc));
   const ties = alive.filter(t=>t.delayAcc===minD);
-  const cur = ties[b.turnSerial % ties.length];
+  const cur = ties[b.turnSerial % ties.length] /* P50-01【適配】原版 next slot 由 server 0x6110 指定 VA 0x42890f，client 無 tie 規則 */;
   b.current = cur;
   b.turnSerial++;
   cur.active = {};
@@ -3260,6 +3259,7 @@ function stepProjectile(b, p) {
         (p.x < 0 && b.wind <= 0) || (p.x >= b.worldW && b.wind >= 0)) {
       b.texts.push({x:clamp(p.x,40,b.worldW-40), y:b.worldH-40, text:"落空", color:"#bcd0ff", t:0});
       p.owner.lastMiss = { x:p.x, y:p.y, target: enemiesOf(b,p.owner)[0] || null };
+      if (p.itemShot != null) b._lastItemShot = p.itemShot; // v50 測試修復：出界亦結算 bytes[4]
       return true;
     }
   }
@@ -3665,6 +3665,24 @@ function updateObjects(b, dt, seg) {
     // 地面道具箱 VA 0x40cfa0：落地後下一tick才檢查（type400<1200，T48-02）
     if (b.groundBoxes) b.groundBoxes = b.groundBoxes.filter(box => {
       if (b.time - (box.bornAt || 0) < 3) return true;
+      // v50 寶箱吃不到修復：拾取先於地面消失爆炸判定；y 容差放寬至坦克高
+      // 【適配】原版 boxY-8..+2 VA 0x40d056，斜坡上 |dx|<=26 時地表高差可逾窗
+      const picker0 = aliveTanks(b).find(t =>
+        Math.abs(t.x-box.x) <= 26 && t.y >= box.y-18 && t.y <= box.y+8);
+      if (picker0) {
+        const itemId = Math.floor(Math.random()*36);
+        if (picker0.items.length < 4) {
+          picker0.items.push(itemId);
+          picker0.itemup = { id:itemId, t:0 };
+          toast(`${picker0.name} 拾得道具箱：${ITEM_DEFS[itemId].name}`,2200);
+        } else {
+          S.gold = Math.min(999999999, S.gold + ITEM_DEFS[itemId].price); persist();
+          toast(`${picker0.name} 道具欄已滿，寶箱換成金幣 ${ITEM_DEFS[itemId].price}`,2200);
+        }
+        b.explosions.push({x:box.x,y:box.y-10,r:24,t:0,max:54,fx:"explos"});
+        refreshHudItems();
+        return false;
+      }
       const gy = groundY(b, box.x, box.y - 1);
       if (gy == null || gy > box.y) {
         if (consumeShieldsInRange(b, box.x, box.y, 2500)) return false;
@@ -3681,21 +3699,7 @@ function updateObjects(b, dt, seg) {
         aliveTanks(b).forEach(t=>settleTank(b,t));
         return false;
       }
-      const picker = aliveTanks(b).find(t =>
-        Math.abs(t.x-box.x) <= 26 && t.y >= box.y-8 && t.y <= box.y+2);
-      if (!picker) return true;
-      const itemId = Math.floor(Math.random()*36);
-      if (picker.items.length < 4) {
-        picker.items.push(itemId);
-        picker.itemup = { id:itemId, t:0 };
-        toast(`${picker.name} 拾得道具箱：${ITEM_DEFS[itemId].name}`,2200);
-      } else if (picker.isPlayer) {
-        S.gold = Math.min(999999999, S.gold + ITEM_DEFS[itemId].price); persist();
-        toast(`道具箱換成金幣 ${ITEM_DEFS[itemId].price}`,2200);
-      }
-      b.explosions.push({x:box.x,y:box.y-10,r:24,t:0,max:54,fx:"explos"});
-      refreshHudItems();
-      return false;
+      return true; // 無人拾取留地面箱 VA 0x40cfa0；竊取不攔 VA 0x40d020
     });
     if (seg) return;
   }
@@ -4146,11 +4150,38 @@ function uiBattle() {
     // 【適配】豎版保留確認離開（原版 EXIT 初始停用見 H13，手機無 Esc 暫停選單）
     row(mk("離開戰鬥", () => confirmOverlay("確定離開戰鬥？本局不結算。", "離開戰鬥",
           () => quitBattle())));
+    // v50 手機補齊【適配】：聊天/模式/巨集/暫停/回鏡頭
+    const chatRow = document.createElement("div"); chatRow.className = "mr-ctrl";
+    const chatIn = document.createElement("input");
+    chatIn.type = "text"; chatIn.maxLength = 64; chatIn.placeholder = "聊天訊息";
+    chatIn.style.cssText = "flex:2;font-size:16px;min-height:40px";
+    const sendChat = () => {
+      const b = S.battle; if (!b || !chatIn.value) return;
+      if (!b.chatInput) b.chatInput = { open:true, text:"", y:458 };
+      b.chatInput.open = true; b.chatInput.text = chatIn.value;
+      submitChatInput(b); chatIn.value = "";
+    };
+    chatIn.addEventListener("keydown", e => { if (e.key === "Enter") sendChat(); });
+    chatRow.appendChild(chatIn);
+    chatRow.appendChild(mk("送出", sendChat));
+    chatRow.appendChild(mk("全體", () => { S.chatMode = 0; toast("全體聊天模式（F7）", 1200); }));
+    chatRow.appendChild(mk("隊伍", () => { S.chatMode = 1; toast("隊伍聊天模式（F8）", 1200); }));
+    wrap.appendChild(chatRow);
+    const macroRow = document.createElement("div"); macroRow.className = "mr-ctrl";
+    for (let i = 1; i <= 8; i++) {
+      const n = i;
+      macroRow.appendChild(mk("巨" + n, () => { if (S.battle) battleMacro(S.battle, n); }));
+    }
+    wrap.appendChild(macroRow);
+    row(mk("暫停", () => showPauseOverlay()),
+        mk("回坦克", () => { const b = S.battle; const me = b && b.tanks.find(t => t.isPlayer);
+                             if (me) centerCamOn(b, me); }),
+        mk("聊天欄", () => { if (S.battle) openChatInput(S.battle); }));
     // 移動/角度/發射整合進面板（按住有效）
     const ctrl = document.createElement("div"); ctrl.className = "mr-ctrl";
     const hold = (label, k) => {
       const b = document.createElement("button"); b.textContent = label;
-      const on = e => { e.preventDefault(); S.keys[k] = true; };
+      const on = e => { e.preventDefault(); try{b.setPointerCapture(e.pointerId);}catch(_){} S.keys[k] = true; };
       const off = e => { e.preventDefault(); S.keys[k] = false; };
       b.addEventListener("pointerdown", on);
       b.addEventListener("pointerup", off);
@@ -4191,6 +4222,11 @@ function uiBattle() {
     <div class="touch" id="touchFire">
       <button id="tFire" aria-label="按住蓄力，放開發射">發射</button>
     </div>
+    <div class="touch" id="touchUtil" style="top:8px;right:8px;gap:6px">
+      <button id="tChat" aria-label="聊天">聊天</button>
+      <button id="tPause" aria-label="暫停">暫停</button>
+      <button id="tCam" aria-label="鏡頭回坦克">回坦克</button>
+    </div>
   </div>`);
   ui.appendChild(p);
   hudEls = {};
@@ -4198,7 +4234,7 @@ function uiBattle() {
     btn.addEventListener("pointerdown", () => btn.blur()));
   p.querySelectorAll(".touch button[data-k]").forEach(btn => {
     const k = btn.dataset.k;
-    const on = e => { e.preventDefault(); S.keys[k] = true; btn.classList.add("pressed"); };
+    const on = e => { e.preventDefault(); try{btn.setPointerCapture(e.pointerId);}catch(_){} S.keys[k] = true; btn.classList.add("pressed"); };
     const off = e => { e.preventDefault(); S.keys[k] = false; btn.classList.remove("pressed"); };
     btn.addEventListener("pointerdown", on);
     btn.addEventListener("pointerup", off);
@@ -4206,6 +4242,10 @@ function uiBattle() {
     btn.addEventListener("pointerleave", off);
     btn.addEventListener("contextmenu", e => e.preventDefault());
   });
+  p.querySelector("#tChat").onclick = () => { if (S.battle) openChatInput(S.battle); };
+  p.querySelector("#tPause").onclick = () => showPauseOverlay();
+  p.querySelector("#tCam").onclick = () => { const b = S.battle;
+    const me = b && b.tanks.find(t => t.isPlayer); if (me) centerCamOn(b, me); };
   const tf = p.querySelector("#tFire");
   tf.addEventListener("pointerdown", e => {
     e.preventDefault(); tf.classList.add("pressed"); startCharge("touch");
@@ -5519,6 +5559,18 @@ function drawBattle() {
       ctx.fillStyle = "rgba(120,255,90,.30)"; ctx.fillRect(x-40, y-20, 80, 37);
     }
   }
+  // v50 霧分界修復：原版 palette 霧 idx128-255 向白40% VA 0x43a030，HUD低索引不變；
+  // alpha近似【適配】改繪於 texts/HUD 前，底部48px漸層淡出消除硬分界線
+  const fogA = fogAlphaFor(b, b.tanks.find(t=>t.isPlayer) || b.current);
+  if (fogA > 0) {
+    const grad = ctx.createLinearGradient(0, VIEW_H - 48, 0, VIEW_H);
+    grad.addColorStop(0, `rgba(255,255,255,${fogA})`);
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = `rgba(255,255,255,${fogA})`;
+    ctx.fillRect(0, 0, W, VIEW_H - 48);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, VIEW_H - 48, W, 48);
+  }
   ctx.textAlign = "center"; ctx.font = "900 15px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif";
   for (const t of b.texts) { // R16 浮動文字【適配】
     ctx.globalAlpha = 1 - t.t/95;
@@ -5528,9 +5580,6 @@ function drawBattle() {
     ctx.strokeText(t.text, x, y); ctx.fillText(t.text, x, y);
   }
   ctx.globalAlpha = 1;
-  // R17 霧alpha近似【適配】，只蓋戰場區
-  const fogA = fogAlphaFor(b, b.tanks.find(t=>t.isPlayer) || b.current);
-  if (fogA > 0) { ctx.fillStyle = `rgba(255,255,255,${fogA})`; ctx.fillRect(0,0,W,VIEW_H); }
   drawHud(b);
 }
 
