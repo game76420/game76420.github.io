@@ -132,6 +132,12 @@
   var balloons = [], splashes = [], items = [], hazards = [], darts = [], keys = {}, touchDir = null;
   var hiddenItems = {}; /* EVIDENCE8 scanner 5x5 box item透視: predetermined */
   var wins = 0, kills = 0, roundKills = 0, elapsed = 0, timeLeft = 180, balloonSeq = 1;
+  try { var _rk48 = JSON.parse(localStorage.getItem('bnbRank48') || '{}');
+    wins = _rk48.wins | 0; kills = _rk48.kills | 0; } catch (e48) {}
+  function saveRank48() { try { localStorage.setItem('bnbRank48',
+    JSON.stringify({ wins: wins, kills: kills })); } catch (e48) {} }
+  var levelBefore48 = 1;
+  function playerLevel48() { return Math.max(1, Math.min(450, 1 + wins * 3 + kills)); } /* R48 等級單一來源;公式單機推算揭露,原版伺服器資料 */
   var difficulty = 'normal', mode = '1p', channel = 'free', roomMode = 'create', hurryPlayed = false;
   var roomPage = 0, shopPage = 0, shopCat = 'item', shopSubSel = {}, readyFlag = false, startGlyphUntil = 0, hurryGlyphUntil = 0;
   var seatOpen = null, aiTeam = [null,null,null,null,null,null,null,null], /* R29 AI隊別: null=敵隊預設, 0-7指定(單機控制,原版座位/ImgTeam素材) */ aiColor = [null,null,null,null,null,null,null,null], /* R39 AI顏色: null=跟隨隊伍, 0-7指定後與隊伍獨立(單機功能揭露;同隊可不同色/不同隊可同色,敵我判定只看隊伍) */ buyAllArmed = false, buyAllTimer = 0, cartEmptyArmed = false, chatBalloonUntil = 0, roundTrapped = false;
@@ -163,7 +169,7 @@
   }
   var loadDone = false, shopInvBackup = null;
   var loadError = false, dlgOpen = false, dlgSprite33 = '', dlgText33 = '', cartSel = 0, cartScroll = 0;
-  var shopSelIdx = -1, shopSelKey = null, shopMineCat = 'item', shopPageCount = 1, equipPage = 0, shopPrevCat = 'item', shopPreview = {}, shopChecked = {}, lastChannelApplied = null, batFired = false;
+  var batNext48 = 0, batUntil48 = 0, batCount48 = 0, shopSelIdx = -1, shopSelKey = null, shopMineCat = 'item', shopPageCount = 1, equipPage = 0, shopPrevCat = 'item', shopPreview = {}, shopChecked = {}, lastChannelApplied = null, batFired = false; batNext48 = 0; batUntil48 = 0; batCount48 = 0;
   /* 商店三旗標（EVIDENCE7 F7-32：discount/bag/cash 獨立，單機預設全開標明） */
   var shopFlags = { discount: true, bag: true, cash: true };
   var gauge = { a: 0, cur: '', old: '', count: 0, type: 0 };
@@ -1038,7 +1044,7 @@
     ship0: 'sound/Fx/Wave/ItemShip00.mp3', ship1: 'sound/Fx/Wave/ItemShip01.mp3',
     kartNitro: 'sound/Fx/Wave/KartNitro.mp3', mine: 'sound/Fx/Wave/MineSet.mp3',
     refuel: 'sound/Fx/Wave/Refuel.mp3',
-    springShort: 'sound/Fx/Wave/SpringShort.mp3', /* Spring 從未播放，只播 SpringShort 0x48c1e4 */
+    springShort: 'sound/Fx/Wave/SpringShort.mp3', spring: 'sound/Fx/Wave/Spring.mp3', /* R48 越3格播Spring id32,其餘SpringShort id33 */ /* Spring 從未播放，只播 SpringShort 0x48c1e4 */
     motor: 'sound/Fx/Wave/UseMotor.mp3',
     /* A12-050 EVIDENCE12 §6 原版播放點: RallyPoint 0x49dc2e 集結點、
      * ScreenShot Fx 0x4c2e48/CA id8、Title CA CTitleStage id7 */
@@ -1412,7 +1418,7 @@
     balloons = []; splashes = []; items = []; hazards = []; darts = [];
     hiddenItems = {}; grid.forEach(function(row,hy){row.forEach(function(k,hx){ if(k===2 && Math.random()<dropRate){ var hd=pickMapItem(); if(hd) hiddenItems[hx+','+hy]=hd; }});});
     effects = []; footprints = []; pendingOpen46 = [];
-    elapsed = 0; roundKills = 0; hurryPlayed = false; roundTrapped = false;
+    elapsed = 0; roundKills = 0; hurryPlayed = false; roundTrapped = false; levelBefore48 = playerLevel48();
     spectateMode = false; lastWinTeam42 = null; /* R42 */
     timeLeft = timeLimit;
     var spawns = (mapData.spawns && mapData.spawns.length)
@@ -1554,7 +1560,8 @@
       var ox = Math.min(px + r, (gx + 1) * TILE) - Math.max(px - r, gx * TILE);
       var oy = Math.min(py + r, (gy + 1) * TILE) - Math.max(py - r, gy * TILE);
       if (ox <= 0 || oy <= 0) continue;
-      var solid = gridAt(gx, gy) !== 0;
+      var gv48 = gridAt(gx, gy);
+      var solid = gv48 !== 0 && !(gv48 === 2 && (e.ride === 'airship' || e.ride === 'airshipBroken')); /* R48 PassBox:飛碟/破損飛碟穿箱不穿牆(Ship v4=2->0x488080,格判定0x413160) */
       if (!solid) {
         var b = balloonAt(gx, gy);
         if (b && b.id !== e.passId && !(e.passIds && e.passIds[b.id]) &&
@@ -1672,25 +1679,20 @@
   /* 道具抽選：地圖 items 權重優先；地圖未列基本道具時用 ItemAttr
    * values[0] 權重（推定語意）。掉落率本身無證據，選項已標非原版。 */
   function pickMapItem() {
+    /* R48 基礎池(ItemAttr v0>0,v7=0;三能力79.5%)+地圖表附加合併;伺服器合併公式無證據標推定。修130圖基礎三者掉落率0矛盾。護盾非原版不入池。 */
     var pool = [], total = 0;
+    var BASE48 = { balloon: 3650, power: 2800, speed: 2000, owl: 350, turtle: 340,
+      glove: 300, kick: 150, airship: 150, turtle1: 60, airshipBroken: 70 };
+    Object.keys(BASE48).forEach(function (type) {
+      pool.push({ type: type, sprite: null, w: BASE48[type], count: 0 }); total += BASE48[type];
+    });
     if (mapData && mapData.items) {
       mapData.items.forEach(function (it) {
         var type = MAP_ITEM_MAP[it.name];
-        /* ItemAttr value7=排除隨機掉落旗標（Fx 0x42c360 證實）；value1=可用道具初始次數（0x42dd91） */
         var attr = itemAttr[it.name.replace(/^Item\//, '')] || itemAttr[it.name];
         if (attr && attr.values && attr.values[7]) return;
-        if (type && type !== 'blind' && type !== 'waterproof' && it.value > 0) /* 無效果道具不掉落（EVIDENCE7） */
+        if (type && type !== 'blind' && type !== 'waterproof' && it.value > 0)
           { pool.push({ type: type, sprite: MAP_ITEM_SPRITE[it.name] || null, w: it.value, count: MAP_ITEM_COUNT[it.name] || (attr && attr.values ? attr.values[1] : 0) || 0 }); total += it.value; }
-      });
-    }
-    if (!pool.length) {
-      /* 地圖未列道具時，用 205 張地圖道具權重彙總（本輪彙總，推定） */
-      var AGG = { balloon: 7839, power: 6435, speed: 3206, kick: 763, glove: 822,
-        maxpower: 622, banana: 155, needle: 258, dart: 252, trap: 326,
-        spring: 700, drill: 500, remote: 500, camo: 800, hollow: 400, coin: 600,
-        airship: 900, bond: 300, scanner: 250, oxygen: 200, turtle: 300, owl: 300 };
-      Object.keys(AGG).forEach(function (type) {
-        pool.push({ type: type, w: AGG[type], count: 0 }); total += AGG[type];
       });
     }
     if (total > 0) {
@@ -1783,12 +1785,8 @@
     if (!e.alive || e.trapped > 0 || e.invuln > 0) return;
     if (e.shield > 0) { e.shield--; consumeShopBackup(e, 'shield'); e.invuln = 2; return; } /* R26 B-01 護盾消耗記帳 */ /* 護盾擋無證據音效 */
     if (e.ride && e.rideHp > 0) {
-      e.rideHp--; e.invuln = 2; play('ship1');
-      if (e.rideHp <= 0) {
-        /* 飛船被打壞變破損飛船（Ship/AirshipBroken 素材證據），再擋一次 */
-        if (e.ride === 'airship') { e.ride = 'airshipBroken'; e.rideHp = 1; }
-        else e.ride = null;
-      }
+      /* R48 受擊直接下騎不降級(0x48ab41下騎0x4879e0;AirshipBroken為獨立掉落靠Spanner升級);下騎免疫ShipRideCount=-50推定約1.5s */
+      e.rideHp = 0; e.ride = null; e.rideSpeedLv = 0; e.invuln = 1.5; play('ship1');
       return;
     }
     /* R46 被困不播RallyPoint集結音(無證據) */ /* A12-050 RallyPoint 集結點事件(單機詮釋: 玩家被困呼救) */
@@ -1831,6 +1829,7 @@
     airship: 'Airship', airshipBroken: 'AirshipBroken', octopus0: 'Octopus0',
     octopus1: 'Octopus1', railcar: 'RailCar', kart: 'Kart' };
   function pickup(e) {
+    if (e.ride === 'airship' || e.ride === 'airshipBroken') return; /* R48 NotEatItem:騎飛碟不吃道具(Ship v3=1->0x4880c0) */
     var t = tileOf(e);
     for (var i = items.length - 1; i >= 0; i--) {
       if (items[i].gx === t.x && items[i].gy === t.y) {
@@ -2032,24 +2031,22 @@
       }
     }
     if (e.spring > 0) {
-      for (var dist = 2; dist >= 1; dist--) {
-        var nx = t.x + d[0] * dist, ny = t.y + d[1] * dist;
-        var midOk = dist === 1 || (gridAt(t.x + d[0], t.y + d[1]) === 0 && !balloonAt(t.x + d[0], t.y + d[1])); /* R46 彈簧逐格查阻擋(0x48c02e),不可越箱/球 */
-        var landBad = hazards.some(function (h) { return h.gx === nx && h.gy === ny; }) ||
-          items.some(function (it) { return it.gx === nx && it.gy === ny; }) ||
-          entities.some(function (o) { var ot = tileOf(o);
-            return o !== e && o.alive && ot.x === nx && ot.y === ny; }) ||
-          splashes.some(function (sp) { return sp.tiles.some(function (st) {
-            return st.x === nx && st.y === ny; }); }); /* A11-093 落點查實體/道具 */
-        if (midOk && !landBad && gridAt(nx, ny) === 0 && !balloonAt(nx, ny)) {
-          e.spring--; consumeShopBackup(e, 'spring'); e.x = nx * TILE + 20; e.y = ny * TILE + 20;
-          e.passIds = {}; e.passId = 0; /* 瞬移後重算通行權（H05） */
-          e.toolCd = 0.35; setAction(e, 'Jump');
-          play('springShort'); /* R46 只播SpringShort */ /* EVIDENCE9 只播 SpringShort */
-          return true;
-        }
+      /* R48 彈簧原版(0x48bfb0):越過1~3格連續阻擋(牆/箱/水球)落第2~4格暢通格;相鄰暢通不能跳,阻擋>=4失敗,不消耗 */
+      var blocked48 = 0, land48 = null;
+      for (var dist48 = 1; dist48 <= 4; dist48++) {
+        var nx48 = t.x + d[0] * dist48, ny48 = t.y + d[1] * dist48;
+        if (nx48 < 0 || ny48 < 0 || nx48 >= COLS || ny48 >= ROWS) break;
+        if (gridAt(nx48, ny48) !== 0 || balloonAt(nx48, ny48)) { blocked48++; continue; }
+        land48 = { x: nx48, y: ny48 }; break;
       }
-      e.toolCd = 0.35; /* A11-093 無落點不播音、不連按刷音 */
+      if (land48 && blocked48 >= 1 && blocked48 <= 3) {
+        e.spring--; consumeShopBackup(e, 'spring');
+        e.x = land48.x * TILE + 20; e.y = land48.y * TILE + 20;
+        e.passIds = {}; e.passId = 0; e.toolCd = 0.35; setAction(e, 'Jump');
+        play(blocked48 === 3 ? 'spring' : 'springShort');
+        return true;
+      }
+      e.toolCd = 0.35;
     }
     return false;
   }
@@ -2167,10 +2164,12 @@
     if (startGlyphUntil && elapsed > startGlyphUntil) { startGlyphUntil = 0; $('glyph-start').classList.add('hidden'); }
     if (hurryGlyphUntil && elapsed > hurryGlyphUntil) { hurryGlyphUntil = 0; $('glyph-hurry').classList.add('hidden'); }
     /* hdr[8] 蝙蝠事件（EVIDENCE7 F7-30）：檔案值以毫秒計觸發屬推定 */
-    if (!batFired && mapData && mapData.header && mapData.header[8] > 0 &&
-        elapsed * 1000 >= mapData.header[8]) {
-      batFired = true; play('bat');
-      /* A11-101 蝙蝠事件效果查無，不自創中央特效 */
+    /* R48 蝙蝠群:header[7]秒週期生成(0x4134a8,header[7]x1000寫map+0x44),Cemetery/Tomb;僅視覺+音效,無抓人證據不實作傷害 */
+    if (mapData && mapData.header && mapData.header[7] > 0 &&
+        elapsed >= (batNext48 || mapData.header[7])) {
+      batNext48 = elapsed + mapData.header[7];
+      batUntil48 = elapsed + 6; batCount48 = 6 + Math.floor(Math.random() * 25);
+      play('bat');
     }
     if (timeLeft <= 0) { /* TimerExpired 從未播放（EVIDENCE9），不播 */
       var aliveT = entities.filter(function (e) { return e.alive; });
@@ -2294,15 +2293,13 @@
       d.x += v[0] * 420 * dt; d.y += v[1] * 420 * dt; d.life -= dt;
       var gx = Math.floor(d.x / TILE), gy = Math.floor(d.y / TILE);
       if (d.life <= 0 || gridAt(gx, gy) !== 0) return false;
-      var hit = false;
-      for (var di = 0; di < entities.length && !hit; di++) {
-        var e = entities[di];
-        if (e !== d.owner && e.alive && /* R14 命中被困/無敵也消失 */
-            Math.hypot(e.x - d.x, e.y - d.y) < 22) {
-          trapEntity(e, d.owner); hit = true; /* A11-090 一幀只中一名 */
-        }
+      /* R48 飛鏢目標為靜止水球(0x48bcc0 raycast查水球0x43e3b0,牆箱B陣列擋);命中消球不爆炸為伺服器端推定(opcode0x8e請求,客戶端無爆炸路徑);不射人 */
+      var hitB = balloonAt(gx, gy);
+      if (hitB && !hitB.slide && !(hitB.airT > 0)) {
+        balloons = balloons.filter(function (x) { return x !== hitB; });
+        return false;
       }
-      return !hit;
+      return true;
     });
     /* H01 掃描器透視已移至 draw()，update 繪製會被 clearRect 清掉 */
     hazards.forEach(function (h) { h.arm = Math.max(0, (h.arm || 0) - dt);
@@ -2520,7 +2517,7 @@
     if (state === 'over') return;
     state = 'over';
     play(isDraw ? 'draw' : won ? 'win' : 'lose');
-    if (won) { wins++; spawnAirplane(); } /* Airplane1 單機模擬觸發 */
+    if (won) { wins++; saveRank48(); spawnAirplane(); } /* Airplane1 單機模擬觸發 */
     /* H07 結算比照離開退未用商店道具差額，不再沒收 */
     if (shopInvBackup) {
       Object.keys(shopInvBackup).forEach(function (k) {
@@ -2654,7 +2651,7 @@
           resultGlyphs(Math.min(99, e.rescues || 0)) /* R41-A 同上防溢入經驗欄 */ + '</span>' +
         '<span class="rp-exp">' + expGlyphs(e) + '</span>' +
         levelIconsHtml(e, 'rp-level') +
-        (e.isPlayer ? '<span class="rp-praise-wrap" style="left:' + (praiseF === 39 ? 56.25 : 56.75) + 'cqw">' +
+        (e.isPlayer && playerLevel48() > levelBefore48 ? '<img class="rp-levelup48" alt="等級提昇" style="position:absolute;left:56.75cqw;top:.125cqw;height:2.125cqw" ' + imgAttr('extracted/image/Fx/Game/ResultImg_frames/frame_029.webp') + ' onerror="this.remove()">' : e.isPlayer ? '<span class="rp-praise-wrap" style="left:' + (praiseF === 39 ? 56.25 : 56.75) + 'cqw">' +
           [praiseF, praiseF + 1].map(function (pf, pi) {
             return '<img class="rp-praise rp-praise-' + pi + '" alt="" style="width:' +
               (praiseF === 39 ? 83 / 8 : 55 / 8) + 'cqw" ' + /* R39 神83x17 x450/高手55x17 x454 明定寬 */
@@ -3037,7 +3034,7 @@
      * 推入順序/排序鍵不變,穩定排序結果與舊版相同。 */
     drawList40.length = 0;
     cells40.box.forEach(function (ent) {
-      if (grid[ent.y][ent.x] === 2 && !pendingOpen46.some(function(p){return p.gx===ent.x&&p.gy===ent.y;})) /* R46 破壞中不畫底圖 */
+      if (grid[ent.y] && grid[ent.y][ent.x] === 2 && !pendingOpen46.some(function(p){return p.gx===ent.x&&p.gy===ent.y;})) /* R46 破壞中不畫底圖 */
         pushDrawable40((ent.y + 1) * TILE, 0, 'tile', null, ent.x, ent.y);
     });
     items.forEach(function (it) {
@@ -3205,12 +3202,15 @@
       var img = fx.frames ? frameImage(fx.sprite, fx.frames[Math.min(fx.frames.length - 1, Math.floor(fx.t / 0.03))]) : frameImage(fx.sprite, Math.min(21, Math.floor(fx.t * 24))) || frameImage(fx.sprite, 0);
       if (img) drawSprite(img, fx.x, fx.y + 16, 34);
     });
-    if (batFired && mapName && mapName.indexOf('Cemetery') === 0) {
-      ['Tile10/Bat00', 'Tile10/Bat00-1', 'Tile10/Bat00-2'].forEach(function (sp, bi) {
-        var bimg = frameImage(sp, Math.floor(elapsed * 8 + bi) % 4);
-        if (bimg && bimg.naturalWidth)
-          drawSprite(bimg, 120 + bi * 180 + Math.sin(elapsed * 2 + bi) * 30, 90 + bi * 40, 48);
-      });
+    if (elapsed < batUntil48 && batCount48 > 0) {
+      var batAge48 = 6 - (batUntil48 - elapsed);
+      for (var bi48 = 0; bi48 < batCount48; bi48++) {
+        var bimg48 = frameImage(bi48 % 2 ? 'Tile10/Bat00-1' : 'Tile10/Bat00',
+          Math.floor(elapsed * 8 + bi48) % 4);
+        if (bimg48 && bimg48.naturalWidth)
+          drawSprite(bimg48, 640 - batAge48 * 110 + (bi48 % 6) * 36,
+            60 + Math.floor(bi48 / 6) * 42 + Math.sin(elapsed * 3 + bi48) * 14, 40);
+      }
     }
     ctx.restore(); /* R41-A */
     drawAirplane(ctx);
@@ -3223,7 +3223,7 @@
   /* R24 C5 等級圖示 LevelIcons 三層合成 17x15 (Fx 0x42e2c0/0x42e5a0);
    * 等級值伺服器資料,單機以 wins/aiLevel 推算揭露 */
   function levelIconsHtml(e, cls) {
-    var level = e.isPlayer ? wins + 1 : (e.aiLevel || 1);
+    var level = e.isPlayer ? playerLevel48() : 1; /* R48 AI不以練習等級冒充階級,固定1級揭露 */
     return '<span class="' + cls + '">' + levelIconFrames(level).map(function (f) {
       return '<img alt="" ' + imgAttr('extracted/image/Cx/Etc/LevelIcons_frames/frame_' +
         pad(f) + '.webp') + ' onerror="this.remove()">';
@@ -8197,7 +8197,7 @@
   function showUserInfoDlg() {
     /* DlgUserInfo 底圖回加（DLG9 有字串引用）；Level 觸發單機模擬：
      * level=1+wins*3 夾限450，Rotate/Twinkle index 由 level 推算 */
-    var level = Math.max(1, Math.min(450, 1 + wins * 3 + kills));
+    var level = playerLevel48();
     setLevelRotate(0);
     setLevelTwinkle(level % 8);
     showDlg('Fx/Dialog/DlgUserInfo', [

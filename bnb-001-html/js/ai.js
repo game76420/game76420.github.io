@@ -239,7 +239,7 @@ window.EnemyAI = (function () {
     if (x < 0 || y < 0 || x >= cols(world) || y >= rows(world)) return false;
     var g = gridAt(world, x, y);
     if (g === 1) return false;
-    if (g === 2) return false; /* R21 A 無穿箱 */
+    if (g === 2 && !(bot.ride === 'airship' || bot.ride === 'airshipBroken')) return false; /* R48 PassBox AI知穿箱(0x49eeed讀getter) */
     if (g !== 0 && g !== 2) return false;
     if (balloonAt(world, x, y) && key(x, y) !== startKey) return false;
     return true;
@@ -976,15 +976,15 @@ window.EnemyAI = (function () {
     if (bot.ride === 'railcar' && bot.motor > 0 && bot.rideSpeedLv !== 9) return 'motor';
     if ((bot.ride === 'turtle' || bot.ride === 'octopus0') && bot.can > 0) return 'can';
     if (bot.dart > 0) {
+      /* R48 AI射鏢改瞄同行列敵方靜止水球(原版飛鏢目標水球0x48bcc0;AI主動使用無原版證據,單機自設揭露) */
       var dartDir = null;
-      (world.entities || []).forEach(function (e) {
-        if (dartDir || !isEnemy(bot, e) || !isVisible(bot, e) ||
-            e.trapped > 0) return;
-        var t = tileOf(world, e);
-        if (t.x !== tile.x && t.y !== tile.y) return;
-        var d = Math.abs(t.x - tile.x) + Math.abs(t.y - tile.y);
-        if (d === 0 || d > 4) return;
-        var dx = Math.sign(t.x - tile.x), dy = Math.sign(t.y - tile.y);
+      (world.balloons || []).forEach(function (b) {
+        if (dartDir || b.slide || (b.airT > 0)) return;
+        if (b.owner && !isEnemy(bot, b.owner)) return;
+        if (b.gx !== tile.x && b.gy !== tile.y) return;
+        var d = Math.abs(b.gx - tile.x) + Math.abs(b.gy - tile.y);
+        if (d === 0 || d > 6) return;
+        var dx = Math.sign(b.gx - tile.x), dy = Math.sign(b.gy - tile.y);
         for (var i = 1; i < d; i++)
           if (gridAt(world, tile.x + dx * i, tile.y + dy * i) !== 0) return;
         dartDir = dx === 1 ? 'right' : dx === -1 ? 'left' :
