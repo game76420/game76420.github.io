@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>彈水阿給</title>
+<title>瘋狂阿給</title>
 <meta name="description" content="彈水阿給 BnB_001 HTML 單機重製，解壓雙擊 index.html 即可玩">
 <meta name="theme-color" content="#00599b">
 <link rel="icon" type="image/webp" href="extracted/image/Fx/Icon/Set_defaulticon_frames/frame_000.webp">
-<link rel="stylesheet" href="css/style.css?v=fixed45">
+<link rel="stylesheet" href="css/style.css?v=fixed46">
 <!-- R41-C 效能(index層): 三支JS在body尾才被發現,head先preload平行抓取
      (href須與script src逐字相同含?v=,否則重複下載);file://下preload
      僅為提示,不支援時忽略,不影響雙擊開啟。defer不加:script已在body尾,
      defer只會延後engine並打亂尾端補丁script順序。 -->
-<link rel="preload" as="script" fetchpriority="high" href="js/data36.js?v=fixed45">
-<link rel="preload" as="script" href="js/ai.js?v=fixed45">
-<link rel="preload" as="script" href="js/engine.js?v=fixed45">
+<link rel="preload" as="script" fetchpriority="high" href="js/data36.js?v=fixed46">
+<link rel="preload" as="script" href="js/ai.js?v=fixed46">
+<link rel="preload" as="script" href="js/engine.js?v=fixed46">
 <!-- R41-C: 登入後下一頁頻道背景idle預抓(prefetch低優先,不搶首屏) -->
 <link rel="prefetch" as="image" href="extracted/image/Cx/StageChannel/CAStage.webp">
 <!-- R39 首屏: 登入舞台背景(JS 設定)提前高優先抓取 -->
@@ -22,8 +22,8 @@
 <!-- 第十二輪效能: 關鍵 JSON 在 head 即平行抓取(engine 取用 __bnbEarly;
      link preload as=fetch 實測與 fetch 重複下載,故改此法) -->
 <script>
-window.__bnbEarly = {}; window.__bnbBuild = 'fixed45';
-try { console.log('[BnB] build fixed45'); } catch (e) {}
+window.__bnbEarly = {}; window.__bnbBuild = 'fixed46';
+try { console.log('[BnB] build fixed46'); } catch (e) {}
 if (!window.__bnbData36 && location.protocol !== 'file:') { /* R36 內嵌資料優先;R34 空間 iframe 可能是 blob:/about: 等非 http protocol,仍可 fetch 相對路徑;只擋 file: */
   var __ej = function (u, prio) {
     /* R27 空間搬移防呆:原路徑與 assets/ 前綴都試,任一成功即可 */
@@ -57,12 +57,12 @@ if (!window.__bnbData36 && location.protocol !== 'file:') { /* R36 內嵌資料�
 /* 問題10 箭頭疊圖: BtLeft00/Right00 slot8無作用(EVIDENCE6 F6-04),
    座標(193,472)/(312,472)未證實且壓住橫幅文字;停用無作用鈕隱藏,
    DOM/aria保留。清單翻頁箭頭Left01/Right01不受影響。 */
-#btn-chan-left,#btn-chan-right{display:none!important}
+/* R46 頻道箭頭原版控件存在,顯示原圖不可點 */
 /* 問題11a 大廳人數分母: ChannelImg frame047原版8字形正確,
    1.75cqw平滑縮放糊掉腰部看似0;放大+pixelated+拉開間距,
    左移避免溢出房間格右緣。 */
-#room-cells .room-cell .room-players{left:79.5%}
-#room-cells .room-cell .room-players img{height:2.05cqw;margin-right:0;image-rendering:pixelated}
+#room-cells .room-cell .room-players{left:84.36%}
+#room-cells .room-cell .room-players img{height:1.75cqw;margin-right:0;image-rendering:pixelated}
 /* 問題11b 大廳聊天泡泡: engine定left42%/top82%+translate(-50%,-100%)
    落在聊天區中央;下移至輸入框正上方(輸入框top94.5%)。 */
 #screen-room .chat-balloon-dyn{transform:translate(-50%,-100%) translateY(8.2cqw)}
@@ -202,7 +202,6 @@ if (!window.__bnbData36 && location.protocol !== 'file:') { /* R36 內嵌資料�
     <button type="button" id="btn-prep-shop" class="img-only prep-shop" aria-label="彈水老街"><img loading="lazy" decoding="async" fetchpriority="low" alt="彈水老街" data-sprite="Fx/Prepare/BtShop" data-has004="1" src="extracted/image/Fx/Prepare/BtShop_frames/frame_000.webp"></button>
     <button type="button" id="btn-prep-back" class="img-only prep-back" aria-label="離開"><img loading="lazy" decoding="async" fetchpriority="low" alt="離開" data-sprite="Fx/Prepare/BtExit" data-has004="1" src="extracted/image/Fx/Prepare/BtExit_frames/frame_000.webp"></button>
     <button type="button" id="btn-prep-whisper" class="img-only prep-whisper" aria-label="密語"><img loading="lazy" decoding="async" fetchpriority="low" alt="密語" data-sprite="Fx/Prepare/BtWhisper" data-has004="1" src="extracted/image/Fx/Channel/BtWhisper_frames/frame_000.webp"></button>
-    <button type="button" id="btn-prep-openclose" class="img-only prep-openclose" aria-label="座位開關"><img loading="lazy" decoding="async" fetchpriority="low" alt="座位開關" data-sprite="Fx/Prepare/BtOpenSlot" data-has004="1" src="extracted/image/Fx/Prepare/BtOpenSlot_frames/frame_000.webp"></button>
   </section>
 
   <!-- 遊戲：Fx/Game 背景，畫布 600x520（15x13 格）+ 右側欄槽位 -->
@@ -271,9 +270,9 @@ if (!window.__bnbData36 && location.protocol !== 'file:') { /* R36 內嵌資料�
     </div>
   </div>
 </div>
-<script src="js/data36.js?v=fixed45"></script>
-<script src="js/ai.js?v=fixed45"></script>
-<script src="js/engine.js?v=fixed45"></script>
+<script src="js/data36.js?v=fixed46"></script>
+<script src="js/ai.js?v=fixed46"></script>
+<script src="js/engine.js?v=fixed46"></script>
 
 <script>
 /* ===== R41-C index層補丁(不改js/css;證據 round41_evidence/FIX41_C.md) ===== */

@@ -1155,3 +1155,30 @@ body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif}
 @media (orientation:landscape) and (pointer:coarse) and (min-height:600px){
   .screen{width:min(calc(100dvh*4/3),74vw)}
 }
+
+/* R46 反編譯對照修正 */
+.selected img{filter:none}
+.disabled-btn,#dlg-actions .dlg-action.disabled-btn{filter:none;opacity:1}
+.shop-item .shop-selectbox{height:3.5cqw;opacity:1}
+.shop-item .shop-price img{height:2.5cqw}
+.shop-page-num img{height:1.375cqw}
+#prep-practice .lv-num img{height:1.375cqw}
+#room-cells .room-cell .room-num img{height:1.375cqw}
+.selmap-row .selmap-name,.selmap-row .selmap-size,.selmap-row .selmap-players{font-size:calc(var(--u,1.28px)*12)}
+.whisper-log .whisper-arrow{width:3.5cqw;height:3.125cqw}
+.whisper-log .whisper-item{width:14cqw;height:2.875cqw}
+/* R46 結算UI對齊(使用者截圖:中間UI沒有對齊;證據round39 RESULT_UI39
+ * 面板(50,200)540x270,表頭y13,列y48+25i,名次x12,勝負x35,名字x123,
+ * 擊破x245,救援x296,經驗x330,等級x410,讚語x450/454,本機牌x-12) */
+#result-panel{left:6.25%;top:33.333%;width:67.5cqw;height:33.75cqw;box-sizing:border-box;overflow:visible}
+#result-panel .rp-head{top:1.625cqw;height:2cqw}
+#result-panel .rp-row{height:3.125cqw}
+#result-panel .rp-row .rp-rank{left:1.5cqw;top:0;width:2.375cqw;height:2.5cqw}
+#result-panel .rp-local{left:-1.5cqw!important;top:-.125cqw!important;width:5.875cqw;height:3.25cqw}
+#result-panel .rp-row .rp-outcome-row{left:4.375cqw;top:0;width:8.125cqw;height:2.5cqw}
+#result-panel .rp-row .rp-name{left:15.375cqw;top:.375cqw;max-width:15.25cqw;font-size:1.5cqw;line-height:1.375cqw}
+#result-panel .rp-num{top:.375cqw}
+#result-panel .rp-row .rp-exp{left:41.25cqw;top:.375cqw}
+#result-panel .rp-row .rp-level{left:51.25cqw;top:.25cqw;width:2.125cqw;height:1.875cqw}
+#result-panel .rp-praise-wrap{top:.125cqw;height:2.125cqw}
+#result-panel .rp-row .rp-expbar{left:12.625cqw;top:-.125cqw;width:43.75cqw;height:2.5cqw}

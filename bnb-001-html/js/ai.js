@@ -25,17 +25,17 @@
  * 滑動球終點危險、hazard 秒數。畫面不加非原版標籤。
  */
 window.EnemyAI = (function () {
-  /* 原版方向序 dir0左 dir1上 dir2右 dir3下（方向表 0x54f3ac 證實） */
+  /* R46 原版方向序 上/左/下/右（方向表 0x54f3ac 原始值) */
   var DIRS = [
-    { name: 'left', dx: -1, dy: 0, code: 0 },
-    { name: 'up', dx: 0, dy: -1, code: 1 },
-    { name: 'right', dx: 1, dy: 0, code: 2 },
-    { name: 'down', dx: 0, dy: 1, code: 3 }
+    { name: 'up', dx: 0, dy: -1, code: 0 },
+    { name: 'left', dx: -1, dy: 0, code: 1 },
+    { name: 'down', dx: 0, dy: 1, code: 2 },
+    { name: 'right', dx: 1, dy: 0, code: 3 }
   ];
-  var DIR_BY_NAME = { left: DIRS[0], up: DIRS[1], right: DIRS[2], down: DIRS[3] };
+  var DIR_BY_NAME = { up: DIRS[0], left: DIRS[1], down: DIRS[2], right: DIRS[3] };
   var OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };
   var CONSTANTS = {
-    tickMs: 30, startDelayMs: 2300, fuseMs: 2800, chainDelayMs: 80,
+    tickMs: 30, startDelayMs: 2300, fuseMs: 2800, chainDelayMs: 0 /* R46 連鎖無額外80ms */,
     bestInit: -1000, attackWindowMs: 600, attackFarMs: 800,
     trappedFlameMs: 200, trappedDangerMs: 1000
   };
@@ -74,9 +74,9 @@ window.EnemyAI = (function () {
     return ((world && world.balloons) || []).filter(function (b) {
       return b.owner === bot; }).length;
   }
-  function speedOf(e) { return clamp(num(e && e.speedLv, 5), 1, 30); }
-  function powerOf(e) { return clamp(num(e && e.power, 1) | 0, 1, 15); }
-  function bombOf(e) { return clamp(num(e && e.maxBalloons, 1) | 0, 0, 20); }
+  function speedOf(e) { return clamp(num(e && (e.aiInitSpeedLv!==undefined?e.aiInitSpeedLv:e.speedLv), 5), 1, 30); } /* R46 AI讀初始屬性欄位 */
+  function powerOf(e) { return clamp(num(e && (e.aiInitPower!==undefined?e.aiInitPower:e.power), 1) | 0, 1, 15); }
+  function bombOf(e) { return clamp(num(e && (e.aiInitBombs!==undefined?e.aiInitBombs:e.maxBalloons), 1) | 0, 0, 20); }
   function moveMsPerCell(bot) { return 1200 / speedOf(bot); } /* 證實 */
   function isEnemy(bot, e) {
     if (!e || e === bot || !e.alive) return false;
@@ -151,7 +151,7 @@ window.EnemyAI = (function () {
     var balloons = ((world && world.balloons) || []).slice();
     if (extraBalloon) balloons.push(extraBalloon);
     var entries = balloons.map(function (b) {
-      var t = (b.remote && !(b.timer <= 0.08)) ? 2.8 : Math.max(0, num(b.timer, 2.8));
+      var t = (b.remote && !(b.timer <= 0.08)) ? Math.max(0, 2.8 - Math.max(0, num(world && world.elapsed,0) - num(b.placedAt,0))) : Math.max(0, num(b.timer, 2.8)); /* R46 遙控絕對爆炸時刻 */
       var tiles = balloonTilesOf(world, b);
       var stop = b.slide ? slideStop(world, b) : null;
       if (stop) {
@@ -171,7 +171,7 @@ window.EnemyAI = (function () {
           if (a === bb || bb.b.airT > 0) return;
           var hit = a.tiles.some(function (t) {
             return t.x === bb.b.gx && t.y === bb.b.gy; });
-          if (hit && a.eff + 0.08 < bb.eff) { bb.eff = a.eff + 0.08; changed = true; }
+          if (hit && a.eff < bb.eff) { bb.eff = a.eff; changed = true; } /* R46 波及時刻即自身時刻 */
         });
       });
       if (!changed) break;
@@ -338,7 +338,7 @@ window.EnemyAI = (function () {
       var d = DIRS[di], nx = x + d.dx, ny = y + d.dy;
       var g = gridAt(world, nx, ny), v;
       if (g !== 0) v = 0;
-      else if (info.balloon[key(nx, ny)] !== undefined) v = 1;
+      else if (info.balloon[key(nx, ny)] !== undefined) v = 0; /* R46 射線封閉:水球格flag&7!=0回0(0x49e240) */
       else v = 1 + ray(nx, ny, di);
       memo[mk] = v;
       return v;
@@ -367,7 +367,7 @@ window.EnemyAI = (function () {
         var a = rv[(di + 1) % 4], b = rv[(di + 3) % 4];
         if (a !== 0 || b !== 0) {
           counter.v++;
-          len += a > b ? a + Math.floor((b - a) / 2) : b;
+          len += a > b ? a + Math.trunc((b - a) / 2) : b; /* R46 向零截斷除法 */
         }
       }
       if (!out[key(x, y)]) out[key(x, y)] = [undefined, undefined, undefined, undefined];
@@ -410,7 +410,7 @@ window.EnemyAI = (function () {
       case 'kick': return 580;
       case 'glove': return 560;
       case 'maxpower': return power <= 4 ? 550 : 480;
-      case 'hollow': case 'hollowbomb': return 530; /* ItemHollow；HollowBomb 540 無法區分，揭露 */
+      case 'hollow': return 530; case 'hollowbomb': return 540; /* R46 HollowBomb540分開 */ /* ItemHollow；HollowBomb 540 無法區分，揭露 */
       case 'candy': case 'candy1': case 'candy2':
       case 'icecon': case 'icecon1': case 'icecon2': return 620;
       case 'airship': case 'chicken':
@@ -508,7 +508,7 @@ window.EnemyAI = (function () {
   function candidateEval(bot, world, info, closed, gx, gy, dist) {
     info = info || dangerInfo(world);
     closed = closed || closedValues(world, info);
-    var delta = Math.max(0, bombOf(bot) - balloonCount(world, bot));
+    var delta = bombOf(bot) - balloonCount(world, bot); /* R46 delta可為負不截斷 */
     var candDanger = info.balloon[key(gx, gy)];
     var result = { raySum: 0, edi: 0, delta: delta, scoreDelta: 0,
                    scorePenalty: 0, pathMark: 0, skipped: false, escape: null };
@@ -529,12 +529,7 @@ window.EnemyAI = (function () {
           else raySum += 1;
           break;
         }
-        if (balloonAt(world, x, y)) {
-          var cd = info.balloon[key(x, y)];
-          if (candDanger !== undefined && cd !== candDanger)
-            raySum += Math.min(3, delta);
-          break;
-        }
+        if (balloonAt(world, x, y)) continue; /* R46 射線穿水球不加分不停止(分支不可達) */
         var it = null;
         for (var j = 0; j < items.length; j++)
           if (items[j].gx === x && items[j].gy === y) { it = items[j]; break; }
@@ -612,14 +607,14 @@ window.EnemyAI = (function () {
     var extraBlocked = {};
     DIRS.forEach(function (d) {
       var nx = et.x + d.dx, ny = et.y + d.dy;
-      if (gridAt(world, nx, ny) === 0) extraBlocked[key(nx, ny)] = true;
+      if (gridAt(world, nx, ny) === 0 && !balloonAt(world, nx, ny)) extraBlocked[key(nx, ny)] = true; /* R46 只封flag&7==0 */
     });
     if (!escapeCheck(bot, world, gx, gy, dist,
         { info: info, extraBlocked: extraBlocked })) {
       result.reason = 'no-escape'; return result;
     }
     result.ok = true;
-    result.scoreDelta = 720 - 200 * dist / speedOf(bot);
+    result.scoreDelta = 720 - Math.trunc(200 * dist / speedOf(bot)); /* R46 整數 */
     result.pathMark = 1;
     return result;
   }
@@ -641,7 +636,7 @@ window.EnemyAI = (function () {
     if (s >= -1 && bombOf(bot) > 1 && powerOf(bot) > 1 && speedOf(bot) > 4)
       coeff = s > 1 ? 190 : 240;
     result.coeff = coeff;
-    var bonus = 850 - enemyDist * coeff / speedOf(bot);
+    var bonus = 850 - Math.trunc(enemyDist * coeff / speedOf(bot)); /* R46 整數 */
     if (bonus < 0) { result.reason = 'negative'; return result; }
     var target = null;
     for (var i = 0; i < DIRS.length; i++) {
@@ -693,12 +688,14 @@ window.EnemyAI = (function () {
       return isEnemy(bot, e) && isVisible(bot, e); });
     var hasEnemy = entities.some(function (e) { return isEnemy(bot, e); });
     var nearestEnemyDist = 99;
+    entities.forEach(function (e) { /* R46 被困加分在隊伍檢查前,隊友同得(0x4a07a7) */
+      if (e.trapped > 0) {
+        var tt = tileOf(world, e), dd = bfs1.dist[key(tt.x, tt.y)];
+        score[key(tt.x, tt.y)] += (40 - (dd === undefined ? -1 : dd)) * 20;
+      }
+    });
     enemies.forEach(function (e) {
       var t = tileOf(world, e), d = bfs1.dist[key(t.x, t.y)];
-      if (e.trapped > 0) {
-        /* 被困敵 (40-dist)*20；dist=-1（不可達）亦加 820（原版無檢查） */
-        score[key(t.x, t.y)] += (40 - (d === undefined ? -1 : d)) * 20;
-      }
       if (d !== undefined && d < nearestEnemyDist) nearestEnemyDist = d;
     });
     /* 敵封鎖 0x49ee80：敵周圍 BFS<=3、至少 3 向封閉值<3 → -400+標記 */
@@ -707,7 +704,7 @@ window.EnemyAI = (function () {
       var t = tileOf(world, e);
       var r = bfs(e, world, info, t.x, t.y, null, 3);
       r.order.forEach(function (c) {
-        if (gridAt(world, c.x, c.y) !== 0) return;
+        if (gridAt(world, c.x, c.y) !== 0 || balloonAt(world, c.x, c.y)) return; /* R46 封鎖只flag&7==0 */
         var vals = closed[key(c.x, c.y)] || [0, 0, 0, 0];
         var low = vals.filter(function (v) { return v < 3; }).length;
         if (low >= 3) {
@@ -747,7 +744,8 @@ window.EnemyAI = (function () {
     for (y = 0; y < rows(world); y++)
       for (x = 0; x < cols(world); x++) {
         if (gridAt(world, x, y) === 2 &&
-            info.balloon[key(x, y)] !== undefined) {
+            info.balloon[key(x, y)] !== undefined &&
+            (world.items || []).some(function(it){return it.gx===x&&it.gy===y;})) { /* R46 箱鄰+250需同格道具旗標 */
           DIRS.forEach(function (d) {
             var nx = x + d.dx, ny = y + d.dy;
             if (nx >= 0 && ny >= 0 && nx < cols(world) && ny < rows(world))
@@ -759,7 +757,7 @@ window.EnemyAI = (function () {
       k = key(c.x, c.y);
       var bd = info.balloon[k];
       if (bd !== undefined)
-        score[k] += -100 + (CONSTANTS.fuseMs - bd * 1000) / 3;
+        score[k] += -100 + Math.trunc((CONSTANTS.fuseMs - bd * 1000) / 3); /* R46 整數除法 */
       var count = enclosedCount(closed[k]);
       if (count >= 8) { score[k] -= 1000; blocked[k] = true; }
       else if (count >= 6 && nearestEnemyDist >= 0 && nearestEnemyDist <= 5)

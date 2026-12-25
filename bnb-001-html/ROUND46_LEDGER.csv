@@ -1,0 +1,1293 @@
+#,類別,項目,結果
+1,實質修正,1. 選圖視窗藍色文字框遮擋：根因開房間 dlg-edit 編輯欄（房名66/密碼）未清除，openSelMap 未清欄位疊到選圖列表。修 openSelMap+closeDlg 清除。,PASS
+2,實質修正,2. 開房間房間名稱可空白直接開（使用者指定）：驗證 length>=1 改可空白，OK 初始啟用。,PASS
+3,實質修正,3. 老街停用幀002,PASS
+4,實質修正,4. BtStart停用幀002,PASS
+5,實質修正,5. BtNewUserOk停用幀002,PASS
+6,實質修正,6. BtEnter停用幀002,PASS
+7,實質修正,7. BtCreateOk停用幀002,PASS
+8,實質修正,8. BtBuy停用幀002,PASS
+9,實質修正,9. 購物籃停用幀002,PASS
+10,實質修正,10. BtBuy hover001->003,PASS
+11,實質修正,11. BtBuy 按下002->001,PASS
+12,實質修正,12. 座位槽 hover->003,PASS
+13,實質修正,13. 座位槽按下->001,PASS
+14,實質修正,14. BtSelBomber hover不換幀,PASS
+15,實質修正,15. 按下->001,PASS
+16,實質修正,16. 放開->003,PASS
+17,實質修正,17. 通用hover排除toggle,PASS
+18,實質修正,18. 移除選取drop-shadow濾鏡,PASS
+19,實質修正,19. 移除disabled灰化濾鏡,PASS
+20,實質修正,20. 儲值鈕88x37（兩顆）,PASS
+21,實質修正,21. SelectBox高28px,PASS
+22,實質修正,22. SelectBox opacity1,PASS
+23,實質修正,23. 頻道箭頭顯示原圖,PASS
+24,實質修正,24. 移除非原版btn-prep-openclose(id3502實為BtExit),PASS
+25,實質修正,25. 標題瘋狂阿給(CxLang),PASS
+26,實質修正,26. 商店價格數字高20px,PASS
+27,實質修正,27. 頁碼數字11px,PASS
+28,實質修正,28. AI等級數字11px,PASS
+29,實質修正,29. 大廳人數left84.36%,PASS
+30,實質修正,30. 人數圖高14px,PASS
+31,實質修正,31. 房號數字11px,PASS
+32,實質修正,32. 選圖字級12px,PASS
+33,實質修正,33. Lucci數字高14px,PASS
+34,實質修正,34. 密語箭頭28x25,PASS
+35,實質修正,35. 密語項目112x23,PASS
+36,實質修正,36. 膠水定身1.6s->慢速400tick固定2px/tick(0x485f60/0x48adb8),PASS
+37,實質修正,37. 藥水可解膠水(slow欄位接線),PASS
+38,實質修正,38. 香蕉反轉1.2s->滑倒8tick不反轉(0x48a990),PASS
+39,實質修正,39. 騎乘彈簧/鑽頭不可用(0x48bfb0/0x48c2c0),PASS
+40,實質修正,40. 彈簧中間格不可越箱/球,PASS
+41,實質修正,41. 彈簧不播KartNitro,PASS
+42,實質修正,42. 氮氣x1.55->x2(0x48e9b1),PASS
+43,實質修正,43. 燃料限卡丁狀態,PASS
+44,實質修正,44. 燃料圖示Item/Fuel破圖->ItemEnergy,PASS
+45,實質修正,45. 燃料計680tick換算,PASS
+46,實質修正,46. 能力滿格照常拾取消耗clamp,PASS
+47,實質修正,47. 空心水球圖示->Item/Water,PASS
+48,實質修正,48. 空心球alpha0.5(0x4830b0),PASS
+49,實質修正,"49. 水柱傷害窗口age[2,17]tick(0x441543)",PASS
+50,實質修正,50. 箱子Broken播畢才開放(0x49ce60),PASS
+51,實質修正,51. 破壞中不畫箱底圖,PASS
+52,實質修正,52. 連鎖無80ms延遲,PASS
+53,實質修正,53. 滑動步長以剩餘距離計,PASS
+54,實質修正,54. Pin停球不播MineSet,PASS
+55,實質修正,55. 幽靈In78tick/Trans60tick,PASS
+56,實質修正,56. 陷阱Blowup13幀,PASS
+57,實質修正,57. BondGround delay3tick,PASS
+58,實質修正,58. AnimPlayer one-shot補全,PASS
+59,實質修正,59. sentinel停幀不結束,PASS
+60,實質修正,60. 人物Ghost Out->Ghost Disappear,PASS
+61,實質修正,61. 丟球落點只查硬阻擋,PASS
+62,實質修正,62. 丟球空中時間隨time參數,PASS
+63,實質修正,63. 火焰到期(power+20)*30ms,PASS
+64,實質修正,64. 踢球下一格有人/球仍觸發滑動自停,PASS
+65,實質修正,65. 購物籃詳細用入籃幣別,PASS
+66,實質修正,66. BuyAll保留預覽幣別,PASS
+67,實質修正,67. Lucci價綠數字base19,PASS
+68,實質修正,68. 商店格持有只計入庫,PASS
+69,實質修正,69. 彈窗持有只計入庫,PASS
+70,實質修正,70. 套裝失敗分訊息(庫存滿),PASS
+71,實質修正,71. 套裝已在籃訊息,PASS
+72,實質修正,72. 送禮查唯一造型,PASS
+73,實質修正,73. 糖果同名去重,PASS
+74,實質修正,74. 商店陷阱圖->Item/Trap,PASS
+75,實質修正,75. 道具框陷阱圖->Item/Trap,PASS
+76,實質修正,76. acc PushpinGround->Pushpin,PASS
+77,實質修正,77. acc BondGround->Bond,PASS
+78,實質修正,78. 表情預覽不改選角,PASS
+79,實質修正,79. 遊戲內不畫表情,PASS
+80,實質修正,80. 存檔inv/cart消毒,PASS
+81,實質修正,81. 存檔cartCur幣別消毒,PASS
+82,實質修正,82. 被困不播RallyPoint,PASS
+83,實質修正,83. 膠水放置不播MineSet,PASS
+84,實質修正,84. 撿馬達不播UseMotor,PASS
+85,實質修正,85. 偽裝不播Flash,PASS
+86,實質修正,86. 音效關不管BGM(6處條件+開關),PASS
+87,實質修正,87. 結算BGM延後1500ms,PASS
+88,實質修正,88. ItemAttr成對查表修復(v7/count生效),PASS
+89,實質修正,89. 方向序上左下右(0x54f3ac),PASS
+90,實質修正,90. 連鎖時刻無+80ms,PASS
+91,實質修正,91. 射線封閉水球格回0,PASS
+92,實質修正,92. 封閉長截斷除法,PASS
+93,實質修正,93. HollowBomb價值540,PASS
+94,實質修正,94. 被困加分含隊友,PASS
+95,實質修正,95. 箱鄰+250需同格道具,PASS
+96,實質修正,96. 危險分整數,PASS
+97,實質修正,97. 攻擊分整數,PASS
+98,實質修正,98. 追擊分整數,PASS
+99,實質修正,99. delta可負不截斷,PASS
+100,實質修正,100. 放球射線穿水球,PASS
+101,實質修正,101. 攻擊封鎖只flag&7==0,PASS
+102,實質修正,102. 敵封鎖跳水球格,PASS
+103,實質修正,103. AI初始速度欄位,PASS
+104,實質修正,104. AI初始威力欄位,PASS
+105,實質修正,105. AI初始水球欄位,PASS
+106,實質修正,106. 遙控危險絕對時刻,PASS
+107,實質修正,107. AI速度移除難度偏移(3處),PASS
+108,實質修正,108. 死亡肖像首幀7tick,PASS
+109,實質修正,109. AI待機Stop四向,PASS
+110,實質修正,"110. 面板(50,200)540x270 box-sizing",PASS
+111,實質修正,111. 表頭y13高16,PASS
+112,實質修正,112. 列高25,PASS
+113,實質修正,113. 名次x12 19x20,PASS
+114,實質修正,114. 第一名牌x-12 47x26不裁切,PASS
+115,實質修正,115. 勝負x35 65x20,PASS
+116,實質修正,116. 名字x123寬122字級12px,PASS
+117,實質修正,117. 擊破/救援數字top對齊,PASS
+118,實質修正,118. 經驗x330,PASS
+119,實質修正,119. 等級x410 17x15,PASS
+120,實質修正,120. 讚語top1,PASS
+121,實質修正,121. 經驗條x101寬350,PASS
+122,驗證,build fixed46,PASS
+123,驗證,205 maps,PASS
+124,驗證,title,PASS
+125,驗證,"room blank ok {'blankOk': True, 'prepVisible': True, 'edits': 0, 'rows': 15}",PASS
+126,驗證,selmap no leftover edit bars edits=0 rows=15,PASS
+127,驗證,playing,PASS
+128,驗證,bond slow move 20px/10tick recheck,PASS
+129,驗證,ai match 1 Factory07 36.0s,PASS
+130,驗證,ai match 2 Kart00 36.9s,PASS
+131,驗證,ai match 3 Ocean12 29.3s,PASS
+132,驗證,ai match 4 Patrit01 34.6s,PASS
+133,驗證,ai match 5 Ice12 39.0s,PASS
+134,驗證,ai match 6 Ocean22 38.4s,PASS
+135,驗證,ai match 7 Xmas06 44.0s,PASS
+136,驗證,ai match 8 Patrit09 41.2s,PASS
+137,驗證,file build,PASS
+138,驗證,file game,PASS
+139,驗證,portrait selmap no bars edits=0,PASS
+140,驗證,js errors 0,PASS
+141,驗證,404 0,PASS
+142,驗證,portrait result alignment 103/-12/35/123/330/410/454,PASS
+143,驗證,map Cemetery01 15x13,PASS
+144,驗證,map Cemetery02 15x13,PASS
+145,驗證,map Cemetery03 15x13,PASS
+146,驗證,map Cemetery04 15x13,PASS
+147,驗證,map Cemetery05 15x13,PASS
+148,驗證,map Cemetery06 15x13,PASS
+149,驗證,map Cemetery07 15x13,PASS
+150,驗證,map Cemetery08 15x13,PASS
+151,驗證,map Cemetery09 15x13,PASS
+152,驗證,map Cemetery10 15x13,PASS
+153,驗證,map Cemetery11 15x13,PASS
+154,驗證,map Cemetery12 15x13,PASS
+155,驗證,map Cemetery13 15x13,PASS
+156,驗證,map Cemetery14 15x13,PASS
+157,驗證,map Cemetery15 15x13,PASS
+158,驗證,map Cemetery16 15x13,PASS
+159,驗證,map Cemetery17 15x13,PASS
+160,驗證,map Cemetery18 15x13,PASS
+161,驗證,map Dessert00 15x13,PASS
+162,驗證,map Dessert01 15x13,PASS
+163,驗證,map Dessert02 15x13,PASS
+164,驗證,map Dessert03 15x13,PASS
+165,驗證,map Dessert04 15x13,PASS
+166,驗證,map Dessert05 15x13,PASS
+167,驗證,map Dessert06 15x13,PASS
+168,驗證,map Dessert07 15x13,PASS
+169,驗證,map Dessert08 15x13,PASS
+170,驗證,map Dessert09 15x13,PASS
+171,驗證,map Dessert10 15x13,PASS
+172,驗證,map Dessert11 15x13,PASS
+173,驗證,map Dessert12 15x13,PASS
+174,驗證,map Dessert13 15x13,PASS
+175,驗證,map Factory00 15x13,PASS
+176,驗證,map Factory01 15x13,PASS
+177,驗證,map Factory02 15x13,PASS
+178,驗證,map Factory03 15x13,PASS
+179,驗證,map Factory04 15x13,PASS
+180,驗證,map Factory05 15x13,PASS
+181,驗證,map Factory06 15x13,PASS
+182,驗證,map Factory07 15x13,PASS
+183,驗證,map Factory08 15x13,PASS
+184,驗證,map Factory09 15x13,PASS
+185,驗證,map Factory10 15x13,PASS
+186,驗證,map Factory11 15x13,PASS
+187,驗證,map Factory12 15x13,PASS
+188,驗證,map Factory13 15x13,PASS
+189,驗證,map Factory14 15x13,PASS
+190,驗證,map Factory15 15x13,PASS
+191,驗證,map Factory16 15x13,PASS
+192,驗證,map Factory17 15x13,PASS
+193,驗證,map Factory18 15x13,PASS
+194,驗證,map Forest00 15x13,PASS
+195,驗證,map Forest01 15x13,PASS
+196,驗證,map Forest02 15x13,PASS
+197,驗證,map Forest03 15x13,PASS
+198,驗證,map Forest04 15x13,PASS
+199,驗證,map Forest05 15x13,PASS
+200,驗證,map Forest06 15x13,PASS
+201,驗證,map Forest07 15x13,PASS
+202,驗證,map Forest08 15x13,PASS
+203,驗證,map Forest09 15x13,PASS
+204,驗證,map Forest10 15x13,PASS
+205,驗證,map Forest11 15x13,PASS
+206,驗證,map Forest12 15x13,PASS
+207,驗證,map Forest13 15x13,PASS
+208,驗證,map Forest14 15x13,PASS
+209,驗證,map Forest15 15x13,PASS
+210,驗證,map Forest16 15x13,PASS
+211,驗證,map Forest17 15x13,PASS
+212,驗證,map Ice00 15x13,PASS
+213,驗證,map Ice01 15x13,PASS
+214,驗證,map Ice02 15x13,PASS
+215,驗證,map Ice03 15x13,PASS
+216,驗證,map Ice04 15x13,PASS
+217,驗證,map Ice05 15x13,PASS
+218,驗證,map Ice06 15x13,PASS
+219,驗證,map Ice07 15x13,PASS
+220,驗證,map Ice08 15x13,PASS
+221,驗證,map Ice09 15x13,PASS
+222,驗證,map Ice10 15x13,PASS
+223,驗證,map Ice11 15x13,PASS
+224,驗證,map Ice12 15x13,PASS
+225,驗證,map Kart00 15x13,PASS
+226,驗證,map Kart01 15x13,PASS
+227,驗證,map Kart02 15x13,PASS
+228,驗證,map Kart03 15x13,PASS
+229,驗證,map Kart04 15x13,PASS
+230,驗證,map Kart05 15x13,PASS
+231,驗證,map Kart06 15x13,PASS
+232,驗證,map Kart07 15x13,PASS
+233,驗證,map Kart08 15x13,PASS
+234,驗證,map Kart09 15x13,PASS
+235,驗證,map Kart10 15x13,PASS
+236,驗證,map Kart11 15x13,PASS
+237,驗證,map Kart12 15x13,PASS
+238,驗證,map Kart13 15x13,PASS
+239,驗證,map Kart14 15x13,PASS
+240,驗證,map Mine00 15x13,PASS
+241,驗證,map Mine01 15x13,PASS
+242,驗證,map Mine02 15x13,PASS
+243,驗證,map Mine03 15x13,PASS
+244,驗證,map Mine04 15x13,PASS
+245,驗證,map Mine05 15x13,PASS
+246,驗證,map Mine06 15x13,PASS
+247,驗證,map Mine07 15x13,PASS
+248,驗證,map Mine08 15x13,PASS
+249,驗證,map Mine09 15x13,PASS
+250,驗證,map Mine10 15x13,PASS
+251,驗證,map Mine11 15x13,PASS
+252,驗證,map Mine12 15x13,PASS
+253,驗證,map Mine13 15x13,PASS
+254,驗證,map Mine14 15x13,PASS
+255,驗證,map Mine15 15x13,PASS
+256,驗證,map Mine16 15x13,PASS
+257,驗證,map Mine17 15x13,PASS
+258,驗證,map Mine18 15x13,PASS
+259,驗證,map Mine19 15x13,PASS
+260,驗證,map Mine20 15x13,PASS
+261,驗證,map Ocean00 15x13,PASS
+262,驗證,map Ocean01 15x13,PASS
+263,驗證,map Ocean02 15x13,PASS
+264,驗證,map Ocean03 15x13,PASS
+265,驗證,map Ocean04 15x13,PASS
+266,驗證,map Ocean05 15x13,PASS
+267,驗證,map Ocean06 15x13,PASS
+268,驗證,map Ocean07 15x13,PASS
+269,驗證,map Ocean08 15x13,PASS
+270,驗證,map Ocean09 15x13,PASS
+271,驗證,map Ocean10 15x13,PASS
+272,驗證,map Ocean11 15x13,PASS
+273,驗證,map Ocean12 15x13,PASS
+274,驗證,map Ocean13 15x13,PASS
+275,驗證,map Ocean14 15x13,PASS
+276,驗證,map Ocean15 15x13,PASS
+277,驗證,map Ocean16 15x13,PASS
+278,驗證,map Ocean17 15x13,PASS
+279,驗證,map Ocean18 15x13,PASS
+280,驗證,map Ocean19 15x13,PASS
+281,驗證,map Ocean20 15x13,PASS
+282,驗證,map Ocean21 15x13,PASS
+283,驗證,map Ocean22 15x13,PASS
+284,驗證,map Ocean23 15x13,PASS
+285,驗證,map Patrit00 15x13,PASS
+286,驗證,map Patrit01 15x13,PASS
+287,驗證,map Patrit02 15x13,PASS
+288,驗證,map Patrit03 15x13,PASS
+289,驗證,map Patrit04 15x13,PASS
+290,驗證,map Patrit05 15x13,PASS
+291,驗證,map Patrit06 15x13,PASS
+292,驗證,map Patrit07 15x13,PASS
+293,驗證,map Patrit08 15x13,PASS
+294,驗證,map Patrit09 15x13,PASS
+295,驗證,map Patrit10 15x13,PASS
+296,驗證,map Patrit11 15x13,PASS
+297,驗證,map Patrit12 15x13,PASS
+298,驗證,map Patrit13 15x13,PASS
+299,驗證,map Patrit14 15x13,PASS
+300,驗證,map Patrit15 15x13,PASS
+301,驗證,map Patrit16 15x13,PASS
+302,驗證,map Tomb01 15x13,PASS
+303,驗證,map Tomb02 15x13,PASS
+304,驗證,map Tomb03 15x13,PASS
+305,驗證,map Tomb04 15x13,PASS
+306,驗證,map Tomb05 15x13,PASS
+307,驗證,map Tomb06 15x13,PASS
+308,驗證,map Tomb07 15x13,PASS
+309,驗證,map Tomb08 15x13,PASS
+310,驗證,map Tomb09 15x13,PASS
+311,驗證,map Tomb10 15x13,PASS
+312,驗證,map Tomb11 15x13,PASS
+313,驗證,map Tomb12 15x13,PASS
+314,驗證,map Tomb13 15x13,PASS
+315,驗證,map Tomb14 15x13,PASS
+316,驗證,map Tomb15 15x13,PASS
+317,驗證,map Tomb16 15x13,PASS
+318,驗證,map Tomb17 15x13,PASS
+319,驗證,map Tomb18 15x13,PASS
+320,驗證,map Tomb19 15x13,PASS
+321,驗證,map Village00 13x11,PASS
+322,驗證,map Village01 15x13,PASS
+323,驗證,map Village02 15x13,PASS
+324,驗證,map Village03 15x13,PASS
+325,驗證,map Village04 15x13,PASS
+326,驗證,map Village05 15x13,PASS
+327,驗證,map Village06 15x13,PASS
+328,驗證,map Village07 15x13,PASS
+329,驗證,map Village08 15x13,PASS
+330,驗證,map Village09 15x13,PASS
+331,驗證,map Village10 15x13,PASS
+332,驗證,map Village11 15x13,PASS
+333,驗證,map Village12 15x13,PASS
+334,驗證,map Village13 15x13,PASS
+335,驗證,map Village14 15x13,PASS
+336,驗證,map Village15 15x13,PASS
+337,驗證,map Xmas00 15x13,PASS
+338,驗證,map Xmas01 15x13,PASS
+339,驗證,map Xmas02 15x13,PASS
+340,驗證,map Xmas03 15x13,PASS
+341,驗證,map Xmas04 15x13,PASS
+342,驗證,map Xmas05 15x13,PASS
+343,驗證,map Xmas06 15x13,PASS
+344,驗證,map Xmas07 15x13,PASS
+345,驗證,map Xmas08 15x13,PASS
+346,驗證,map Xmas09 15x13,PASS
+347,驗證,map Xmas10 15x13,PASS
+348,驗證,asset dir image/Cx/Dialog/BtClose_frames files=1,PASS
+349,驗證,asset dir image/Cx/Dialog/BtCreateOk_frames files=5,PASS
+350,驗證,asset dir image/Cx/Dialog/BtNewUserConfirmId_frames files=5,PASS
+351,驗證,asset dir image/Cx/Dialog/BtRetNoticeCancel_frames files=5,PASS
+352,驗證,asset dir image/Cx/Dialog/BtRetNoticeNo_frames files=5,PASS
+353,驗證,asset dir image/Cx/Dialog/BtRetNoticeOk_frames files=5,PASS
+354,驗證,asset dir image/Cx/Dialog/BtRetNoticeYes_frames files=5,PASS
+355,驗證,asset dir image/Cx/Dialog/DlgBtClose_frames files=5,PASS
+356,驗證,asset dir image/Cx/Dialog/DlgHelp_frames files=1,PASS
+357,驗證,asset dir image/Cx/Dialog/DlgLogin_frames files=1,PASS
+358,驗證,asset dir image/Cx/Dialog/DlgNewUserSuccess_frames files=1,PASS
+359,驗證,asset dir image/Cx/Dialog/DlgNewUser_frames files=1,PASS
+360,驗證,asset dir image/Cx/Dialog/DlgNexonClub_frames files=1,PASS
+361,驗證,asset dir image/Cx/Dialog/DlgNotice_frames files=1,PASS
+362,驗證,asset dir image/Cx/Dialog/DlgPoll_frames files=1,PASS
+363,驗證,asset dir image/Cx/Dialog/DlgRetNotice_frames files=1,PASS
+364,驗證,asset dir image/Cx/Dialog/DlgWait_frames files=1,PASS
+365,驗證,asset dir image/Cx/Dialog/DlgWebNotice_frames files=1,PASS
+366,驗證,asset dir image/Cx/Dialog/NexonClub_frames files=1,PASS
+367,驗證,asset dir image/Cx/Dialog/WaitNumber_frames files=1,PASS
+368,驗證,asset dir image/Cx/Etc files=1,PASS
+369,驗證,asset dir image/Cx/Etc/BtWebExit_frames files=5,PASS
+370,驗證,asset dir image/Cx/Etc/ChatBalloon_frames files=12,PASS
+371,驗證,asset dir image/Cx/Etc/CommunityLogo01_frames files=3,PASS
+372,驗證,asset dir image/Cx/Etc/CommunityLogo02_frames files=3,PASS
+373,驗證,asset dir image/Cx/Etc/CommunityLogo04_frames files=3,PASS
+374,驗證,asset dir image/Cx/Etc/CommunityLogo05_frames files=3,PASS
+375,驗證,asset dir image/Cx/Etc/CommunityLogo06_frames files=3,PASS
+376,驗證,asset dir image/Cx/Etc/Cursor_frames files=4,PASS
+377,驗證,asset dir image/Cx/Etc/HScroll_Ball_frames files=1,PASS
+378,驗證,asset dir image/Cx/Etc/HScroll_BtLeft_frames files=3,PASS
+379,驗證,asset dir image/Cx/Etc/HScroll_BtRight_frames files=3,PASS
+380,驗證,asset dir image/Cx/Etc/ImeStatus_frames files=1,PASS
+381,驗證,asset dir image/Cx/Etc/LevelIcons_frames files=46,PASS
+382,驗證,asset dir image/Cx/Etc/TextBox_frames files=9,PASS
+383,驗證,asset dir image/Cx/Etc/VScroll_Ball_frames files=1,PASS
+384,驗證,asset dir image/Cx/Etc/VScroll_BtDown_frames files=3,PASS
+385,驗證,asset dir image/Cx/Etc/VScroll_BtUp_frames files=3,PASS
+386,驗證,asset dir image/Cx/Etc/WebLoading_frames files=3,PASS
+387,驗證,asset dir image/Cx/MultiServer files=1,PASS
+388,驗證,asset dir image/Cx/MultiServer/BtExit_frames files=5,PASS
+389,驗證,asset dir image/Cx/MultiServer/BtJoin_frames files=5,PASS
+390,驗證,asset dir image/Cx/MultiServer/Icon_frames files=3,PASS
+391,驗證,asset dir image/Cx/StageChannel files=1,PASS
+392,驗證,asset dir image/Cx/StageChannel/BtBbs_frames files=5,PASS
+393,驗證,asset dir image/Cx/StageChannel/BtDownload_frames files=5,PASS
+394,驗證,asset dir image/Cx/StageChannel/BtEnter_frames files=5,PASS
+395,驗證,asset dir image/Cx/StageChannel/BtExit_frames files=5,PASS
+396,驗證,asset dir image/Cx/StageChannel/BtFree_frames files=3,PASS
+397,驗證,asset dir image/Cx/StageChannel/BtLeft00_frames files=5,PASS
+398,驗證,asset dir image/Cx/StageChannel/BtLeft01_frames files=1,PASS
+399,驗證,asset dir image/Cx/StageChannel/BtNormal_frames files=3,PASS
+400,驗證,asset dir image/Cx/StageChannel/BtPatch_frames files=5,PASS
+401,驗證,asset dir image/Cx/StageChannel/BtPremium_frames files=3,PASS
+402,驗證,asset dir image/Cx/StageChannel/BtRemove_frames files=5,PASS
+403,驗證,asset dir image/Cx/StageChannel/BtRight00_frames files=5,PASS
+404,驗證,asset dir image/Cx/StageChannel/BtRight01_frames files=1,PASS
+405,驗證,asset dir image/Cx/StageChannel/BtSpecial_frames files=3,PASS
+406,驗證,asset dir image/Cx/StageChannel/Download_frames files=2,PASS
+407,驗證,asset dir image/Cx/StageChannel/SelChannelImg_frames files=3,PASS
+408,驗證,asset dir image/Cx/StageChannel/Stick_frames files=1,PASS
+409,驗證,asset dir image/Cx/StageChannel/icon_frames files=3,PASS
+410,驗證,asset dir image/Cx/StageLogin files=1,PASS
+411,驗證,asset dir image/Cx/StageLogin/Bt1p_frames files=4,PASS
+412,驗證,asset dir image/Cx/StageLogin/Bt2p_frames files=4,PASS
+413,驗證,asset dir image/Cx/StageLogin/BtDualMode_frames files=1,PASS
+414,驗證,asset dir image/Cx/StageLogin/BtLoginCancel_frames files=5,PASS
+415,驗證,asset dir image/Cx/StageLogin/BtLoginExit_frames files=5,PASS
+416,驗證,asset dir image/Cx/StageLogin/BtLoginNewId_frames files=5,PASS
+417,驗證,asset dir image/Cx/StageLogin/BtLoginOk_frames files=5,PASS
+418,驗證,asset dir image/Cx/StageLogin/BtSingleMode_frames files=1,PASS
+419,驗證,asset dir image/Cx/StageLogin/LoginTable00_frames files=1,PASS
+420,驗證,asset dir image/Cx/StageLogin/LoginTable01_frames files=1,PASS
+421,驗證,asset dir image/Fx/Bonus/Airplane1_frames files=6,PASS
+422,驗證,asset dir image/Fx/Channel files=1,PASS
+423,驗證,asset dir image/Fx/Channel/BtAll_frames files=2,PASS
+424,驗證,asset dir image/Fx/Channel/BtBbs_frames files=5,PASS
+425,驗證,asset dir image/Fx/Channel/BtChannel_frames files=5,PASS
+426,驗證,asset dir image/Fx/Channel/BtCreate_frames files=5,PASS
+427,驗證,asset dir image/Fx/Channel/BtExit_frames files=5,PASS
+428,驗證,asset dir image/Fx/Channel/BtFriends_frames files=4,PASS
+429,驗證,asset dir image/Fx/Channel/BtGuild_frames files=4,PASS
+430,驗證,asset dir image/Fx/Channel/BtMessage_frames files=5,PASS
+431,驗證,asset dir image/Fx/Channel/BtMyInfo_frames files=5,PASS
+432,驗證,asset dir image/Fx/Channel/BtPractice_frames files=5,PASS
+433,驗證,asset dir image/Fx/Channel/BtQuickJoin_frames files=5,PASS
+434,驗證,asset dir image/Fx/Channel/BtRanking_frames files=5,PASS
+435,驗證,asset dir image/Fx/Channel/BtRoomInfo_frames files=4,PASS
+436,驗證,asset dir image/Fx/Channel/BtSessionSlotExchange_frames files=3,PASS
+437,驗證,asset dir image/Fx/Channel/BtSessionSlot_frames files=3,PASS
+438,驗證,asset dir image/Fx/Channel/BtShop_frames files=5,PASS
+439,驗證,asset dir image/Fx/Channel/BtShowAll_frames files=5,PASS
+440,驗證,asset dir image/Fx/Channel/BtWaitRoom_frames files=5,PASS
+441,驗證,asset dir image/Fx/Channel/BtWhisper_frames files=5,PASS
+442,驗證,asset dir image/Fx/Channel/ChannelImg_frames files=42,PASS
+443,驗證,asset dir image/Fx/Dialog/BtFriend00_frames files=5,PASS
+444,驗證,asset dir image/Fx/Dialog/BtFriend01_frames files=5,PASS
+445,驗證,asset dir image/Fx/Dialog/BtMyInfoModify_frames files=5,PASS
+446,驗證,asset dir image/Fx/Dialog/BtSelMapName_frames files=2,PASS
+447,驗證,asset dir image/Fx/Dialog/BtSelMapPlayer_frames files=2,PASS
+448,驗證,asset dir image/Fx/Dialog/BtSelMapSelBar_frames files=3,PASS
+449,驗證,asset dir image/Fx/Dialog/BtSelMapSize_frames files=2,PASS
+450,驗證,asset dir image/Fx/Dialog/BtSelect_frames files=5,PASS
+451,驗證,asset dir image/Fx/Dialog/BtShopCancel_frames files=5,PASS
+452,驗證,asset dir image/Fx/Dialog/BtShopCharge_frames files=5,PASS
+453,驗證,asset dir image/Fx/Dialog/BtShopClose_frames files=5,PASS
+454,驗證,asset dir image/Fx/Dialog/BtShopConfirm_frames files=5,PASS
+455,驗證,asset dir image/Fx/Dialog/BtShopCoupon_frames files=5,PASS
+456,驗證,asset dir image/Fx/Dialog/BtShopEnter_frames files=5,PASS
+457,驗證,asset dir image/Fx/Dialog/BtShopInfoPresent_frames files=5,PASS
+458,驗證,asset dir image/Fx/Dialog/BtUserinforLadder_frames files=4,PASS
+459,驗證,asset dir image/Fx/Dialog/BtUserinforPrivate_frames files=2,PASS
+460,驗證,asset dir image/Fx/Dialog/BtUserinforResult_frames files=2,PASS
+461,驗證,asset dir image/Fx/Dialog/BtUserinfotab1_frames files=3,PASS
+462,驗證,asset dir image/Fx/Dialog/BtWhisperSend_frames files=4,PASS
+463,驗證,asset dir image/Fx/Dialog/BtWhisper_frames files=5,PASS
+464,驗證,asset dir image/Fx/Dialog/Bt_Back_frames files=5,PASS
+465,驗證,asset dir image/Fx/Dialog/Bt_CLOSE_frames files=5,PASS
+466,驗證,asset dir image/Fx/Dialog/Bt_Cancel_frames files=5,PASS
+467,驗證,asset dir image/Fx/Dialog/Bt_Crazymini_frames files=5,PASS
+468,驗證,asset dir image/Fx/Dialog/Bt_InfoChange_frames files=5,PASS
+469,驗證,asset dir image/Fx/Dialog/Bt_InfoSearch_frames files=5,PASS
+470,驗證,asset dir image/Fx/Dialog/Bt_InfoWhisper_frames files=5,PASS
+471,驗證,asset dir image/Fx/Dialog/Bt_MacroSetUp_frames files=5,PASS
+472,驗證,asset dir image/Fx/Dialog/Bt_Next_frames files=5,PASS
+473,驗證,asset dir image/Fx/Dialog/Bt_Ok_frames files=5,PASS
+474,驗證,asset dir image/Fx/Dialog/Bt_RefusalList_frames files=5,PASS
+475,驗證,asset dir image/Fx/Dialog/Bt_add_frames files=5,PASS
+476,驗證,asset dir image/Fx/Dialog/Bt_infoAdjust_frames files=5,PASS
+477,驗證,asset dir image/Fx/Dialog/DlgCreateExchange_frames files=1,PASS
+478,驗證,asset dir image/Fx/Dialog/DlgCreateImg_frames files=4,PASS
+479,驗證,asset dir image/Fx/Dialog/DlgCreateLadder_frames files=1,PASS
+480,驗證,asset dir image/Fx/Dialog/DlgCreate_frames files=1,PASS
+481,驗證,asset dir image/Fx/Dialog/DlgDigiQ_frames files=1,PASS
+482,驗證,asset dir image/Fx/Dialog/DlgFriendList_frames files=1,PASS
+483,驗證,asset dir image/Fx/Dialog/DlgJuminCheck_frames files=1,PASS
+484,驗證,asset dir image/Fx/Dialog/DlgKeyMap_frames files=1,PASS
+485,驗證,asset dir image/Fx/Dialog/DlgMacro_frames files=1,PASS
+486,驗證,asset dir image/Fx/Dialog/DlgMission_frames files=1,PASS
+487,驗證,asset dir image/Fx/Dialog/DlgMyinfo_frames files=1,PASS
+488,驗證,asset dir image/Fx/Dialog/DlgMyinfo_popup01_frames files=1,PASS
+489,驗證,asset dir image/Fx/Dialog/DlgMyinfo_popup02_1_frames files=1,PASS
+490,驗證,asset dir image/Fx/Dialog/DlgMyinfo_popup02_2_frames files=1,PASS
+491,驗證,asset dir image/Fx/Dialog/DlgOption_frames files=1,PASS
+492,驗證,asset dir image/Fx/Dialog/DlgPassword_frames files=1,PASS
+493,驗證,asset dir image/Fx/Dialog/DlgPracticeNotice_frames files=1,PASS
+494,驗證,asset dir image/Fx/Dialog/DlgRefusalList_frames files=1,PASS
+495,驗證,asset dir image/Fx/Dialog/DlgRoomInfo12_frames files=1,PASS
+496,驗證,asset dir image/Fx/Dialog/DlgRoomInfo_frames files=1,PASS
+497,驗證,asset dir image/Fx/Dialog/DlgSelMap_frames files=1,PASS
+498,驗證,asset dir image/Fx/Dialog/DlgSelectUserExchange_frames files=1,PASS
+499,驗證,asset dir image/Fx/Dialog/DlgSelectUser_frames files=1,PASS
+500,驗證,asset dir image/Fx/Dialog/DlgShopBuy_frames files=1,PASS
+501,驗證,asset dir image/Fx/Dialog/DlgShopCoupon_frames files=1,PASS
+502,驗證,asset dir image/Fx/Dialog/DlgShopPresent_frames files=1,PASS
+503,驗證,asset dir image/Fx/Dialog/DlgShopSelectUser_frames files=1,PASS
+504,驗證,asset dir image/Fx/Dialog/DlgShopText_frames files=1,PASS
+505,驗證,asset dir image/Fx/Dialog/DlgUserInfo_frames files=1,PASS
+506,驗證,asset dir image/Fx/Dialog/DlgUserinfoLadder_frames files=1,PASS
+507,驗證,asset dir image/Fx/Dialog/DlgUserinfoResults_frames files=1,PASS
+508,驗證,asset dir image/Fx/Dialog/DlgUserinfoSub1_frames files=1,PASS
+509,驗證,asset dir image/Fx/Dialog/DlgWhisper_frames files=1,PASS
+510,驗證,asset dir image/Fx/Dialog/OPTION_ball_frames files=1,PASS
+511,驗證,asset dir image/Fx/Dialog/Popup_Back_frames files=1,PASS
+512,驗證,asset dir image/Fx/Dialog/Popup_ListDelete_frames files=5,PASS
+513,驗證,asset dir image/Fx/Dialog/RoomInfoImg_frames files=5,PASS
+514,驗證,asset dir image/Fx/Dialog/SelectUserTitle1_frames files=1,PASS
+515,驗證,asset dir image/Fx/Dialog/SelectUserTitle2_frames files=1,PASS
+516,驗證,asset dir image/Fx/Dialog/btShopPopup_frames files=1,PASS
+517,驗證,asset dir image/Fx/Dialog/popup_Selbar_frames files=3,PASS
+518,驗證,asset dir image/Fx/Etc files=1,PASS
+519,驗證,asset dir image/Fx/Etc/GuildIcon_frames files=1,PASS
+520,驗證,asset dir image/Fx/Etc/SpecialRoomChar_frames files=1,PASS
+521,驗證,asset dir image/Fx/Etc/WebLoading_frames files=7,PASS
+522,驗證,asset dir image/Fx/Game files=2,PASS
+523,驗證,asset dir image/Fx/Game/Footprint_Water_Down_frames files=6,PASS
+524,驗證,asset dir image/Fx/Game/Footprint_Water_Left_frames files=3,PASS
+525,驗證,asset dir image/Fx/Game/Footprint_Water_Right_frames files=3,PASS
+526,驗證,asset dir image/Fx/Game/Footprint_Water_Up_frames files=6,PASS
+527,驗證,asset dir image/Fx/Icon/Fanfare000_frames files=1,PASS
+528,驗證,asset dir image/Fx/Icon/Set_defaulticon_frames files=1,PASS
+529,驗證,asset dir image/Fx/Icon/Slot000_frames files=1,PASS
+530,驗證,asset dir image/Fx/Item/BanReflex_frames files=1,PASS
+531,驗證,asset dir image/Fx/Item/Candy_frames files=1,PASS
+532,驗證,asset dir image/Fx/Item/PremiumTicketDay_frames files=1,PASS
+533,驗證,asset dir image/Fx/Item/PremiumTicketMonth_frames files=1,PASS
+534,驗證,asset dir image/Fx/Item/RoomTicket_frames files=1,PASS
+535,驗證,asset dir image/Fx/Item/SelfExpl01_frames files=1,PASS
+536,驗證,asset dir image/Fx/Item/SelfExpl_frames files=1,PASS
+537,驗證,asset dir image/Fx/Item/Strength_frames files=1,PASS
+538,驗證,asset dir image/Fx/Item/SuperChief_frames files=1,PASS
+539,驗證,asset dir image/Fx/Item/Trap_frames files=1,PASS
+540,驗證,asset dir image/Fx/Item/Water_frames files=1,PASS
+541,驗證,asset dir image/Fx/Ladder/Big_LD_frames files=9,PASS
+542,驗證,asset dir image/Fx/Ladder/LDBlink_frames files=1,PASS
+543,驗證,asset dir image/Fx/Ladder/LadderLevelBlank_frames files=1,PASS
+544,驗證,asset dir image/Fx/Ladder/Ladder_loadingBar_frames files=1,PASS
+545,驗證,asset dir image/Fx/Ladder/Ladder_loadingStage_frames files=1,PASS
+546,驗證,asset dir image/Fx/Ladder/Ladder_loading_frames files=3,PASS
+547,驗證,asset dir image/Fx/Ladder/Small_LD_frames files=9,PASS
+548,驗證,asset dir image/Fx/Level/Rotate000_frames files=171,PASS
+549,驗證,asset dir image/Fx/Level/Twinkle000_frames files=4,PASS
+550,驗證,asset dir image/Fx/Level/Twinkle001_frames files=4,PASS
+551,驗證,asset dir image/Fx/Level/Twinkle002_frames files=30,PASS
+552,驗證,asset dir image/Fx/Level/Twinkle003_frames files=59,PASS
+553,驗證,asset dir image/Fx/Level/Twinkle004_frames files=56,PASS
+554,驗證,asset dir image/Fx/Level/Twinkle005_frames files=55,PASS
+555,驗證,asset dir image/Fx/Level/Twinkle006_frames files=60,PASS
+556,驗證,asset dir image/Fx/Level/Twinkle007_frames files=58,PASS
+557,驗證,asset dir image/Fx/PraticePrepare/Bt_LevelDown_frames files=3,PASS
+558,驗證,asset dir image/Fx/PraticePrepare/Bt_LevelUp_frames files=3,PASS
+559,驗證,asset dir image/Fx/PraticePrepare/TitlePractice_frames files=1,PASS
+560,驗證,asset dir image/Fx/Prepare files=6,PASS
+561,驗證,asset dir image/Fx/Prepare/BtCloseSlot_frames files=3,PASS
+562,驗證,asset dir image/Fx/Prepare/BtExit_frames files=1,PASS
+563,驗證,asset dir image/Fx/Prepare/BtOpenSlot_frames files=3,PASS
+564,驗證,asset dir image/Fx/Prepare/BtReady_frames files=5,PASS
+565,驗證,asset dir image/Fx/Prepare/BtSelBomber_frames files=2,PASS
+566,驗證,asset dir image/Fx/Prepare/BtSelMap_frames files=5,PASS
+567,驗證,asset dir image/Fx/Prepare/BtSelRandBomber_frames files=2,PASS
+568,驗證,asset dir image/Fx/Prepare/BtShop_frames files=5,PASS
+569,驗證,asset dir image/Fx/Prepare/BtStart_frames files=5,PASS
+570,驗證,asset dir image/Fx/Prepare/ImgTeam_frames files=35,PASS
+571,驗證,asset dir image/Fx/Prepare/PrepareImg_frames files=29,PASS
+572,驗證,asset dir image/Fx/Shop files=4,PASS
+573,驗證,asset dir image/Fx/Shop/AcFanfare_frames files=1,PASS
+574,驗證,asset dir image/Fx/Shop/AcTwinkle_frames files=1,PASS
+575,驗證,asset dir image/Fx/Shop/Accessory_frames files=1,PASS
+576,驗證,asset dir image/Fx/Shop/BtAccessoryMine_frames files=2,PASS
+577,驗證,asset dir image/Fx/Shop/BtAccessory_00_frames files=5,PASS
+578,驗證,asset dir image/Fx/Shop/BtAccessory_01_frames files=5,PASS
+579,驗證,asset dir image/Fx/Shop/BtAccessory_02_frames files=5,PASS
+580,驗證,asset dir image/Fx/Shop/BtAccessory_03_frames files=5,PASS
+581,驗證,asset dir image/Fx/Shop/BtAccessory_04_frames files=5,PASS
+582,驗證,asset dir image/Fx/Shop/BtAccessory_frames files=2,PASS
+583,驗證,asset dir image/Fx/Shop/BtBack_frames files=5,PASS
+584,驗證,asset dir image/Fx/Shop/BtBest_frames files=5,PASS
+585,驗證,asset dir image/Fx/Shop/BtBuyAll_frames files=5,PASS
+586,驗證,asset dir image/Fx/Shop/BtBuy_Lucci_frames files=4,PASS
+587,驗證,asset dir image/Fx/Shop/BtBuy_frames files=5,PASS
+588,驗證,asset dir image/Fx/Shop/BtCash_frames files=5,PASS
+589,驗證,asset dir image/Fx/Shop/BtChAccMine_frames files=2,PASS
+590,驗證,asset dir image/Fx/Shop/BtChAcc_01_frames files=5,PASS
+591,驗證,asset dir image/Fx/Shop/BtChAcc_02_frames files=5,PASS
+592,驗證,asset dir image/Fx/Shop/BtChAcc_03_frames files=5,PASS
+593,驗證,asset dir image/Fx/Shop/BtChAcc_frames files=2,PASS
+594,驗證,asset dir image/Fx/Shop/BtCharacterLeft_frames files=4,PASS
+595,驗證,asset dir image/Fx/Shop/BtCharacterRight_frames files=3,PASS
+596,驗證,asset dir image/Fx/Shop/BtCharge_frames files=5,PASS
+597,驗證,asset dir image/Fx/Shop/BtCheckBox_frames files=5,PASS
+598,驗證,asset dir image/Fx/Shop/BtClose_frames files=4,PASS
+599,驗證,asset dir image/Fx/Shop/BtDiscount_frames files=3,PASS
+600,驗證,asset dir image/Fx/Shop/BtEmotionMine_frames files=2,PASS
+601,驗證,asset dir image/Fx/Shop/BtEmotion_00_frames files=5,PASS
+602,驗證,asset dir image/Fx/Shop/BtEmotion_01_frames files=5,PASS
+603,驗證,asset dir image/Fx/Shop/BtEmotion_02_frames files=5,PASS
+604,驗證,asset dir image/Fx/Shop/BtEmotion_03_frames files=5,PASS
+605,驗證,asset dir image/Fx/Shop/BtEmotion_04_frames files=5,PASS
+606,驗證,asset dir image/Fx/Shop/BtEmotion_05_frames files=5,PASS
+607,驗證,asset dir image/Fx/Shop/BtEmotion_06_frames files=5,PASS
+608,驗證,asset dir image/Fx/Shop/BtEmotion_07_frames files=5,PASS
+609,驗證,asset dir image/Fx/Shop/BtEmotion_frames files=2,PASS
+610,驗證,asset dir image/Fx/Shop/BtEmpty_frames files=5,PASS
+611,驗證,asset dir image/Fx/Shop/BtExit_frames files=4,PASS
+612,驗證,asset dir image/Fx/Shop/BtFriend00_frames files=5,PASS
+613,驗證,asset dir image/Fx/Shop/BtFriend01_frames files=5,PASS
+614,驗證,asset dir image/Fx/Shop/BtInfo_frames files=5,PASS
+615,驗證,asset dir image/Fx/Shop/BtItemMine_frames files=2,PASS
+616,驗證,asset dir image/Fx/Shop/BtItemSlot_frames files=4,PASS
+617,驗證,asset dir image/Fx/Shop/BtItem_frames files=2,PASS
+618,驗證,asset dir image/Fx/Shop/BtLeft_frames files=2,PASS
+619,驗證,asset dir image/Fx/Shop/BtLucci_frames files=5,PASS
+620,驗證,asset dir image/Fx/Shop/BtPopupCharge_frames files=4,PASS
+621,驗證,asset dir image/Fx/Shop/BtPopup_Cancel_frames files=5,PASS
+622,驗證,asset dir image/Fx/Shop/BtPopup_Charge_frames files=5,PASS
+623,驗證,asset dir image/Fx/Shop/BtPopup_Close_frames files=5,PASS
+624,驗證,asset dir image/Fx/Shop/BtPopup_NoCharge_frames files=5,PASS
+625,驗證,asset dir image/Fx/Shop/BtPopup_Present_frames files=5,PASS
+626,驗證,asset dir image/Fx/Shop/BtPopup_Purchase_frames files=5,PASS
+627,驗證,asset dir image/Fx/Shop/BtPopup_ShoppingBag_frames files=5,PASS
+628,驗證,asset dir image/Fx/Shop/BtPresent_frames files=5,PASS
+629,驗證,asset dir image/Fx/Shop/BtPurchase_frames files=5,PASS
+630,驗證,asset dir image/Fx/Shop/BtRight_frames files=2,PASS
+631,驗證,asset dir image/Fx/Shop/BtSelBar_frames files=3,PASS
+632,驗證,asset dir image/Fx/Shop/BtShop_+_frames files=2,PASS
+633,驗證,asset dir image/Fx/Shop/BtShop_-_frames files=2,PASS
+634,驗證,asset dir image/Fx/Shop/BtShop_DeleteLucci_frames files=5,PASS
+635,驗證,asset dir image/Fx/Shop/BtShop_Delete_frames files=5,PASS
+636,驗證,asset dir image/Fx/Shop/BtShop_Empty_frames files=5,PASS
+637,驗證,asset dir image/Fx/Shop/BtShop_GoShoppimg_frames files=5,PASS
+638,驗證,asset dir image/Fx/Shop/BtShop_Present_frames files=5,PASS
+639,驗證,asset dir image/Fx/Shop/BtShop_Purchase_frames files=5,PASS
+640,驗證,asset dir image/Fx/Shop/BtShoppingBag_frames files=2,PASS
+641,驗證,asset dir image/Fx/Shop/ChAccStage_frames files=1,PASS
+642,驗證,asset dir image/Fx/Shop/EmotAngry_frames files=1,PASS
+643,驗證,asset dir image/Fx/Shop/EmotDance_frames files=1,PASS
+644,驗證,asset dir image/Fx/Shop/EmotGreet_frames files=1,PASS
+645,驗證,asset dir image/Fx/Shop/EmotLove_frames files=1,PASS
+646,驗證,asset dir image/Fx/Shop/EmotSad_frames files=1,PASS
+647,驗證,asset dir image/Fx/Shop/EmotShy_frames files=1,PASS
+648,驗證,asset dir image/Fx/Shop/EmotSmile_frames files=1,PASS
+649,驗證,asset dir image/Fx/Shop/EmotSpecial_frames files=1,PASS
+650,驗證,asset dir image/Fx/Shop/IcoShopFree_frames files=1,PASS
+651,驗證,asset dir image/Fx/Shop/IcoShopHot_frames files=1,PASS
+652,驗證,asset dir image/Fx/Shop/LevelChanger_frames files=1,PASS
+653,驗證,asset dir image/Fx/Shop/NameBox_frames files=1,PASS
+654,驗證,asset dir image/Fx/Shop/Popup_BuyCashAcc_frames files=1,PASS
+655,驗證,asset dir image/Fx/Shop/Popup_BuyCash_frames files=1,PASS
+656,驗證,asset dir image/Fx/Shop/Popup_BuyLucciAcc_frames files=1,PASS
+657,驗證,asset dir image/Fx/Shop/Popup_BuyLucci_frames files=1,PASS
+658,驗證,asset dir image/Fx/Shop/Popup_Charge_frames files=1,PASS
+659,驗證,asset dir image/Fx/Shop/Popup_Discount_frames files=1,PASS
+660,驗證,asset dir image/Fx/Shop/Popup_InfoAcc_frames files=1,PASS
+661,驗證,asset dir image/Fx/Shop/Popup_Info_frames files=1,PASS
+662,驗證,asset dir image/Fx/Shop/Popup_ShBagAcc_frames files=1,PASS
+663,驗證,asset dir image/Fx/Shop/Popup_ShBag_frames files=1,PASS
+664,驗證,asset dir image/Fx/Shop/SelectBoxDelete_frames files=3,PASS
+665,驗證,asset dir image/Fx/Shop/SelectBoxDialog_frames files=3,PASS
+666,驗證,asset dir image/Fx/Shop/SelectBoxInfo_frames files=3,PASS
+667,驗證,asset dir image/Fx/Shop/SelectBoxSingle_frames files=1,PASS
+668,驗證,asset dir image/Fx/Shop/SelectBox_frames files=1,PASS
+669,驗證,asset dir image/Fx/Shop/ShopBuy_Lucci_frames files=1,PASS
+670,驗證,asset dir image/Fx/Shop/ShopBuy_frames files=1,PASS
+671,驗證,asset dir image/Fx/Shop/ShopImg_frames files=50,PASS
+672,驗證,asset dir image/Fx/Shop/ShopInfo_frames files=1,PASS
+673,驗證,asset dir image/Fx/Shop/ShopPresent_Lucci_frames files=1,PASS
+674,驗證,asset dir image/Fx/Shop/ShopPresent_frames files=1,PASS
+675,驗證,asset dir image/Fx/Shop/WaitNumber_frames files=9,PASS
+676,驗證,asset dir image/Fx/Shop/_Popup_Discount_frames files=1,PASS
+677,驗證,asset dir image/Fx/Tile00/BoxGray_frames files=3,PASS
+678,驗證,asset dir image/Fx/Tile00/BoxOrange_frames files=8,PASS
+679,驗證,asset dir image/Fx/Tile00/BoxRed_frames files=8,PASS
+680,驗證,asset dir image/Fx/Tile00/Cross00_frames files=1,PASS
+681,驗證,asset dir image/Fx/Tile00/Cross01_frames files=1,PASS
+682,驗證,asset dir image/Fx/Tile00/Cross02_frames files=1,PASS
+683,驗證,asset dir image/Fx/Tile00/Cross03_frames files=1,PASS
+684,驗證,asset dir image/Fx/Tile00/Fountain00_frames files=12,PASS
+685,驗證,asset dir image/Fx/Tile00/Grass00_frames files=1,PASS
+686,驗證,asset dir image/Fx/Tile00/Grass01_frames files=1,PASS
+687,驗證,asset dir image/Fx/Tile00/Herb00_frames files=5,PASS
+688,驗證,asset dir image/Fx/Tile00/HouseBlue_frames files=1,PASS
+689,驗證,asset dir image/Fx/Tile00/HouseRed_frames files=1,PASS
+690,驗證,asset dir image/Fx/Tile00/HouseYellow_frames files=1,PASS
+691,驗證,asset dir image/Fx/Tile00/Road00_frames files=1,PASS
+692,驗證,asset dir image/Fx/Tile00/Road01_frames files=1,PASS
+693,驗證,asset dir image/Fx/Tile00/Road02_frames files=1,PASS
+694,驗證,asset dir image/Fx/Tile00/Road03_frames files=1,PASS
+695,驗證,asset dir image/Fx/Tile00/Road04_frames files=1,PASS
+696,驗證,asset dir image/Fx/Tile00/Road05_frames files=1,PASS
+697,驗證,asset dir image/Fx/Tile00/Tree00_frames files=1,PASS
+698,驗證,asset dir image/Fx/Tile00/Windmill_frames files=2,PASS
+699,驗證,asset dir image/Fx/Tile01/Brick00_frames files=8,PASS
+700,驗證,asset dir image/Fx/Tile01/Brick01_frames files=8,PASS
+701,驗證,asset dir image/Fx/Tile01/Cactus00_frames files=1,PASS
+702,驗證,asset dir image/Fx/Tile01/Cactus01_frames files=1,PASS
+703,驗證,asset dir image/Fx/Tile01/Cactus02_frames files=1,PASS
+704,驗證,asset dir image/Fx/Tile01/Cactus03_frames files=1,PASS
+705,驗證,asset dir image/Fx/Tile01/Oasis00_frames files=3,PASS
+706,驗證,asset dir image/Fx/Tile01/Road00_frames files=1,PASS
+707,驗證,asset dir image/Fx/Tile01/Road01_frames files=1,PASS
+708,驗證,asset dir image/Fx/Tile01/Road02_frames files=1,PASS
+709,驗證,asset dir image/Fx/Tile01/Road03_frames files=1,PASS
+710,驗證,asset dir image/Fx/Tile01/Road04_frames files=1,PASS
+711,驗證,asset dir image/Fx/Tile01/Road05_frames files=1,PASS
+712,驗證,asset dir image/Fx/Tile01/Road06_frames files=1,PASS
+713,驗證,asset dir image/Fx/Tile01/Road07_frames files=1,PASS
+714,驗證,asset dir image/Fx/Tile01/Road08_frames files=1,PASS
+715,驗證,asset dir image/Fx/Tile01/Road09_frames files=1,PASS
+716,驗證,asset dir image/Fx/Tile01/Road10_frames files=1,PASS
+717,驗證,asset dir image/Fx/Tile01/Road11_frames files=1,PASS
+718,驗證,asset dir image/Fx/Tile01/Rock00_frames files=1,PASS
+719,驗證,asset dir image/Fx/Tile01/Sand00_frames files=1,PASS
+720,驗證,asset dir image/Fx/Tile01/Sand01_frames files=1,PASS
+721,驗證,asset dir image/Fx/Tile01/Structure00_frames files=2,PASS
+722,驗證,asset dir image/Fx/Tile01/Structure01_frames files=1,PASS
+723,驗證,asset dir image/Fx/Tile01/Structure02_frames files=1,PASS
+724,驗證,asset dir image/Fx/Tile01/Structure03_frames files=1,PASS
+725,驗證,asset dir image/Fx/Tile01/TentBlue_frames files=3,PASS
+726,驗證,asset dir image/Fx/Tile01/TentOrange_frames files=3,PASS
+727,驗證,asset dir image/Fx/Tile01/TentRed_frames files=3,PASS
+728,驗證,asset dir image/Fx/Tile01/Tree00_frames files=1,PASS
+729,驗證,asset dir image/Fx/Tile01/Tree01_frames files=1,PASS
+730,驗證,asset dir image/Fx/Tile01/VendingMachine00_frames files=1,PASS
+731,驗證,asset dir image/Fx/Tile01/VendingMachine01_frames files=1,PASS
+732,驗證,asset dir image/Fx/Tile01/VendingMachine02_frames files=1,PASS
+733,驗證,asset dir image/Fx/Tile02/Cabin00_c_frames files=3,PASS
+734,驗證,asset dir image/Fx/Tile02/Cabin00_frames files=3,PASS
+735,驗證,asset dir image/Fx/Tile02/Ice00_frames files=1,PASS
+736,驗證,asset dir image/Fx/Tile02/Ice01_frames files=1,PASS
+737,驗證,asset dir image/Fx/Tile02/IceBlock00_frames files=9,PASS
+738,驗證,asset dir image/Fx/Tile02/IceBlock01_frames files=2,PASS
+739,驗證,asset dir image/Fx/Tile02/IceBlock02_frames files=8,PASS
+740,驗證,asset dir image/Fx/Tile02/IceBlock03_frames files=9,PASS
+741,驗證,asset dir image/Fx/Tile02/IceHouse00_frames files=9,PASS
+742,驗證,asset dir image/Fx/Tile02/Snowman00_c_frames files=2,PASS
+743,驗證,asset dir image/Fx/Tile02/Snowman00_frames files=2,PASS
+744,驗證,asset dir image/Fx/Tile02/Snowman01_frames files=2,PASS
+745,驗證,asset dir image/Fx/Tile02/Snowman02_frames files=2,PASS
+746,驗證,asset dir image/Fx/Tile02/Tree00_frames files=1,PASS
+747,驗證,asset dir image/Fx/Tile02/Tree01_frames files=6,PASS
+748,驗證,asset dir image/Fx/Tile02/Tree02_frames files=4,PASS
+749,驗證,asset dir image/Fx/Tile02/Wood00_frames files=1,PASS
+750,驗證,asset dir image/Fx/Tile03/Block00_frames files=1,PASS
+751,驗證,asset dir image/Fx/Tile03/Block01_frames files=1,PASS
+752,驗證,asset dir image/Fx/Tile03/Block02_frames files=1,PASS
+753,驗證,asset dir image/Fx/Tile03/Block03_frames files=1,PASS
+754,驗證,asset dir image/Fx/Tile03/BoxBlue_frames files=8,PASS
+755,驗證,asset dir image/Fx/Tile03/BoxSky_frames files=8,PASS
+756,驗證,asset dir image/Fx/Tile03/Glass00_frames files=8,PASS
+757,驗證,asset dir image/Fx/Tile03/Glass01_frames files=8,PASS
+758,驗證,asset dir image/Fx/Tile03/PaperBox00_frames files=6,PASS
+759,驗證,asset dir image/Fx/Tile03/Safety00_frames files=8,PASS
+760,驗證,asset dir image/Fx/Tile03/SafetySign00_frames files=1,PASS
+761,驗證,asset dir image/Fx/Tile03/SafetySign01_frames files=1,PASS
+762,驗證,asset dir image/Fx/Tile03/SafetySign02_frames files=1,PASS
+763,驗證,asset dir image/Fx/Tile03/SafetySign03_frames files=1,PASS
+764,驗證,asset dir image/Fx/Tile03/SafetySign04_frames files=1,PASS
+765,驗證,asset dir image/Fx/Tile03/SafetySign05_frames files=1,PASS
+766,驗證,asset dir image/Fx/Tile03/Tile00_frames files=1,PASS
+767,驗證,asset dir image/Fx/Tile03/Tile01_frames files=1,PASS
+768,驗證,asset dir image/Fx/Tile03/Tile02_frames files=1,PASS
+769,驗證,asset dir image/Fx/Tile03/Tile03_frames files=1,PASS
+770,驗證,asset dir image/Fx/Tile03/Tile04_frames files=1,PASS
+771,驗證,asset dir image/Fx/Tile03/Tile05_frames files=1,PASS
+772,驗證,asset dir image/Fx/Tile03/Tile06_frames files=1,PASS
+773,驗證,asset dir image/Fx/Tile03/Tile07_frames files=1,PASS
+774,驗證,asset dir image/Fx/Tile03/TruckGreen_frames files=1,PASS
+775,驗證,asset dir image/Fx/Tile03/TruckRed_frames files=1,PASS
+776,驗證,asset dir image/Fx/Tile03/machine_frames files=5,PASS
+777,驗證,asset dir image/Fx/Tile04/Box00_frames files=1,PASS
+778,驗證,asset dir image/Fx/Tile04/Box00break_frames files=8,PASS
+779,驗證,asset dir image/Fx/Tile04/Box01_frames files=1,PASS
+780,驗證,asset dir image/Fx/Tile04/Box01break_frames files=8,PASS
+781,驗證,asset dir image/Fx/Tile04/Box02_frames files=1,PASS
+782,驗證,asset dir image/Fx/Tile04/Box02break_frames files=8,PASS
+783,驗證,asset dir image/Fx/Tile04/Box03_frames files=1,PASS
+784,驗證,asset dir image/Fx/Tile04/Box03break_frames files=2,PASS
+785,驗證,asset dir image/Fx/Tile04/Chest04_frames files=1,PASS
+786,驗證,asset dir image/Fx/Tile04/Lamp01Ani_frames files=3,PASS
+787,驗證,asset dir image/Fx/Tile04/Lamp01_frames files=1,PASS
+788,驗證,asset dir image/Fx/Tile04/Lamp02_frames files=1,PASS
+789,驗證,asset dir image/Fx/Tile04/MastTileA_frames files=3,PASS
+790,驗證,asset dir image/Fx/Tile04/MetalBox00_frames files=1,PASS
+791,驗證,asset dir image/Fx/Tile04/MetalPillar00_frames files=1,PASS
+792,驗證,asset dir image/Fx/Tile04/Rope_frames files=1,PASS
+793,驗證,asset dir image/Fx/Tile04/StoneLodumani_frames files=1,PASS
+794,驗證,asset dir image/Fx/Tile04/StoneTurtle_frames files=1,PASS
+795,驗證,asset dir image/Fx/Tile04/Stone_frames files=1,PASS
+796,驗證,asset dir image/Fx/Tile04/Structure01_frames files=1,PASS
+797,驗證,asset dir image/Fx/Tile04/Structure02_frames files=1,PASS
+798,驗證,asset dir image/Fx/Tile04/TileA00_frames files=1,PASS
+799,驗證,asset dir image/Fx/Tile04/TileA01_frames files=1,PASS
+800,驗證,asset dir image/Fx/Tile04/TileB00_frames files=1,PASS
+801,驗證,asset dir image/Fx/Tile04/TileB01_frames files=1,PASS
+802,驗證,asset dir image/Fx/Tile04/TileC00_frames files=1,PASS
+803,驗證,asset dir image/Fx/Tile04/TileC01_frames files=1,PASS
+804,驗證,asset dir image/Fx/Tile04/TileCross00_frames files=1,PASS
+805,驗證,asset dir image/Fx/Tile04/TileCross01_frames files=1,PASS
+806,驗證,asset dir image/Fx/Tile04/TileCross02_frames files=1,PASS
+807,驗證,asset dir image/Fx/Tile04/TileCross03_frames files=1,PASS
+808,驗證,asset dir image/Fx/Tile04/TileCross04_frames files=1,PASS
+809,驗證,asset dir image/Fx/Tile04/TileCross05_frames files=1,PASS
+810,驗證,asset dir image/Fx/Tile04/TileCross06_frames files=1,PASS
+811,驗證,asset dir image/Fx/Tile04/TileCross07_frames files=1,PASS
+812,驗證,asset dir image/Fx/Tile04/TileCross08_frames files=1,PASS
+813,驗證,asset dir image/Fx/Tile04/TileCross09_frames files=1,PASS
+814,驗證,asset dir image/Fx/Tile04/WaterTank_00_frames files=1,PASS
+815,驗證,asset dir image/Fx/Tile04/WaterTank_01_frames files=1,PASS
+816,驗證,asset dir image/Fx/Tile04/WaterTank_02_frames files=1,PASS
+817,驗證,asset dir image/Fx/Tile04/WaterTank_03_frames files=1,PASS
+818,驗證,asset dir image/Fx/Tile04/chest01_frames files=1,PASS
+819,驗證,asset dir image/Fx/Tile04/chest02_frames files=1,PASS
+820,驗證,asset dir image/Fx/Tile04/chest03_frames files=1,PASS
+821,驗證,asset dir image/Fx/Tile05/Apple00_frames files=9,PASS
+822,驗證,asset dir image/Fx/Tile05/Apple01_frames files=2,PASS
+823,驗證,asset dir image/Fx/Tile05/Block00_frames files=8,PASS
+824,驗證,asset dir image/Fx/Tile05/Block01_frames files=8,PASS
+825,驗證,asset dir image/Fx/Tile05/Block02_frames files=8,PASS
+826,驗證,asset dir image/Fx/Tile05/Flower00_frames files=8,PASS
+827,驗證,asset dir image/Fx/Tile05/Flower01_frames files=3,PASS
+828,驗證,asset dir image/Fx/Tile05/Mushroom00_frames files=3,PASS
+829,驗證,asset dir image/Fx/Tile05/Mushroom01_frames files=3,PASS
+830,驗證,asset dir image/Fx/Tile05/Plant00_frames files=9,PASS
+831,驗證,asset dir image/Fx/Tile05/Plant01_frames files=3,PASS
+832,驗證,asset dir image/Fx/Tile05/Plant02_frames files=5,PASS
+833,驗證,asset dir image/Fx/Tile05/Plant03_frames files=5,PASS
+834,驗證,asset dir image/Fx/Tile05/Plant04_frames files=9,PASS
+835,驗證,asset dir image/Fx/Tile05/Plant05_frames files=3,PASS
+836,驗證,asset dir image/Fx/Tile05/Plant06_frames files=3,PASS
+837,驗證,asset dir image/Fx/Tile05/Plant07_frames files=3,PASS
+838,驗證,asset dir image/Fx/Tile05/Plant08_frames files=3,PASS
+839,驗證,asset dir image/Fx/Tile05/Plant09_frames files=3,PASS
+840,驗證,asset dir image/Fx/Tile05/Road00_frames files=1,PASS
+841,驗證,asset dir image/Fx/Tile05/Road01_frames files=1,PASS
+842,驗證,asset dir image/Fx/Tile05/Road02_frames files=1,PASS
+843,驗證,asset dir image/Fx/Tile05/Road03_frames files=1,PASS
+844,驗證,asset dir image/Fx/Tile05/Road04_frames files=1,PASS
+845,驗證,asset dir image/Fx/Tile05/Road05_frames files=1,PASS
+846,驗證,asset dir image/Fx/Tile05/Road06_frames files=1,PASS
+847,驗證,asset dir image/Fx/Tile05/Road07_frames files=1,PASS
+848,驗證,asset dir image/Fx/Tile05/Rock00_frames files=1,PASS
+849,驗證,asset dir image/Fx/Tile05/Rock01_frames files=1,PASS
+850,驗證,asset dir image/Fx/Tile05/Rock02_frames files=1,PASS
+851,驗證,asset dir image/Fx/Tile05/Rock03_frames files=1,PASS
+852,驗證,asset dir image/Fx/Tile05/Temple A01_frames files=1,PASS
+853,驗證,asset dir image/Fx/Tile05/Temple A02_frames files=1,PASS
+854,驗證,asset dir image/Fx/Tile05/Temple01_frames files=1,PASS
+855,驗證,asset dir image/Fx/Tile05/TileA00_frames files=1,PASS
+856,驗證,asset dir image/Fx/Tile05/TileA01_frames files=1,PASS
+857,驗證,asset dir image/Fx/Tile05/TileA02_frames files=1,PASS
+858,驗證,asset dir image/Fx/Tile05/TileA03_frames files=1,PASS
+859,驗證,asset dir image/Fx/Tile05/TileB00_frames files=1,PASS
+860,驗證,asset dir image/Fx/Tile05/TileB01_frames files=1,PASS
+861,驗證,asset dir image/Fx/Tile05/TileB02_frames files=1,PASS
+862,驗證,asset dir image/Fx/Tile05/TileB03_frames files=1,PASS
+863,驗證,asset dir image/Fx/Tile05/TileFlower00_frames files=1,PASS
+864,驗證,asset dir image/Fx/Tile05/TileFlower01_frames files=1,PASS
+865,驗證,asset dir image/Fx/Tile05/Tree00_frames files=1,PASS
+866,驗證,asset dir image/Fx/Tile05/Tree01_frames files=1,PASS
+867,驗證,asset dir image/Fx/Tile05/Tree02_frames files=1,PASS
+868,驗證,asset dir image/Fx/Tile05/Tree03_frames files=1,PASS
+869,驗證,asset dir image/Fx/Tile05/Well00_frames files=4,PASS
+870,驗證,asset dir image/Fx/Tile06/Bell00_frames files=1,PASS
+871,驗證,asset dir image/Fx/Tile06/Bell01_frames files=1,PASS
+872,驗證,asset dir image/Fx/Tile06/Block00_frames files=1,PASS
+873,驗證,asset dir image/Fx/Tile06/Block01_frames files=1,PASS
+874,驗證,asset dir image/Fx/Tile06/Block02_frames files=1,PASS
+875,驗證,asset dir image/Fx/Tile06/Block03_frames files=2,PASS
+876,驗證,asset dir image/Fx/Tile06/Block04_frames files=1,PASS
+877,驗證,asset dir image/Fx/Tile06/Block05_frames files=2,PASS
+878,驗證,asset dir image/Fx/Tile06/Block06_frames files=1,PASS
+879,驗證,asset dir image/Fx/Tile06/Block07_frames files=2,PASS
+880,驗證,asset dir image/Fx/Tile06/Block08_frames files=2,PASS
+881,驗證,asset dir image/Fx/Tile06/Box00_frames files=8,PASS
+882,驗證,asset dir image/Fx/Tile06/Box01_frames files=2,PASS
+883,驗證,asset dir image/Fx/Tile06/Box02_frames files=8,PASS
+884,驗證,asset dir image/Fx/Tile06/Box03_frames files=2,PASS
+885,驗證,asset dir image/Fx/Tile06/Box04_frames files=2,PASS
+886,驗證,asset dir image/Fx/Tile06/Box05_frames files=2,PASS
+887,驗證,asset dir image/Fx/Tile06/Box06_frames files=2,PASS
+888,驗證,asset dir image/Fx/Tile06/Box07_frames files=2,PASS
+889,驗證,asset dir image/Fx/Tile06/Box08_frames files=2,PASS
+890,驗證,asset dir image/Fx/Tile06/Box09_frames files=2,PASS
+891,驗證,asset dir image/Fx/Tile06/ChristmasTree00_frames files=4,PASS
+892,驗證,asset dir image/Fx/Tile06/ChristmasTree01_frames files=4,PASS
+893,驗證,asset dir image/Fx/Tile06/Ffireplace_frames files=2,PASS
+894,驗證,asset dir image/Fx/Tile06/Flowerpot_frames files=1,PASS
+895,驗證,asset dir image/Fx/Tile06/Gift00_frames files=7,PASS
+896,驗證,asset dir image/Fx/Tile06/Gift01_frames files=8,PASS
+897,驗證,asset dir image/Fx/Tile06/Lamp00_frames files=3,PASS
+898,驗證,asset dir image/Fx/Tile06/Lamp01_frames files=3,PASS
+899,驗證,asset dir image/Fx/Tile06/Snowman00_frames files=1,PASS
+900,驗證,asset dir image/Fx/Tile06/Snowman01_frames files=1,PASS
+901,驗證,asset dir image/Fx/Tile06/Snowman02_frames files=1,PASS
+902,驗證,asset dir image/Fx/Tile06/Wood00_frames files=1,PASS
+903,驗證,asset dir image/Fx/Tile06/Wood01_frames files=1,PASS
+904,驗證,asset dir image/Fx/Tile07/Clam00Break_frames files=8,PASS
+905,驗證,asset dir image/Fx/Tile07/Clam00_frames files=1,PASS
+906,驗證,asset dir image/Fx/Tile07/Clam01_frames files=1,PASS
+907,驗證,asset dir image/Fx/Tile07/GreenBox00_frames files=1,PASS
+908,驗證,asset dir image/Fx/Tile07/GreenBox00break_frames files=8,PASS
+909,驗證,asset dir image/Fx/Tile07/GreenBox01_frames files=1,PASS
+910,驗證,asset dir image/Fx/Tile07/GreenBox02_frames files=1,PASS
+911,驗證,asset dir image/Fx/Tile07/GreenBox02break_frames files=8,PASS
+912,驗證,asset dir image/Fx/Tile07/GreenBox03_frames files=1,PASS
+913,驗證,asset dir image/Fx/Tile07/GreenBox03break_frames files=8,PASS
+914,驗證,asset dir image/Fx/Tile07/GreenBox04_frames files=1,PASS
+915,驗證,asset dir image/Fx/Tile07/GreenBox04break_frames files=8,PASS
+916,驗證,asset dir image/Fx/Tile07/GreenBox05_frames files=1,PASS
+917,驗證,asset dir image/Fx/Tile07/GreenBox05break_frames files=8,PASS
+918,驗證,asset dir image/Fx/Tile07/GreenBox06_frames files=1,PASS
+919,驗證,asset dir image/Fx/Tile07/GreenBox06break_frames files=8,PASS
+920,驗證,asset dir image/Fx/Tile07/GreenBox07_frames files=1,PASS
+921,驗證,asset dir image/Fx/Tile07/GreenBox07break_frames files=8,PASS
+922,驗證,asset dir image/Fx/Tile07/Island00_frames files=1,PASS
+923,驗證,asset dir image/Fx/Tile07/Island01_frames files=1,PASS
+924,驗證,asset dir image/Fx/Tile07/Island02_frames files=1,PASS
+925,驗證,asset dir image/Fx/Tile07/Island03_frames files=1,PASS
+926,驗證,asset dir image/Fx/Tile07/IslandA00_frames files=1,PASS
+927,驗證,asset dir image/Fx/Tile07/IslandA01_frames files=1,PASS
+928,驗證,asset dir image/Fx/Tile07/IslandA02_frames files=1,PASS
+929,驗證,asset dir image/Fx/Tile07/IslandA03_frames files=1,PASS
+930,驗證,asset dir image/Fx/Tile07/IslandA04_frames files=1,PASS
+931,驗證,asset dir image/Fx/Tile07/IslandA05_frames files=1,PASS
+932,驗證,asset dir image/Fx/Tile07/IslandA06_frames files=1,PASS
+933,驗證,asset dir image/Fx/Tile07/IslandA07_frames files=1,PASS
+934,驗證,asset dir image/Fx/Tile07/IslandA08_frames files=1,PASS
+935,驗證,asset dir image/Fx/Tile07/IslandA09_frames files=1,PASS
+936,驗證,asset dir image/Fx/Tile07/IslandA10_frames files=1,PASS
+937,驗證,asset dir image/Fx/Tile07/IslandA11_frames files=1,PASS
+938,驗證,asset dir image/Fx/Tile07/IslandA12_frames files=1,PASS
+939,驗證,asset dir image/Fx/Tile07/IslandA13_frames files=1,PASS
+940,驗證,asset dir image/Fx/Tile07/IslandA14_frames files=1,PASS
+941,驗證,asset dir image/Fx/Tile07/IslandA15_frames files=1,PASS
+942,驗證,asset dir image/Fx/Tile07/LightTower_frames files=3,PASS
+943,驗證,asset dir image/Fx/Tile07/Rock00_frames files=1,PASS
+944,驗證,asset dir image/Fx/Tile07/Rock01_frames files=1,PASS
+945,驗證,asset dir image/Fx/Tile07/Rock03_frames files=1,PASS
+946,驗證,asset dir image/Fx/Tile07/Rock04_frames files=1,PASS
+947,驗證,asset dir image/Fx/Tile07/Rock05_frames files=1,PASS
+948,驗證,asset dir image/Fx/Tile07/Rock06_frames files=1,PASS
+949,驗證,asset dir image/Fx/Tile07/Rock07_frames files=1,PASS
+950,驗證,asset dir image/Fx/Tile07/Rock08_frames files=3,PASS
+951,驗證,asset dir image/Fx/Tile07/Rock09_frames files=1,PASS
+952,驗證,asset dir image/Fx/Tile07/RockA00_frames files=1,PASS
+953,驗證,asset dir image/Fx/Tile07/RockA01_frames files=1,PASS
+954,驗證,asset dir image/Fx/Tile07/RockA02_frames files=1,PASS
+955,驗證,asset dir image/Fx/Tile07/ShipBlue_frames files=3,PASS
+956,驗證,asset dir image/Fx/Tile07/ShipOrange_frames files=3,PASS
+957,驗證,asset dir image/Fx/Tile07/ShipRed_frames files=3,PASS
+958,驗證,asset dir image/Fx/Tile07/Tile00_frames files=1,PASS
+959,驗證,asset dir image/Fx/Tile07/Tile01_frames files=1,PASS
+960,驗證,asset dir image/Fx/Tile07/TileA00_frames files=1,PASS
+961,驗證,asset dir image/Fx/Tile07/TileA01_frames files=1,PASS
+962,驗證,asset dir image/Fx/Tile07/Tree_frames files=1,PASS
+963,驗證,asset dir image/Fx/Tile07/WaterBox00_frames files=1,PASS
+964,驗證,asset dir image/Fx/Tile07/WaterBox01_frames files=1,PASS
+965,驗證,asset dir image/Fx/Tile07/WoodBox00_frames files=1,PASS
+966,驗證,asset dir image/Fx/Tile07/WoodBox00break_frames files=2,PASS
+967,驗證,asset dir image/Fx/Tile07/WoodBox01_frames files=1,PASS
+968,驗證,asset dir image/Fx/Tile07/WoodBox01break_frames files=9,PASS
+969,驗證,asset dir image/Fx/Tile07/WoodRoad00_frames files=1,PASS
+970,驗證,asset dir image/Fx/Tile07/WoodRoad01_frames files=1,PASS
+971,驗證,asset dir image/Fx/Tile07/WoodRoad02_frames files=1,PASS
+972,驗證,asset dir image/Fx/Tile07/WoodRoad03_frames files=1,PASS
+973,驗證,asset dir image/Fx/Tile07/WoodRoad04_frames files=1,PASS
+974,驗證,asset dir image/Fx/Tile07/WoodRoad05_frames files=1,PASS
+975,驗證,asset dir image/Fx/Tile07/WoodRoad06_frames files=1,PASS
+976,驗證,asset dir image/Fx/Tile07/WoodRoad07_frames files=1,PASS
+977,驗證,asset dir image/Fx/Tile07/waterBoxBreak00_frames files=8,PASS
+978,驗證,asset dir image/Fx/Tile07/waterBoxBreak01_frames files=8,PASS
+979,驗證,asset dir image/Fx/Tile08/Box00_frames files=9,PASS
+980,驗證,asset dir image/Fx/Tile08/Box01_frames files=2,PASS
+981,驗證,asset dir image/Fx/Tile08/Box02_frames files=9,PASS
+982,驗證,asset dir image/Fx/Tile08/BoxJewel00_frames files=3,PASS
+983,驗證,asset dir image/Fx/Tile08/BoxJewel01_frames files=3,PASS
+984,驗證,asset dir image/Fx/Tile08/Cliff 00_frames files=1,PASS
+985,驗證,asset dir image/Fx/Tile08/Cliff 01_frames files=1,PASS
+986,驗證,asset dir image/Fx/Tile08/FireWood_frames files=4,PASS
+987,驗證,asset dir image/Fx/Tile08/HardBox00_frames files=1,PASS
+988,驗證,asset dir image/Fx/Tile08/HardBox01_frames files=1,PASS
+989,驗證,asset dir image/Fx/Tile08/Jewel00_frames files=4,PASS
+990,驗證,asset dir image/Fx/Tile08/LeftFire00_frames files=5,PASS
+991,驗證,asset dir image/Fx/Tile08/LeftFire01_frames files=5,PASS
+992,驗證,asset dir image/Fx/Tile08/LeftRock00_frames files=1,PASS
+993,驗證,asset dir image/Fx/Tile08/LeftRock01_frames files=1,PASS
+994,驗證,asset dir image/Fx/Tile08/LeftRock02_frames files=1,PASS
+995,驗證,asset dir image/Fx/Tile08/LeftRock03_frames files=1,PASS
+996,驗證,asset dir image/Fx/Tile08/Mineral00_frames files=8,PASS
+997,驗證,asset dir image/Fx/Tile08/Mineral01_frames files=8,PASS
+998,驗證,asset dir image/Fx/Tile08/Mineral02_frames files=8,PASS
+999,驗證,asset dir image/Fx/Tile08/Mineral03_frames files=6,PASS
+1000,驗證,asset dir image/Fx/Tile08/Rail00_frames files=1,PASS
+1001,驗證,asset dir image/Fx/Tile08/Rail01_frames files=1,PASS
+1002,驗證,asset dir image/Fx/Tile08/Rail02_frames files=1,PASS
+1003,驗證,asset dir image/Fx/Tile08/Rail03_frames files=1,PASS
+1004,驗證,asset dir image/Fx/Tile08/Rail04_frames files=1,PASS
+1005,驗證,asset dir image/Fx/Tile08/Rail05_frames files=1,PASS
+1006,驗證,asset dir image/Fx/Tile08/Rail06_frames files=1,PASS
+1007,驗證,asset dir image/Fx/Tile08/RightFire00_frames files=5,PASS
+1008,驗證,asset dir image/Fx/Tile08/RightFire01_frames files=5,PASS
+1009,驗證,asset dir image/Fx/Tile08/RightRock00_frames files=1,PASS
+1010,驗證,asset dir image/Fx/Tile08/RightRock01_frames files=1,PASS
+1011,驗證,asset dir image/Fx/Tile08/RightRock02_frames files=1,PASS
+1012,驗證,asset dir image/Fx/Tile08/RightRock03_frames files=1,PASS
+1013,驗證,asset dir image/Fx/Tile08/Rock00_frames files=1,PASS
+1014,驗證,asset dir image/Fx/Tile08/Rock01_frames files=1,PASS
+1015,驗證,asset dir image/Fx/Tile08/Rock02_frames files=1,PASS
+1016,驗證,asset dir image/Fx/Tile08/RockJewel00_frames files=3,PASS
+1017,驗證,asset dir image/Fx/Tile08/RockJewel01_frames files=3,PASS
+1018,驗證,asset dir image/Fx/Tile08/Sign00_frames files=1,PASS
+1019,驗證,asset dir image/Fx/Tile08/Sign01_frames files=1,PASS
+1020,驗證,asset dir image/Fx/Tile08/Tile00_frames files=1,PASS
+1021,驗證,asset dir image/Fx/Tile08/Tile01_frames files=1,PASS
+1022,驗證,asset dir image/Fx/Tile08/Tile02_frames files=1,PASS
+1023,驗證,asset dir image/Fx/Tile08/Tile03_frames files=1,PASS
+1024,驗證,asset dir image/Fx/Tile08/TileCliffSet00_frames files=1,PASS
+1025,驗證,asset dir image/Fx/Tile08/TileCliffSet01_frames files=1,PASS
+1026,驗證,asset dir image/Fx/Tile08/TileCliffSet02_frames files=1,PASS
+1027,驗證,asset dir image/Fx/Tile08/TileCliffSet03_frames files=1,PASS
+1028,驗證,asset dir image/Fx/Tile08/TileCliffSet04_frames files=1,PASS
+1029,驗證,asset dir image/Fx/Tile08/TileCliffSet05_frames files=1,PASS
+1030,驗證,asset dir image/Fx/Tile08/TileCliffSet06_frames files=1,PASS
+1031,驗證,asset dir image/Fx/Tile08/TileCliffSet07_frames files=1,PASS
+1032,驗證,asset dir image/Fx/Tile08/TileCliffSet08_frames files=1,PASS
+1033,驗證,asset dir image/Fx/Tile08/TopCave01_frames files=1,PASS
+1034,驗證,asset dir image/Fx/Tile08/WoodPole00_frames files=1,PASS
+1035,驗證,asset dir image/Fx/Tile09/Bag01_frames files=9,PASS
+1036,驗證,asset dir image/Fx/Tile09/Bag02_frames files=2,PASS
+1037,驗證,asset dir image/Fx/Tile09/Bag03_frames files=2,PASS
+1038,驗證,asset dir image/Fx/Tile09/Bucket00_frames files=2,PASS
+1039,驗證,asset dir image/Fx/Tile09/Bucket01_frames files=2,PASS
+1040,驗證,asset dir image/Fx/Tile09/Coffin00_frames files=5,PASS
+1041,驗證,asset dir image/Fx/Tile09/GraveStone00_frames files=1,PASS
+1042,驗證,asset dir image/Fx/Tile09/GraveStone01_frames files=1,PASS
+1043,驗證,asset dir image/Fx/Tile09/GraveStone02_frames files=1,PASS
+1044,驗證,asset dir image/Fx/Tile09/GraveStone03_frames files=1,PASS
+1045,驗證,asset dir image/Fx/Tile09/MarblePillar00_frames files=1,PASS
+1046,驗證,asset dir image/Fx/Tile09/MarblePillar01_frames files=1,PASS
+1047,驗證,asset dir image/Fx/Tile09/MarblePillar02_frames files=1,PASS
+1048,驗證,asset dir image/Fx/Tile09/Moss00_frames files=9,PASS
+1049,驗證,asset dir image/Fx/Tile09/Moss01_frames files=8,PASS
+1050,驗證,asset dir image/Fx/Tile09/Sewage00_frames files=8,PASS
+1051,驗證,asset dir image/Fx/Tile09/Sewage01_frames files=8,PASS
+1052,驗證,asset dir image/Fx/Tile09/Sewage02_frames files=8,PASS
+1053,驗證,asset dir image/Fx/Tile09/Sewage03_frames files=7,PASS
+1054,驗證,asset dir image/Fx/Tile09/Sewage04_frames files=8,PASS
+1055,驗證,asset dir image/Fx/Tile09/Sewage05_frames files=8,PASS
+1056,驗證,asset dir image/Fx/Tile09/Sewage06_frames files=8,PASS
+1057,驗證,asset dir image/Fx/Tile09/Skull00_frames files=1,PASS
+1058,驗證,asset dir image/Fx/Tile09/Skull01_frames files=1,PASS
+1059,驗證,asset dir image/Fx/Tile09/Skull02_frames files=1,PASS
+1060,驗證,asset dir image/Fx/Tile09/Skull03_frames files=1,PASS
+1061,驗證,asset dir image/Fx/Tile09/Stone00_frames files=1,PASS
+1062,驗證,asset dir image/Fx/Tile09/Stone01_frames files=1,PASS
+1063,驗證,asset dir image/Fx/Tile09/Stone02_frames files=1,PASS
+1064,驗證,asset dir image/Fx/Tile09/Stone03_frames files=1,PASS
+1065,驗證,asset dir image/Fx/Tile09/Stone04_frames files=1,PASS
+1066,驗證,asset dir image/Fx/Tile09/Stone05_frames files=1,PASS
+1067,驗證,asset dir image/Fx/Tile09/Stone06_frames files=1,PASS
+1068,驗證,asset dir image/Fx/Tile09/Stone07_frames files=1,PASS
+1069,驗證,asset dir image/Fx/Tile09/Stone08_frames files=1,PASS
+1070,驗證,asset dir image/Fx/Tile09/Stone09_frames files=1,PASS
+1071,驗證,asset dir image/Fx/Tile09/StonePillar00_frames files=4,PASS
+1072,驗證,asset dir image/Fx/Tile09/StonePillar01_frames files=1,PASS
+1073,驗證,asset dir image/Fx/Tile09/StonePillar02_frames files=1,PASS
+1074,驗證,asset dir image/Fx/Tile09/StoneStep00_frames files=5,PASS
+1075,驗證,asset dir image/Fx/Tile09/StoneStep01_frames files=5,PASS
+1076,驗證,asset dir image/Fx/Tile09/Waterway-H01_frames files=1,PASS
+1077,驗證,asset dir image/Fx/Tile09/Waterway-H02_frames files=1,PASS
+1078,驗證,asset dir image/Fx/Tile09/Waterway-H03_frames files=1,PASS
+1079,驗證,asset dir image/Fx/Tile09/Waterway-H04_frames files=1,PASS
+1080,驗證,asset dir image/Fx/Tile09/Waterway-H05_frames files=1,PASS
+1081,驗證,asset dir image/Fx/Tile09/Waterway-H06_frames files=1,PASS
+1082,驗證,asset dir image/Fx/Tile09/Waterway-H07_frames files=1,PASS
+1083,驗證,asset dir image/Fx/Tile09/Waterway-H08_frames files=1,PASS
+1084,驗證,asset dir image/Fx/Tile09/Waterway-W00_frames files=1,PASS
+1085,驗證,asset dir image/Fx/Tile09/Waterway-W01_frames files=1,PASS
+1086,驗證,asset dir image/Fx/Tile09/Waterway-W02_frames files=1,PASS
+1087,驗證,asset dir image/Fx/Tile09/Waterway-W03_frames files=1,PASS
+1088,驗證,asset dir image/Fx/Tile09/Waterway-W04_frames files=1,PASS
+1089,驗證,asset dir image/Fx/Tile09/Waterway-W06_frames files=1,PASS
+1090,驗證,asset dir image/Fx/Tile09/Waterway-W08_frames files=1,PASS
+1091,驗證,asset dir image/Fx/Tile09/Waterway-W10_frames files=1,PASS
+1092,驗證,asset dir image/Fx/Tile09/Waterway-bridge00_frames files=1,PASS
+1093,驗證,asset dir image/Fx/Tile09/Waterway-bridge01_frames files=1,PASS
+1094,驗證,asset dir image/Fx/Tile09/Waterway00_frames files=1,PASS
+1095,驗證,asset dir image/Fx/Tile09/Waterway01_frames files=1,PASS
+1096,驗證,asset dir image/Fx/Tile09/Waterway02_frames files=1,PASS
+1097,驗證,asset dir image/Fx/Tile09/Waterway03_frames files=1,PASS
+1098,驗證,asset dir image/Fx/Tile09/Well00_frames files=9,PASS
+1099,驗證,asset dir image/Fx/Tile09/WoodBox00_frames files=8,PASS
+1100,驗證,asset dir image/Fx/Tile09/WoodBox01_frames files=8,PASS
+1101,驗證,asset dir image/Fx/Tile09/WoodBox02_frames files=3,PASS
+1102,驗證,asset dir image/Fx/Tile09/WoodBox03_frames files=4,PASS
+1103,驗證,asset dir image/Fx/Tile09/WoodBox04_frames files=8,PASS
+1104,驗證,asset dir image/Fx/Tile09/WoodBox05_frames files=8,PASS
+1105,驗證,asset dir image/Fx/Tile10/Altar00_frames files=1,PASS
+1106,驗證,asset dir image/Fx/Tile10/Altar01_frames files=1,PASS
+1107,驗證,asset dir image/Fx/Tile10/Altar02_frames files=1,PASS
+1108,驗證,asset dir image/Fx/Tile10/Altar03_frames files=1,PASS
+1109,驗證,asset dir image/Fx/Tile10/Altar04_frames files=1,PASS
+1110,驗證,asset dir image/Fx/Tile10/Altar05_frames files=1,PASS
+1111,驗證,asset dir image/Fx/Tile10/Altar06_frames files=1,PASS
+1112,驗證,asset dir image/Fx/Tile10/Altar07_frames files=1,PASS
+1113,驗證,asset dir image/Fx/Tile10/Altar08_frames files=1,PASS
+1114,驗證,asset dir image/Fx/Tile10/Altar09_frames files=1,PASS
+1115,驗證,asset dir image/Fx/Tile10/Altar10_frames files=1,PASS
+1116,驗證,asset dir image/Fx/Tile10/Altar11_frames files=1,PASS
+1117,驗證,asset dir image/Fx/Tile10/Altar12_frames files=1,PASS
+1118,驗證,asset dir image/Fx/Tile10/Altar13_frames files=1,PASS
+1119,驗證,asset dir image/Fx/Tile10/Altar14_frames files=1,PASS
+1120,驗證,asset dir image/Fx/Tile10/Altar15_frames files=1,PASS
+1121,驗證,asset dir image/Fx/Tile10/BasicBlock01_frames files=8,PASS
+1122,驗證,asset dir image/Fx/Tile10/BasicBlock02_frames files=8,PASS
+1123,驗證,asset dir image/Fx/Tile10/BasicBlock04_frames files=8,PASS
+1124,驗證,asset dir image/Fx/Tile10/BasicBlock05_frames files=8,PASS
+1125,驗證,asset dir image/Fx/Tile10/BasicBlock06_frames files=8,PASS
+1126,驗證,asset dir image/Fx/Tile10/BasicBlock07_frames files=8,PASS
+1127,驗證,asset dir image/Fx/Tile10/BasicBlockHard00_frames files=1,PASS
+1128,驗證,asset dir image/Fx/Tile10/BasicBlockHard01_frames files=1,PASS
+1129,驗證,asset dir image/Fx/Tile10/BasicBlockHard02_frames files=1,PASS
+1130,驗證,asset dir image/Fx/Tile10/BasicBlockHard03_frames files=1,PASS
+1131,驗證,asset dir image/Fx/Tile10/BasicBlockHard04_frames files=1,PASS
+1132,驗證,asset dir image/Fx/Tile10/BasicBlockHard05_frames files=1,PASS
+1133,驗證,asset dir image/Fx/Tile10/BasicBlock_Mov00_frames files=8,PASS
+1134,驗證,asset dir image/Fx/Tile10/BasicBlock_Mov01_frames files=2,PASS
+1135,驗證,asset dir image/Fx/Tile10/BasicBlock_Movable00_frames files=5,PASS
+1136,驗證,asset dir image/Fx/Tile10/BasicBlock_Movable02_frames files=2,PASS
+1137,驗證,asset dir image/Fx/Tile10/BasicBlock_Pass00_frames files=5,PASS
+1138,驗證,asset dir image/Fx/Tile10/BasicBlock_Pass01_frames files=5,PASS
+1139,驗證,asset dir image/Fx/Tile10/Bat00-1_frames files=4,PASS
+1140,驗證,asset dir image/Fx/Tile10/Bat00_frames files=4,PASS
+1141,驗證,asset dir image/Fx/Tile10/Building00_frames files=5,PASS
+1142,驗證,asset dir image/Fx/Tile10/Building01_frames files=9,PASS
+1143,驗證,asset dir image/Fx/Tile10/Cross00_frames files=1,PASS
+1144,驗證,asset dir image/Fx/Tile10/Cross01_frames files=1,PASS
+1145,驗證,asset dir image/Fx/Tile10/MiddleBlockHard00_frames files=1,PASS
+1146,驗證,asset dir image/Fx/Tile10/MiddleBlockHard01_frames files=1,PASS
+1147,驗證,asset dir image/Fx/Tile10/MiddleBlockHard02_frames files=1,PASS
+1148,驗證,asset dir image/Fx/Tile10/MiddleBlockHard03_frames files=1,PASS
+1149,驗證,asset dir image/Fx/Tile10/MiddleCross00_frames files=1,PASS
+1150,驗證,asset dir image/Fx/Tile10/MiddleCross01_frames files=1,PASS
+1151,驗證,asset dir image/Fx/Tile10/MiddleCross02_frames files=1,PASS
+1152,驗證,asset dir image/Fx/Tile10/MiddleCross03_frames files=1,PASS
+1153,驗證,asset dir image/Fx/Tile10/OldTree00_frames files=1,PASS
+1154,驗證,asset dir image/Fx/Tile10/Soil08_frames files=1,PASS
+1155,驗證,asset dir image/Fx/Tile10/Soil09_frames files=1,PASS
+1156,驗證,asset dir image/Fx/Tile10/Soil10_frames files=1,PASS
+1157,驗證,asset dir image/Fx/Tile10/Soil11_frames files=1,PASS
+1158,驗證,asset dir image/Fx/Tile10/Soil12_frames files=1,PASS
+1159,驗證,asset dir image/Fx/Tile10/Soil13_frames files=1,PASS
+1160,驗證,asset dir image/Fx/Tile10/Soil14_frames files=1,PASS
+1161,驗證,asset dir image/Fx/Tile10/Soil16_frames files=1,PASS
+1162,驗證,asset dir image/Fx/Tile10/SoilB12_frames files=1,PASS
+1163,驗證,asset dir image/Fx/Tile10/SoilB13_frames files=1,PASS
+1164,驗證,asset dir image/Fx/Tile10/SoilB14_frames files=1,PASS
+1165,驗證,asset dir image/Fx/Tile10/SoilB15_frames files=1,PASS
+1166,驗證,asset dir image/Fx/Tile10/SoilB16_frames files=1,PASS
+1167,驗證,asset dir image/Fx/Tile10/SoilB17_frames files=1,PASS
+1168,驗證,asset dir image/Fx/Tile10/SoilB18_frames files=1,PASS
+1169,驗證,asset dir image/Fx/Tile10/SoilB19_frames files=1,PASS
+1170,驗證,asset dir image/Fx/Tile10/SoilB20_frames files=1,PASS
+1171,驗證,asset dir image/Fx/Tile10/SoilB21_frames files=1,PASS
+1172,驗證,asset dir image/Fx/Tile10/SoilB22_frames files=1,PASS
+1173,驗證,asset dir image/Fx/Tile10/SoilB23_frames files=1,PASS
+1174,驗證,asset dir image/Fx/Tile10/SoilB36_frames files=1,PASS
+1175,驗證,asset dir image/Fx/Tile10/SoilB37_frames files=1,PASS
+1176,驗證,asset dir image/Fx/Tile10/SoilB38_frames files=1,PASS
+1177,驗證,asset dir image/Fx/Tile10/SoilB39_frames files=1,PASS
+1178,驗證,asset dir image/Fx/Tile10/SoilB40_frames files=1,PASS
+1179,驗證,asset dir image/Fx/Tile10/SoilB41_frames files=1,PASS
+1180,驗證,asset dir image/Fx/Tile10/SoilB42_frames files=1,PASS
+1181,驗證,asset dir image/Fx/Tile10/SoilB43_frames files=1,PASS
+1182,驗證,asset dir image/Fx/Tile10/SoilB44_frames files=1,PASS
+1183,驗證,asset dir image/Fx/Tile10/StoneFenceHori00_frames files=1,PASS
+1184,驗證,asset dir image/Fx/Tile10/StoneFenceHori01_frames files=1,PASS
+1185,驗證,asset dir image/Fx/Tile10/StoneFenceHori02_frames files=1,PASS
+1186,驗證,asset dir image/Fx/Tile10/StoneFenceHori03_frames files=1,PASS
+1187,驗證,asset dir image/Fx/Tile10/StoneFenceHori04_frames files=1,PASS
+1188,驗證,asset dir image/Fx/Tile10/StoneFenceVert00_frames files=1,PASS
+1189,驗證,asset dir image/Fx/Tile10/StoneFenceVert01_frames files=1,PASS
+1190,驗證,asset dir image/Fx/Tile10/StoneFenceVert02_frames files=1,PASS
+1191,驗證,asset dir image/Fx/Tile10/StoneFenceVert03_frames files=1,PASS
+1192,驗證,asset dir image/Fx/Tile10/StonePillar00_frames files=3,PASS
+1193,驗證,asset dir image/Fx/Tile10/TileA00_frames files=1,PASS
+1194,驗證,asset dir image/Fx/Tile10/TileA01_frames files=1,PASS
+1195,驗證,asset dir image/Fx/Tile10/TileA02_frames files=1,PASS
+1196,驗證,asset dir image/Fx/Tile10/TileA03_frames files=1,PASS
+1197,驗證,asset dir image/Fx/Tile10/TileA04_frames files=1,PASS
+1198,驗證,asset dir image/Fx/Tile10/TileA05_frames files=1,PASS
+1199,驗證,asset dir image/Fx/Tile10/TileA06_frames files=1,PASS
+1200,驗證,asset dir image/Fx/Tile10/TileA07_frames files=1,PASS
+1201,驗證,asset dir image/Fx/Tile10/TileA08_frames files=1,PASS
+1202,驗證,asset dir image/Fx/Tile10/TileA09_frames files=1,PASS
+1203,驗證,asset dir image/Fx/Tile10/TileA10_frames files=1,PASS
+1204,驗證,asset dir image/Fx/Tile10/TileA11_frames files=1,PASS
+1205,驗證,asset dir image/Fx/Tile10/TileA12_frames files=1,PASS
+1206,驗證,asset dir image/Fx/Tile10/TileA13_frames files=1,PASS
+1207,驗證,asset dir image/Fx/Tile10/TileA14_frames files=1,PASS
+1208,驗證,asset dir image/Fx/Tile10/TileA15_frames files=1,PASS
+1209,驗證,asset dir image/Fx/Tile10/TileA16_frames files=1,PASS
+1210,驗證,asset dir image/Fx/Tile10/TileA17_frames files=1,PASS
+1211,驗證,asset dir image/Fx/Tile10/TileA18_frames files=1,PASS
+1212,驗證,asset dir image/Fx/Tile10/TileA19_frames files=1,PASS
+1213,驗證,asset dir image/Fx/Tile10/TileA20_frames files=1,PASS
+1214,驗證,asset dir image/Fx/Tile10/TileA21_frames files=1,PASS
+1215,驗證,asset dir image/Fx/Tile10/Tomb00_frames files=1,PASS
+1216,驗證,asset dir image/Fx/Tile10/Tomb01_frames files=1,PASS
+1217,驗證,asset dir image/Fx/Tile10/Tomb02_frames files=1,PASS
+1218,驗證,asset dir image/Fx/Tile10/cemetery_frames files=1,PASS
+1219,驗證,asset dir image/Fx/Tile12/ColorBox00_frames files=1,PASS
+1220,驗證,asset dir image/Fx/Tile12/ColorBox01_frames files=1,PASS
+1221,驗證,asset dir image/Fx/Tile12/Goal_Horz_frames files=16,PASS
+1222,驗證,asset dir image/Fx/Tile12/Goal_Vert_frames files=16,PASS
+1223,驗證,asset dir image/Fx/Tile12/LapTile1_Horz_frames files=9,PASS
+1224,驗證,asset dir image/Fx/Tile12/LapTile1_Vert_frames files=9,PASS
+1225,驗證,asset dir image/Fx/Tile12/LapTile2_Horz_frames files=9,PASS
+1226,驗證,asset dir image/Fx/Tile12/LapTile2_Vert_frames files=9,PASS
+1227,驗證,asset dir image/Fx/Tile12/LapTile3_Horz_frames files=9,PASS
+1228,驗證,asset dir image/Fx/Tile12/LapTile3_Vert_frames files=9,PASS
+1229,驗證,asset dir image/Fx/Tile12/LapTile4_Horz_frames files=9,PASS
+1230,驗證,asset dir image/Fx/Tile12/LapTile4_Vert_frames files=9,PASS
+1231,驗證,asset dir image/Fx/Tile12/Oil_Station_frames files=1,PASS
+1232,驗證,asset dir image/Fx/Tile12/Race00_frames files=1,PASS
+1233,驗證,asset dir image/Fx/Tile12/Race01_frames files=1,PASS
+1234,驗證,asset dir image/Fx/Tile12/Race02_frames files=1,PASS
+1235,驗證,asset dir image/Fx/Tile12/Race03_frames files=1,PASS
+1236,驗證,asset dir image/Fx/Tile12/Race04_frames files=1,PASS
+1237,驗證,asset dir image/Fx/Tile12/Race05_frames files=1,PASS
+1238,驗證,asset dir image/Fx/Tile12/Race06_frames files=1,PASS
+1239,驗證,asset dir image/Fx/Tile12/Race07_frames files=1,PASS
+1240,驗證,asset dir image/Fx/Tile12/Race08_frames files=1,PASS
+1241,驗證,asset dir image/Fx/Tile12/Race09_frames files=1,PASS
+1242,驗證,asset dir image/Fx/Tile12/Race10_frames files=1,PASS
+1243,驗證,asset dir image/Fx/Tile12/Race11_frames files=1,PASS
+1244,驗證,asset dir image/Fx/Tile12/Race12_frames files=1,PASS
+1245,驗證,asset dir image/Fx/Tile12/Race13_frames files=1,PASS
+1246,驗證,asset dir image/Fx/Tile12/SafetyRock00_frames files=1,PASS
+1247,驗證,asset dir image/Fx/Tile12/SafetyRock01_frames files=1,PASS
+1248,驗證,asset dir image/Fx/Tile12/SelfOil_In_00_frames files=8,PASS
+1249,驗證,asset dir image/Fx/Tile12/SelfOil_In_01_frames files=8,PASS
+1250,驗證,asset dir image/Fx/Tile12/SelfOil_Left_00_frames files=8,PASS
+1251,驗證,asset dir image/Fx/Tile12/SelfOil_Left_01_frames files=8,PASS
+1252,驗證,asset dir image/Fx/Tile12/SelfOil_Out_00_frames files=1,PASS
+1253,驗證,asset dir image/Fx/Tile12/SelfOil_Out_01_frames files=1,PASS
+1254,驗證,asset dir image/Fx/Tile12/Signal00_frames files=2,PASS
+1255,驗證,asset dir image/Fx/Tile12/Signal01_frames files=2,PASS
+1256,驗證,asset dir image/Fx/Tile12/Start_Horz_frames files=16,PASS
+1257,驗證,asset dir image/Fx/Tile12/Start_Vert_frames files=16,PASS
+1258,驗證,asset dir image/Fx/Tile12/Tire00_frames files=1,PASS
+1259,驗證,asset dir image/Fx/Tile12/Tire01_frames files=1,PASS
+1260,驗證,asset dir image/Fx/Tile12/Tire02_frames files=1,PASS
+1261,驗證,asset dir image/Fx/Tile12/Tire03_frames files=1,PASS
+1262,驗證,asset dir image/Fx/Tile12/Tire04_frames files=1,PASS
+1263,驗證,asset dir image/Fx/Tile12/TrafficSign00_frames files=1,PASS
+1264,驗證,asset dir image/Fx/Tile12/TrafficSign01_frames files=1,PASS
+1265,驗證,asset dir image/Fx/Tile12/TrafficSign02_frames files=1,PASS
+1266,驗證,asset dir image/Fx/Tile12/Truck00 _frames files=6,PASS
+1267,驗證,asset dir image/Fx/Tile12/WoodBox00_frames files=2,PASS
+1268,驗證,asset dir image/Fx/Tile12/WoodBox01_frames files=2,PASS
+1269,驗證,asset dir image/Fx/Tile12/WoodBox02_frames files=2,PASS
+1270,驗證,asset dir image/Fx/TileConv/Conveyor00_frames files=4,PASS
+1271,驗證,asset dir image/Fx/TileConv/Conveyor01_frames files=4,PASS
+1272,驗證,asset dir image/Fx/TileConv/Conveyor02_frames files=4,PASS
+1273,驗證,asset dir image/Fx/TileConv/Conveyor03_frames files=4,PASS
+1274,驗證,asset dir image/Fx/TileConv/Conveyor04_frames files=4,PASS
+1275,驗證,asset dir image/Fx/TileConv/Conveyor05_frames files=4,PASS
+1276,驗證,asset dir image/Fx/TileConv/Conveyor06_frames files=4,PASS
+1277,驗證,asset dir image/Fx/TileConv/Conveyor07_frames files=4,PASS
+1278,驗證,asset dir image/Fx/WhisperLog/BtWhisperLogArrow_frames files=3,PASS
+1279,驗證,asset dir image/Fx/WhisperLog/BtWhisperLogBottom_frames files=2,PASS
+1280,驗證,asset dir image/Fx/WhisperLog/BtWhisperLogMiddle_frames files=2,PASS
+1281,驗證,asset dir image/Fx/WhisperLog/BtWhisperLogTop_frames files=2,PASS
+1282,驗證,asset dir music/Cx/MP3 files=2,PASS
+1283,驗證,asset dir music/Fx/MP3 files=18,PASS
+1284,驗證,asset dir other files=1,PASS
+1285,驗證,asset dir other/Cx/Etc files=1,PASS
+1286,驗證,asset dir other/Fx/Attr files=3,PASS
+1287,驗證,asset dir other/Fx/Etc files=1,PASS
+1288,驗證,asset dir other/Fx/Map files=205,PASS
+1289,驗證,asset dir other/Fx/ObjectTable files=1,PASS
+1290,驗證,asset dir sound/Cx/Wave files=9,PASS
+1291,驗證,asset dir sound/Fx/Wave files=40,PASS
+1292,驗證,asset dir sound/SOUND files=6,PASS
