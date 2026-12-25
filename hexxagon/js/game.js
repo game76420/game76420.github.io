@@ -288,6 +288,7 @@ function aiTurn(side) {
     }
     let c = bestMoves[Math.floor(Math.random() * bestMoves.length)];
     const outcome = getMoveOutcome(board, c.f, c.t, side);
+    if (window.HexSound) HexSound.move(outcome.converted.length);
     board = outcome.nextBoard;
     startMoveAnimation({
         fK: c.f,
@@ -373,7 +374,7 @@ function drawTile(x, y, isSel, isValid) {
     }
     if (isSel) {
         hexPath(x, y, R * 0.99);
-        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = Math.max(2.5, R * 0.07);
+        ctx.strokeStyle = "#ffe600"; ctx.lineWidth = Math.max(2.5, R * 0.07);
         ctx.shadowColor = "rgba(255,0,220,0.9)"; ctx.shadowBlur = R * 0.35;
         ctx.stroke(); ctx.shadowBlur = 0;
     }
@@ -426,7 +427,7 @@ let arrowTimer = null;
 function ensureArrowTick() {
     if (arrowTimer) return;
     arrowTimer = setInterval(() => {
-        if (!setupModal.classList.contains('hidden') || animation || turn === 0 || !isHumanTurn()) return;
+        if (!setupModal.classList.contains('hidden') || animation || turn === 0) return;
         render();
     }, 90);
 }
@@ -449,8 +450,14 @@ function render() {
         let val = board[k];
         let isSel = selected && selected.q === q && selected.r === r;
         if (val === -1) { hexPath(x, y, R * 1.0); ctx.fillStyle = "#000"; ctx.fill(); continue; }
-        const isValid = !!(selected && val === 0 && getDist(selected.q, selected.r, q, r) <= 2);
-        drawTile(x, y, isSel, isValid);
+        const distSel = selected ? getDist(selected.q, selected.r, q, r) : 99;
+        const isValid = !!(selected && val === 0 && distSel <= 2);
+        drawTile(x, y, isSel, false);
+        if (isValid) {
+            hexPath(x, y, R * 0.99);
+            ctx.strokeStyle = distSel === 1 ? "#00e600" : "#ffe600";
+            ctx.lineWidth = Math.max(3, R * 0.075); ctx.stroke();
+        }
         if (val > 0) {
             if (val === 1) c1++; else c2++;
             const hideTargetPiece = animation && animTarget === k && animProgress < 0.85;
@@ -485,7 +492,8 @@ function render() {
                 ctx.globalAlpha = 1;
             }
         }
-    } else if (turn !== 0 && isHumanTurn() && setupModal.classList.contains('hidden')) {
+    } else if (turn !== 0 && setupModal.classList.contains('hidden')) {
+        if (isHumanTurn()) {
         ensureArrowTick();
         if (selected) { const p = hexToPixel(selected.q, selected.r); drawArrow(p.x, p.y); }
         else if (history.length === 0) {
@@ -495,6 +503,19 @@ function render() {
                 const p = hexToPixel(q, r); drawArrow(p.x, p.y);
             }
         }
+        }
+    }
+    if (turn !== 0 && !isHumanTurn() && gameMode !== "pvp" && setupModal.classList.contains('hidden')) {
+        const bx = canvas.width * 0.135, by = canvas.height * 0.13, br = Math.min(canvas.width, canvas.height) * 0.052;
+        const glow = ctx.createRadialGradient(bx, by, br * 0.2, bx, by, br * 1.9);
+        glow.addColorStop(0, "rgba(60,80,255,0.85)"); glow.addColorStop(1, "rgba(60,80,255,0)");
+        ctx.beginPath(); ctx.arc(bx, by, br * 1.9, 0, Math.PI * 2); ctx.fillStyle = glow; ctx.fill();
+        ctx.beginPath(); ctx.arc(bx, by - br * 0.25, br * 0.78, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff59d"; ctx.fill();
+        ctx.strokeStyle = "#f9a825"; ctx.lineWidth = Math.max(2, br * 0.09); ctx.stroke();
+        ctx.fillStyle = "#8d5a2b";
+        ctx.fillRect(bx - br * 0.34, by + br * 0.42, br * 0.68, br * 0.52);
+        ctx.strokeStyle = "#5d3a17"; ctx.strokeRect(bx - br * 0.34, by + br * 0.42, br * 0.68, br * 0.52);
     }
     score1Div.innerText = c1; score2Div.innerText = c2;
 }
@@ -516,11 +537,13 @@ canvas.onpointerdown = (e) => {
 
     if (board[key] === turn) {
         selected = { q, r };
+        if (window.HexSound) HexSound.select();
     } else if (selected && board[key] === 0 && getDist(selected.q, selected.r, q, r) <= 2) {
         history.push({ board: deepClone(board), turn });
         const fromKey = `${selected.q},${selected.r}`;
         const currentSide = turn;
         const outcome = getMoveOutcome(board, fromKey, key, currentSide);
+        if (window.HexSound) HexSound.move(outcome.converted.length);
         board = outcome.nextBoard;
         selected = null;
         turn = 3 - currentSide;
@@ -573,3 +596,10 @@ window.addEventListener('resize', () => {
     updateBoardLayout();
     render();
 });
+
+const soundToggle = document.getElementById('sound-toggle');
+if (soundToggle) soundToggle.onclick = () => {
+    const muted = window.HexSound ? HexSound.toggle() : false;
+    soundToggle.querySelector('.sound-waves').style.display = muted ? 'none' : '';
+    soundToggle.querySelector('.sound-slash').style.display = muted ? '' : 'none';
+};

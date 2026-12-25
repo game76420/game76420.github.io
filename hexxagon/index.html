@@ -12,6 +12,14 @@
 
 <div class="status" id="status"></div>
 
+<div class="sound-toggle" id="sound-toggle" title="Sound on/off" aria-label="Sound on/off">
+  <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+    <path d="M3 9v6h4l5 5V4L7 9H3z" fill="#ddd"/>
+    <path class="sound-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#ddd" stroke-width="2" stroke-linecap="round"/>
+    <path class="sound-slash" d="M4 4l16 16" stroke="#ff3b30" stroke-width="2.4" stroke-linecap="round" style="display:none"/>
+  </svg>
+</div>
+
 <div class="hud-scores" aria-label="score">
   <div class="score-row"><span id="score1">3</span><i class="bar bar-ruby"></i></div>
   <div class="score-row"><span id="score2">3</span><i class="bar bar-pearl"></i></div>
@@ -72,6 +80,7 @@
   </div>
 </div>
 
+<script src="js/sound.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
