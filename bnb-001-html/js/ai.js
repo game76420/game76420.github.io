@@ -27,10 +27,10 @@
 window.EnemyAI = (function () {
   /* R46 原版方向序 上/左/下/右（方向表 0x54f3ac 原始值) */
   var DIRS = [
-    { name: 'up', dx: 0, dy: -1, code: 0 },
-    { name: 'left', dx: -1, dy: 0, code: 1 },
-    { name: 'down', dx: 0, dy: 1, code: 2 },
-    { name: 'right', dx: 1, dy: 0, code: 3 }
+    { name: 'up', dx: 0, dy: -1, code: 1 }, /* R47 動作碼0左1上2右3下 */
+    { name: 'left', dx: -1, dy: 0, code: 0 },
+    { name: 'down', dx: 0, dy: 1, code: 3 },
+    { name: 'right', dx: 1, dy: 0, code: 2 }
   ];
   var DIR_BY_NAME = { up: DIRS[0], left: DIRS[1], down: DIRS[2], right: DIRS[3] };
   var OPPOSITE = { left: 'right', right: 'left', up: 'down', down: 'up' };

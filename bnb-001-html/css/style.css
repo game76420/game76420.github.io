@@ -1182,3 +1182,47 @@ body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif}
 #result-panel .rp-row .rp-level{left:51.25cqw;top:.25cqw;width:2.125cqw;height:1.875cqw}
 #result-panel .rp-praise-wrap{top:.125cqw;height:2.125cqw}
 #result-panel .rp-row .rp-expbar{left:12.625cqw;top:-.125cqw;width:43.75cqw;height:2.5cqw}
+
+/* ===== R47 豎版選地圖下方大選單（使用者指定手機功能，非原版UI；
+   原版DlgSelMap保留於上方畫面，兩邊共用selMapState同步） ===== */
+#touch-selmap{display:none}
+@media (max-width:820px), (pointer:coarse){
+  @media (orientation:portrait){
+    #touch-selmap{display:flex;flex-direction:column;flex:1;min-height:0;gap:2vw}
+    #touch-selmap.hidden{display:none!important}
+    .tsm-head{display:flex;gap:2vw;align-items:stretch}
+    .tsm-sort{flex:1;min-height:46px;border:2px solid rgba(255,255,255,.55);
+      background:rgba(0,70,140,.9);color:#fff;border-radius:12px;
+      font-size:17px;font-weight:700;touch-action:manipulation;
+      user-select:none;-webkit-user-select:none}
+    .tsm-sort.selected{background:#ffb400;color:#123;border-color:#ffe45e}
+    .tsm-list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+      overscroll-behavior:contain;display:flex;flex-direction:column;gap:1.6vw;
+      padding-right:1vw;scrollbar-width:thin}
+    .tsm-row{display:flex;align-items:center;gap:3vw;width:100%;min-height:58px;
+      padding:6px 12px;border:2px solid rgba(255,255,255,.4);border-radius:14px;
+      background:rgba(0,80,155,.92);text-align:left;cursor:pointer;
+      touch-action:manipulation;user-select:none;-webkit-user-select:none}
+    .tsm-row:active{background:#0a7ad6}
+    .tsm-row img{width:44px;height:44px;object-fit:contain;flex:none;pointer-events:none}
+    .tsm-main{flex:1;min-width:0;pointer-events:none}
+    .tsm-name{display:block;color:#fff;font-size:20px;font-weight:700;line-height:1.15;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tsm-info{display:block;color:#cfe8ff;font-size:13px;line-height:1.25;margin-top:2px}
+    .tsm-check{flex:none;width:30px;height:30px;border-radius:50%;visibility:hidden;
+      background:#ffd83d;color:#123;font-size:19px;font-weight:900;
+      display:flex;align-items:center;justify-content:center;pointer-events:none}
+    .tsm-row.selected{background:#0a6fd6;border-color:#ffd83d;
+      outline:3px solid #ffd83d;outline-offset:-3px}
+    .tsm-row.selected .tsm-name{color:#fff}
+    .tsm-row.selected .tsm-check{visibility:visible}
+    .tsm-foot{display:flex;gap:2.5vw}
+    .tsm-ok,.tsm-cancel{flex:1;min-height:62px;border-radius:16px;
+      font-size:22px;font-weight:900;touch-action:manipulation;
+      user-select:none;-webkit-user-select:none}
+    .tsm-ok{flex:1.6;border:2px solid #ffe45e;background:#ffb400;color:#123}
+    .tsm-ok:disabled{filter:grayscale(1);opacity:.55}
+    .tsm-cancel{border:2px solid rgba(255,255,255,.55);
+      background:rgba(0,70,140,.92);color:#fff}
+  }
+}

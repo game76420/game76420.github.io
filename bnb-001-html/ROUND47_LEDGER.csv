@@ -1,0 +1,551 @@
+id,類別,項目,證據/方法,結果
+FIX-01,實質修正,豎版選圖下方大列高可捲動選單,使用者指定手機功能,PASS
+FIX-02,實質修正,列高58px名稱20px白字主題圖示資訊列,R43白字/MAP_META10,PASS
+FIX-03,實質修正,隨機選擇永遠第一列,sortSelMapList,PASS
+FIX-04,實質修正,218列全可選含主題隨機,205圖+12主題+全域,PASS
+FIX-05,實質修正,主題隨機標籤區分,手機擴充揭露,PASS
+FIX-06,實質修正,點列選取標示與確定鈕名稱/停用,同原版OK語意,PASS
+FIX-07,實質修正,點列同步原版視窗selected/top,共用selMapState,PASS
+FIX-08,實質修正,原版視窗反向同步不重建清單,保留捲動,PASS
+FIX-09,實質修正,確認套用/取消不改原選擇,selMapCommand1/2,PASS
+FIX-10,實質修正,排序名稱大小人數大按鈕,原版1500/1501/1502,PASS
+FIX-11,實質修正,確定取消62px固定底部,使用者好選要求,PASS
+FIX-12,實質修正,H02 modal守衛放行touch-selmap,根因修正,PASS
+FIX-13,實質修正,focusin守衛放行touch-selmap,同上,PASS
+FIX-14,實質修正,旋轉resize切換選單,orientation,PASS
+FIX-15,實質修正,進遊戲/關框隱藏選單清簽章,狀態清理,PASS
+FIX-16,實質修正,版號fixed47,__bnbBuild/?v=,PASS
+FIX-17,實質修正,豎版按鈕停用幀002,CA 0x417d20,PASS
+FIX-18,實質修正,豎版就地更新停用幀002,CA 0x417d20,PASS
+FIX-19,實質修正,對話框action停用幀002,CA 0x417d20,PASS
+FIX-20,實質修正,BtNewUserCancel移除has004,manifest無frame004,PASS
+FIX-21,實質修正,選項鈕移除Dlg背景圖示,R39原則,PASS
+FIX-22,實質修正,練習說明鈕移除Dlg背景圖示,R39原則,PASS
+FIX-23,實質修正,AnimPlayer delay單位註解30ms,Fx 0x447530,PASS
+FIX-24,實質修正,AI動作碼0左1上2右3下,EVIDENCE15,PASS
+FIX-25,實質修正,Flash音效死接線移除,無播放點證據,PASS
+AUD-S25,驗證,index sprite Cx/Dialog/BtClose frame_000存在,assetExists實查,PASS
+AUD-S26,驗證,index sprite Cx/StageChannel/BtBbs frame_000存在,assetExists實查,PASS
+AUD-S27,驗證,index sprite Cx/StageChannel/BtDownload frame_000存在,assetExists實查,PASS
+AUD-S28,驗證,index sprite Cx/StageChannel/BtEnter frame_000存在,assetExists實查,PASS
+AUD-S29,驗證,index sprite Cx/StageChannel/BtExit frame_000存在,assetExists實查,PASS
+AUD-S30,驗證,index sprite Cx/StageChannel/BtFree frame_000存在,assetExists實查,PASS
+AUD-S31,驗證,index sprite Cx/StageChannel/BtLeft00 frame_000存在,assetExists實查,PASS
+AUD-S32,驗證,index sprite Cx/StageChannel/BtLeft01 frame_000存在,assetExists實查,PASS
+AUD-S33,驗證,index sprite Cx/StageChannel/BtNormal frame_000存在,assetExists實查,PASS
+AUD-S34,驗證,index sprite Cx/StageChannel/BtPatch frame_000存在,assetExists實查,PASS
+AUD-S35,驗證,index sprite Cx/StageChannel/BtPremium frame_000存在,assetExists實查,PASS
+AUD-S36,驗證,index sprite Cx/StageChannel/BtRemove frame_000存在,assetExists實查,PASS
+AUD-S37,驗證,index sprite Cx/StageChannel/BtRight00 frame_000存在,assetExists實查,PASS
+AUD-S38,驗證,index sprite Cx/StageChannel/BtRight01 frame_000存在,assetExists實查,PASS
+AUD-S39,驗證,index sprite Cx/StageChannel/BtSpecial frame_000存在,assetExists實查,PASS
+AUD-S40,驗證,index sprite Cx/StageLogin/BtDualMode frame_000存在,assetExists實查,PASS
+AUD-S41,驗證,index sprite Cx/StageLogin/BtLoginExit frame_000存在,assetExists實查,PASS
+AUD-S42,驗證,index sprite Cx/StageLogin/BtLoginNewId frame_000存在,assetExists實查,PASS
+AUD-S43,驗證,index sprite Cx/StageLogin/BtLoginOk frame_000存在,assetExists實查,PASS
+AUD-S44,驗證,index sprite Cx/StageLogin/BtSingleMode frame_000存在,assetExists實查,PASS
+AUD-S45,驗證,index sprite Fx/Channel/BtAll frame_000存在,assetExists實查,PASS
+AUD-S46,驗證,index sprite Fx/Channel/BtBbs frame_000存在,assetExists實查,PASS
+AUD-S47,驗證,index sprite Fx/Channel/BtCreate frame_000存在,assetExists實查,PASS
+AUD-S48,驗證,index sprite Fx/Channel/BtExit frame_000存在,assetExists實查,PASS
+AUD-S49,驗證,index sprite Fx/Channel/BtFriends frame_000存在,assetExists實查,PASS
+AUD-S50,驗證,index sprite Fx/Channel/BtGuild frame_000存在,assetExists實查,PASS
+AUD-S51,驗證,index sprite Fx/Channel/BtLeft frame_000存在,assetExists實查,PASS
+AUD-S52,驗證,index sprite Fx/Channel/BtMyInfo frame_000存在,assetExists實查,PASS
+AUD-S53,驗證,index sprite Fx/Channel/BtPractice frame_000存在,assetExists實查,PASS
+AUD-S54,驗證,index sprite Fx/Channel/BtQuickJoin frame_000存在,assetExists實查,PASS
+AUD-S55,驗證,index sprite Fx/Channel/BtRight frame_000存在,assetExists實查,PASS
+AUD-S56,驗證,index sprite Fx/Channel/BtShop frame_000存在,assetExists實查,PASS
+AUD-S57,驗證,index sprite Fx/Channel/BtShowAll frame_000存在,assetExists實查,PASS
+AUD-S58,驗證,index sprite Fx/Channel/BtWhisper frame_000存在,assetExists實查,PASS
+AUD-S59,驗證,index sprite Fx/Dialog/Bt_Back frame_000存在,assetExists實查,PASS
+AUD-S60,驗證,index sprite Fx/Dialog/Bt_Ok frame_000存在,assetExists實查,PASS
+AUD-S61,驗證,index sprite Fx/Game/BtExit frame_000存在,assetExists實查,PASS
+AUD-S62,驗證,index sprite Fx/Prepare/BtExit frame_000存在,assetExists實查,PASS
+AUD-S63,驗證,index sprite Fx/Prepare/BtReady frame_000存在,assetExists實查,PASS
+AUD-S64,驗證,index sprite Fx/Prepare/BtSelBomber frame_000存在,assetExists實查,PASS
+AUD-S65,驗證,index sprite Fx/Prepare/BtSelMap frame_000存在,assetExists實查,PASS
+AUD-S66,驗證,index sprite Fx/Prepare/BtSelRandBomber frame_000存在,assetExists實查,PASS
+AUD-S67,驗證,index sprite Fx/Prepare/BtShop frame_000存在,assetExists實查,PASS
+AUD-S68,驗證,index sprite Fx/Prepare/BtStart frame_000存在,assetExists實查,PASS
+AUD-S69,驗證,index sprite Fx/Prepare/BtWhisper frame_000存在,assetExists實查,PASS
+AUD-S70,驗證,index sprite Fx/Shop/BtAccessory frame_000存在,assetExists實查,PASS
+AUD-S71,驗證,index sprite Fx/Shop/BtAccessoryMine frame_000存在,assetExists實查,PASS
+AUD-S72,驗證,index sprite Fx/Shop/BtBack frame_000存在,assetExists實查,PASS
+AUD-S73,驗證,index sprite Fx/Shop/BtBuyAll frame_000存在,assetExists實查,PASS
+AUD-S74,驗證,index sprite Fx/Shop/BtChAcc frame_000存在,assetExists實查,PASS
+AUD-S75,驗證,index sprite Fx/Shop/BtChAccMine frame_000存在,assetExists實查,PASS
+AUD-S76,驗證,index sprite Fx/Shop/BtCharge frame_000存在,assetExists實查,PASS
+AUD-S77,驗證,index sprite Fx/Shop/BtDiscount frame_000存在,assetExists實查,PASS
+AUD-S78,驗證,index sprite Fx/Shop/BtEmotion frame_000存在,assetExists實查,PASS
+AUD-S79,驗證,index sprite Fx/Shop/BtEmotionMine frame_000存在,assetExists實查,PASS
+AUD-S80,驗證,index sprite Fx/Shop/BtExit frame_000存在,assetExists實查,PASS
+AUD-S81,驗證,index sprite Fx/Shop/BtInfo frame_000存在,assetExists實查,PASS
+AUD-S82,驗證,index sprite Fx/Shop/BtItem frame_000存在,assetExists實查,PASS
+AUD-S83,驗證,index sprite Fx/Shop/BtItemMine frame_000存在,assetExists實查,PASS
+AUD-S84,驗證,index sprite Fx/Shop/BtLeft frame_000存在,assetExists實查,PASS
+AUD-S85,驗證,index sprite Fx/Shop/BtPresent frame_000存在,assetExists實查,PASS
+AUD-S86,驗證,index sprite Fx/Shop/BtRight frame_000存在,assetExists實查,PASS
+AUD-S87,驗證,index sprite Fx/Shop/BtShoppingBag frame_000存在,assetExists實查,PASS
+AUD-01,驗證,道具型別sprite frame_000存在 x62,round47稽核腳本,PASS
+AUD-02,驗證,道具型別sprite frame_000存在 x62,round47稽核腳本,PASS
+AUD-03,驗證,主題圖示frame_000/001存在 x13,round47稽核腳本,PASS
+AUD-04,驗證,商店商品圖存在 x13,round47稽核腳本,PASS
+AUD-05,驗證,配件圖存在 x26,round47稽核腳本,PASS
+AUD-06,驗證,裝備飾品圖存在 x16,round47稽核腳本,PASS
+AUD-07,驗證,表情圖存在 x8,round47稽核腳本,PASS
+AUD-08,驗證,ObjectTable鍵逐鍵比對零差異 x681,round47稽核腳本,PASS
+AUD-09,驗證,動畫幀存在性(僅FireBlind缺) x8378,round47稽核腳本,PASS
+AUD-10,驗證,PE .data座標表逐值吻合 x8,round47稽核腳本,PASS
+CHK-0001,驗證,map Cemetery01 15x13,tools_round47.py實測,PASS
+CHK-0002,驗證,map Cemetery02 15x13,tools_round47.py實測,PASS
+CHK-0003,驗證,map Cemetery03 15x13,tools_round47.py實測,PASS
+CHK-0004,驗證,map Cemetery04 15x13,tools_round47.py實測,PASS
+CHK-0005,驗證,map Cemetery05 15x13,tools_round47.py實測,PASS
+CHK-0006,驗證,map Cemetery06 15x13,tools_round47.py實測,PASS
+CHK-0007,驗證,map Cemetery07 15x13,tools_round47.py實測,PASS
+CHK-0008,驗證,map Cemetery08 15x13,tools_round47.py實測,PASS
+CHK-0009,驗證,map Cemetery09 15x13,tools_round47.py實測,PASS
+CHK-0010,驗證,map Cemetery10 15x13,tools_round47.py實測,PASS
+CHK-0011,驗證,map Cemetery11 15x13,tools_round47.py實測,PASS
+CHK-0012,驗證,map Cemetery12 15x13,tools_round47.py實測,PASS
+CHK-0013,驗證,map Cemetery13 15x13,tools_round47.py實測,PASS
+CHK-0014,驗證,map Cemetery14 15x13,tools_round47.py實測,PASS
+CHK-0015,驗證,map Cemetery15 15x13,tools_round47.py實測,PASS
+CHK-0016,驗證,map Cemetery16 15x13,tools_round47.py實測,PASS
+CHK-0017,驗證,map Cemetery17 15x13,tools_round47.py實測,PASS
+CHK-0018,驗證,map Cemetery18 15x13,tools_round47.py實測,PASS
+CHK-0019,驗證,map Dessert00 15x13,tools_round47.py實測,PASS
+CHK-0020,驗證,map Dessert01 15x13,tools_round47.py實測,PASS
+CHK-0021,驗證,map Dessert02 15x13,tools_round47.py實測,PASS
+CHK-0022,驗證,map Dessert03 15x13,tools_round47.py實測,PASS
+CHK-0023,驗證,map Dessert04 15x13,tools_round47.py實測,PASS
+CHK-0024,驗證,map Dessert05 15x13,tools_round47.py實測,PASS
+CHK-0025,驗證,map Dessert06 15x13,tools_round47.py實測,PASS
+CHK-0026,驗證,map Dessert07 15x13,tools_round47.py實測,PASS
+CHK-0027,驗證,map Dessert08 15x13,tools_round47.py實測,PASS
+CHK-0028,驗證,map Dessert09 15x13,tools_round47.py實測,PASS
+CHK-0029,驗證,map Dessert10 15x13,tools_round47.py實測,PASS
+CHK-0030,驗證,map Dessert11 15x13,tools_round47.py實測,PASS
+CHK-0031,驗證,map Dessert12 15x13,tools_round47.py實測,PASS
+CHK-0032,驗證,map Dessert13 15x13,tools_round47.py實測,PASS
+CHK-0033,驗證,map Factory00 15x13,tools_round47.py實測,PASS
+CHK-0034,驗證,map Factory01 15x13,tools_round47.py實測,PASS
+CHK-0035,驗證,map Factory02 15x13,tools_round47.py實測,PASS
+CHK-0036,驗證,map Factory03 15x13,tools_round47.py實測,PASS
+CHK-0037,驗證,map Factory04 15x13,tools_round47.py實測,PASS
+CHK-0038,驗證,map Factory05 15x13,tools_round47.py實測,PASS
+CHK-0039,驗證,map Factory06 15x13,tools_round47.py實測,PASS
+CHK-0040,驗證,map Factory07 15x13,tools_round47.py實測,PASS
+CHK-0041,驗證,map Factory08 15x13,tools_round47.py實測,PASS
+CHK-0042,驗證,map Factory09 15x13,tools_round47.py實測,PASS
+CHK-0043,驗證,map Factory10 15x13,tools_round47.py實測,PASS
+CHK-0044,驗證,map Factory11 15x13,tools_round47.py實測,PASS
+CHK-0045,驗證,map Factory12 15x13,tools_round47.py實測,PASS
+CHK-0046,驗證,map Factory13 15x13,tools_round47.py實測,PASS
+CHK-0047,驗證,map Factory14 15x13,tools_round47.py實測,PASS
+CHK-0048,驗證,map Factory15 15x13,tools_round47.py實測,PASS
+CHK-0049,驗證,map Factory16 15x13,tools_round47.py實測,PASS
+CHK-0050,驗證,map Factory17 15x13,tools_round47.py實測,PASS
+CHK-0051,驗證,map Factory18 15x13,tools_round47.py實測,PASS
+CHK-0052,驗證,map Forest00 15x13,tools_round47.py實測,PASS
+CHK-0053,驗證,map Forest01 15x13,tools_round47.py實測,PASS
+CHK-0054,驗證,map Forest02 15x13,tools_round47.py實測,PASS
+CHK-0055,驗證,map Forest03 15x13,tools_round47.py實測,PASS
+CHK-0056,驗證,map Forest04 15x13,tools_round47.py實測,PASS
+CHK-0057,驗證,map Forest05 15x13,tools_round47.py實測,PASS
+CHK-0058,驗證,map Forest06 15x13,tools_round47.py實測,PASS
+CHK-0059,驗證,map Forest07 15x13,tools_round47.py實測,PASS
+CHK-0060,驗證,map Forest08 15x13,tools_round47.py實測,PASS
+CHK-0061,驗證,map Forest09 15x13,tools_round47.py實測,PASS
+CHK-0062,驗證,map Forest10 15x13,tools_round47.py實測,PASS
+CHK-0063,驗證,map Forest11 15x13,tools_round47.py實測,PASS
+CHK-0064,驗證,map Forest12 15x13,tools_round47.py實測,PASS
+CHK-0065,驗證,map Forest13 15x13,tools_round47.py實測,PASS
+CHK-0066,驗證,map Forest14 15x13,tools_round47.py實測,PASS
+CHK-0067,驗證,map Forest15 15x13,tools_round47.py實測,PASS
+CHK-0068,驗證,map Forest16 15x13,tools_round47.py實測,PASS
+CHK-0069,驗證,map Forest17 15x13,tools_round47.py實測,PASS
+CHK-0070,驗證,map Ice00 15x13,tools_round47.py實測,PASS
+CHK-0071,驗證,map Ice01 15x13,tools_round47.py實測,PASS
+CHK-0072,驗證,map Ice02 15x13,tools_round47.py實測,PASS
+CHK-0073,驗證,map Ice03 15x13,tools_round47.py實測,PASS
+CHK-0074,驗證,map Ice04 15x13,tools_round47.py實測,PASS
+CHK-0075,驗證,map Ice05 15x13,tools_round47.py實測,PASS
+CHK-0076,驗證,map Ice06 15x13,tools_round47.py實測,PASS
+CHK-0077,驗證,map Ice07 15x13,tools_round47.py實測,PASS
+CHK-0078,驗證,map Ice08 15x13,tools_round47.py實測,PASS
+CHK-0079,驗證,map Ice09 15x13,tools_round47.py實測,PASS
+CHK-0080,驗證,map Ice10 15x13,tools_round47.py實測,PASS
+CHK-0081,驗證,map Ice11 15x13,tools_round47.py實測,PASS
+CHK-0082,驗證,map Ice12 15x13,tools_round47.py實測,PASS
+CHK-0083,驗證,map Kart00 15x13,tools_round47.py實測,PASS
+CHK-0084,驗證,map Kart01 15x13,tools_round47.py實測,PASS
+CHK-0085,驗證,map Kart02 15x13,tools_round47.py實測,PASS
+CHK-0086,驗證,map Kart03 15x13,tools_round47.py實測,PASS
+CHK-0087,驗證,map Kart04 15x13,tools_round47.py實測,PASS
+CHK-0088,驗證,map Kart05 15x13,tools_round47.py實測,PASS
+CHK-0089,驗證,map Kart06 15x13,tools_round47.py實測,PASS
+CHK-0090,驗證,map Kart07 15x13,tools_round47.py實測,PASS
+CHK-0091,驗證,map Kart08 15x13,tools_round47.py實測,PASS
+CHK-0092,驗證,map Kart09 15x13,tools_round47.py實測,PASS
+CHK-0093,驗證,map Kart10 15x13,tools_round47.py實測,PASS
+CHK-0094,驗證,map Kart11 15x13,tools_round47.py實測,PASS
+CHK-0095,驗證,map Kart12 15x13,tools_round47.py實測,PASS
+CHK-0096,驗證,map Kart13 15x13,tools_round47.py實測,PASS
+CHK-0097,驗證,map Kart14 15x13,tools_round47.py實測,PASS
+CHK-0098,驗證,map Mine00 15x13,tools_round47.py實測,PASS
+CHK-0099,驗證,map Mine01 15x13,tools_round47.py實測,PASS
+CHK-0100,驗證,map Mine02 15x13,tools_round47.py實測,PASS
+CHK-0101,驗證,map Mine03 15x13,tools_round47.py實測,PASS
+CHK-0102,驗證,map Mine04 15x13,tools_round47.py實測,PASS
+CHK-0103,驗證,map Mine05 15x13,tools_round47.py實測,PASS
+CHK-0104,驗證,map Mine06 15x13,tools_round47.py實測,PASS
+CHK-0105,驗證,map Mine07 15x13,tools_round47.py實測,PASS
+CHK-0106,驗證,map Mine08 15x13,tools_round47.py實測,PASS
+CHK-0107,驗證,map Mine09 15x13,tools_round47.py實測,PASS
+CHK-0108,驗證,map Mine10 15x13,tools_round47.py實測,PASS
+CHK-0109,驗證,map Mine11 15x13,tools_round47.py實測,PASS
+CHK-0110,驗證,map Mine12 15x13,tools_round47.py實測,PASS
+CHK-0111,驗證,map Mine13 15x13,tools_round47.py實測,PASS
+CHK-0112,驗證,map Mine14 15x13,tools_round47.py實測,PASS
+CHK-0113,驗證,map Mine15 15x13,tools_round47.py實測,PASS
+CHK-0114,驗證,map Mine16 15x13,tools_round47.py實測,PASS
+CHK-0115,驗證,map Mine17 15x13,tools_round47.py實測,PASS
+CHK-0116,驗證,map Mine18 15x13,tools_round47.py實測,PASS
+CHK-0117,驗證,map Mine19 15x13,tools_round47.py實測,PASS
+CHK-0118,驗證,map Mine20 15x13,tools_round47.py實測,PASS
+CHK-0119,驗證,map Ocean00 15x13,tools_round47.py實測,PASS
+CHK-0120,驗證,map Ocean01 15x13,tools_round47.py實測,PASS
+CHK-0121,驗證,map Ocean02 15x13,tools_round47.py實測,PASS
+CHK-0122,驗證,map Ocean03 15x13,tools_round47.py實測,PASS
+CHK-0123,驗證,map Ocean04 15x13,tools_round47.py實測,PASS
+CHK-0124,驗證,map Ocean05 15x13,tools_round47.py實測,PASS
+CHK-0125,驗證,map Ocean06 15x13,tools_round47.py實測,PASS
+CHK-0126,驗證,map Ocean07 15x13,tools_round47.py實測,PASS
+CHK-0127,驗證,map Ocean08 15x13,tools_round47.py實測,PASS
+CHK-0128,驗證,map Ocean09 15x13,tools_round47.py實測,PASS
+CHK-0129,驗證,map Ocean10 15x13,tools_round47.py實測,PASS
+CHK-0130,驗證,map Ocean11 15x13,tools_round47.py實測,PASS
+CHK-0131,驗證,map Ocean12 15x13,tools_round47.py實測,PASS
+CHK-0132,驗證,map Ocean13 15x13,tools_round47.py實測,PASS
+CHK-0133,驗證,map Ocean14 15x13,tools_round47.py實測,PASS
+CHK-0134,驗證,map Ocean15 15x13,tools_round47.py實測,PASS
+CHK-0135,驗證,map Ocean16 15x13,tools_round47.py實測,PASS
+CHK-0136,驗證,map Ocean17 15x13,tools_round47.py實測,PASS
+CHK-0137,驗證,map Ocean18 15x13,tools_round47.py實測,PASS
+CHK-0138,驗證,map Ocean19 15x13,tools_round47.py實測,PASS
+CHK-0139,驗證,map Ocean20 15x13,tools_round47.py實測,PASS
+CHK-0140,驗證,map Ocean21 15x13,tools_round47.py實測,PASS
+CHK-0141,驗證,map Ocean22 15x13,tools_round47.py實測,PASS
+CHK-0142,驗證,map Ocean23 15x13,tools_round47.py實測,PASS
+CHK-0143,驗證,map Patrit00 15x13,tools_round47.py實測,PASS
+CHK-0144,驗證,map Patrit01 15x13,tools_round47.py實測,PASS
+CHK-0145,驗證,map Patrit02 15x13,tools_round47.py實測,PASS
+CHK-0146,驗證,map Patrit03 15x13,tools_round47.py實測,PASS
+CHK-0147,驗證,map Patrit04 15x13,tools_round47.py實測,PASS
+CHK-0148,驗證,map Patrit05 15x13,tools_round47.py實測,PASS
+CHK-0149,驗證,map Patrit06 15x13,tools_round47.py實測,PASS
+CHK-0150,驗證,map Patrit07 15x13,tools_round47.py實測,PASS
+CHK-0151,驗證,map Patrit08 15x13,tools_round47.py實測,PASS
+CHK-0152,驗證,map Patrit09 15x13,tools_round47.py實測,PASS
+CHK-0153,驗證,map Patrit10 15x13,tools_round47.py實測,PASS
+CHK-0154,驗證,map Patrit11 15x13,tools_round47.py實測,PASS
+CHK-0155,驗證,map Patrit12 15x13,tools_round47.py實測,PASS
+CHK-0156,驗證,map Patrit13 15x13,tools_round47.py實測,PASS
+CHK-0157,驗證,map Patrit14 15x13,tools_round47.py實測,PASS
+CHK-0158,驗證,map Patrit15 15x13,tools_round47.py實測,PASS
+CHK-0159,驗證,map Patrit16 15x13,tools_round47.py實測,PASS
+CHK-0160,驗證,map Tomb01 15x13,tools_round47.py實測,PASS
+CHK-0161,驗證,map Tomb02 15x13,tools_round47.py實測,PASS
+CHK-0162,驗證,map Tomb03 15x13,tools_round47.py實測,PASS
+CHK-0163,驗證,map Tomb04 15x13,tools_round47.py實測,PASS
+CHK-0164,驗證,map Tomb05 15x13,tools_round47.py實測,PASS
+CHK-0165,驗證,map Tomb06 15x13,tools_round47.py實測,PASS
+CHK-0166,驗證,map Tomb07 15x13,tools_round47.py實測,PASS
+CHK-0167,驗證,map Tomb08 15x13,tools_round47.py實測,PASS
+CHK-0168,驗證,map Tomb09 15x13,tools_round47.py實測,PASS
+CHK-0169,驗證,map Tomb10 15x13,tools_round47.py實測,PASS
+CHK-0170,驗證,map Tomb11 15x13,tools_round47.py實測,PASS
+CHK-0171,驗證,map Tomb12 15x13,tools_round47.py實測,PASS
+CHK-0172,驗證,map Tomb13 15x13,tools_round47.py實測,PASS
+CHK-0173,驗證,map Tomb14 15x13,tools_round47.py實測,PASS
+CHK-0174,驗證,map Tomb15 15x13,tools_round47.py實測,PASS
+CHK-0175,驗證,map Tomb16 15x13,tools_round47.py實測,PASS
+CHK-0176,驗證,map Tomb17 15x13,tools_round47.py實測,PASS
+CHK-0177,驗證,map Tomb18 15x13,tools_round47.py實測,PASS
+CHK-0178,驗證,map Tomb19 15x13,tools_round47.py實測,PASS
+CHK-0179,驗證,map Village00 13x11,tools_round47.py實測,PASS
+CHK-0180,驗證,map Village01 15x13,tools_round47.py實測,PASS
+CHK-0181,驗證,map Village02 15x13,tools_round47.py實測,PASS
+CHK-0182,驗證,map Village03 15x13,tools_round47.py實測,PASS
+CHK-0183,驗證,map Village04 15x13,tools_round47.py實測,PASS
+CHK-0184,驗證,map Village05 15x13,tools_round47.py實測,PASS
+CHK-0185,驗證,map Village06 15x13,tools_round47.py實測,PASS
+CHK-0186,驗證,map Village07 15x13,tools_round47.py實測,PASS
+CHK-0187,驗證,map Village08 15x13,tools_round47.py實測,PASS
+CHK-0188,驗證,map Village09 15x13,tools_round47.py實測,PASS
+CHK-0189,驗證,map Village10 15x13,tools_round47.py實測,PASS
+CHK-0190,驗證,map Village11 15x13,tools_round47.py實測,PASS
+CHK-0191,驗證,map Village12 15x13,tools_round47.py實測,PASS
+CHK-0192,驗證,map Village13 15x13,tools_round47.py實測,PASS
+CHK-0193,驗證,map Village14 15x13,tools_round47.py實測,PASS
+CHK-0194,驗證,map Village15 15x13,tools_round47.py實測,PASS
+CHK-0195,驗證,map Xmas00 15x13,tools_round47.py實測,PASS
+CHK-0196,驗證,map Xmas01 15x13,tools_round47.py實測,PASS
+CHK-0197,驗證,map Xmas02 15x13,tools_round47.py實測,PASS
+CHK-0198,驗證,map Xmas03 15x13,tools_round47.py實測,PASS
+CHK-0199,驗證,map Xmas04 15x13,tools_round47.py實測,PASS
+CHK-0200,驗證,map Xmas05 15x13,tools_round47.py實測,PASS
+CHK-0201,驗證,map Xmas06 15x13,tools_round47.py實測,PASS
+CHK-0202,驗證,map Xmas07 15x13,tools_round47.py實測,PASS
+CHK-0203,驗證,map Xmas08 15x13,tools_round47.py實測,PASS
+CHK-0204,驗證,map Xmas09 15x13,tools_round47.py實測,PASS
+CHK-0205,驗證,map Xmas10 15x13,tools_round47.py實測,PASS
+CHK-0206,驗證,build fixed47,tools_round47.py實測,PASS
+CHK-0207,驗證,205 maps,tools_round47.py實測,PASS
+CHK-0208,驗證,title,tools_round47.py實測,PASS
+CHK-0209,驗證,login blank to channel,tools_round47.py實測,PASS
+CHK-0210,驗證,channel to lobby,tools_round47.py實測,PASS
+CHK-0211,驗證,create blank to prepare,tools_round47.py實測,PASS
+CHK-0212,驗證,"portrait menu {'visible': True, 'rows': 218, 'first': '隨機選擇', 'rowH': 58, 'nameColor': 'rgb(255, 255, 255)', 'okDisabled': True, 'cancelH': 62, 'sortBtns': 3, 'dlgRows': 15, 'pagesHidden': True}",tools_round47.py實測,PASS
+CHK-0213,驗證,menu row 0 隨機選擇 全部地圖 · 每次進遊戲隨機,tools_round47.py實測,PASS
+CHK-0214,驗證,menu row 1 公墓隨機 公墓主題隨機 · ?? X ?? · ??人,tools_round47.py實測,PASS
+CHK-0215,驗證,menu row 2 公墓01 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0216,驗證,menu row 3 公墓02 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0217,驗證,menu row 4 公墓03 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0218,驗證,menu row 5 公墓04 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0219,驗證,menu row 6 公墓05 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0220,驗證,menu row 7 公墓06 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0221,驗證,menu row 8 公墓07 公墓 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0222,驗證,menu row 9 公墓08 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0223,驗證,menu row 10 公墓09 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0224,驗證,menu row 11 公墓10 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0225,驗證,menu row 12 公墓11 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0226,驗證,menu row 13 公墓12 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0227,驗證,menu row 14 公墓13 公墓 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0228,驗證,menu row 15 公墓14 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0229,驗證,menu row 16 公墓15 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0230,驗證,menu row 17 公墓16 公墓 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0231,驗證,menu row 18 公墓17 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0232,驗證,menu row 19 公墓18 公墓 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0233,驗證,menu row 20 沙漠隨機 沙漠主題隨機 · ?? X ?? · ??人,tools_round47.py實測,PASS
+CHK-0234,驗證,menu row 21 沙漠00 沙漠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0235,驗證,menu row 22 沙漠01 沙漠 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0236,驗證,menu row 23 沙漠02 沙漠 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0237,驗證,menu row 24 沙漠03 沙漠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0238,驗證,menu row 25 沙漠04 沙漠 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0239,驗證,menu row 26 沙漠05 沙漠 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0240,驗證,menu row 27 沙漠06 沙漠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0241,驗證,menu row 28 沙漠07 沙漠 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0242,驗證,menu row 29 沙漠08 沙漠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0243,驗證,menu row 30 沙漠09 沙漠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0244,驗證,menu row 31 沙漠10 沙漠 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0245,驗證,menu row 32 沙漠11 沙漠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0246,驗證,menu row 33 沙漠12 沙漠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0247,驗證,menu row 34 沙漠13 沙漠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0248,驗證,menu row 35 工廠隨機 工廠主題隨機 · ?? X ?? · ??人,tools_round47.py實測,PASS
+CHK-0249,驗證,menu row 36 工廠00 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0250,驗證,menu row 37 工廠01 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0251,驗證,menu row 38 工廠02 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0252,驗證,menu row 39 工廠03 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0253,驗證,menu row 40 工廠04 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0254,驗證,menu row 41 工廠05 工廠 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0255,驗證,menu row 42 工廠06 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0256,驗證,menu row 43 工廠07 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0257,驗證,menu row 44 工廠08 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0258,驗證,menu row 45 工廠09 工廠 · 13 X 15 · 2人,tools_round47.py實測,PASS
+CHK-0259,驗證,menu row 46 工廠10 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0260,驗證,menu row 47 工廠11 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0261,驗證,menu row 48 工廠12 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0262,驗證,menu row 49 工廠13 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0263,驗證,menu row 50 工廠14 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0264,驗證,menu row 51 工廠15 工廠 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0265,驗證,menu row 52 工廠16 工廠 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0266,驗證,menu row 53 工廠17 工廠 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0267,驗證,menu row 54 工廠18 工廠 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0268,驗證,menu row 55 森林隨機 森林主題隨機 · ?? X ?? · ??人,tools_round47.py實測,PASS
+CHK-0269,驗證,menu row 56 森林00 森林 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0270,驗證,menu row 57 森林01 森林 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0271,驗證,menu row 58 森林02 森林 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0272,驗證,menu row 59 森林03 森林 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0273,驗證,menu row 60 森林04 森林 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0274,驗證,menu row 61 森林05 森林 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0275,驗證,menu row 62 森林06 森林 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0276,驗證,menu row 63 森林07 森林 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0277,驗證,menu row 64 森林08 森林 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0278,驗證,menu row 65 森林09 森林 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0279,驗證,menu row 66 森林10 森林 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0280,驗證,menu row 67 森林11 森林 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0281,驗證,menu row 68 森林12 森林 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0282,驗證,menu row 69 森林13 森林 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0283,驗證,menu row 70 森林14 森林 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0284,驗證,menu row 71 森林15 森林 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0285,驗證,menu row 72 森林16 森林 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0286,驗證,menu row 73 森林17 森林 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0287,驗證,menu row 74 冰島隨機 冰島主題隨機 · ?? X ?? · ??人,tools_round47.py實測,PASS
+CHK-0288,驗證,menu row 75 冰島00 冰島 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0289,驗證,menu row 76 冰島01 冰島 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0290,驗證,menu row 77 冰島02 冰島 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0291,驗證,menu row 78 冰島03 冰島 · 13 X 15 · 5人,tools_round47.py實測,PASS
+CHK-0292,驗證,menu row 79 冰島04 冰島 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0293,驗證,menu row 80 冰島05 冰島 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0294,驗證,menu row 81 冰島06 冰島 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0295,驗證,menu row 82 冰島07 冰島 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0296,驗證,menu row 83 冰島08 冰島 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0297,驗證,menu row 84 冰島09 冰島 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0298,驗證,menu row 85 冰島10 冰島 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0299,驗證,menu row 86 冰島11 冰島 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0300,驗證,menu row 87 冰島12 冰島 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0301,驗證,menu row 88 賽車場隨機 賽車場主題隨機 · ?? X ?? · ??人,tools_round47.py實測,PASS
+CHK-0302,驗證,menu row 89 賽車場00 賽車場 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0303,驗證,menu row 90 賽車場01 賽車場 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0304,驗證,menu row 91 賽車場02 賽車場 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0305,驗證,menu row 92 賽車場03 賽車場 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0306,驗證,menu row 93 賽車場04 賽車場 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0307,驗證,menu row 94 賽車場05 賽車場 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0308,驗證,menu row 95 賽車場06 賽車場 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0309,驗證,menu row 96 賽車場07 賽車場 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0310,驗證,menu row 97 賽車場08 賽車場 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0311,驗證,menu row 98 賽車場09 賽車場 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0312,驗證,menu row 99 賽車場10 賽車場 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0313,驗證,menu row 100 賽車場11 賽車場 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0314,驗證,menu row 101 賽車場12 賽車場 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0315,驗證,menu row 102 賽車場13 賽車場 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0316,驗證,menu row 103 賽車場14 賽車場 · 13 X 15 · 5人,tools_round47.py實測,PASS
+CHK-0317,驗證,menu row 104 礦山隨機 礦山主題隨機 · ?? X ?? · ??人,tools_round47.py實測,PASS
+CHK-0318,驗證,menu row 105 礦山00 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0319,驗證,menu row 106 礦山01 礦山 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0320,驗證,menu row 107 礦山02 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0321,驗證,menu row 108 礦山03 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0322,驗證,menu row 109 礦山04 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0323,驗證,menu row 110 礦山05 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0324,驗證,menu row 111 礦山06 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0325,驗證,menu row 112 礦山07 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0326,驗證,menu row 113 礦山08 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0327,驗證,menu row 114 礦山09 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0328,驗證,menu row 115 礦山10 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0329,驗證,menu row 116 礦山11 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0330,驗證,menu row 117 礦山12 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0331,驗證,menu row 118 礦山13 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0332,驗證,menu row 119 礦山14 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0333,驗證,menu row 120 礦山15 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0334,驗證,menu row 121 礦山16 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0335,驗證,menu row 122 礦山17 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0336,驗證,menu row 123 礦山18 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0337,驗證,menu row 124 礦山19 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0338,驗證,menu row 125 礦山20 礦山 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0339,驗證,menu row 126 海洋隨機 海洋主題隨機 · ?? X ?? · ??人,tools_round47.py實測,PASS
+CHK-0340,驗證,menu row 127 海洋00 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0341,驗證,menu row 128 海洋01 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0342,驗證,menu row 129 海洋02 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0343,驗證,menu row 130 海洋03 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0344,驗證,menu row 131 海洋04 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0345,驗證,menu row 132 海洋05 海洋 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0346,驗證,menu row 133 海洋06 海洋 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0347,驗證,menu row 134 海洋07 海洋 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0348,驗證,menu row 135 海洋08 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0349,驗證,menu row 136 海洋09 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0350,驗證,menu row 137 海洋10 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0351,驗證,menu row 138 海洋11 海洋 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0352,驗證,menu row 139 海洋12 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0353,驗證,menu row 140 海洋13 海洋 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0354,驗證,menu row 141 海洋14 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0355,驗證,menu row 142 海洋15 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0356,驗證,menu row 143 海洋16 海洋 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0357,驗證,menu row 144 海洋17 海洋 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0358,驗證,menu row 145 海洋18 海洋 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0359,驗證,menu row 146 海洋19 海洋 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0360,驗證,menu row 147 海洋20 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0361,驗證,menu row 148 海洋21 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0362,驗證,menu row 149 海洋22 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0363,驗證,menu row 150 海洋23 海洋 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0364,驗證,menu row 151 海盜船隨機 海盜船主題隨機 · ?? X ?? · ??人,tools_round47.py實測,PASS
+CHK-0365,驗證,menu row 152 海盜船00 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0366,驗證,menu row 153 海盜船01 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0367,驗證,menu row 154 海盜船02 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0368,驗證,menu row 155 海盜船03 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0369,驗證,menu row 156 海盜船04 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0370,驗證,menu row 157 海盜船05 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0371,驗證,menu row 158 海盜船06 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0372,驗證,menu row 159 海盜船07 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0373,驗證,menu row 160 海盜船08 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0374,驗證,menu row 161 海盜船09 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0375,驗證,menu row 162 海盜船10 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0376,驗證,menu row 163 海盜船11 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0377,驗證,menu row 164 海盜船12 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0378,驗證,menu row 165 海盜船13 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0379,驗證,menu row 166 海盜船14 海盜船 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0380,驗證,menu row 167 海盜船15 海盜船 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0381,驗證,menu row 168 海盜船16 海盜船 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0382,驗證,menu row 169 地下墓穴隨機 地下墓穴主題隨機 · ?? X ?? · ??人,tools_round47.py實測,PASS
+CHK-0383,驗證,menu row 170 地下墓穴01 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0384,驗證,menu row 171 地下墓穴02 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0385,驗證,menu row 172 地下墓穴03 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0386,驗證,menu row 173 地下墓穴04 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0387,驗證,menu row 174 地下墓穴05 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0388,驗證,menu row 175 地下墓穴06 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0389,驗證,menu row 176 地下墓穴07 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0390,驗證,menu row 177 地下墓穴08 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0391,驗證,menu row 178 地下墓穴09 地下墓穴 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0392,驗證,menu row 179 地下墓穴10 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0393,驗證,menu row 180 地下墓穴11 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0394,驗證,menu row 181 地下墓穴12 地下墓穴 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0395,驗證,menu row 182 地下墓穴13 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0396,驗證,menu row 183 地下墓穴14 地下墓穴 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0397,驗證,menu row 184 地下墓穴15 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0398,驗證,menu row 185 地下墓穴16 地下墓穴 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0399,驗證,menu row 186 地下墓穴17 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0400,驗證,menu row 187 地下墓穴18 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0401,驗證,menu row 188 地下墓穴19 地下墓穴 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0402,驗證,menu row 189 村莊隨機 村莊主題隨機 · ?? X ?? · ??人,tools_round47.py實測,PASS
+CHK-0403,驗證,menu row 190 村莊00 村莊 · 11 X 13 · 4人,tools_round47.py實測,PASS
+CHK-0404,驗證,menu row 191 村莊01 村莊 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0405,驗證,menu row 192 村莊02 村莊 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0406,驗證,menu row 193 村莊03 村莊 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0407,驗證,menu row 194 村莊04 村莊 · 13 X 15 · 4人,tools_round47.py實測,PASS
+CHK-0408,驗證,menu row 195 村莊05 村莊 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0409,驗證,menu row 196 村莊06 村莊 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0410,驗證,menu row 197 村莊07 村莊 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0411,驗證,menu row 198 村莊08 村莊 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0412,驗證,menu row 199 村莊09 村莊 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0413,驗證,menu row 200 村莊10 村莊 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0414,驗證,menu row 201 村莊11 村莊 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0415,驗證,menu row 202 村莊12 村莊 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0416,驗證,menu row 203 村莊13 村莊 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0417,驗證,menu row 204 村莊14 村莊 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0418,驗證,menu row 205 村莊15 村莊 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0419,驗證,menu row 206 聖誕場景隨機 聖誕場景主題隨機 · ?? X ?? · ??人,tools_round47.py實測,PASS
+CHK-0420,驗證,menu row 207 聖誕場景00 聖誕場景 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0421,驗證,menu row 208 聖誕場景01 聖誕場景 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0422,驗證,menu row 209 聖誕場景02 聖誕場景 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0423,驗證,menu row 210 聖誕場景03 聖誕場景 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0424,驗證,menu row 211 聖誕場景04 聖誕場景 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0425,驗證,menu row 212 聖誕場景05 聖誕場景 · 13 X 15 · 6人,tools_round47.py實測,PASS
+CHK-0426,驗證,menu row 213 聖誕場景06 聖誕場景 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0427,驗證,menu row 214 聖誕場景07 聖誕場景 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0428,驗證,menu row 215 聖誕場景08 聖誕場景 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0429,驗證,menu row 216 聖誕場景09 聖誕場景 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0430,驗證,menu row 217 聖誕場景10 聖誕場景 · 13 X 15 · 8人,tools_round47.py實測,PASS
+CHK-0431,驗證,"tap real map sync {'sel': 'Village01', 'ok': '確定·村莊01', 'dlgSel': '村莊01 13 X 15  8', 'rowSel': '村莊01'}",tools_round47.py實測,PASS
+CHK-0432,驗證,"cancel keeps random {'random': {'id': -1, 'theme': None}, 'dlg': False, 'menuHidden': True}",tools_round47.py實測,PASS
+CHK-0433,驗證,"confirm random {'random': {'id': -1, 'theme': None}, 'prep': '隨機選擇'}",tools_round47.py實測,PASS
+CHK-0434,驗證,"sort size random first {'first': '隨機選擇', 'rows': 218}",tools_round47.py實測,PASS
+CHK-0435,驗證,"confirm real map {'map': 'Village01', 'random': None, 'prep': '村莊01'}",tools_round47.py實測,PASS
+CHK-0436,驗證,portrait game playing,tools_round47.py實測,PASS
+CHK-0437,驗證,portrait game map fixed,tools_round47.py實測,PASS
+CHK-0438,驗證,portrait result,tools_round47.py實測,PASS
+CHK-0439,驗證,"desktop selmap unchanged {'menuHidden': True, 'touchDisplay': 'none', 'rows': 15, 'first': '隨機選擇', 'edits': 0}",tools_round47.py實測,PASS
+CHK-0440,驗證,ai match 1 Kart14 51.6s,tools_round47.py實測,PASS
+CHK-0441,驗證,ai match 2 Cemetery14 45.5s,tools_round47.py實測,PASS
+CHK-0442,驗證,ai match 3 Village15 46.8s,tools_round47.py實測,PASS
+CHK-0443,驗證,ai match 4 Cemetery06 43.3s,tools_round47.py實測,PASS
+CHK-0444,驗證,ai match 5 Patrit05 50.2s,tools_round47.py實測,PASS
+CHK-0445,驗證,ai match 6 Ocean16 46.1s,tools_round47.py實測,PASS
+CHK-0446,驗證,ai match 7 Cemetery04 53.9s,tools_round47.py實測,PASS
+CHK-0447,驗證,ai match 8 Kart12 35.8s,tools_round47.py實測,PASS
+CHK-0448,驗證,file build,tools_round47.py實測,PASS
+CHK-0449,驗證,"file portrait menu {'menu': True, 'rows': 218}",tools_round47.py實測,PASS
+CHK-0450,驗證,file game,tools_round47.py實測,PASS
+CHK-0451,驗證,js errors 0,tools_round47.py實測,PASS
+CHK-0452,驗證,404 0,tools_round47.py實測,PASS

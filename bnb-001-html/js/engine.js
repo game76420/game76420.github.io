@@ -1033,7 +1033,7 @@
     start0: 'sound/Fx/Wave/GameStart_0.mp3', /* BomberWalk 從未以常數 id 播放，移除 walk 接線 */
     timerGo: 'sound/Fx/Wave/TimerGo.mp3', /* TimerExpired_0/1 從未播放，移除接線 */
     button: 'sound/Cx/Wave/ButtonDown_0.mp3', hover: 'sound/Cx/Wave/MouseMove_0.mp3', bat: 'sound/Fx/Wave/Bat.mp3', drill: 'sound/Fx/Wave/Drill.mp3',
-    flash: 'sound/Fx/Wave/Flash.mp3', fuel: 'sound/Fx/Wave/FuelWarning.mp3',
+    /* R47 Flash無播放點,移除死接線(檔案保留) */ fuel: 'sound/Fx/Wave/FuelWarning.mp3',
     ghost: 'sound/Fx/Wave/Ghost.mp3', ghostTrans: 'sound/Fx/Wave/GhostTrans.mp3',
     ship0: 'sound/Fx/Wave/ItemShip00.mp3', ship1: 'sound/Fx/Wave/ItemShip01.mp3',
     kartNitro: 'sound/Fx/Wave/KartNitro.mp3', mine: 'sound/Fx/Wave/MineSet.mp3',
@@ -1139,7 +1139,7 @@
     else setBgm('music/Fx/MP3/Prepare.mp3', 700);
   }
 
-  /* ---------- 動畫播放器（依 ObjectTable 定義，delay 單位推定 1/60 秒） ---------- */
+  /* ---------- 動畫播放器（依 ObjectTable 定義，delay 單位=邏輯tick 30ms，Fx 0x447530） ---------- */
   function AnimPlayer(objectKey) {
     this.defs = objectDefs[objectKey] || [];
     this.current = null; this.framePos = 0; this.tick = 0; this.done = false;
@@ -3692,7 +3692,7 @@
       var img = document.createElement('img');
       img.alt = '';
       setImgSrc(img, 'extracted/image/' + d.sprite + '_frames/frame_' +
-        (d.disabled && d.has004 && assetExists('image/' + d.sprite + '_frames/frame_002.webp') ? '002' : d.selected && assetExists('image/' + d.sprite + '_frames/frame_003.webp') ? '003' : '000') + '.webp');
+        (d.disabled && assetExists('image/' + d.sprite + '_frames/frame_002.webp') ? '002' /* R47 停用幀002不以has004為條件(CA 0x417d20) */ : d.selected && assetExists('image/' + d.sprite + '_frames/frame_003.webp') ? '003' : '000') + '.webp');
       img.onerror = function () {
         if (img.src.indexOf('frame_000') < 0)
           setImgSrc(img, 'extracted/image/' + d.sprite + '_frames/frame_000.webp');
@@ -3737,7 +3737,16 @@
     syncOverlayActions40(); /* R40-G 桌機暫停/結算按鈕隨狀態顯隱 */
     game.classList.toggle('hidden', !inGame);
     pages.classList.toggle('hidden', inGame);
-    if (inGame) { pages.innerHTML = ''; delete pages.dataset.sig; return; }
+    if (inGame) { pages.innerHTML = ''; delete pages.dataset.sig;
+      hideTouchSelMap47(); return; }
+    /* R47 豎版選地圖:下方改大列高可捲動選單(使用者指定手機功能);
+       桌機#touch不顯示、橫版維持原大按鈕組,原版DlgSelMap不刪 */
+    if (dlgOpen && selMapState && isPortrait47()) {
+      pages.classList.add('hidden');
+      renderTouchSelMap47();
+      return;
+    }
+    hideTouchSelMap47();
     var D = function (label, fn, sprite, opt) {
       var d = { label: label, fn: fn, sprite: sprite || null };
       if (opt) for (var k in opt) d[k] = opt[k];
@@ -4008,7 +4017,7 @@
             practiceSeat + '"]'); if (b) b.click(); else play('button');
         }, 'Fx/PraticePrepare/Bt_LevelDown'));
         defs.push(D('練習說明', function () { showPracticeNoticeDlg(); },
-          'Fx/Dialog/DigPraticeNotice'));
+          null)); /* R47 同上 */
         defs.push(D('AI座位切換·' + (practiceSeat + 1), function () {
           var idx = openSeats.indexOf(aiLevelSeatCursor);
           aiLevelSeatCursor = openSeats[(idx + 1) % openSeats.length];
@@ -4035,7 +4044,7 @@
               refreshDlgAction(1); syncTouch(); } },
           { sprite: 'Fx/Dialog/Bt_Ok', label: '確定', has004: 1, fn: closeDlg }
         ], '', ''); /* R25 OPTION_ball疊圖移除 */
-      }, 'Fx/Dialog/DlgOption'),
+      }, null), /* R47 Dlg背景不作圖示 */
       D('按鍵', function () { showKeyMapDlg(); }, null) /* R39 UI#2 同上 */,
       D('彈水老街', clickId('btn-game-shop'), 'Fx/Prepare/BtShop'),
       D('離開', clickId('btn-game-exit'), 'Fx/Game/BtExit')]);
@@ -4076,7 +4085,7 @@
         if (lb) lb.textContent = d.label;
         var im = b.querySelector('img');
         if (im && d.sprite) setImgSrc(im, 'extracted/image/' + d.sprite +
-          '_frames/frame_' + (d.disabled && d.has004 ? '002' :
+          '_frames/frame_' + (d.disabled && assetExists('image/' + d.sprite + '_frames/frame_002.webp') ? '002' : /* R47 同上 */
             d.selected && assetExists('image/' + d.sprite + '_frames/frame_003.webp') ? '003' : '000') + '.webp');
       });
       return;
@@ -5316,6 +5325,9 @@
     window.visualViewport.addEventListener('resize', vvHandler);
     window.visualViewport.addEventListener('scroll', vvHandler);
     window.addEventListener('resize', vvHandler);
+    window.addEventListener('resize', function () { syncTouch(); }); /* R47 旋轉切換豎版選圖選單 */
+    window.addEventListener('orientationchange', function () {
+      setTimeout(syncTouch, 60); });
   }
   /* 對話框（座標未校正標明）：底圖 + 原版按鈕 token 接既有流程；
    * actions=[{sprite,label,fn,disabled,has004,selected}]，text 為說明文字 */
@@ -5454,7 +5466,7 @@
           b.innerHTML = '<img alt="" data-sprite="' + a.sprite + '"' +
             (a.has004 ? ' data-has004="1"' : '') +
             ' ' + imgAttr('extracted/image/' + a.sprite + '_frames/frame_' +
-            (a.disabled && a.has004 && assetExists('image/' + a.sprite + '_frames/frame_002.webp') ? '002' : a.selected && assetExists('image/' + a.sprite + '_frames/frame_003.webp') ? '003' : '000') +
+            (a.disabled && assetExists('image/' + a.sprite + '_frames/frame_002.webp') ? '002' /* R47 同上 */ : a.selected && assetExists('image/' + a.sprite + '_frames/frame_003.webp') ? '003' : '000') +
             '.webp') + ' onerror="this.remove()"><span>' + (a.label || '') + '</span>';
           b.classList.add('label-fallback33');
           (function (btn) {
@@ -5573,7 +5585,7 @@
               has004: 1, x: 259, y: 439, w: 86, h: 25, fn: closeDlg }
           ], '');
         } },
-      { sprite: 'Cx/Dialog/BtNewUserCancel', label: '取消', has004: 1,
+      { sprite: 'Cx/Dialog/BtNewUserCancel', label: '取消', /* R47 無frame004 */
         x: 200, y: 505, w: 100, h: 32, fn: closeDlg }
     ], '', null, fields);
   });
@@ -6784,13 +6796,15 @@
       if (!dlgOpen) return;
       if (ev.target.closest && ev.target.closest('#dlg-overlay')) return;
       if (ev.target.closest && ev.target.closest('#touch-pages button')) return;
+      if (ev.target.closest && ev.target.closest('#touch-selmap')) return; /* R47 豎版選圖選單 */
       ev.stopPropagation(); ev.preventDefault();
     }, { capture: true, passive: false });
   });
   document.addEventListener('focusin', function (ev) {
     if (!dlgOpen) return;
     if (ev.target.closest && (ev.target.closest('#dlg-overlay') ||
-        ev.target.closest('#touch-pages button'))) return;
+        ev.target.closest('#touch-pages button') ||
+        ev.target.closest('#touch-selmap'))) return; /* R47 */
     ev.stopPropagation();
     var firstBtn = document.querySelector('#dlg-actions .dlg-action:not(.disabled-btn)');
     if (firstBtn) firstBtn.focus();
@@ -7669,6 +7683,133 @@
     }
     if (ev.code !== 'Space') ev.preventDefault();
   }
+
+  /* ===== R47 豎版選地圖下方選單（使用者指定單機/手機擴充，非原版UI）=====
+   * 與原版 DlgSelMap 共用 selMapState：點列=選取（同步上方視窗列與
+   * 捲動位置），確定/取消走 selMapCommand(1/2) 同原版路徑；
+   * 隨機選擇永遠第一列（sortSelMapList 保證），名稱白字（R43）。 */
+  var touchSelMapSig47 = '', touchSelMapLastSel47 = -2;
+  function isPortrait47() {
+    return !!(window.matchMedia &&
+      window.matchMedia('(orientation: portrait)').matches);
+  }
+  function hideTouchSelMap47() {
+    var menu = $('touch-selmap');
+    if (menu) menu.classList.add('hidden');
+    touchSelMapSig47 = ''; touchSelMapLastSel47 = -2;
+  }
+  function touchSelMapRow47(e, idx) {
+    var meta = e.map ? MAP_META10[e.map] : null;
+    var theme = e.map ? e.map.slice(0, -2) : (e.theme || 'Random');
+    var themeZh = langZh17(theme, MAP_THEME_ZH17[theme]) || theme;
+    var name, info;
+    if (e.map) {
+      name = selMapEntryName(e);
+      info = themeZh + ' · ' + meta[2] + ' X ' + meta[1] + ' · ' +
+        meta[3] + '人';
+    } else if (e.id === -1) {
+      name = selMapEntryName(e); /* 隨機選擇 */
+      info = '全部地圖 · 每次進遊戲隨機';
+    } else {
+      name = themeZh + '隨機';
+      info = themeZh + '主題隨機 · ?? X ?? · ??人';
+    }
+    return '<button type="button" class="tsm-row" data-idx="' + idx +
+      '" aria-label="' + escHtml(name + ' ' + info) + '">' +
+      '<img alt="" loading="lazy" decoding="async" ' + imgAttr(
+        'extracted/image/Fx/Theme/' + theme + '_frames/frame_001.webp') +
+      ' onerror="this.remove()">' +
+      '<span class="tsm-main"><span class="tsm-name">' + escHtml(name) +
+      '</span><span class="tsm-info">' + escHtml(info) + '</span></span>' +
+      '<span class="tsm-check">✓</span></button>';
+  }
+  function renderTouchSelMap47() {
+    var menu = $('touch-selmap');
+    if (!menu || !selMapState) return;
+    var st = selMapState;
+    menu.classList.remove('hidden');
+    var sig = st.sortId + '|' + st.dir + '|' + st.list.length + '|' +
+      roomMode;
+    if (touchSelMapSig47 !== sig) {
+      touchSelMapSig47 = sig;
+      var sorts = [[1500, '名稱'], [1501, '大小'], [1502, '人數']];
+      var head = '<div class="tsm-head">' + sorts.map(function (c) {
+        return '<button type="button" class="tsm-sort' +
+          (st.sortId === c[0] ? ' selected' : '') + '" data-sort="' + c[0] +
+          '" aria-label="依' + c[1] + '排序">' + c[1] +
+          (st.sortId === c[0] ? (st.dir ? ' ↑' : ' ↓') : '') +
+          '</button>';
+      }).join('') + '</div>';
+      var rows = st.list.map(touchSelMapRow47).join('');
+      menu.innerHTML = head + '<div class="tsm-list" role="listbox" ' +
+        'aria-label="地圖清單">' + rows + '</div>' +
+        '<div class="tsm-foot">' +
+        '<button type="button" class="tsm-cancel" aria-label="取消">取消</button>' +
+        '<button type="button" class="tsm-ok" aria-label="確定">確定</button></div>';
+      menu.querySelectorAll('.tsm-sort').forEach(function (b) {
+        b.addEventListener('click', function () {
+          selMapCommand(parseInt(b.dataset.sort, 10)); b.blur();
+        });
+      });
+      menu.querySelector('.tsm-cancel').addEventListener('click', function () {
+        selMapCommand(2);
+      });
+      menu.querySelector('.tsm-ok').addEventListener('click', function () {
+        selMapCommand(1);
+      });
+      var listEl = menu.querySelector('.tsm-list');
+      listEl.addEventListener('click', function (ev) {
+        var row = ev.target.closest ? ev.target.closest('.tsm-row') : null;
+        if (!row || !selMapState) return;
+        var idx = parseInt(row.dataset.idx, 10);
+        if (idx < 0 || idx >= selMapState.list.length) return;
+        selMapState.selected = idx;
+        /* 同步上方原版視窗捲動,使選取列在其15列視窗內可見 */
+        if (idx < selMapState.top) selMapState.top = idx;
+        if (idx > selMapState.top + 14) selMapState.top = idx - 14;
+        selMapState.top = Math.max(0,
+          Math.min(selMapMaxTop(), selMapState.top));
+        play('button'); renderSelMapRows(); syncTouch();
+        row.blur();
+      });
+      touchSelMapLastSel47 = -2; /* 重建後依選取捲入 */
+    }
+    /* 就地更新選取標示與確定鈕,不重建清單(保留捲動位置) */
+    var selChanged = touchSelMapLastSel47 !== st.selected;
+    touchSelMapLastSel47 = st.selected;
+    menu.querySelectorAll('.tsm-row').forEach(function (row) {
+      var on = parseInt(row.dataset.idx, 10) === st.selected;
+      row.classList.toggle('selected', on);
+      if (on) row.setAttribute('aria-selected', 'true');
+      else row.removeAttribute('aria-selected');
+    });
+    var ok = menu.querySelector('.tsm-ok');
+    if (ok) {
+      var selName = st.selected >= 0 && st.list[st.selected]
+        ? (st.list[st.selected].map
+            ? selMapEntryName(st.list[st.selected])
+            : st.list[st.selected].id === -1
+              ? selMapEntryName(st.list[st.selected])
+              : (langZh17(st.list[st.selected].theme,
+                  MAP_THEME_ZH17[st.list[st.selected].theme]) ||
+                st.list[st.selected].theme) + '隨機')
+        : '';
+      ok.disabled = !(st.selected >= 0);
+      ok.textContent = selName ? '確定·' + selName : '確定';
+      ok.setAttribute('aria-label', ok.textContent);
+    }
+    if (selChanged && st.selected >= 0) {
+      var listEl2 = menu.querySelector('.tsm-list');
+      var selRow = menu.querySelector(
+        '.tsm-row[data-idx="' + st.selected + '"]');
+      if (listEl2 && selRow) {
+        var lr = listEl2.getBoundingClientRect();
+        var rr = selRow.getBoundingClientRect();
+        if (rr.top < lr.top || rr.bottom > lr.bottom)
+          selRow.scrollIntoView({ block: 'nearest' });
+      }
+    }
+  }
   function selMapTouchDefs(D) {
     var st = selMapState;
     var selName = st && st.selected >= 0
@@ -8242,7 +8383,7 @@
     endRound: endRound, applyChannelDefaults: applyChannelDefaults,
     selectChannel: selectChannel, setLoginMode: setLoginMode,
     syncTouch: syncTouch, setShopCat: setShopCat, openSelMap: openSelMap, startBgm: startBgm, playSound: play, soundMap: SOUND_MAP,
-    selMapCommand: selMapCommand, mapPoolNames: mapPoolNames,
+    selMapCommand: selMapCommand, mapPoolNames: mapPoolNames, renderTouchSelMap47: renderTouchSelMap47, isPortrait47: isPortrait47,
     practicePoolNames: practicePoolNames, buildSelMapList: buildSelMapList,
     sortSelMapList: sortSelMapList, selMapComparator: selMapComparator,
     get selMapState() { return selMapState; },
