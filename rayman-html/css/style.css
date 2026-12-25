@@ -8,26 +8,72 @@ header nav a:hover{text-decoration:underline}
 #wrap{width:min(100vw,1100px);display:flex;flex-direction:column;align-items:center;padding:0 8px 12px}
 #stage{position:relative;width:min(100%,960px);aspect-ratio:320/200;background:#000;border:3px solid #334;border-radius:8px;overflow:hidden;touch-action:none}
 canvas#game{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
-#touch{position:absolute;inset:0;pointer-events:none;display:none}
-body.touch #touch{display:block}
-.tbtn{position:absolute;pointer-events:auto;width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.65);
- background:rgba(20,30,70,.45);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none}
-.tbtn.on{background:rgba(255,210,80,.65);color:#222}
-#t-left{left:10px;bottom:14px}#t-right{left:78px;bottom:14px}#t-down{left:44px;bottom:78px;width:48px;height:48px}#t-up{left:44px;bottom:132px;width:48px;height:48px}
-#t-jump{right:10px;bottom:14px;width:66px;height:66px}#t-fist{right:86px;bottom:14px}
-#t-face{right:44px;bottom:88px;width:48px;height:48px}
-#t-pause{right:10px;top:10px;width:44px;height:44px;border-radius:10px}
-#hint{max-width:960px;font-size:13px;color:#bcd;line-height:1.6;padding:8px 4px}
-@media (orientation:portrait){
- #stage{width:100%}
- .tbtn{width:64px;height:64px}
- #t-right{left:86px}#t-down{left:50px;bottom:86px}#t-up{left:50px;bottom:146px}
- #t-fist{right:92px}#t-face{right:50px;bottom:94px}
+
+/* round 9: Game Boy style mobile controls (user-requested presentation, not original).
+   No explanatory text on mobile: game screen + controls only, icon buttons. */
+#console{width:min(100%,960px);display:flex;flex-direction:column;align-items:center}
+#touch{display:none}
+#hint{max-width:960px;font-size:13px;color:#bcd;line-height:1.6;padding:8px 4px;text-align:center}
+#dpad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+ width:168px;height:168px;touch-action:none;user-select:none;-webkit-user-select:none}
+.dbtn{background:#23262e;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.dbtn svg{width:34%;height:34%;fill:#9aa0ad}
+.dbtn.on{background:#343945}.dbtn.on svg{fill:#ffd250}
+#t-up{grid-area:1/2;border-radius:10px 10px 0 0}
+#t-left{grid-area:2/1;border-radius:10px 0 0 10px}
+.dcenter{grid-area:2/2;background:#23262e;position:relative}
+.dcenter::after{content:"";position:absolute;inset:32%;border-radius:50%;background:#171a20}
+#t-right{grid-area:2/3;border-radius:0 10px 10px 0}
+#t-down{grid-area:3/2;border-radius:0 0 10px 10px}
+#ab{position:relative;width:196px;height:168px;touch-action:none;user-select:none;-webkit-user-select:none}
+.abtn{position:absolute;width:76px;height:76px;border-radius:50%;background:#9e1b46;
+ box-shadow:0 5px 0 #5e0f2a,inset 0 -6px 12px rgba(0,0,0,.35),inset 0 4px 8px rgba(255,255,255,.25);
+ display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.abtn svg{width:46%;height:46%;fill:#fff;stroke:#fff;pointer-events:none}
+.abtn.on{background:#c2255c;transform:translateY(4px);box-shadow:0 1px 0 #5e0f2a,inset 0 -4px 10px rgba(0,0,0,.35)}
+#t-jump{right:2px;top:34px;width:88px;height:88px}
+#t-fist{left:0;top:66px}
+#t-face{left:34px;top:0;width:58px;height:58px;background:#6c5ce7;box-shadow:0 5px 0 #3f3690,inset 0 -6px 12px rgba(0,0,0,.35),inset 0 4px 8px rgba(255,255,255,.25)}
+#t-face.on{background:#8577f2;box-shadow:0 1px 0 #3f3690}
+#sys{display:flex;gap:16px;align-items:center;justify-content:center}
+.sbtn{width:64px;height:30px;border-radius:15px;background:#8b8fa3;transform:rotate(-18deg);
+ box-shadow:0 3px 0 #555a6e;display:flex;align-items:center;justify-content:center;
+ touch-action:none;user-select:none;-webkit-user-select:none;text-decoration:none}
+.sbtn svg{width:20px;height:20px;fill:#2b2f3a;pointer-events:none}
+.sbtn.on{background:#ffd250;transform:rotate(-18deg) translateY(2px);box-shadow:0 1px 0 #555a6e}
+
+@media (pointer:coarse), (max-width:900px){
+ body.gamepage{background:#20242e;overflow:hidden}
+ body.gamepage header,body.gamepage #hint{display:none}
+ body.gamepage #wrap{width:100vw;padding:0}
+ /* portrait: Game Boy shell, screen on top, controls below */
+ body.gamepage #console{width:min(100vw,540px);height:100dvh;margin:0 auto;
+  background:linear-gradient(160deg,#d8d4c8,#b9b4a6);
+  border-radius:18px 18px 64px 18px;padding:58px 14px 10px;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.7),inset 0 -6px 14px rgba(0,0,0,.18)}
+ body.gamepage #stage{width:100%;flex:none;border:14px solid #343945;border-bottom-width:26px;
+  border-radius:14px 14px 34px 14px;background:#000}
+ body.gamepage #touch{display:flex;flex:1;width:100%;align-items:center;
+  justify-content:space-between;align-items:flex-start;padding:34px 2px 0;position:relative;touch-action:none}
+ body.gamepage #sys{position:absolute;left:50%;bottom:96px;transform:translateX(-50%)}
 }
-@media (orientation:landscape) and (max-height:500px){
- header{display:none}
- #stage{width:min(100%,calc(100dvh*1.6))}
- #hint{display:none}
+@media (pointer:coarse) and (orientation:landscape), (max-width:900px) and (orientation:landscape){
+ /* landscape: GBA style, dpad left / screen center / buttons right */
+ body.gamepage #console{width:100vw;height:100dvh;flex-direction:row;border-radius:0;
+  padding:10px 12px;gap:10px}
+ body.gamepage #stage{flex:1;width:auto;height:100%;max-height:100dvh;aspect-ratio:auto;
+  border-width:10px;border-bottom-width:10px;border-radius:16px}
+ body.gamepage canvas#game{object-fit:contain;background:#000}
+ body.gamepage #touch{display:contents}
+ body.gamepage #dpad{order:-1;flex:none;width:min(26vw,168px);height:min(26vw,168px)}
+ body.gamepage #ab{flex:none;width:min(28vw,196px);height:min(40vh,168px)}
+ body.gamepage #sys{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);z-index:20}
+ body.gamepage .sbtn{width:52px;height:24px;opacity:.92}
+}
+@media (pointer:coarse) and (orientation:portrait) and (max-height:700px){
+ #dpad{width:140px;height:140px}#ab{width:168px;height:140px}
+ #t-jump{width:76px;height:76px;top:28px}#t-fist{width:66px;height:66px;top:56px}
+ #t-face{width:50px;height:50px;left:28px}
 }
 /* viewer */
 #viewer{width:min(100vw,1200px);padding:0 10px 20px}
@@ -49,7 +95,7 @@ a{color:#9fd8ff}
 @media (orientation:portrait){header h1{font-size:15px}header nav a{margin-left:8px;font-size:14px}}
 
 /* round 7 hamburger settings (user-requested extra panel) */
-#hamburger{position:absolute;left:50%;transform:translateX(-50%);top:8px;z-index:30;width:42px;height:42px;border-radius:10px;
+#hamburger{position:fixed;left:10px;top:10px;z-index:30;width:42px;height:42px;border-radius:10px;
  border:2px solid rgba(255,255,255,.65);background:rgba(20,30,70,.55);color:#fff;font-size:20px;
  line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:none}
 #hamburger.on{background:rgba(255,210,80,.75);color:#222}
@@ -79,3 +125,5 @@ a{color:#9fd8ff}
  border-radius:8px;font-size:15px;cursor:pointer}
 @media (orientation:portrait){.sp-row label{flex-basis:104px;font-size:14px}
  .sp-levels{grid-template-columns:1fr}}
+
+body.gamepage header{padding-left:64px}

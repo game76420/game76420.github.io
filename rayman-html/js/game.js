@@ -1,4 +1,4 @@
-// Rayman (1995 DOS demo) HTML remake — round 8 (visual/HUD/palette vs original evidence; hamburger settings: physics/infinite lives/level skip, user-requested extra).
+// Rayman (1995 DOS demo) HTML remake — round 9 (Game Boy style mobile controls, no explanatory text on mobile, user-requested presentation; hamburger settings retained; resource viewer is a separate package).
 // Evidence: original files statically parsed (never executed). Object commands,
 // ObjTypeFlags, ZDC tables and ETA states drive behaviour; see ROUND2_REPORT.md.
 (function(){
@@ -248,17 +248,61 @@ addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k){e.preventDefault();key
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&screen==='game'&&!panelOpen){screen='pause';menuSel=0;}});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-function bindTouch(id,key){
-  const el=document.getElementById(id);if(!el)return;
-  const on=e=>{e.preventDefault();touchMode=true;document.body.classList.add('touch');
-    try{el.setPointerCapture(e.pointerId);}catch(_){}
-    if(!keys[key])onPress(key);keys[key]=true;el.classList.add('on');};
-  const off=e=>{e.preventDefault();if(keys[key]){keys[key]=false;onRelease(key);}el.classList.remove('on');};
-  el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);
-  el.addEventListener('pointercancel',off);el.addEventListener('pointerleave',off);
+// round 9: Game Boy style touch controls. D-pad is one sliding surface
+// (diagonals allowed for climb/crawl), action buttons track pointers
+// individually so direction+jump+fist can be held at the same time.
+const KEY_EL={left:'t-left',right:'t-right',up:'t-up',down:'t-down',
+  jump:'t-jump',fist:'t-fist',face:'t-face',esc:'t-pause'};
+function setKey(key,down){
+  const el=document.getElementById(KEY_EL[key]);
+  if(el)el.classList.toggle('on',!!down);
+  if(down&&!keys[key])onPress(key);
+  if(!down&&keys[key])onRelease(key);
+  keys[key]=!!down;
 }
-[['t-left','left'],['t-right','right'],['t-up','up'],['t-down','down'],['t-jump','jump'],
- ['t-fist','fist'],['t-face','face'],['t-pause','esc']].forEach(([id,k])=>bindTouch(id,k));
+function markTouch(){touchMode=true;document.body.classList.add('touch');}
+function bindButton(id,key){
+  const el=document.getElementById(id);if(!el)return;
+  const pointers=new Set();
+  const sync=()=>setKey(key,pointers.size>0);
+  el.addEventListener('pointerdown',e=>{e.preventDefault();markTouch();
+    try{el.setPointerCapture(e.pointerId);}catch(_){}
+    pointers.add(e.pointerId);sync();});
+  const off=e=>{e.preventDefault();pointers.delete(e.pointerId);sync();};
+  el.addEventListener('pointerup',off);
+  el.addEventListener('pointercancel',off);
+  el.addEventListener('lostpointercapture',off);
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+}
+['t-jump','t-fist','t-face','t-pause'].forEach(id=>
+  bindButton(id,{'t-jump':'jump','t-fist':'fist','t-face':'face','t-pause':'esc'}[id]));
+(function bindDpad(){
+  const pad=document.getElementById('dpad');if(!pad)return;
+  const pointers=new Map(); // pointerId -> {left,right,up,down}
+  function dirsFor(e){
+    const r=pad.getBoundingClientRect();
+    const dx=(e.clientX-(r.left+r.width/2))/(r.width/2);
+    const dy=(e.clientY-(r.top+r.height/2))/(r.height/2);
+    const dead=0.28;
+    return{left:dx<-dead,right:dx>dead,up:dy<-dead,down:dy>dead};
+  }
+  function sync(){
+    const u={left:false,right:false,up:false,down:false};
+    pointers.forEach(d=>{for(const k in u)u[k]=u[k]||d[k];});
+    for(const k in u)setKey(k,u[k]);
+  }
+  pad.addEventListener('pointerdown',e=>{e.preventDefault();markTouch();
+    try{pad.setPointerCapture(e.pointerId);}catch(_){}
+    pointers.set(e.pointerId,dirsFor(e));sync();});
+  pad.addEventListener('pointermove',e=>{
+    if(!pointers.has(e.pointerId))return;
+    e.preventDefault();pointers.set(e.pointerId,dirsFor(e));sync();});
+  const off=e=>{e.preventDefault();pointers.delete(e.pointerId);sync();};
+  pad.addEventListener('pointerup',off);
+  pad.addEventListener('pointercancel',off);
+  pad.addEventListener('lostpointercapture',off);
+  pad.addEventListener('contextmenu',e=>e.preventDefault());
+})();
 if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
 cv.addEventListener('pointerdown',e=>{
   const r=cv.getBoundingClientRect();
