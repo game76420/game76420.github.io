@@ -155,9 +155,9 @@ function isHumanTurn() {
 
 function updateStatus() {
     if (turn === 0) return;
-    if (gameMode === "pvp") statusDiv.innerText = turn === 1 ? "RUBIES' TURN" : "PEARLS' TURN";
-    else if (isHumanTurn()) statusDiv.innerText = "YOUR TURN";
-    else statusDiv.innerText = "COMPUTER THINKING...";
+    if (gameMode === "pvp") statusDiv.innerText = turn === 1 ? "紅寶石回合" : "珍珠回合";
+    else if (isHumanTurn()) statusDiv.innerText = "你的回合";
+    else statusDiv.innerText = "電腦思考中…";
 }
 
 function clearScheduledAi() {
@@ -317,7 +317,7 @@ function checkEnd() {
         render();
         let s1 = 0, s2 = 0;
         for (let k in board) { if(board[k]===1) s1++; if(board[k]===2) s2++; }
-        statusDiv.innerText = s1 > s2 ? "RUBIES WIN!" : (s2 > s1 ? "PEARLS WIN!" : "DRAW!");
+        statusDiv.innerText = s1 > s2 ? "紅寶石獲勝！" : (s2 > s1 ? "珍珠獲勝！" : "平手！");
         turn = 0;
         clearScheduledAi();
         updateUndoButton();

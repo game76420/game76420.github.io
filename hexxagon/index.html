@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Hexxagon - rubies vs. pearls</title>
+<title>Hexxagon 六角棋｜紅寶石對珍珠</title>
+<meta name="description" content="Hexxagon 六角棋中文版：紅寶石對珍珠，擴張領地並翻轉對手棋子的經典六角棋盤策略遊戲，可選玩家對電腦、玩家對玩家或電腦對電腦。">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="menu-open">
@@ -12,7 +13,7 @@
 
 <div class="status" id="status"></div>
 
-<div class="sound-toggle" id="sound-toggle" title="Sound on/off" aria-label="Sound on/off">
+<div class="sound-toggle" id="sound-toggle" title="音效開關" aria-label="音效開關">
   <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
     <path d="M3 9v6h4l5 5V4L7 9H3z" fill="#ddd"/>
     <path class="sound-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#ddd" stroke-width="2" stroke-linecap="round"/>
@@ -20,14 +21,14 @@
   </svg>
 </div>
 
-<div class="hud-scores" aria-label="score">
+<div class="hud-scores" aria-label="計分">
   <div class="score-row"><span id="score1">3</span><i class="bar bar-ruby"></i></div>
   <div class="score-row"><span id="score2">3</span><i class="bar bar-pearl"></i></div>
 </div>
 
 <div class="controls">
-  <div class="btn" id="reset-btn">QUIT</div>
-  <div class="btn" id="undo-btn">UNDO</div>
+  <div class="btn" id="reset-btn" title="離開本局，回到選單">離開</div>
+  <div class="btn" id="undo-btn" title="悔棋">悔棋</div>
 </div>
 
 <div class="setup-modal" id="setup-modal">
@@ -35,8 +36,8 @@
     <h1 class="game-title">HEXXAGON</h1>
 
     <div class="sides">
-      <div class="side side-ruby selected" id="side-ruby" title="Play as Rubies">
-        <div class="side-name">RUBIES</div>
+      <div class="side side-ruby selected" id="side-ruby" title="選擇紅寶石">
+        <div class="side-name">紅寶石</div>
         <svg class="side-gem" viewBox="0 0 100 70" aria-hidden="true">
           <defs>
             <radialGradient id="rubyGrad" cx="42%" cy="38%" r="75%">
@@ -51,8 +52,8 @@
           <polyline points="18,26 82,26 66,50 34,50 18,26" fill="none" stroke="#8f0000" stroke-width="2"/>
         </svg>
       </div>
-      <div class="side side-pearl" id="side-pearl" title="Play as Pearls">
-        <div class="side-name">PEARLS</div>
+      <div class="side side-pearl" id="side-pearl" title="選擇珍珠">
+        <div class="side-name">珍珠</div>
         <svg class="side-gem" viewBox="0 0 100 70" aria-hidden="true">
           <defs>
             <radialGradient id="pearlGrad" cx="50%" cy="62%" r="62%">
@@ -69,13 +70,13 @@
     </div>
 
     <div class="mode-rows">
-      <div class="mode-row selected" data-mode="pve"><span class="mode-box"></span><span class="mode-text">PLAYER <em>vs.</em> COMPUTER</span></div>
-      <div class="mode-row" data-mode="pvp"><span class="mode-box"></span><span class="mode-text">PLAYER <em>vs.</em> PLAYER</span></div>
-      <div class="mode-row" data-mode="aivai"><span class="mode-box"></span><span class="mode-text">COMPUTER <em>vs.</em> COMPUTER</span></div>
+      <div class="mode-row selected" data-mode="pve"><span class="mode-box"></span><span class="mode-text">玩家 <em>對</em> 電腦</span></div>
+      <div class="mode-row" data-mode="pvp"><span class="mode-box"></span><span class="mode-text">玩家 <em>對</em> 玩家</span></div>
+      <div class="mode-row" data-mode="aivai"><span class="mode-box"></span><span class="mode-text">電腦 <em>對</em> 電腦</span></div>
     </div>
 
     <div class="setup-actions">
-      <div class="btn btn-start" id="start-btn">START GAME</div>
+      <div class="btn btn-start" id="start-btn">開始遊戲</div>
     </div>
   </div>
 </div>

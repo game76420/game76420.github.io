@@ -3,7 +3,7 @@
 html, body { height: 100%; }
 body {
   margin: 0; overflow: hidden; background: #000; color: #fff;
-  font-family: "Arial Narrow", "Helvetica Neue Condensed", Arial, sans-serif;
+  font-family: "Arial Narrow", "Helvetica Neue Condensed", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", Arial, sans-serif;
   /* starfield (own CSS, no copied assets) */
   background-image:
     radial-gradient(1.6px 1.6px at 12% 22%, #fff 50%, transparent 51%),
@@ -28,7 +28,7 @@ body.menu-open .status, body.menu-open .hud-scores, body.menu-open .controls, bo
 .status {
   position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 0; right: 0;
   text-align: center; font-size: clamp(17px, 2.6vmin, 26px); font-weight: 700;
-  letter-spacing: .22em; color: #fff; text-shadow: 0 2px 8px #000, 0 0 14px rgba(212,0,200,.65);
+  letter-spacing: .14em; color: #fff; text-shadow: 0 2px 8px #000, 0 0 14px rgba(212,0,200,.65);
   pointer-events: none; z-index: 5;
 }
 .hud-scores {
@@ -51,7 +51,7 @@ body.menu-open .status, body.menu-open .hud-scores, body.menu-open .controls, bo
 .btn {
   pointer-events: auto; cursor: pointer; user-select: none; text-align: center;
   background: linear-gradient(#ffffff, #d9d9d9 55%, #bdbdbd);
-  color: #111; font-weight: 700; letter-spacing: .06em;
+  color: #111; font-weight: 700; letter-spacing: .14em; text-indent: .14em;
   font-size: clamp(17px, 2.6vmin, 24px); padding: 7px 26px 8px;
   border: 2px solid #d400c8; border-radius: 6px;
   box-shadow: 0 4px 0 rgba(0,0,0,.85), inset 0 1px 0 #fff;
@@ -88,7 +88,7 @@ body.menu-open .status, body.menu-open .hud-scores, body.menu-open .controls, bo
 }
 .sides { display: flex; justify-content: center; gap: 16%; margin-bottom: 3.2vh; }
 .side { cursor: pointer; opacity: .92; padding: 4px 10px; border-radius: 8px; }
-.side .side-name { font-size: clamp(20px, 3.6vmin, 32px); font-weight: 700; letter-spacing: .08em; }
+.side .side-name { font-size: clamp(20px, 3.6vmin, 32px); font-weight: 700; letter-spacing: .2em; text-indent: .2em; }
 .side-ruby .side-name { color: #ff3b30; }
 .side-pearl .side-name { color: #9aa8ff; }
 .side-gem { width: clamp(64px, 13vmin, 104px); height: auto; margin-top: 6px;
@@ -100,10 +100,10 @@ body[data-mode="pvp"] .side, body[data-mode="aivai"] .side { cursor: default; }
 .mode-rows { display: inline-block; text-align: left; margin-bottom: 3.6vh; }
 .mode-row {
   display: flex; align-items: center; gap: 22px; cursor: pointer; user-select: none;
-  font-size: clamp(20px, 3.8vmin, 33px); font-weight: 700; letter-spacing: .05em;
+  font-size: clamp(20px, 3.8vmin, 33px); font-weight: 700; letter-spacing: .1em;
   color: rgba(255,255,255,.42); padding: 5px 2px; white-space: nowrap;
 }
-.mode-row em { font-style: normal; font-weight: 400; font-size: .72em; margin: 0 .55em; }
+.mode-row em { font-style: normal; font-weight: 400; font-size: .8em; margin: 0 .45em; }
 .mode-row .mode-box {
   flex: none; width: .95em; height: .78em; border: 3px solid #2b2b2b; border-radius: 2px;
   background: linear-gradient(#8f8f8f, #5c5c5c); box-shadow: inset 0 1px 0 rgba(255,255,255,.5);
@@ -123,7 +123,8 @@ body[data-mode="pvp"] .side, body[data-mode="aivai"] .side { cursor: default; }
   .hud-scores { font-size: 21px; bottom: 68px; }
 }
 @media (max-height: 480px) {
-  .setup-card { margin-top: 12vh; padding-top: 16vh; padding-bottom: 3vh; }
+  .setup-card { margin-top: 10vh; padding-top: 19vh; padding-bottom: 3vh; }
+  .game-title { font-size: min(11.5vw, 15vh); }
   .sides { margin-bottom: 1.6vh; } .mode-rows { margin-bottom: 2vh; }
   .side-gem { width: clamp(48px, 11vmin, 72px); }
 }
