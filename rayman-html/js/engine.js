@@ -271,7 +271,8 @@ function drawSpriteRaw(ctx,world,desIdx,spriteIdx,x,y,palette,palId,opts){
   const g=getDES(world,desIdx);if(!g)return null;
   const sp=g.des.sprites[spriteIdx];if(!sp||!sp[2]||!sp[3])return null;
   const mode=opts.mode||'normal';
-  const mirrored=opts.flipped!==undefined?(((sp[10]&4)!==0)===(!!opts.flipped)):false;
+  let mirrored=opts.flipped!==undefined?(((sp[10]&4)!==0)===(!!opts.flipped)):false;
+  if(opts.mirrorX)mirrored=!mirrored; // R16 widescreen extension mirror copy
   const key=g.id+'|spr'+spriteIdx+'|'+palId+'|v'+palVersion+'|'+mode+'|'+(mirrored?1:0);
   let cv=spriteCache.get(key);
   if(!cv){

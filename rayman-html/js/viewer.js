@@ -64,7 +64,7 @@ function blockColor(t){
 // bands [length/divisor/drift/mode], sprites [x,y,bande]
 const BANDE_INFO={
  '1_0':'type0 NbBande1 [288/2] NbSprite0',
- '1_6':'type1 NbBande4 [288/2,64/2,192/4,64/2] NbSprite9',
+ '1_6':'type1 NbBande4 [0/2 front,64/2,192/4,64/2] NbSprite9',
  '1_2':'type1 NbBande1 [320/2] NbSprite0 (static fond)',
  '2_1':'type0 NbBande1 [288/2] NbSprite0',
  '3_5':'type1 NbBande10 [12/6,20/4,64/2,20/4,56/6,20/4,64/2,20/4,28/6,16/8] NbSprite0',

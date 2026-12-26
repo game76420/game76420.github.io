@@ -1,14 +1,28 @@
-# 雷曼超人 Rayman 1995 DOS demo · 網頁版
+雷曼超人 RAYMAN（1995 DOS demo）HTML 重製 — 第十五輪
+====================================================
 
-直接遊玩：https://game76420.github.io/rayman-html/
-資源檢視器：https://game76420.github.io/rayman-html/viewer.html
+【開啟方式】
+先把 zip 完整解壓縮，再雙擊 index.html 直接玩（file://，不用 server、不用選資料夾）。
+不要在壓縮檔內直接點開，瀏覽器會找不到 css/js/image/sound 資料夾內的檔案。
 
-1995 DOS demo 版 HTML 重製（第十五輪）：8 個 demo 關卡、寬螢幕左右場景延伸無黑邊、背景 bande 接縫修正、
-HUD 命數/水球無黑底常駐、手機圓形搖桿、操作手感反編譯對齊原版、
-紫果乘坐依面向航行。左上角 ☰ 漢堡設定：物理參數、無限命、跳關（額外功能、非原版）。
+【內容】
+- index.html        遊戲本體（標題選單 start/options/credits、8 個 demo 關卡、暫停）
+- viewer.html       HTML 資源提取器／讀取器（地圖、DES 精靈/動畫、VIGNET 背景、音效、文字、檔案清單；可匯出 PNG/JSON/WAV）
+- css/              樣式（手機橫版/豎版版面）
+- image/            VIGNET.DAT 解出的 13 張 PCX 背景圖 PNG
+- sound/            SNDD8B.DAT 解出的 48 個音效 WAV（11025 Hz 8-bit mono）
+- js/               遊戲/讀取器程式與靜態解析出的原版資料（data.js）
+- ROUND15_REPORT.md 本輪報告（左右黑邊場景延伸、背景 bande 接縫修正）
+- ROUND1~14_REPORT.md 歷輪報告
 
-操作：方向鍵移動、Ctrl/Space/Z 跳、Alt/C 出拳、X 做臉/跑步、Esc 暫停；
-空中放開跳再按跳 = 頭髮直升機緩降。手機：左圓形搖桿、右圓形按鈕。
+【操作】（原版 README 證據）
+方向鍵移動、Ctrl 跳（也可 Space/Z）、Alt 出拳（按住越久拳飛越遠，也可 C）、
+X 做臉、Esc 暫停、Enter 選擇。空中放開跳再按跳 = 頭髮直升機緩降（50幀）；移動中按住 X 跑步、靜止 X 做臉；蹲下+跳+方向爬行；拳打紫色環抓環擺盪；藤蔓處按 ↑ 攀爬。
+手機：豎版畫面上方、圓形搖桿左下、圓形按鈕右下；橫版與桌機寬螢幕左右場景延伸無黑邊、搖桿/按鈕半透明疊加；按鈕為圖示無文字，旋轉不重載、不丟進度。
+【設定】左上角 ☰ 漢堡按鈕：修改物理參數（15 項滑桿、回復預設）、無限命、跳關（8 關/上一關/下一關）。
+此為額外功能、非原版選單；預設值為原版校準值，未調整時行為與原版一致，設定會保存。
 
-來源為 PC demo 版（非完整版）：48 個音效、音樂為 CD 音軌未包含故無背景音樂。
-原版 exe 只做靜態分析、未執行；所有規則依反編譯證據。
+【來源說明】
+使用者提供的 Google Drive 檔案為 DOSBox 包裝的 Rayman 1995 PC demo
+（README 明載：Dream Forest 一個可玩 demo + 其餘循環展示 demo）。
+原版 exe 只做靜態分析、未執行。音樂為 CD 音軌、demo 檔案未包含，故無背景音樂（見報告）。

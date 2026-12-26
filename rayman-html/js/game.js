@@ -764,8 +764,8 @@ function onPress(k,repeat){
     if(k==='enter'||k==='jump'||k==='fist'||k==='esc'||k==='face'){
       if(continueState&&continueState.phase==='wait')acceptContinue();
       else endContinueToTitle();}
-  }else if(screen==='complete'){ // legacy: complete screen removed (S12); advance like ChangeLevel
-    if(k==='enter'||k==='jump'||k==='fist')advanceAfterLevel();
+  }else if(screen==='complete'){ // R16 demo end screen -> level select
+    if(k==='enter'||k==='jump'||k==='fist'||k==='esc'||k==='face'){screen='levels';levelSel=levelIdx;}
   }else if(screen==='gameover'){endContinueToTitle();
   }else if(screen==='exited'){finDuJeu=false;screen='title';menuSel=0;}
 }
@@ -775,7 +775,7 @@ function doConfirmYesCopy(){const s=loadSaveSlots();
 function advanceAfterLevel(){ // fix_numlevel demo adaptation: next demo level, else back to select (map absent)
   unlockedLevel=Math.max(unlockedLevel,Math.min(D.levels.length-1,levelIdx+1));
   if(levelIdx+1<D.levels.length){departLevel=1;startLevel(levelIdx+1,false);writeCurrentSlot(levelIdx+1);}
-  else{writeCurrentSlot(levelIdx);screen='levels';levelSel=levelIdx;}}
+  else{writeCurrentSlot(levelIdx);screen='complete';startFadeIn();}} // R16 demo last level: no next level/map in demo data, show end screen instead of sudden menu
 function activateTitle(){
   if(menuSel===0){screen='saves';saveSel=0;saveAction=2;saveCopyFrom=-1;}
   else if(menuSel===1)openOptions(false);
@@ -803,7 +803,7 @@ function tapAt(x,y){ // touch adaptation (non-original): tap = select+valid
   }else if(screen==='levels'){
     const i=Math.floor((y-32)/18);
     if(i>=0&&i<=D.levels.length){levelSel=i;onPress('enter');}
-  }else if(screen==='credits'||screen==='continue'||screen==='exited'){onPress('enter');}
+  }else if(screen==='credits'||screen==='continue'||screen==='exited'||screen==='complete'){onPress('enter');}
 }
 
 // ---------- palette: fade / swap / special / cyclage (frame.c) ----------
@@ -1035,7 +1035,7 @@ function makeObject(o,i){
     flipInit,followEnabled:o[0]===0?false:o[0]===26?true:!!(o[16]&32)};
 }
 function saveGameState(saveObj){ // save.c saveGameState (r11o-51)
-  return{tings,xmap:cam.x,ymap:cam.y,x:player.x,y:player.y,flip:player.dir>0,
+  return{tings,levelIdx,xmap:cam.x,ymap:cam.y,x:player.x,y:player.y,flip:player.dir>0,
     evts:Object.assign({},evts),poingInitSub:player.poingInitSub||1,
     poingGold:!!player.fistGold,poingSpeed:player.fistSpeed||0,palIdx,
     saveObjIdx:saveObj?saveObj.idx:-1,isJustSaved:saveObj?1:0,deadTime:64,
@@ -1077,6 +1077,38 @@ function restoreGameState(sv,isSave1){ // save.c restoreGameState (r13 O36)
     }
   }
   gele=0;}
+function initLevelObjects(){ // INIT_OBJECTS (start + respawn full reset, R16)
+objects=level.objects.map((o,i)=>makeObject(o,i));
+for(const o of objects){if(bonusTaken.has(levelIdx+':'+o.idx)){o.alive=false;o.spawned=false;}}
+// INIT_OBJECTS extras (r11o-4): duplicate fish at same x, 99 timer, eau segments, 219 hp
+{let prevFish=null;for(const o of objects){if(o.type===10){if(prevFish&&prevFish.homeX===o.homeX){o.alive=false;o.spawned=false;}prevFish=o;}
+  if(o.type===99){if(o.main===0){o.timer=0;o.spawned=false;}else if(o.main===5)o.timer=30;}
+  if(o.type===219)o.hp=o.initHp>>2;
+  if(o.type===26){o.link=20;o.followEnabled=true;if(level.world===1){o.param=40;o.iframes=20;}
+    else{const st=o.state;const fr=objFrameSize(o).frames||1;const spd=st?Math.max(1,st.animSpeed&15):1;
+      o.param=o.iframes=Math.max(1,fr*spd-2);}}
+  if(o.type===157){ // INIT_OBJECTS eau y by world/level (r11o-41)
+    const ymax=level.h*16;
+    if(level.world===1&&o.initHp===255){if(player.magicSeed)o.hp=1;o.y=ymax+200-o.offsetBY;o.alive=true;o.spawned=true;}
+    else if(level.world===3&&level.file==='RAY7.LEV')o.y=ymax+120-o.offsetBY;
+    else if(level.world===5)o.y=ymax+120-o.offsetBY;
+    else if(level.world===4)o.y=ymax+130-o.offsetBY;
+    else if(level.world!==1)o.y=ymax+120-o.offsetBY;
+  }}}
+// correct_link / correct_gendoor_link (r11o-5): runtime link starts 0;
+// no_link types and link_requires_gendoor groups without a door are suppressed.
+for(const o of objects){
+  o.group=[];let cur=o,guard=0;const seen=new Set();
+  while(cur&&guard++<objects.length&&!seen.has(cur.idx)){seen.add(cur.idx);o.group.push(cur);
+    if(cur.linkInit===cur.idx)break;cur=objects[cur.linkInit];}
+  o.hasGendoor=o.group.some(g=>g.type===164);
+  o.linkHasGendoor=o.hasGendoor;
+  if((o.flags&F.NoLink)||((o.flags&F.LinkGendoor)&&!o.hasGendoor))o.suppressLink=true;
+}
+for(const o of objects){
+  if(o.hasGendoor&&o.type!==164&&!o.pool&&!o.suppressLink){o.spawned=false;o.dormant=true;o.alive=false;}
+}
+}
 function startLevel(idx,reset){
   stopAllSnd(); // InitSnd is menu-init only; indice_* are not reset per level
   stopFreezeSnd();
@@ -1109,36 +1141,7 @@ function startLevel(idx,reset){
   if(spawn){player.spawnX=spawn[1]+spawn[8]-10;player.spawnY=spawn[2]+spawn[9]-48;} // r11-1 INIT_RAY offset formula
   else{player.spawnX=104;player.spawnY=8;} // MUSIC/RAY7: no RAY_POS; CLE_SOL/PANCARTE at top-left (derived)
   player.x=player.spawnX;player.y=player.spawnY;player.dir=1;
-  objects=level.objects.map((o,i)=>makeObject(o,i));
-  for(const o of objects){if(bonusTaken.has(levelIdx+':'+o.idx)){o.alive=false;o.spawned=false;}}
-  // INIT_OBJECTS extras (r11o-4): duplicate fish at same x, 99 timer, eau segments, 219 hp
-  {let prevFish=null;for(const o of objects){if(o.type===10){if(prevFish&&prevFish.homeX===o.homeX){o.alive=false;o.spawned=false;}prevFish=o;}
-    if(o.type===99){if(o.main===0){o.timer=0;o.spawned=false;}else if(o.main===5)o.timer=30;}
-    if(o.type===219)o.hp=o.initHp>>2;
-    if(o.type===26){o.link=20;o.followEnabled=true;if(level.world===1){o.param=40;o.iframes=20;}
-      else{const st=o.state;const fr=objFrameSize(o).frames||1;const spd=st?Math.max(1,st.animSpeed&15):1;
-        o.param=o.iframes=Math.max(1,fr*spd-2);}}
-    if(o.type===157){ // INIT_OBJECTS eau y by world/level (r11o-41)
-      const ymax=level.h*16;
-      if(level.world===1&&o.initHp===255){if(player.magicSeed)o.hp=1;o.y=ymax+200-o.offsetBY;o.alive=true;o.spawned=true;}
-      else if(level.world===3&&level.file==='RAY7.LEV')o.y=ymax+120-o.offsetBY;
-      else if(level.world===5)o.y=ymax+120-o.offsetBY;
-      else if(level.world===4)o.y=ymax+130-o.offsetBY;
-      else if(level.world!==1)o.y=ymax+120-o.offsetBY;
-    }}}
-  // correct_link / correct_gendoor_link (r11o-5): runtime link starts 0;
-  // no_link types and link_requires_gendoor groups without a door are suppressed.
-  for(const o of objects){
-    o.group=[];let cur=o,guard=0;const seen=new Set();
-    while(cur&&guard++<objects.length&&!seen.has(cur.idx)){seen.add(cur.idx);o.group.push(cur);
-      if(cur.linkInit===cur.idx)break;cur=objects[cur.linkInit];}
-    o.hasGendoor=o.group.some(g=>g.type===164);
-    o.linkHasGendoor=o.hasGendoor;
-    if((o.flags&F.NoLink)||((o.flags&F.LinkGendoor)&&!o.hasGendoor))o.suppressLink=true;
-  }
-  for(const o of objects){
-    if(o.hasGendoor&&o.type!==164&&!o.pool&&!o.suppressLink){o.spawned=false;o.dormant=true;o.alive=false;}
-  }
+  initLevelObjects();
   // INIT_RAY xmap/ymap then set_xymap clamp: x[-Bloc_lim_W1,xmapmax], y[0,ymapmax]
   cam.x=clamp(Math.round(spawn?spawn[1]+spawn[8]-160:player.x-VW/2),-4,Math.max(-4,level.w*16-VW));
   cam.y=clamp(Math.round(spawn?spawn[2]-10:player.y-VH/2),0,Math.max(0,level.h*16-VH));
@@ -2083,6 +2086,12 @@ function updateObject(o){
           if(o.hp===o.initHp){setObjState(o,1,0);o.readCommands=true;}
           else setObjState(o,1,(o.state&&(o.state.flags&0x40))?2:11);
           calcObjDir(o);skipToLabel(o,o.flip?3:2);o.vy=0;}
+        else if(t===38){ // TYPE_GRAINE landing: DO_FRUIT_REBOND (moteur.c:860)
+          // graine accel_x=1 speed_x_bnd=1: horizontal speed decays to 0,
+          // a3=0 branch speed_y=-3 bounce; stays main2/sub2, collect by touch
+          if(o.vx>0)o.vx=Math.max(0,o.vx-1);else if(o.vx<0)o.vx=Math.min(0,o.vx+1);
+          if(Math.abs(o.vx)<=1)o.vx=0;
+          o.vy=-3;setObjState(o,2,2);}
         else if(o.main===2&&![1,17,22,26,27,115,140,188].includes(t)){
           setObjState(o,o.initMain,o.initSub);o.vy=0;} // NormalAtter
         else o.vy=0;
@@ -2346,39 +2355,36 @@ function snifRayIsDead(){if(player.snifDone)return;player.snifDone=true;
   if(player.deathCause==='hurt'||player.deathCause==='fall')allocateToons(player,7); // gerbe, not drown/spikes
   player.superHelico=0;evts.super_helico=0;
   if(lives<0){lives=0;player.hp=0;finDuJeu=true;}else{player.hp=2;player.maxHp=2;}}
-function respawn(){
+function respawn(){ // INIT_MOTEUR_DEAD: restore save1 checkpoint or full level re-init (R16)
   snifRayIsDead();
-  stopAllSnd();startFadeIn();
+  stopAllSnd();
   if(finDuJeu){startContinue();return;} // DO_CONTINUE / game over (S26), never a dead end
-  tings=0; // restore save1 keeps current tings (=0 after snif)
-  if(save1&&save1.isJustSaved){const sv=save1;restoreGameState(sv,true);tings=0;
-    palIdx=sv.palIdx;paletteSig=null;}
+  // R16: checkpoint only valid for the level it was saved in; a stale
+  // save1 from another level restored foreign x/y/cam (terrain gone, floating)
+  const sv=(save1&&save1.isJustSaved&&save1.levelIdx===levelIdx)?save1:null;
+  tings=0;
+  // full object re-init: partial reset left mutated homeY (eau wrap), dormant,
+  // link, crumble and pool state behind, so terrain-like objects vanished
+  initLevelObjects();
+  clings={};cling=null;gerbes=[];grpStars=null;particles=[];floaters=[];boss=null;
+  resetBande();resetCameraScroll();initWeather();initLuciole();
+  cyclageState=null;initPaletteSpecial();
+  if(sv){restoreGameState(sv,true);tings=0;palIdx=sv.palIdx;}
+  else{palIdx=0;player.x=player.spawnX;player.y=player.spawnY;player.dir=1;
+    const spawn=level.objects.find(o=>o[0]===99);
+    cam.x=clamp(Math.round(spawn?spawn[1]+spawn[8]-160:player.x-VW/2),-4,Math.max(-4,level.w*16-VW));
+    cam.y=clamp(Math.round(spawn?spawn[2]-10:player.y-VH/2),0,Math.max(0,level.h*16-VH));}
+  camOld.x=cam.x;camOld.y=cam.y;paletteSig=null;startFadeIn();
   player.superHelico=0;evts.super_helico=0; // r11-46 snifRayIsDead clears super_helico
-  if(!(level.world===1&&level.file==='RAY9.LEV'))player.magicSeed=false;
+  if(!(level.world===1&&level.file==='RAY9.LEV')){player.magicSeed=false;evts.magicseed=0;}
   player.hp=2;player.maxHp=2;
   player.deadPhase=null;player.inAirBecauseHit=false;player.buttonReleased=1;player.jumpTime=0;
   player.charge=0;player.chargeAge=0;player.decalage=0;player.runState=false;player.climb=false;player.helicoOn=false;player.helicoT=-1;player.cliffFreeze=false;player.walkOffT=0;player.landT=0;player.hurtT=0;player.rolling=false;player.jumpHeld=false;player.link=-1;
   player.crouchState='';player.crawling=false;player.crawlStopT=0;player.yeahT=0;player.turnT=0;
   player.plantAnimT=0;player.airPhase='fall';player.gv1=0;player.gv2=0;player.lookUp=false;player._hurtVx=0;
-  if(!(save1&&save1.isJustSaved)){player.x=player.spawnX;player.y=player.spawnY;} // else restoreGameState pos/cam
-  player.checkpoint=null;
+  player.checkpoint=null;player.standingOn=null;player.faceT=0;player.punchT=0;
   player.vx=player.vy=0;player.deadT=0;player.invuln=90;fist=null;gele=0;sko=null;eauState=null;player.grapin=null;player.hang=false;
-  for(const o of objects){
-    if(bonusTaken.has(levelIdx+':'+o.idx)){o.alive=false;o.spawned=false;continue;}
-    if(o.flags&F.Bonus)continue;
-    const initDead=o.pool||[3,11,31,38,39,64,115,13,44,59,79,83,90,91,92,93,102,121,130,139,143,197,206,179,242].includes(o.type);
-    o.alive=!initDead&&!o.dormant;o.x=o.homeX;o.y=o.homeY;o.hp=o.initHp;o.cmdPc=0;o.cmdTimer=0;o.t=0;
-    o.spawned=o.alive&&!o.pool;o._grabbed=false;o._threw=false;o._collected=false;
-    o._met=false;o._spl=undefined;o._skoF=undefined;o._medF=undefined;o.dyingT=0;o.detectFlag=0;
-    o.vx=0;o.vy=0;o.readCommands=o.cmds.length>0;o.activeFlag=2;o.activeTimer=0;o._grille=false;
-    if(o.type===219)o.hp=o.initHp>>2;
-    if(o.type===26){o.link=20;o.followEnabled=true;o.param=level.world===1?40:o.param;o.iframes=level.world===1?20:o.iframes;}
-    setObjState(o,o.initMain,o.initSub);
-  }
-  fixonT=300;player.jumpTime=0;setAnim('fall');player.animFrame=0;player.onGround=false;player.climb=false;
-  if(!(save1&&save1.isJustSaved)){
-    cam.x=clamp(player.x-150,-4,Math.max(-4,level.w*16-VW));
-    cam.y=clamp(player.y-58,0,Math.max(0,level.h*16-VH));camOld.x=cam.x;camOld.y=cam.y;}
+  fixonT=300;setAnim('fall');player.animFrame=0;player.onGround=false;player.climb=false;
   save2=saveGameState(null);lifeBecozWiz=0; // INIT_MOTEUR_DEAD: save2 = this attempt entry
 }
 function defeatObject(o,silent){ // common finish only; effects per-type (r11o-12)
@@ -3606,9 +3612,9 @@ function updateCamera(){
 // Def_Bande index 3000*(world-1)+300*fond+i, Tab_NbBande/Type_Scroll,
 // Def_Sprite index 200*(world-1)+20*fond+i (data.c/screen.c verbatim).
 // bands: [length,camera_divisor,drift_step_16,scroll_mode]
-const BANDE={
+const BANDE={ // R16 1_6 band0 length0 = front-sprite band; strips 64+192+64=320
  '1_0':{type:0,bands:[[288,2,0,0]],sprites:[]},
- '1_6':{type:1,bands:[[288,2,0,0],[64,2,0,0],[192,4,0,0],[64,2,0,0]],sprites:[[64,0,1],[64,120,1],[192,0,3],[192,120,3],[0,0,0],[0,153,0],[296,0,0],[296,53,0],[296,141,0]]},
+ '1_6':{type:1,bands:[[0,2,0,0],[64,2,0,0],[192,4,0,0],[64,2,0,0]],sprites:[[64,0,1],[64,120,1],[192,0,3],[192,120,3],[0,0,0],[0,153,0],[296,0,0],[296,53,0],[296,141,0]]},
  '1_2':{type:1,bands:[[320,2,0,0]],sprites:[]},
  '2_1':{type:0,bands:[[288,2,0,0]],sprites:[]},
  '3_5':{type:1,bands:[[12,6,0,0],[20,4,0,0],[64,2,0,0],[20,4,0,0],[56,6,0,0],[20,4,0,0],[64,2,0,0],[20,4,0,0],[28,6,0,0],[16,8,0,0]],sprites:[]},
@@ -3933,8 +3939,11 @@ function drawScrollSprites(front){
       let y=sy-off;
       if(y>200)y-=vig.h;
       const copies=[y];if(y+vig.h<200)copies.push(y+vig.h);
-      for(const yy of copies)for(const shift of[-320,0,320])
-        drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,sx+viewHalf+shift,yy,palette,palId,{mode:'diff'});
+      for(const yy of copies){
+        const cv=drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,sx+viewHalf,yy,palette,palId,{mode:'diff'});
+        if(cv&&viewHalf>0){ // R16: mirror copies into extension so leaves are not cut at boundary
+          drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,2*viewHalf-(sx+viewHalf)-cv.width,yy,palette,palId,{mode:'diff',mirrorX:true});
+          drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,2*(viewHalf+320)-(sx+viewHalf)-cv.width,yy,palette,palId,{mode:'diff',mirrorX:true});}}
     }else{
       let x=sx-off;
       if(x>320)x-=vig.w;
@@ -4205,7 +4214,11 @@ function drawLevels(){ // non-original select (world map assets absent); user-re
   ctx.restore();
 }
 function drawPause(){drawOptions();} // legacy alias: pause is in-game options
-function drawComplete(){drawLevel();} // legacy alias: no complete screen (S12)
+function drawComplete(){ // R16: demo has no next level/world map/easter-egg scene in data;
+  // original strings only: 'great' (157) + 'see you soon' (128), press key to menu
+  ctx.fillStyle='#000';ctx.fillRect(0,0,viewW,VH);
+  drawText(ctx,'/great/',160+viewHalf,80,menuPal,'menu',2,1);
+  drawText(ctx,'/see you soon/',160+viewHalf,120,menuPal,'menu',1,5);}
 function drawContinue(){
   ctx.fillStyle='#100';ctx.fillRect(0,0,viewW,VH);
   drawBray(ctx,4,brayFrame(4,1,50),-40+viewHalf,-20,menuPal,false);
