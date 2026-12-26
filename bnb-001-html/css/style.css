@@ -1370,3 +1370,19 @@ html.zoom-comp-in,html.zoom-comp-in body{overflow:auto}
 .screen{contain:layout paint}
 #touch{contain:layout paint}
 canvas#game{will-change:transform}
+
+/* ===== R56 熱修:一直按到暫停,手機橫豎版暫停做左上角 =====
+   使用者裁決:暫停移至畫面左上角,遠離搖桿/水球/動作列控制區
+   (R52 中央藥丸仍在控制區上方,拇指滑移仍可能誤觸)。
+   手機排列屬 HTML 適配,非原版規則,揭露。保留 R52
+   pointerdown+鈕內 pointerup 才觸發。 */
+@media (pointer:coarse){
+  #wrap{position:relative}
+  #touch-topbar{position:absolute;z-index:60;
+    left:calc(8px + env(safe-area-inset-left));
+    top:calc(8px + env(safe-area-inset-top));
+    padding:0}
+  #btn-pause-touch{width:auto;min-width:76px;height:38px;min-height:38px;
+    padding:0 14px;font-size:15px;opacity:.94;
+    box-shadow:0 2px 8px rgba(0,0,0,.45)}
+}

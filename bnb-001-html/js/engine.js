@@ -1281,6 +1281,18 @@
    * 以(40gx,40gy)繪製,左/上露1px縫、右/下疊1px,海洋水面/冰面格線隔線。
    * 其餘265種地板中245種為ox=0,oy=39(或多格oy=39+40*(高-1),A_FLOOR50已涵蓋)。 */
   var FLOOR_OXOY55 = {"Tile02_Ground/Ice00": [1, 40], "Tile02_Ground/Ice01": [1, 40], "Tile07_Ground/IslandA00": [1, 40], "Tile07_Ground/IslandA01": [1, 40], "Tile07_Ground/IslandA02": [1, 40], "Tile07_Ground/IslandA03": [1, 40], "Tile07_Ground/IslandA04": [1, 40], "Tile07_Ground/IslandA05": [1, 40], "Tile07_Ground/IslandA06": [1, 40], "Tile07_Ground/IslandA07": [1, 40], "Tile07_Ground/IslandA08": [1, 40], "Tile07_Ground/IslandA09": [1, 40], "Tile07_Ground/IslandA10": [1, 40], "Tile07_Ground/IslandA11": [1, 40], "Tile07_Ground/Tile00": [1, 40], "Tile07_Ground/Tile01": [1, 40], "Tile07_Ground/WoodRoad00": [1, 40], "Tile07_Ground/WoodRoad01": [1, 40], "Tile07_Ground/WoodRoad02": [1, 40], "Tile07_Ground/WoodRoad03": [1, 40]};
+  /* R56 物件原版錨點(frames.json ox/oy,205圖344種;Chest01-03無幀資訊維持舊置中):
+   * 原版左上=(40gx-ox,40gy+39-oy)(tile init 0x49ca10 m_nX=40gx,m_nY=40gy+39;
+   * 主繪製0x47fa10經0x47f070算座標blit 0x50e290)。舊版置中/底對齊
+   * (cx=gx*40+20,bottom=(gy+1)*40)普遍左偏0.5px、上偏1-2px(草叢/帳篷5px),
+   * 物件底緣未覆本格底2列,露出地板草色=海洋06一堆格線(R55只修地板錨點未修物件)。 */
+  var OBJ_OXOY56 = {"Tile03_Box/BoxBlue":[1,47],"Tile08_Box/Mineral00":[1,49],"Tile03_Static/Block00":[0,47],"Tile00_Static/Tree00":[0,69],"Tile03_Box/BoxSky":[1,47],"Tile00_Box/BoxOrange":[1,44],"Tile01_Static/Rock00":[0,46],"Tile00_Box/BoxRed":[1,44],"Tile02_Box/Box00":[0,49],"Tile01_Box/Box00":[1,44],"Tile07_Box/WaterBox00":[0,47],"Tile10_Box/BasicBlock07":[1,45],"Tile04_Box/Box02":[0,44],"Tile01_Box/Box01":[1,44],"Tile10_Box/BasicBlock06":[1,45],"Tile07_Box/WaterBox01":[0,47],"Tile09_Box/Moss01":[1,45],"Tile04_Box/Box03":[0,44],"Tile04_Box/Box01":[0,44],"Tile04_Box/Box00":[0,44],"Tile12_Box/Brick00":[1,44],"Tile05_Box/Block01":[1,48],"Tile05_Box/Plant00":[5,50],"Tile08_Box/Mineral01":[1,49],"Tile08_Box/Mineral02":[1,49],"Tile05_Box/Block02":[1,48],"Tile04_Static/MetalBox00":[0,44],"Tile06_Box/Box01":[1,44],"Tile08_Box/Box00":[1,47],"Tile09_Box/Sewage03":[1,45],"Tile08_Box/Box01":[1,47],"Tile05_Box/Plant01":[5,50],"Tile09_Box/Moss00":[1,45],"Tile05_Static/Rock01":[0,50],"Tile02_Box/Box03":[1,43],"Tile09_Box/Sewage01":[1,45],"Tile05_Static/Rock00":[0,50],"Tile06_Box/Gift00":[1,44],"Tile01_Box/Structure00":[1,44],"Tile08_Box/Mineral03":[1,49],"Tile00_Passable/Herb00":[4,60],"Tile08_Static/HardBox01":[0,53],"Tile03_Box/PaperBox00":[1,45],"Tile02_Static/Tree00":[0,69],"Tile06_Box/Box00":[1,44],"Tile10_Box/BasicBlock04":[1,45],"Tile02_Box/Box01":[0,49],"Tile09_Box/Sewage04":[1,45],"Tile02_Static/Tree02":[0,69],"Tile12_Static/Tire00":[0,66],"Tile12_Box/Brick01":[1,44],"Tile06_Box/Gift01":[1,44],"Tile02_Box/Box02":[0,49],"Tile03_Box/Safety00":[1,45],"Tile00_Box/BoxGray":[1,44],"Tile07_Static/Tile00":[1,40],"Tile07_Box/WoodBox01":[0,46],"Tile07_Box/GreenBox05":[0,46],"Tile02_Static/Wood00":[0,58],"Tile00_Static/HouseBlue":[0,56],"Tile05_Static/Rock03":[0,50],"Tile08_Static/Rock00":[0,53],"Tile05_Passable/Plant02":[4,60],"Tile05_Static/Rock02":[0,50],"Tile03_Static/Block01":[0,47],"Tile07_Box/GreenBox06":[0,46],"Tile10_Passable/BasicBlock_pass00":[4,63],"Tile07_Static/Tile01":[1,40],"Tile00_Static/HouseRed":[0,56],"Tile00_Static/HouseYellow":[0,56],"Tile09_Box/Sewage02":[1,45],"Tile08_Static/HardBox00":[0,59],"Tile09_Static/Skull03":[0,47],"Tile07_Static/Rock04":[0,49],"Tile07_Static/Rock03":[0,49],"Tile02_Static/Tree01":[0,69],"Tile09_Static/MarblePillar02":[0,47],"Tile05_Box/Plant06":[1,53],"Tile07_Box/GreenBox00":[0,44],"Tile04_Static/Rope":[0,64],"Tile05_Box/Plant04":[1,53],"Tile04_Static/MetalPillar00":[0,61],"Tile10_Static/Cross00":[0,64],"Tile10_Passable/BasicBlock_pass01":[4,63],"Tile06_Static/Flowerpot":[0,53],"Tile07_Box/GreenBox01":[0,44],"Tile09_Box/Sewage00":[1,45],"Tile07_Static/RockA01":[0,48],"Tile09_Static/MarblePillar01":[0,47],"Tile10_Box/BasicBlock01":[1,45],"Tile03_Static/Block02":[0,48],"Tile08_Static/BoxJewel00":[0,62],"Tile08_Static/Rock01":[0,53],"Tile10_Static/Cross01":[0,64],"Tile07_Box/Clam01":[0,55],"Tile09_Static/Skull02":[0,47],"Tile10_Static/BasicBlockHard02":[0,47],"Tile08_Box/Box02":[1,68],"Tile08_Static/Rock02":[0,57],"Tile05_Box/Flower01":[0,51],"Tile12_Static/SafetyRock00":[0,46],"Tile04_Static/Chest04":[0,57],"Tile07_Box/GreenBox03":[0,44],"Tile10_Box/BasicBlock05":[1,45],"Tile10_Box/BasicBlock_Movable02":[1,44],"Tile10_Box/BasicBlock02":[1,45],"Tile10_Static/StonePillar00":[0,130],"Tile06_Static/Block05":[1,62],"Tile05_Passable/Plant03":[4,60],"Tile12_Box/Safety00":[1,45],"Tile08_Static/Sign00":[4,87],"Tile08_Static/BoxJewel01":[0,64],"Tile08_Static/RockJewel00":[2,63],"Tile07_Static/Rock01":[0,49],"Tile05_Box/Block00":[1,48],"Tile04_Static/WaterTank_03":[0,64],"Tile06_Static/Bell00":[0,62],"Tile07_Box/Clam00":[0,55],"Tile03_Static/Block03":[0,47],"Tile07_Static/Tree":[0,67],"Tile09_Static/Skull00":[0,54],"Tile10_Static/BasicBlockHard00":[0,47],"Tile10_Box/BasicBlock_Movable00":[1,44],"Tile07_Box/WoodBox00":[0,44],"Tile06_Static/Block03":[1,62],"Tile06_Box/Box04":[1,44],"Tile07_Box/GreenBox02":[0,44],"Tile12_Static/SafetyRock01":[0,46],"Tile06_Static/Block02":[1,51],"Tile10_Static/BasicBlockHard04":[0,47],"Tile05_Box/Flower00":[0,51],"Tile08_Static/WoodPole00":[0,105],"Tile07_Static/Rock05":[0,49],"Tile07_Static/RockA00":[0,48],"Tile06_Static/Block00":[1,51],"Tile10_Static/BasicBlockHard01":[0,47],"Tile05_Box/Plant07":[1,53],"Tile05_Static/Tree01":[0,57],"Tile01_Static/Tree00":[15,88],"Tile06_Box/Box07":[1,44],"Tile10_Static/BasicBlockHard03":[0,47],"Tile06_Box/Box08":[1,44],"Tile12_Static/Tire02":[0,66],"Tile05_Box/Plant08":[1,53],"Tile06_Box/Box06":[1,44],"Tile02_Static/Snowman00":[0,69],"Tile09_Static/StonePillar02":[0,79],"Tile09_Static/StonePillar01":[0,79],"Tile06_Box/Box02":[1,44],"Tile01_Static/Structure01":[0,62],"Tile01_Passable/TentBlue":[4,66],"Tile05_Static/Well00":[0,83],"Tile05_Box/Plant05":[1,53],"Tile06_Box/Box03":[1,44],"Tile01_Static/Tree01":[15,88],"Tile12_Static/Tire04":[0,66],"Tile07_Static/Island01":[0,60],"Tile06_Box/Box05":[1,44],"Tile10_Static/StoneFenceHori00":[0,91],"Tile04_Static/Structure01":[0,70],"Tile06_Static/Snowman01":[0,66],"Tile10_Static/StoneFenceVert03":[0,94],"Tile01_Static/Structure02":[0,62],"Tile09_Static/MarblePillar00":[0,47],"Tile05_Static/Tree00":[0,57],"Tile09_Box/WoodBox01":[1,45],"Tile06_Static/Lamp01":[1,67],"Tile10_Static/MiddleBlockHard02":[0,59],"Tile07_Box/GreenBox04":[0,46],"Tile09_Static/Skull01":[0,54],"Tile08_Static/Sign01":[4,87],"Tile04_Static/Lamp01":[0,91],"Tile06_Box/Box09":[1,44],"Tile10_Box/BasicBlock_Mov00":[1,46],"Tile10_Static/StoneFenceHori02":[0,91],"Tile01_Passable/TentOrange":[4,66],"Tile02_Static/Snowman02":[0,69],"Tile09_Box/Bucket00":[1,48],"Tile09_Box/WoodBox02":[1,45],"Tile06_Static/Block01":[1,51],"Tile10_Static/StoneFenceHori01":[0,90],"Tile10_Static/StoneFenceVert00":[0,86],"Tile09_Static/StonePillar00":[0,110],"Tile06_Static/Bell01":[0,62],"Tile10_Static/BasicBlockHard05":[0,47],"Tile10_Box/BasicBlock_Mov01":[1,46],"Tile10_Static/StoneFenceHori04":[0,88],"Tile01_Static/Cactus03":[0,71],"Tile10_Static/StoneFenceVert01":[0,83],"Tile10_Static/StoneFenceVert02":[0,86],"Tile12_Static/Tire03":[0,66],"Tile12_Box/WoodBox01":[1,44],"Tile07_Static/Rock06":[5,76],"Tile09_Static/GraveStone03":[0,79],"Tile09_Static/GraveStone00":[0,79],"Tile06_Static/Block07":[1,83],"Tile01_Passable/TentRed":[4,66],"Tile05_Box/Plant09":[1,53],"Tile07_Static/Rock07":[5,76],"Tile09_Box/Sewage05":[1,45],"Tile09_Box/WoodBox00":[1,45],"Tile06_Static/Snowman00":[0,66],"Tile01_Static/Structure03":[0,62],"Tile02_Static/Snowman01":[0,69],"Tile09_Box/Bucket01":[1,48],"Tile06_Static/Lamp00":[1,67],"Tile10_Static/StoneFenceHori03":[0,90],"Tile01_Static/Cactus02":[0,71],"Tile05_Box/Apple00":[3,51],"Tile12_Static/ColorBox00":[0,53],"Tile07_Static/Rock00":[0,49],"Tile09_Box/WoodBox03":[1,45],"Tile06_Static/Block04":[1,62],"Tile03_Static/TruckRed":[0,141],"Tile07_Static/Island02":[0,60],"Tile09_Static/GraveStone02":[0,79],"Tile10_Static/Tomb00":[0,105],"Tile10_Static/Tomb02":[0,105],"Tile01_Static/Cactus00":[0,69],"Tile10_Static/MiddleBlockHard00":[0,87],"Tile01_Static/VendingMachine01":[0,66],"Tile03_Static/Glass01":[0,83],"Tile12_Static/GasLeft00":[0,82],"Tile12_Passable/GasRight00":[0,82],"Tile07_Static/ShipRed":[1,103],"Tile07_Static/Island00":[0,100],"Tile04_Static/Structure02":[0,76],"Tile09_Static/GraveStone01":[0,79],"Tile03_Static/machine":[0,140],"Tile07_Box/GreenBox07":[0,46],"Tile07_Static/ShipBlue":[1,103],"Tile07_Static/RockA02":[0,48],"Tile09_Static/StoneStep00":[0,165],"Tile09_Static/StoneStep01":[0,165],"Tile06_Static/Block06":[1,62],"Tile12_Static/ColorBox01":[0,53],"Tile07_Static/Rock09":[0,49],"Tile04_Static/WaterTank_02":[0,64],"Tile03_Static/TruckGreen":[0,141],"Tile03_Static/Glass00":[0,83],"Tile05_Static/Temple01":[1,121],"Tile12_Static/Tire01":[0,66],"Tile08_Static/LeftRock01":[0,80],"Tile04_Static/StoneTurtle":[0,55],"Tile04_Static/Lamp02":[0,91],"Tile04_Static/WaterTank_01":[0,64],"Tile10_Static/MiddleBlockHard01":[0,87],"Tile01_Static/VendingMachine00":[0,66],"Tile08_Static/FireWood":[0,97],"Tile07_Static/ShipOrange":[1,103],"Tile04_Static/MastTileA":[6,161],"Tile04_Static/WaterTank_00":[0,64],"Tile00_Static/Windmill":[0,150],"Tile10_Static/Tomb01":[0,105],"Tile10_Passable/Building00":[1,40],"Tile10_Passable/Building01":[1,40],"Tile10_Passable/Building02":[1,40],"Tile10_Passable/Building03":[1,40],"Tile10_Passable/Building04":[1,40],"Tile10_Passable/Building05":[1,40],"Tile10_Passable/Building06":[1,40],"Tile10_Passable/Building07":[1,40],"Tile10_Passable/Building08":[1,40],"Tile03_Static/SafetySign03":[0,93],"Tile03_Static/SafetySign02":[0,93],"Tile05_Box/Mushroom00":[1,51],"Tile12_Static/GasLeft01":[0,82],"Tile12_Passable/GasRight01":[0,82],"Tile07_Static/Rock08":[1,81],"Tile09_Box/WoodBox05":[1,45],"Tile09_Box/Bag01":[1,48],"Tile10_Static/MiddleCross00":[0,87],"Tile10_Static/Building00":[0,140],"Tile02_Passble/IceHouse00":[1,40],"Tile02_Passble/IceHouse01":[1,40],"Tile02_Passble/IceHouse02":[1,40],"Tile02_Passble/IceHouse03":[1,40],"Tile02_Passble/IceHouse04":[1,40],"Tile02_Passble/IceHouse05":[1,40],"Tile02_Passble/IceHouse06":[1,40],"Tile02_Passble/IceHouse07":[1,40],"Tile02_Passble/IceHouse08":[1,40],"Tile12_Static/Signal00":[0,94],"Tile08_Static/RightRock00":[0,90],"Tile09_Box/Bag03":[1,48],"Tile06_Static/Snowman02":[0,66],"Tile10_Static/MiddleBlockHard03":[0,59],"Tile01_Static/Cactus01":[0,69],"Tile01_Static/VendingMachine02":[0,66],"Tile02_Static/Cabin00":[0,160],"Tile08_Static/RockJewel01":[0,84],"Tile08_Static/RightFire01":[1,107],"Tile08_Static/LeftFire00":[0,122],"Tile07_Static/LightTower":[0,174],"Tile10_Static/MiddleCross02":[0,87],"Tile01_Static/Oasis00":[0,147],"Tile03_Static/SafetySign01":[0,93],"Tile03_Static/SafetySign00":[0,93],"Tile12_Box/WoodBox02":[1,44],"Tile06_Static/ChristmasTree01":[0,138],"Tile10_Static/MiddleCross01":[0,87],"Tile10_Static/MiddleCross03":[0,87],"Tile03_Static/SafetySign04":[0,93],"Tile05_Box/Mushroom01":[1,51],"Tile12_Static/TrafficSign02":[0,82],"Tile09_Static/well00":[0,159],"Tile09_Static/Coffin00":[0,134],"Tile06_Static/Fireplace":[0,126],"Tile05_Static/TempleA02":[0,116],"Tile05_Static/TempleA01":[5,128],"Tile00_Static/Fountain00":[0,111],"Tile12_Static/TrafficSign01":[0,82],"Tile12_Static/Truck00":[0,134],"Tile12_Static/Oil_Station":[4,144],"Tile08_Static/RightRock02":[0,76],"Tile08_Static/RightFire00":[0,102],"Tile08_Static/RightRock01":[0,90],"Tile08_Static/RightRock03":[0,87],"Tile07_Static/Island03":[0,140],"Tile04_Static/StoneLodumani":[8,124],"Tile09_Static/Coffin02":[0,134],"Tile06_Static/Block08":[1,83],"Tile03_Static/SafetySign05":[0,93],"Tile05_Static/Tree02":[40,116],"Tile05_Static/Tree03":[40,116],"Tile12_Box/WoodBox00":[1,44],"Tile08_Static/Jewel":[0,109],"Tile08_Static/LeftRock00":[0,106],"Tile08_Static/LeftFire01":[0,99],"Tile08_Static/LeftRock03":[0,87],"Tile09_Box/Bag02":[1,48],"Tile06_Static/ChristmasTree00":[18,277],"Tile10_Static/Oldtree00":[0,176],"Tile02_Event/Snowman00_c":[0,69],"Tile12_Static/Signal01":[0,94],"Tile08_Static/LeftRock02":[0,73],"Tile04_Static/Stone":[1,71],"Tile09_Static/Coffin01":[0,134],"Tile05_Box/Apple01":[4,51],"Tile02_Event/Cabin00_c":[0,160],"Tile12_Static/TrafficSign00":[0,82],"Tile08_Static/TopCave01":[0,57],"Tile09_Box/WoodBox04":[1,45],"Tile09_Box/Sewage06":[1,45]};
+  function drawObj56(img, objectName, gx, gy) {
+    if (!img || !(img.naturalWidth || img.width)) return false;
+    var a56 = OBJ_OXOY56[objectName];
+    if (a56) { ctx.drawImage(img, gx * TILE - a56[0], gy * TILE + 39 - a56[1]); return true; }
+    return drawSprite(img, gx * TILE + 20, (gy + 1) * TILE, img.naturalWidth || TILE);
+  }
   var STATIC_FP50 = {"Tile00_Static/Fountain00": [3, 1], "Tile00_Static/Windmill": [3, 1], "Tile01_Static/Oasis00": [4, 2], "Tile02_Event/Cabin00_c": [4, 2], "Tile02_Static/Cabin00": [4, 2], "Tile03_Static/TruckGreen": [2, 3], "Tile03_Static/TruckRed": [2, 3], "Tile03_Static/machine": [3, 2], "Tile04_Static/MastTileA": [3, 1], "Tile05_Static/Temple01": [4, 1], "Tile05_Static/Well00": [3, 2], "Tile06_Static/ChristmasTree00": [3, 2], "Tile06_Static/ChristmasTree01": [2, 1], "Tile06_Static/Fireplace": [3, 2], "Tile07_Static/Island00": [2, 2], "Tile07_Static/Island01": [2, 1], "Tile07_Static/Island02": [3, 1], "Tile07_Static/Island03": [2, 3], "Tile07_Static/LightTower": [4, 2], "Tile07_Static/Rock08": [4, 1], "Tile07_Static/Rock09": [2, 1], "Tile07_Static/RockA02": [2, 1], "Tile07_Static/ShipBlue": [2, 1], "Tile07_Static/ShipOrange": [2, 1], "Tile07_Static/ShipRed": [2, 1], "Tile08_Static/FireWood": [2, 1], "Tile08_Static/Jewel": [3, 2], "Tile08_Static/LeftRock00": [1, 2], "Tile08_Static/RockJewel01": [2, 1], "Tile08_Static/TopCave01": [2, 1], "Tile08_Static/WoodPole00": [3, 1], "Tile09_Static/Coffin00": [2, 3], "Tile09_Static/Coffin01": [2, 3], "Tile09_Static/Coffin02": [2, 3], "Tile09_Static/StoneStep00": [2, 2], "Tile09_Static/StoneStep01": [2, 2], "Tile09_Static/well00": [4, 2], "Tile10_Static/Building00": [4, 2], "Tile10_Static/MiddleBlockHard00": [1, 2], "Tile10_Static/MiddleBlockHard01": [1, 2], "Tile10_Static/MiddleBlockHard02": [2, 1], "Tile10_Static/MiddleBlockHard03": [2, 1], "Tile10_Static/Oldtree00": [4, 2], "Tile10_Static/Tomb00": [2, 2], "Tile10_Static/Tomb01": [2, 2], "Tile10_Static/Tomb02": [2, 2], "Tile12_Static/Oil_Station": [4, 2], "Tile12_Static/Truck00": [3, 2]};
   var MOVABLE50 = {}; MOVABLE50["Tile00_Box/BoxGray"]=1; MOVABLE50["Tile01_Box/Structure00"]=1; MOVABLE50["Tile02_Box/Box03"]=1; MOVABLE50["Tile03_Box/PaperBox00"]=1; MOVABLE50["Tile03_Box/Safety00"]=1; MOVABLE50["Tile04_Box/Box03"]=1; MOVABLE50["Tile05_Box/Block00"]=1; MOVABLE50["Tile06_Box/Box00"]=1; MOVABLE50["Tile06_Box/Box01"]=1; MOVABLE50["Tile07_Box/Clam00"]=1; MOVABLE50["Tile07_Box/Clam01"]=1; MOVABLE50["Tile07_Box/WoodBox00"]=1; MOVABLE50["Tile07_Box/WoodBox01"]=1; MOVABLE50["Tile08_Box/Box00"]=1; MOVABLE50["Tile08_Box/Box01"]=1; MOVABLE50["Tile09_Box/Bag01"]=1; MOVABLE50["Tile09_Box/Bag02"]=1; MOVABLE50["Tile09_Box/Bag03"]=1; MOVABLE50["Tile09_Box/Bucket00"]=1; MOVABLE50["Tile09_Box/Bucket01"]=1; MOVABLE50["Tile09_Box/WoodBox00"]=1; MOVABLE50["Tile09_Box/WoodBox01"]=1; MOVABLE50["Tile09_Box/WoodBox02"]=1; MOVABLE50["Tile09_Box/WoodBox03"]=1; MOVABLE50["Tile09_Box/WoodBox04"]=1; MOVABLE50["Tile09_Box/WoodBox05"]=1; MOVABLE50["Tile10_Box/BasicBlock_Mov00"]=1; MOVABLE50["Tile10_Box/BasicBlock_Mov01"]=1; MOVABLE50["Tile10_Box/BasicBlock_Movable00"]=1; MOVABLE50["Tile10_Box/BasicBlock_Movable02"]=1; MOVABLE50["Tile12_Box/Safety00"]=1; MOVABLE50["Tile12_Box/WoodBox00"]=1; MOVABLE50["Tile12_Box/WoodBox01"]=1; MOVABLE50["Tile12_Box/WoodBox02"]=1;
   function movableAt50(x, y) {
@@ -2703,14 +2715,28 @@
       }
       var cell50 = mapData.grid[t.y] && mapData.grid[t.y][t.x];
       var floor50 = cell50 && cell50.floor;
-      if (e.ride === 'kart' && floor50) {
+      if (e.ride === 'kart' && floor50 &&
+          mapData.header && mapData.header[10] === 1) { /* R56 Kart圖型別1(0x412230);非Kart圖不計Lap */
         var seq50 = /^Tile12_Ground\/Start/.test(floor50) ? 0 :
           (floor50.match(/LapTile0([1-4])_/) || [])[1];
         if (seq50 !== undefined && seq50 !== null) {
           seq50 = Number(seq50);
-          if (seq50 === (e.lapSeq50 + 1) % 5) {
-            if (seq50 === 0 && e.lapSeq50 === 4) e.lapCount50++;
-            e.lapSeq50 = seq50;
+          /* R56 原版序(0x48e5b7/0x48e175):只接受seq=現序+1;Start=0,Lap01-04=1-4。
+           * 踩Lap04圈數+1(0x48e202/0x48e706),序重設0(未滿3圈)或-1(已滿3圈);
+           * 滿3圈後再踩Start=完賽,原版送opcode154(0x43cce0)由伺服器以
+           * opcode163結算;單機等價=完賽者隊伍獲勝立即結算(伺服器名次規則未解)。
+           * 地圖參數maxSeq=4/總圈數=3:15張Kart bin header[11]=4,[12]=3
+           * (0x412220讀map+0x14150陣列;現行hd只帶到[10],故常數並註明來源)。 */
+          if (seq50 === e.lapSeq50 + 1) {
+            if (seq50 === 0 && e.lapCount50 === 3) {
+              e.lapSeq50 = 0; e.lapCount50++; /* 0x48e674-0x48e688完賽圈數再+1 */
+              if (state !== 'over') { lastWinTeam42 = e.team;
+                endRound(e.team === teamSel, '', false); }
+            } else {
+              e.lapSeq50 = seq50;
+              if (seq50 === 4) { e.lapCount50++;
+                e.lapSeq50 = e.lapCount50 === 3 ? -1 : 0; }
+            }
           }
         }
         if (cell50.object && /^Tile12_Passable\/GasRight/.test(cell50.object) &&
@@ -3265,7 +3291,7 @@
         deco = deco || cellImage(cell.object,
           ent.isStart && Math.floor(elapsed / 2) % 2 ? 'Goal' : 'Glitter') ||
           cellImage(cell.object);
-        if (deco) drawSprite(deco, x * TILE + 20, (y + 1) * TILE, deco.naturalWidth || TILE); /* R38 原尺寸 */
+        if (deco) drawObj56(deco, cell.object, x, y); /* R56 原版錨點 */
       }
     });
     passerUsed40.forEach(function (pi40) { passer40[pi40] = null; });
@@ -3305,12 +3331,12 @@
           deco = deco || cellImage(cell.object,
             ent.isStart && Math.floor(elapsed / 2) % 2 ? 'Goal' : 'Glitter') ||
             cellImage(cell.object);
-          if (deco) drawSprite(deco, gx * TILE + 20, (gy + 1) * TILE, deco.naturalWidth || TILE);
+          if (deco) drawObj56(deco, cell.object, gx, gy); /* R56 原版錨點 */
         } else if (cell.kind === 2) { /* R55 固定箱併入逐列物件層 */
           if (grid[gy][gx] !== 2 ||
               pendingOpen46.some(function(p){return p.gx===gx&&p.gy===gy;})) return; /* R46 破壞中不畫底圖 */
           var bobj = cellImage(cell.object);
-          if (!drawSprite(bobj, gx * TILE + 20, (gy + 1) * TILE, bobj ? (bobj.naturalWidth || TILE) : TILE)) {
+          if (!drawObj56(bobj, cell.object, gx, gy)) { /* R56 原版錨點 */
             ctx.fillStyle = '#c47b3a';
             ctx.fillRect(gx * TILE + 2, gy * TILE + 2, TILE - 4, TILE - 4);
           }
@@ -3330,11 +3356,7 @@
           var iw = sobj && (sobj.naturalWidth || sobj.width);
           var ih = sobj && (sobj.naturalHeight || sobj.height);
           if (sobj && iw && ih) {
-            var w = sobj.naturalWidth || TILE;
-            var sf50 = STATIC_FP50[cell.object];
-            var cx50 = gx * TILE + (sf50 ? sf50[0] * 20 : 20);
-            ctx.drawImage(sobj, cx50 - w / 2,
-              (gy + 1) * TILE - w * ih / iw, w, w * ih / iw);
+            drawObj56(sobj, cell.object, gx, gy); /* R56 原版錨點(多格static左下錨點格同式) */
           } else {
             ctx.fillStyle = '#2e6b34';
             ctx.fillRect(gx * TILE + 2, gy * TILE + 2, TILE - 4, TILE - 4);
@@ -3474,7 +3496,7 @@
       pushDrawable40(fp.y + 20, 3, 'footprint', fp); });
     entities.forEach(function (e) {
       if (e.alive || e.dying > 0 || e.ghost > 0)
-        pushDrawable40(e.y + 20, 4, 'entity', e); });
+        pushDrawable40(e.y + 1, 4, 'entity', e); /* R56 人物以中心所在列釋放:下方列物件(大砲/木頭)蓋住身體下緣,依使用者裁決下面往上蓋住;舊e.y+20使人物跨列邊界時晚一列釋放蓋住下方物件 */ });
     /* R55 逐列交錯:每列先物件(deco/static/固定箱,逐格x),
      * 再掃描器圖示,再該列動態(道具<水柱<可推箱/水球/陷阱/
      * 飛鏢/腳印<人物)。動態列段=floor((底邊-1)/40),對應原版
@@ -3495,8 +3517,9 @@
       if (d.kind === 'footprint') { drawFootprint25(d.fp); return; }
       if (d.kind === 'movable50') {
         var mbd50 = d.mb50, mimg50 = mbd50 && cellImage(mbd50.object);
-        if (mbd50) drawSprite(mimg50, mbd50.px + 20, mbd50.py + TILE,
-          mimg50 ? (mimg50.naturalWidth || TILE) : TILE);
+        if (mbd50 && mimg50) { var ma56 = OBJ_OXOY56[mbd50.object];
+          if (ma56) ctx.drawImage(mimg50, mbd50.px - ma56[0], mbd50.py + 39 - ma56[1]); /* R56 原版錨點 */
+          else drawSprite(mimg50, mbd50.px + 20, mbd50.py + TILE, mimg50.naturalWidth || TILE); }
         return;
       }
       var e = d.e;
@@ -4178,6 +4201,12 @@
     touchInGame40 = inGame;
     syncOverlayActions40(); /* R40-G 桌機暫停/結算按鈕隨狀態顯隱 */
     game.classList.toggle('hidden', !inGame);
+    /* R56 暫停左上角:把topbar搬到#wrap下絕對定位(#touch的contain
+       會使fixed/absolute以面板為基準,橫版跑到右側、豎版跑到控制區) */
+    var topbar56 = $('touch-topbar'), wrap56 = $('wrap');
+    if (topbar56 && wrap56 && topbar56.parentNode !== wrap56)
+      wrap56.appendChild(topbar56);
+    if (topbar56) topbar56.classList.toggle('hidden', !inGame);
     pages.classList.toggle('hidden', inGame);
     if (inGame) { pages.innerHTML = ''; delete pages.dataset.sig;
       hideTouchSelMap47(); return; }

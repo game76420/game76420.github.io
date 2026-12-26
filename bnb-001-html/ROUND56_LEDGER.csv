@@ -1,0 +1,12 @@
+類別,項目,結果,狀態
+實質修正,物件錨點改原版ox/oy消格線,344種物件/28585格 dy偏移消除;Ocean06格線消失,PASS
+實質修正,人物中心列釋放下方物件蓋身體,Patrit00大砲蓋身體下緣截圖,PASS
+實質修正,手機橫豎暫停左上角,"390x844與844x390 pause x=8,y=8;點按paused",PASS
+實質修正,賽車場踩數字3圈完賽獲勝,Kart00序0-4x3+Start state=over結算,PASS
+證據查證,森林19不存在+推箱假設對照,Forest00-17;64場192人次100%存活;allow/nopush零差異,PASS
+驗證,12主題開局截圖,Ocean06/Forest08/Xmas00/Ice12/Village09/Dessert00/Factory00/Mine00/Patrit00/Tomb01/Kart00/Cemetery01,PASS
+驗證,205地圖載入,205/205,PASS
+驗證,AI8場隨機圖到結算,42.3-47.4s(20s後加速揭露),PASS
+驗證,JS錯誤/404,桌機/豎版/AI皆0/0,PASS
+驗證,file://雙擊,Mine07 playing到over errs0,PASS
+驗證,選地圖WaitNumber隱藏,桌機/豎版 hidden,PASS
