@@ -3889,36 +3889,27 @@ function drawBackground(){
     }
     return;
   }
-  if(info.type===1){ // vertical bands (columns); R17: central 320 bande
-    // composition stays at original scale/position (strip boundaries align
-    // with terrain); extension mirrors the composition (column-continuous
-    // at the boundary). R16 seam was mainly mirrored front-sprite copies
-    // duplicating the framing rings/leaves in the extension; those copies
-    // are removed in drawScrollSprites. Proportional widening was tried
-    // and rejected: it moved strip boundaries off the terrain (visible
-    // vertical strip at x=256 boundary in RAY9).
+  if(info.type===1){ // vertical bands (columns)
+    // R20 (reference comparison): the 320-wide bande composition
+    // (strips 64/192/64 + scroll-sprite patches at x64/192 back,
+    // x0/296 front; screen.c Display_Back_Screen/
+    // Display_Sprite_On_Front, Def_Sprite index120) is a fixed screen
+    // composition. Mirroring it into the widescreen extension
+    // duplicated framing rings/leaves; anchoring/scaling sprites
+    // alone detached their rectangular patches from the background.
+    // Map the whole composition (background + patches, see
+    // drawScrollSprites) proportionally across viewW; foreground
+    // tiles/objects still show the extended scene. At viewW=320
+    // this is exactly the original composition.
     const offsets=[];let acc0=0;
     def.bands.forEach(b=>{offsets.push(acc0);acc0+=b[0];});
-    let destX=0;
-    while(destX<viewW){
-      const origX=destX-viewHalf;
-      const r=((origX%640)+640)%640;
-      const flip=r>=VW;
-      const m=flip?639-r:r;
+    for(let destX=0;destX<viewW;destX++){
+      const m=Math.min(VW-1,Math.floor(destX*VW/viewW));
       let bi=0;
       while(bi<def.bands.length-1&&m>=offsets[bi]+def.bands[bi][0])bi++;
-      const bandStart=offsets[bi],bandEnd=bandStart+def.bands[bi][0];
-      let w=flip?(m-bandStart+1):(Math.min(bandEnd,VW)-m);
-      w=Math.min(w,viewW-destX);
-      if(w<=0){destX++;continue;}
-      const srcX=flip?(m-w+1):m;
       const off=info.offsets[bi];
-      for(let y=-off;y<VH;y+=vig.h){
-        if(!flip)ctx.drawImage(vig.cv,srcX,0,w,vig.h,destX,y,w,vig.h);
-        else{ctx.save();ctx.translate(destX+w,0);ctx.scale(-1,1);
-          ctx.drawImage(vig.cv,srcX,0,w,vig.h,0,y,w,vig.h);ctx.restore();}
-      }
-      destX+=w;
+      for(let y=-off;y<VH;y+=vig.h)
+        ctx.drawImage(vig.cv,m,0,1,vig.h,destX,y,1,vig.h);
     }
   }else{ // type0: dest row = bande offset-v68 (Display_Back_Screen), clip h1..h2
     let offset=0;
@@ -3948,16 +3939,14 @@ function drawScrollSprites(front){
     const off=b?info.offsets[band]:0;
     const palId='lv'+levelIdx+'p'+palIdx;
     if(def.type===1){
+      // R20: patches scale with the widened bande composition so
+      // their rectangular boxes stay aligned with the background.
       let y=sy-off;
       if(y>200)y-=vig.h;
       const copies=[y];if(y+vig.h<200)copies.push(y+vig.h);
-      // R17: front framing sprites anchor to the actual screen edges
-      // (left sx -> sx, right sx -> viewW-(320-sx)) instead of the original
-      // 320 boundary, so they are not cut at the extension seam; back
-      // sprites keep original position. No mirror copies.
-      const destX=isFront?(sx<160?sx:viewW-(VW-sx)):sx+viewHalf;
+      const scaleX=viewW/VW;
       for(const yy of copies)
-        drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,destX,yy,palette,palId,{mode:'diff'});
+        drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,sx*scaleX,yy,palette,palId,{mode:'diff',scaleX});
     }else{
       let x=sx-off;
       if(x>320)x-=vig.w;
@@ -4035,12 +4024,20 @@ function drawLevel(){
   const bx0=Math.floor((cam.x-8-viewHalf)/16),bx1=Math.floor((cam.x-8+VW+viewHalf)/16);
   const by0=Math.max(0,Math.floor(cam.y/16)),by1=Math.min(level.h-1,Math.floor((cam.y+VH)/16));
   for(let by=by0;by<=by1;by++)for(let bx=bx0;bx<=bx1;bx++){
-    // round15 scene extension: outside map repeat nearest edge tile column
-    // over the parallax background (presentation only, no rule change)
-    const b=blockAt(level,Math.max(0,Math.min(level.w-1,bx)),by);
+    // Scene extension outside the map (presentation only): mirror the
+    // edge tile columns (image flipped) so ground/flowers continue
+    // across the boundary. R15 repeated the edge column, which left
+    // vertical strips/seams in the extension (R20 reference check).
+    let mx=bx,flip=false;
+    if(bx<0){mx=-bx-1;flip=true;}
+    else if(bx>=level.w){mx=2*level.w-bx-1;flip=true;}
+    mx=Math.max(0,Math.min(level.w-1,mx));
+    const b=blockAt(level,mx,by);
     const bi=level.tilemap[b.tile];if(bi<0)continue;
-    ctx.drawImage(atlas,(bi%32)*16,Math.floor(bi/32)*16,16,16,
-      Math.round(bx*16-cam.x+8)+viewHalf,Math.round(by*16-cam.y),16,16);
+    const dx=Math.round(bx*16-cam.x+8)+viewHalf,dy=Math.round(by*16-cam.y);
+    if(flip){ctx.save();ctx.translate(dx+16,0);ctx.scale(-1,1);
+      ctx.drawImage(atlas,(bi%32)*16,Math.floor(bi/32)*16,16,16,0,dy,16,16);ctx.restore();}
+    else ctx.drawImage(atlas,(bi%32)*16,Math.floor(bi/32)*16,16,16,dx,dy,16,16);
   }
   drawGrpStars();
   const visible=objects.filter(o=>o.alive&&o.spawned&&displayPrio(o)>0&&o.active);

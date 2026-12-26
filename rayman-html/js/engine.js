@@ -293,7 +293,8 @@ function drawSpriteRaw(ctx,world,desIdx,spriteIdx,x,y,palette,palId,opts){
     while(spriteCache.size>2000)spriteCache.delete(spriteCache.keys().next().value);
     spriteCache.set(key,cv);
   }
-  ctx.drawImage(cv,Math.round(x),Math.round(y));return cv;
+  if(opts.scaleX&&opts.scaleX!==1)ctx.drawImage(cv,Math.round(x),Math.round(y),Math.ceil(cv.width*opts.scaleX),cv.height);
+  else ctx.drawImage(cv,Math.round(x),Math.round(y));return cv;
 }
 function spriteOfRef(world,desIdx,ref){ // basic.c sprite_of_ref: id -> index
   const g=getDES(world,desIdx);if(!g)return 0;
