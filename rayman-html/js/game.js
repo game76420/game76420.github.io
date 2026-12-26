@@ -85,17 +85,16 @@ const PHYS_DEFS=[
  ['spring','彈簧力道',8,4.0,16.0,0.1],
 ];
 const PHYS={};PHYS_DEFS.forEach(d=>PHYS[d[0]]=d[2]);
-const cheat={infLives:false};
+const cheat={infLives:false,noDamage:false}; // r18 user-requested extra: hurt does not deduct hp
 let panelOpen=false;
-const SETTINGS_KEY='rayman_settings_v3'; // r13: gravity/accel nominal values recalibrated; v2 saves would pollute
+const SETTINGS_KEY='rayman_settings_v3'; // r18 user requirement: hamburger settings are NOT remembered.
+// Adjusted physics/cheats apply only to this session; reopening the game
+// restores original defaults. Also clear residuals saved by older rounds
+// (a leftover jump slider value made Rayman jump far too high untouched).
 function clampPhys(k,v){const d=PHYS_DEFS.find(q=>q[0]===k);if(!d||!isFinite(v))return PHYS[k];
   return Math.min(d[4],Math.max(d[3],v));}
-function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,
-  JSON.stringify({phys:PHYS,infLives:cheat.infLives}));}catch(e){/* file:// or iframe may deny; ignore */}}
-function loadSettings(){try{const raw=localStorage.getItem(SETTINGS_KEY);if(!raw)return;
-  const o=JSON.parse(raw);if(o&&o.phys)for(const k in PHYS)if(k in o.phys)PHYS[k]=clampPhys(k,+o.phys[k]);
-  if(o)cheat.infLives=!!o.infLives;}catch(e){}}
-loadSettings();
+function saveSettings(){/* r18: intentionally no localStorage persistence */}
+(function clearOldSettings(){try{localStorage.removeItem(SETTINGS_KEY);}catch(e){}})();
 const LEVEL_NAMES_ZH=['夢幻森林','夢幻森林','音樂世界','音樂世界','藍山','圖像城','史考普斯洞窟','史考普斯洞窟'];
 function levelLabel(i){const lv=D.levels[i];
   return (i+1)+'. '+(LEVEL_NAMES_ZH[i]||lv.world_name)+' '+lv.folder+'/'+lv.file.replace('.LEV','');}
@@ -106,9 +105,10 @@ function buildSettingsPanel(){
   btn.textContent='\u2630';btn.title='設定';btn.setAttribute('aria-label','設定');
   const panel=document.createElement('div');panel.id='settingsPanel';panel.style.display='none';
   let h='<div class="sp-head"><span>設定</span><button type="button" id="sp-close" aria-label="關閉">\u2715</button></div>'
-    +'<div class="sp-note">額外功能（非原版選單）。跳關攜帶目前命數/ting/籠子/已收集狀態，不重置。預設值為原版校準值。</div>'
+    +'<div class="sp-note">額外功能（非原版選單）。跳關攜帶目前命數/ting/籠子/已收集狀態，不重置。預設值為原版校準值。設定不保存，重開遊戲回復預設，須重新設定。</div>'
     +'<div class="sp-sec">作弊</div>'
     +'<label class="sp-toggle"><input type="checkbox" id="sp-inf"> 無限命（死亡不扣命）</label>'
+    +'<label class="sp-toggle"><input type="checkbox" id="sp-nohurt"> 受傷不扣血（敵人/傷害地形不扣金點；掉坑、溺水等即死照原版）</label>'
     +'<div class="sp-sec">物理參數</div>';
   for(const d of PHYS_DEFS){
     h+='<div class="sp-row"><label for="sp-'+d[0]+'">'+d[1]+'</label>'
@@ -128,6 +128,7 @@ function buildSettingsPanel(){
   const fmt=(d,v)=>d[5]<0.1?v.toFixed(2):(d[5]<1?v.toFixed(1):String(Math.round(v)));
   const sync=()=>{
     document.getElementById('sp-inf').checked=cheat.infLives;
+    document.getElementById('sp-nohurt').checked=cheat.noDamage;
     for(const d of PHYS_DEFS){const el=document.getElementById('sp-'+d[0]);
       el.value=PHYS[d[0]];document.getElementById('spv-'+d[0]).textContent=fmt(d,PHYS[d[0]]);}
     panel.querySelectorAll('.sp-lv').forEach(el=>
@@ -143,6 +144,8 @@ function buildSettingsPanel(){
   document.getElementById('sp-done').addEventListener('click',close);
   document.getElementById('sp-inf').addEventListener('change',e=>{
     cheat.infLives=e.target.checked;fixonT=300;saveSettings();});
+  document.getElementById('sp-nohurt').addEventListener('change',e=>{
+    cheat.noDamage=e.target.checked;fixonT=300;saveSettings();});
   for(const d of PHYS_DEFS){
     document.getElementById('sp-'+d[0]).addEventListener('input',e=>{
       PHYS[d[0]]=clampPhys(d[0],+e.target.value);
@@ -2310,7 +2313,8 @@ function hurtPlayer(dmg,kx,fast,objVx,isSko,objType){
   if(player.invuln>0||player.deadT>0)return;
   if(['hurt','deathFall','deathDrown','deathSpikes','deathCliff','win','win2','win3'].includes(curAnimName))return;
   finishClingsAll(); // RAY_HURT test_fin_cling first (both clings)
-  player.hp-=dmg;fixonT=300;
+  if(!cheat.noDamage)player.hp-=dmg; // r18 extra: hurt animation/knockback/iframes remain, hp unchanged
+  fixonT=300;
   const st=rayState(curAnimName);
   const lowCeil=(st&&(st.flags&0x40))&&(blockFlags(blockTypeAt(player.x+10,player.y-14))&0x10);
   player.invuln=isSko?40:(lowCeil?60:120); player.squash=!!lowCeil; evts.squashed=lowCeil?1:0; // r11-40 sko iframes=40
