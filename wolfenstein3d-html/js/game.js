@@ -278,13 +278,82 @@ function stopAllSfx(){ // C33 關音效/音量0 時停已播放聲音並清 prio
   for(const k of Object.keys(digiByIdx))delete digiByIdx[k];
   if(synthActive){try{synthActive.osc.stop();}catch(e){}synthActive=null;}
 }
-function sfx(name,x,z,digiOverride){
+// round33 手榴彈爆炸音效：46 digi + AdLib SFX 波形/頻譜量化後（work/analyze_round33.py），
+// 最像爆炸者為原版 digi21（sound58 敵人射擊取樣：50ms 內爆發至 RMS 0.69 後平滑衰減
+// 1.26 秒、頻譜重心 692Hz、平坦度 0.719 寬頻噪聲）疊加原版 AdLib sound86（火箭撞牆
+// 爆炸音，T_Projectile 呼叫 proven、無 digi 版；AUDIOT chunk 173 instrument+音符資料
+// 以既有 Opl2 核心渲染，低頻轟鳴補 digi21 缺的低頻體積）。兩者皆原版音效資料，
+// 疊加與音量平衡為 derived，不合成冒充原版；距離衰減沿用原版 SetSoundLoc 表。
+const adlibSfxCache={};
+function renderAdlibSfx(soundNum){ // 原版 AdLib SFX chunk -> AudioBuffer（快取）
+  ensureAudio();if(!AC)return null;
+  const key=soundNum+"@"+AC.sampleRate;
+  if(adlibSfxCache[key])return adlibSfxCache[key];
+  const chunk=S.audio&&S.audio.adlib&&S.audio.adlib[soundNum];
+  if(!chunk||!chunk.data||chunk.data.length<24)return null;
+  const d=chunk.data,inst=d.subarray(6,22),block=d[22],notes=d.subarray(23);
+  const sr=AC.sampleRate,opl=new Opl2(sr);
+  opl.write(0x01,0x20);
+  opl.write(0x20,inst[0]);opl.write(0x23,inst[1]);
+  opl.write(0x40,inst[2]);opl.write(0x43,inst[3]);
+  opl.write(0x60,inst[4]);opl.write(0x63,inst[5]);
+  opl.write(0x80,inst[6]);opl.write(0x83,inst[7]);
+  opl.write(0xe0,inst[8]);opl.write(0xe3,inst[9]);
+  opl.write(0xc0,inst[10]);
+  const tick=sr/140,total=Math.ceil((notes.length/140+0.4)*sr); // 音符 140Hz tick
+  const buf=AC.createBuffer(1,total,sr),out=buf.getChannelData(0);
+  let ni=0,next=0,keyOn=false;
+  for(let i=0;i<total;i++){
+    while(next<=i&&ni<notes.length){
+      const n=notes[ni++];
+      if(n===0){if(keyOn){opl.write(0xb0,block<<2);keyOn=false;}}
+      else{opl.write(0xa0,n);opl.write(0xb0,(block<<2)|0x20);keyOn=true;}
+      next+=tick;
+    }
+    out[i]=opl.renderSample();
+  }
+  adlibSfxCache[key]=buf;return buf;
+}
+function playAdlibSfx(soundNum,vol,pan,rate){
+  if(!G.soundOn||vol<=0.01)return false;
+  const buf=renderAdlibSfx(soundNum);if(!buf)return false;
+  const src=AC.createBufferSource();src.buffer=buf;
+  if(rate&&rate!==1)src.playbackRate.value=rate; // round34 碰撞聲變速(derived)
+  const g=AC.createGain();g.gain.value=clamp(vol,0,1)*0.85*(G.sfxVol!=null?G.sfxVol:1);
+  let node=g;
+  if(AC.createStereoPanner&&pan){const p=AC.createStereoPanner();
+    p.pan.value=clamp(pan,-1,1);g.connect(p);node=p;}
+  src.connect(g);node.connect(audioDest());
+  digiActive.add(src);
+  src.onended=()=>{digiActive.delete(src);
+    try{src.disconnect();g.disconnect();if(node!==g)node.disconnect();}catch(e){}};
+  src.start();return true;
+}
+function sfx(name,x,z,digiOverride,opts){
   const i=digiOverride!=null?digiOverride:DIGI_MAP[name];
   if(G.sfxVol<=0){logSfx(name,i!=null?i:-1,0,"vol0");return;} // C33 無聲不擋聲
   let vol=1,pan=0;
   if(x!=null){
     const v=sfxVolume(x,z);vol=v.vol;pan=v.pan;
     if(vol<=0.01){logSfx(name,i!=null?i:-1,vol,"too-far");return;} // C7
+  }
+  if(opts&&opts.volScale!=null)vol*=opts.volScale; // round34 撞擊強度縮放
+  if(name==="grenadeBounce"){ // round34 原版 AdLib sound0 撞牆聲加速=金屬叮聲
+    // 量化選出(work/analyze_round34.py):46 digi+AdLib sound0-86 中,sound0
+    // (原版 ClipMove 撞牆音,proven)有效0.11s/主頻283Hz/共鳴峰值比115.9/
+    // 快速起音衰減,最接近短促金屬碰撞;門聲2.85s太長、電梯開關起音145ms。
+    // playbackRate 2.2 倍(derived)主頻升至約620Hz、時長約50ms,近CS彈跳叮聲;
+    // 音效資料為原版,不合成冒充。距離衰減沿用原版 SetSoundLoc 表。
+    const ok=playAdlibSfx(0,vol,pan,(opts&&opts.rate)||2.2);
+    logSfx(name,0,vol,!G.soundOn?"muted":(ok?null:"no-buffer"));
+    return;
+  }
+  if(name==="grenadeBoom"){ // round33 原版 digi21 爆發 + AdLib sound86 轟鳴疊加
+    const ok1=playDigiIdx(21,vol,pan,name,x!=null?[x,z]:null);
+    const ok2=playAdlibSfx(86,vol,pan);
+    logSfx(name,21,vol,!G.soundOn?"muted":(ok1?null:"priority-drop"));
+    logSfx("grenadeBoomAdlib86",-1,vol,!G.soundOn?"muted":(ok2?null:"no-buffer"));
+    return;
   }
   if(i!=null){const ok=playDigiIdx(i,vol,pan,name,x!=null?[x,z]:null);
     logSfx(name,i,vol,!G.soundOn?"muted":(ok?null:"priority-drop"));}
@@ -2290,7 +2359,7 @@ function applyPickup(pk,st){
   switch(pk.kind){
     case "ammo": if(P.ammo>=99)return false; // 原版彈藥滿不拾取,規則不變
       giveAmmo(pk.amount||8);
-      if(pk.grenade)P.grenades=(P.grenades||0)+pk.grenade; // round30 彈藥箱手榴彈+1,無上限(敵人掉落彈藥無此旗標)
+      if(pk.grenade)P.grenades=(P.grenades||0)+pk.grenade; // round30 彈藥箱+1/round33 士兵掉落彈藥+1,無上限
       sfx("pickupAmmo");ok=true;break;
     case "health": if(P.health>=100)return false;
       if(pk.amount===1&&P.health>10)return false;
@@ -2425,7 +2494,7 @@ function damageEnemy(e,dmg,hit){
           facing:staticFacing(L,{tx:Math.floor(dropX),ty:Math.floor(dropZ)})}); // D21
       else
         L.drops.push({x:dropX,z:dropZ,sprite:(e.def.drop==="mg"&&P.bestWeapon<2)?STATIC_SPRITE.mgDrop:STATIC_SPRITE.clip,
-          pickup:(e.def.drop==="mg"&&P.bestWeapon<2)?{kind:"weapon",weapon:2,ammo:6}:{kind:"ammo",amount:4}, // proven
+          pickup:(e.def.drop==="mg"&&P.bestWeapon<2)?{kind:"weapon",weapon:2,ammo:6}:{kind:"ammo",amount:4,grenade:1}, // proven掉落彈藥;round33 使用者追加撿取手榴彈+1無上限
           facing:staticFacing(L,{tx:Math.floor(dropX),ty:Math.floor(dropZ)}), // D21
           taken:false});
     }
@@ -3778,7 +3847,7 @@ function controlLines(){
    ["加速",L("run")+"（按住）"],
    ["切武器",L("weapon1")+"刀 "+L("weapon2")+"手槍 "+L("weapon3")+"機槍 "+L("weapon4")+"鏈炮"],
    ["上一把武器",L("prevWeapon")+"／滾輪切換"],
-   ["投擲手榴彈",L("grenade")+"按住舉起、放開投出（CS式，開局3顆，撿彈藥箱+1無上限）"],
+   ["投擲手榴彈",L("grenade")+"按住舉起、放開投出（CS式，開局3顆，撿彈藥箱/士兵掉落彈藥+1無上限）"],
    ["暫停",L("pause")],
    ["小地圖雷達",L("minimap")+" 開／關（操作設定亦可）"],
    ["密技","選單「密技」子選單點選；MLI 或除錯 Tab 組合鍵"],
@@ -3791,7 +3860,7 @@ function controlLines(){
    ["射擊／開門","射擊鈕／開門鈕"],
    ["跳躍／蹲下","跳躍鈕／蹲下鈕"],
    ["切武器","武器鈕（顯示目前武器）"],
-   ["投擲手榴彈","手榴彈鈕按住舉起、放開投出（撿彈藥箱+1無上限）"],
+   ["投擲手榴彈","手榴彈鈕按住舉起、放開投出（撿彈藥箱/士兵掉落彈藥+1無上限）"],
    ["暫停","左上 ESC 鈕"],
   ];
 }
@@ -5044,7 +5113,7 @@ function loadGame(slot,opts){ // B09 先完整驗證到暫存物件再套用，�
         return null;
       return {kind:pk.kind,amount:num(pk.amount,0,99,0)|0,
         score:num(pk.score,0,5000,0)|0,weapon:num(pk.weapon,0,3,0)|0,
-        ammo:num(pk.ammo,0,99,0)|0,
+        ammo:num(pk.ammo,0,99,0)|0,grenade:num(pk.grenade,0,99,0)|0, // round33 存檔保留掉落彈藥手榴彈旗標
         keyBit:(pk.keyBit===1||pk.keyBit===2)?pk.keyBit:1};
     };
     L.drops=v.drops.map(dr=>({x:num(dr.x,0.5,63.5,32.5),
@@ -6390,8 +6459,8 @@ function update(dt){
 // 牆/門遮擋爆炸：真3D視線判定（losClear），被牆擋住不受傷。
 // 模型：2D像素堆疊偽3D（正/背/側三面 derived 像素圖，見 grenadeModel），
 // 飛行旋轉可見立體感。爆炸火光/煙用原版精靈382-384/378-381；
-// 爆炸音效原版無 digi（火箭 sound86 亦無），沿用既有合成 rocketBoom
-// （derived，不宣稱原版音效）。手持圖為使用者提供素材（drawHandGrenade）。
+// 爆炸音效 round33 改原版 digi21 爆發取樣 + AdLib sound86 火箭爆炸轟鳴疊加
+// （量化選出，見 sfx grenadeBoom 註解；疊加 derived，音效資料皆原版）。手持圖為使用者提供素材（drawHandGrenade）。
 const GRENADE={unitsPerTile:80,gravity:5.5,fuse:1.5,damage:100,radius:4.375,
   friction:0.7,normalKeep:0.3,rollFriction:3.0,radiusBody:0.06,windup:0.25,
   anim:0.45,follow:0.20,pitchBiasDeg:10,spawnForward:0.20,inherit:1.0,
@@ -7049,7 +7118,7 @@ function updateGrenadeThrow(dt){
 }
 function explodeGrenade(pr,spawned){
   const L=G.level;
-  sfx("rocketBoom",pr.x,pr.z); // 原版無爆炸digi,沿用合成(derived揭露)
+  sfx("grenadeBoom",pr.x,pr.z); // round33 原版digi21+AdLib sound86疊加,距離衰減
   G.madeNoise=true; // 爆炸聲驚動敵人（同原版槍聲madenoise機制）
   // 火光（原版精靈382-384放大）+ 煙（378-381上升）
   spawned.push({x:pr.x,z:pr.z,y:Math.max(pr.y,0.25),dx:0,dz:0,speed:0,
@@ -7077,6 +7146,16 @@ function explodeGrenade(pr,spawned){
   if(pdmg>0)damagePlayer(pdmg,"grenade",pr);
   G.lastGrenadeBoom={x:pr.x,z:pr.z,y:pr.y,enemiesHit:hit,playerDmg:pdmg};
 }
+function grenadeBounceSound(pr,impact,surface){ // round34 碰撞聲:撞擊速度->音量/音高
+  if(!(impact>0.35))return false; // 輕觸不響
+  const now=G.time||0;
+  if(pr._bounceSfxT!=null&&now-pr._bounceSfxT<0.07)return false; // 連續碰撞節流不爆音
+  pr._bounceSfxT=now;pr._bounceSurface=surface;
+  const volScale=clamp(impact/6,0.15,1)*0.9; // 撞越快越大聲(derived)
+  const rate=clamp(1.9+impact*0.06,1.9,2.5); // 撞越快音高略高
+  sfx("grenadeBounce",pr.x,pr.z,null,{volScale,rate});
+  return true;
+}
 function updateGrenade(pr,dt,spawned){
   pr.fuse-=dt;
   const steps=Math.max(1,Math.ceil(dt/0.008)),h=dt/steps,r=GRENADE.radiusBody;
@@ -7093,27 +7172,35 @@ function updateGrenade(pr,dt,spawned){
     pr.vy-=GRENADE.gravity*h;
     let nx=pr.x+pr.vx*h;
     if(projectileBlocked(nx,pr.z)&&pr.y<1){
-      if(Math.abs(pr.vx)>0.6)sfx("wallBump",pr.x,pr.z);
+      grenadeBounceSound(pr,Math.abs(pr.vx),"wall"); // round34 撞牆叮聲
       bounce("x");
     }else pr.x=nx;
     let nz=pr.z+pr.vz*h;
     if(projectileBlocked(pr.x,nz)&&pr.y<1){
-      if(Math.abs(pr.vz)>0.6)sfx("wallBump",pr.x,pr.z);
+      grenadeBounceSound(pr,Math.abs(pr.vz),"wall");
       bounce("z");
     }else pr.z=nz;
     pr.y+=pr.vy*h;
     if(pr.y<=r){
       pr.y=r;
-      if(pr.vy<-0.45){bounce("y");sfx("wallBump",pr.x,pr.z);
+      if(pr.vy<-0.45){grenadeBounceSound(pr,Math.abs(pr.vy),"floor");bounce("y");
         // CS1.6:反彈後總速低於30u/s(0.375格/秒)落地停穩改滾動
         if(Math.hypot(pr.vx,pr.vy,pr.vz)<GRENADE.settleSpeed)pr.vy=0;
       }else{pr.vy=0; // 地面滾動摩擦衰減
         const f=Math.exp(-GRENADE.rollFriction*h);
         pr.vx*=f;pr.vz*=f;
-        if(Math.hypot(pr.vx,pr.vz)<0.05){pr.vx=0;pr.vz=0;pr.resting=true;}
+        const rollSpd=Math.hypot(pr.vx,pr.vz);
+        if(rollSpd<0.05){pr.vx=0;pr.vz=0;pr.resting=true;}
+        else if(rollSpd>0.8){ // round34 滾動輕響(節流,音量低)
+          pr._rollSfxT=(pr._rollSfxT||0)+h;
+          if(pr._rollSfxT>=0.18){pr._rollSfxT=0;
+            sfx("grenadeBounce",pr.x,pr.z,null,
+              {volScale:clamp(rollSpd/6,0.05,0.3),rate:1.5});}
+        }
       }
     }
-    if(pr.y>=1-r&&pr.vy>0){pr.y=1-r;bounce("y");} // 天花板同clip規則
+    if(pr.y>=1-r&&pr.vy>0){pr.y=1-r;
+      grenadeBounceSound(pr,Math.abs(pr.vy),"ceiling");bounce("y");} // 天花板同clip規則+碰撞聲
   }
   pr.spinA=(pr.spinA||0)+pr.spin*dt*(pr.resting?0.15:1); // 飛行旋轉
   if(pr.fuse<=0){pr.dead=true;explodeGrenade(pr,spawned);}
@@ -7421,7 +7508,7 @@ window.__WOLF_GAME__={G,P,S,UI,ASSETS,loadLevel,newGame,startLevel,exitLevel,
   HELP_PAGES,END_TEXTS,finishTally,updateTally,deathTicsOf,deathTotalTic,
   selectRunDir,giveAmmo,ruleMessage,applyOriginalKeys,KEY_ORIGINAL,episodeEnemyCounts,DIFFICULTIES,
   startScoreCheck,finishEndText,pagedKey,doubleColRows,adjustViewSize,acceptViewSize,cancelViewSize,
-  drawGrenadeSilhouette,projectileBlocked,enemyDeathScream,doorAreaConnected,throwGrenade,startGrenadeHold,releaseGrenadeHold,cancelGrenadeHold,releaseGrenade,grenadeThrowPitch,grenadeThrowSpeed,updateGrenade,explodeGrenade,grenadeModel,GRENADE,handGrenadeCanvas,handGrenadeReady:()=>_handGrenadeReady,drawHandGrenade,
+  drawGrenadeSilhouette,renderAdlibSfx,playAdlibSfx,projectileBlocked,enemyDeathScream,doorAreaConnected,throwGrenade,startGrenadeHold,releaseGrenadeHold,cancelGrenadeHold,releaseGrenade,grenadeThrowPitch,grenadeThrowSpeed,updateGrenade,explodeGrenade,grenadeBounceSound,grenadeModel,GRENADE,handGrenadeCanvas,handGrenadeReady:()=>_handGrenadeReady,drawHandGrenade,
   warp:(x,z,yaw,pitch)=>{P.x=x;P.z=z;if(yaw!=null)P.yaw=yaw;
     if(pitch!=null)P.pitch=pitch;},
   aimAt:(x,y,z)=>{const dx=x-P.x,dz=z-P.z;

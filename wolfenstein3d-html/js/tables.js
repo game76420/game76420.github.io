@@ -141,7 +141,8 @@
     enemyDeath_mutant:17,enemyDeath_hans:9,enemyDeath_gretel:44,
     enemyDeath_schabbs:24,enemyDeath_giftmacher:36,enemyDeath_fettgesicht:45,
     enemyDeath_fakeHitler:26,enemyDeath_hitler:19,enemyDeath_mecha:33,
-    enemyShoot_guard:21,enemyShoot_officer:21,enemyShoot_ss:11,
+    grenadeBoom:21,enemyShoot_guard:21, // round33 手榴彈爆炸 digi21(量化最像)+AdLib sound86疊加
+    enemyShoot_officer:21,enemyShoot_ss:11,
     enemyShoot_mutant:21,enemyShoot_hans:10,
     enemyShoot_gretel:21,enemyShoot_hitler:10,
     // round6音效查證修正: Schabbs丟針sound8/Otto,Fett火箭sound85/Fake火球sound69
