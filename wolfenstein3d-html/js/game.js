@@ -3539,9 +3539,24 @@ function drawEpisodeMenu(){
   drawBackButton(box,"← 返回");
   drawMenuMessage(box);
 }
+// round24 難度敵人分配可見化（呈現層，不改規則）：依 plane1 編碼層
+// 門檻（tables.js round6 proven：層108全部難度/144難度>=2/180難度>=3）
+// 計算本集10關各難度敵人總數，選單直接顯示，玩家選前就看得出差別。
+let _epEnemyCache={};
+function episodeEnemyCounts(ep){
+  if(_epEnemyCache[ep])return _epEnemyCache[ep];
+  const counts=[0,0,0,0];
+  for(let lv=ep*10;lv<ep*10+10&&lv<S.maps.length;lv++){
+    const p1=S.maps[lv].planes[1]||[];
+    for(const code of p1){const ed=ENEMY_CODE_MAP[code];
+      if(ed)for(let d=0;d<4;d++)if(ed.diff<=d)counts[d]++;}
+  }
+  _epEnemyCache[ep]=counts;return counts;
+}
 function drawDifficultyMenu(){
   const box=menuBg(null);const {W,H}=UI;
   menuText("你有多強悍？",W/2,box.by+34,clamp(H*0.05,22,36),"#ffcf54","center",true);
+  const epCounts=episodeEnemyCounts(G.episode||0);
   UI.menuRects=[];
   const top=box.by+58,bottom=box.by+box.bh-70;
   const rowH=Math.min(96,(bottom-top)/4);
@@ -3556,9 +3571,20 @@ function drawDifficultyMenu(){
     const ph=Math.min(rowH-14,72),pw=ph*24/32;
     drawPic(d.pic,box.bx+80,y-ph/2,pw,ph);
     const tx=box.bx+92+pw;
-    menuText(d.zh,tx,y,
-      fitSize(d.zh,box.bx+box.bw-16-tx,clamp(rowH*0.4,18,30)),
+    // round24：難度名上移、敵人數小字在下（難度0/1配置相同為原版規則）
+    const nameY=rowH>=64?y-rowH*0.16:y;
+    menuText(d.zh,tx,nameY,
+      fitSize(d.zh,box.bx+box.bw-16-tx,clamp(rowH*0.36,17,28)),
       i===G.menuIndex?"#ffff54":"#d8d8d8","left",true);
+    if(rowH>=64){
+      const sub="本集敵人 "+epCounts[i]+" 名"+(i<2?(box.bw<520?"（前兩級相同）":"（前兩級配置相同，原版規則）"):"");
+      menuText(sub,tx,y+rowH*0.24,
+        fitSize(sub,box.bx+box.bw-16-tx,15),
+        i===G.menuIndex?"#ffcf54":"#9a9a9a","left");
+    }else{
+      menuText(epCounts[i]+" 名",box.bx+box.bw-24,y,15,
+        i===G.menuIndex?"#ffcf54":"#9a9a9a","right");
+    }
   });
   drawBackButton(box,"← 返回");
   drawMenuMessage(box);
@@ -3860,6 +3886,9 @@ function drawPause(){
   c.fillStyle="#000";c.fillRect(bx,by,bw,bh);
   c.strokeStyle="#a80000";c.lineWidth=4;c.strokeRect(bx,by,bw,bh);
   menuText("暫停",W/2,by+36,clamp(H*0.055,24,40),"#ffcf54","center",true);
+  // round24：暫停顯示目前難度與本層敵人總數（呈現層）
+  if(G.level)menuText("難度："+DIFFICULTIES[G.difficulty].zh+
+    "　本層敵人 "+G.stats.killTotal+" 名",W/2,by+62,15,"#9a9a9a","center");
   const items=[{id:"resume",zh:"繼續遊戲"},
     {id:"save",zh:"儲存遊戲",disabled:P.dead||G.levelSettled||G.bossDeathT>0||!!G.bjVictory},
     {id:"load",zh:"讀取遊戲"},{id:"sound",zh:"音效："+(G.soundOn?"開":"關")},
@@ -3867,7 +3896,7 @@ function drawPause(){
     {id:"control",zh:"操作設定"},
     {id:"cheat",zh:"密技"}, // round21 密技子選單（手機也能用）
     {id:"menu",zh:"回主選單"},{id:"end",zh:"結束遊戲"}];
-  const top=by+64,bottom=by+bh-112; // round20 9項預留訊息列
+  const top=by+78,bottom=by+bh-112; // round20 9項預留訊息列；round24 難度副標
   if(H<520&&!UI.portrait){
     const lineH=Math.min(54,(bottom-top)/5); // round20 暫停9項雙欄5列
     drawMenuItems(items,G.menuIndex,bx+78,top+lineH/2,lineH,21,
@@ -4534,6 +4563,11 @@ function startLevel(index){
   if(!G.demo)G.inGame=true; // C08 進關即在遊戲中（結束路徑另設 false）
   loadLevel(index,false);
   G.screen="game";G.getPsychedT=1.0; // D22-38 70tic
+  // round24 開局提示目前難度與本層敵人數（呈現層；出生點畫面四難度
+  // 相同、額外敵人在深處，不提示玩家看不出難度已生效）
+  if(!G.demo){ // 立即取代舊訊息，避免佇列顯示上一局難度（round24 查證發現）
+    G.msgQueue=[];G.message="難度："+DIFFICULTIES[G.difficulty].zh+
+      "（本層敵人 "+G.stats.killTotal+" 名）";G.messageT=2.2;}
   if(G.pendingLifeMsg){G.pendingLifeMsg=false;
     setTimeout(()=>ruleMessage("獎勵一條命！"),1100);}
   // C35 原版開局無 levelStart 音，移除自創合成音（橫幅時長 derived 揭露）
@@ -5831,6 +5865,9 @@ window.addEventListener("wheel",e=>{
   if(G.screen==="game"&&!G.demo)cycleWeapon(e.deltaY>0?1:-1);
 },{passive:true});
 function handleMenuClick(x,y){
+  // round24：慢幀時畫面與熱區可能是上一畫面的，點下去會誤選集數/難度；
+  // 熱區所屬畫面與目前不一致時忽略該次點擊（下一幀畫面更新後再點）
+  if(UI.rectScreen&&UI.rectScreen!==G.screen&&G.screen!=="title")return;
   if(G.screen==="quitText"){menuActivate();return;}
   if((G.screen==="help"||G.screen==="endText")&&UI.actionRect&&
      x>=UI.actionRect.x&&x<=UI.actionRect.x+UI.actionRect.w&&
@@ -6328,7 +6365,7 @@ function drawScreen(){
   c.setTransform(UI.dpr,0,0,UI.dpr,0,0);
   c.clearRect(0,0,UI.W,UI.H);
   UI.backRect=null;UI.actionRect=null;UI.menuRects=[];UI.escRect=null;
-  const scr=G.screen;
+  const scr=G.screen;UI.rectScreen=scr; // round24 熱區所屬畫面
   if(scr==="title")drawTitle();
   else if(scr==="menu")drawMainMenu();
   else if(scr==="episode")drawEpisodeMenu();
@@ -6528,7 +6565,7 @@ window.__WOLF_GAME__={G,P,S,UI,ASSETS,loadLevel,newGame,startLevel,exitLevel,
   MUSIC,MUSIC_NAMES,LEVEL_SONGS,parseIMF,decodeAllMusic,startMusic,stopMusic,Opl2,ImfPlayer,
   updateMusic,desiredMusic,musicRMS,
   HELP_PAGES,END_TEXTS,finishTally,updateTally,deathTicsOf,deathTotalTic,
-  selectRunDir,giveAmmo,ruleMessage,applyOriginalKeys,KEY_ORIGINAL,
+  selectRunDir,giveAmmo,ruleMessage,applyOriginalKeys,KEY_ORIGINAL,episodeEnemyCounts,DIFFICULTIES,
   startScoreCheck,finishEndText,pagedKey,doubleColRows,adjustViewSize,acceptViewSize,cancelViewSize,
   projectileBlocked,enemyDeathScream,doorAreaConnected,
   warp:(x,z,yaw,pitch)=>{P.x=x;P.z=z;if(yaw!=null)P.yaw=yaw;
