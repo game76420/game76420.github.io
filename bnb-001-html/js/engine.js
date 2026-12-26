@@ -130,6 +130,7 @@
   var state = 'menu', screen = 'screen-login', grid = [], mapData = null, mapName = '';
   var entities = [], player = null, player2 = null;
   var balloons = [], splashes = [], items = [], hazards = [], darts = [], keys = {}, touchDir = null;
+  var movableBoxes50 = [], convMap50 = {}, teleport50 = {}, gasCells50 = []; /* R50 C路:可推箱/輸送帶傳播/傳送配對 */
   var hiddenItems = {}; /* EVIDENCE8 scanner 5x5 box item透視: predetermined */
   var wins = 0, kills = 0, roundKills = 0, elapsed = 0, timeLeft = 180, balloonSeq = 1;
   try { var _rk48 = JSON.parse(localStorage.getItem('bnbRank48') || '{}');
@@ -159,7 +160,7 @@
   var equipPageMax = 0, chanBlinkTimer = null;
   var timeLimit = 180, dropRate = 0.38, teamSel = 0, effects = [], footprints = [], pendingOpen46 = []; /* R46 箱子Broken播畢才開放 */
   var shopState = { coins: 200, cash: 200, inv: {} };
-  var shopSelBomberToggle = false; /* R31 BtSelBomber toggle態(0x4b5400/0x4b5600):奇數點擊停frame003淡青,偶數回frame000深藍 */ /* Cash/Lucci 雙軌單機點數 */ /* 商店金幣僅本次開啟（非原版） */
+  var shopSelBomberToggle = false; /* R50-A 更正R31:BtSelBomber descriptor style0x21(Fx0x463ac1商店/0x453218準備),無0x10 toggle位元,為push:hover003/按下001/離開000,不持久淡青 */ /* Cash/Lucci 雙軌單機點數 */ /* 商店金幣僅本次開啟（非原版） */
   var prepReturn = false;
   var aiLevels = [16,16,16,16,16,16,16,16]; /* R41-A 練習 AI 等級只有1/16/31三檔(README/AI40:其餘值no-op);預設取中檔16,原預設10不在三檔且無作用。初始值原版未證實(伺服器資料),16為單機中檔揭露 */
   function aiLevel41(i) { /* R41-A 正規化:任何來源(含測試寫入)的非三檔值吸附最近檔並寫回,顯示/開局一致 */
@@ -1247,8 +1248,23 @@
     'Tile10_Passable/Building04':1, 'Tile10_Passable/Building05':1,
     'Tile10_Passable/Building06':1, 'Tile10_Passable/Building07':1,
     'Tile10_Passable/Building08':1 };
+  /* R50 更正:values[1]=寬4,values[2]=高2,左下錨點(舊版高寬互換+右下錨點錯誤) */
   var D2_STATIC49 = { 'Tile10_Static/Building00': [4,2],
     'Tile10_Static/Oldtree00': [4,2], 'Tile09_Static/well00': [4,2] };
+  /* R50 C路 TileInfo 屬性表(205圖實際出現名稱,values[0]=type,[1]=寬,[2]=高/可推旗標,
+   * [3]=輸送速度/D2條件,[6]=A登記/D2條件,[9]=Diver水格;建圖0x415920/0x415c08分派,
+   * footprint x..x+寬-1,y-高+1..y 左下錨點 0x415a4f/0x415dae) */
+  var A_FLOOR50 = {"Tile07_Ground/IslandA00": [1, 1], "Tile07_Ground/IslandA01": [1, 1], "Tile07_Ground/IslandA02": [1, 1], "Tile07_Ground/IslandA03": [1, 1], "Tile07_Ground/IslandA04": [1, 1], "Tile07_Ground/IslandA05": [1, 1], "Tile07_Ground/IslandA06": [1, 1], "Tile07_Ground/IslandA07": [1, 1], "Tile07_Ground/IslandA08": [1, 1], "Tile07_Ground/IslandA09": [1, 1], "Tile07_Ground/IslandA10": [1, 1], "Tile07_Ground/IslandA11": [1, 1], "Tile07_Ground/IslandA12": [1, 1], "Tile07_Ground/IslandA13": [1, 1], "Tile07_Ground/IslandA14": [1, 1], "Tile07_Ground/IslandA15": [1, 1], "Tile08_Ground/Cliff00": [1, 3], "Tile08_Ground/Cliff01": [1, 3], "Tile09_Ground/Waterway00": [2, 2], "Tile09_Ground/Waterway01": [2, 2], "Tile09_Ground/Waterway02": [2, 2], "Tile09_Ground/Waterway03": [2, 2], "Tile09_Ground/WaterwayH01": [2, 1], "Tile09_Ground/WaterwayH02": [2, 1], "Tile09_Ground/WaterwayH03": [2, 1], "Tile09_Ground/WaterwayH04": [2, 1], "Tile09_Ground/WaterwayH05": [2, 1], "Tile09_Ground/WaterwayH06": [2, 1], "Tile09_Ground/WaterwayH07": [2, 1], "Tile09_Ground/WaterwayH08": [2, 1], "Tile09_Ground/WaterwayW00": [1, 2], "Tile09_Ground/WaterwayW01": [1, 2], "Tile09_Ground/WaterwayW02": [1, 2], "Tile09_Ground/WaterwayW03": [1, 2], "Tile09_Ground/WaterwayW04": [1, 2], "Tile09_Ground/WaterwayW06": [1, 2], "Tile09_Ground/WaterwayW08": [1, 2], "Tile09_Ground/WaterwayW10": [1, 2]};
+  var STATIC_FP50 = {"Tile00_Static/Fountain00": [3, 1], "Tile00_Static/Windmill": [3, 1], "Tile01_Static/Oasis00": [4, 2], "Tile02_Event/Cabin00_c": [4, 2], "Tile02_Static/Cabin00": [4, 2], "Tile03_Static/TruckGreen": [2, 3], "Tile03_Static/TruckRed": [2, 3], "Tile03_Static/machine": [3, 2], "Tile04_Static/MastTileA": [3, 1], "Tile05_Static/Temple01": [4, 1], "Tile05_Static/Well00": [3, 2], "Tile06_Static/ChristmasTree00": [3, 2], "Tile06_Static/ChristmasTree01": [2, 1], "Tile06_Static/Fireplace": [3, 2], "Tile07_Static/Island00": [2, 2], "Tile07_Static/Island01": [2, 1], "Tile07_Static/Island02": [3, 1], "Tile07_Static/Island03": [2, 3], "Tile07_Static/LightTower": [4, 2], "Tile07_Static/Rock08": [4, 1], "Tile07_Static/Rock09": [2, 1], "Tile07_Static/RockA02": [2, 1], "Tile07_Static/ShipBlue": [2, 1], "Tile07_Static/ShipOrange": [2, 1], "Tile07_Static/ShipRed": [2, 1], "Tile08_Static/FireWood": [2, 1], "Tile08_Static/Jewel": [3, 2], "Tile08_Static/LeftRock00": [1, 2], "Tile08_Static/RockJewel01": [2, 1], "Tile08_Static/TopCave01": [2, 1], "Tile08_Static/WoodPole00": [3, 1], "Tile09_Static/Coffin00": [2, 3], "Tile09_Static/Coffin01": [2, 3], "Tile09_Static/Coffin02": [2, 3], "Tile09_Static/StoneStep00": [2, 2], "Tile09_Static/StoneStep01": [2, 2], "Tile09_Static/well00": [4, 2], "Tile10_Static/Building00": [4, 2], "Tile10_Static/MiddleBlockHard00": [1, 2], "Tile10_Static/MiddleBlockHard01": [1, 2], "Tile10_Static/MiddleBlockHard02": [2, 1], "Tile10_Static/MiddleBlockHard03": [2, 1], "Tile10_Static/Oldtree00": [4, 2], "Tile10_Static/Tomb00": [2, 2], "Tile10_Static/Tomb01": [2, 2], "Tile10_Static/Tomb02": [2, 2], "Tile12_Static/Oil_Station": [4, 2], "Tile12_Static/Truck00": [3, 2]};
+  var MOVABLE50 = {}; MOVABLE50["Tile00_Box/BoxGray"]=1; MOVABLE50["Tile01_Box/Structure00"]=1; MOVABLE50["Tile02_Box/Box03"]=1; MOVABLE50["Tile03_Box/PaperBox00"]=1; MOVABLE50["Tile03_Box/Safety00"]=1; MOVABLE50["Tile04_Box/Box03"]=1; MOVABLE50["Tile05_Box/Block00"]=1; MOVABLE50["Tile06_Box/Box00"]=1; MOVABLE50["Tile06_Box/Box01"]=1; MOVABLE50["Tile07_Box/Clam00"]=1; MOVABLE50["Tile07_Box/Clam01"]=1; MOVABLE50["Tile07_Box/WoodBox00"]=1; MOVABLE50["Tile07_Box/WoodBox01"]=1; MOVABLE50["Tile08_Box/Box00"]=1; MOVABLE50["Tile08_Box/Box01"]=1; MOVABLE50["Tile09_Box/Bag01"]=1; MOVABLE50["Tile09_Box/Bag02"]=1; MOVABLE50["Tile09_Box/Bag03"]=1; MOVABLE50["Tile09_Box/Bucket00"]=1; MOVABLE50["Tile09_Box/Bucket01"]=1; MOVABLE50["Tile09_Box/WoodBox00"]=1; MOVABLE50["Tile09_Box/WoodBox01"]=1; MOVABLE50["Tile09_Box/WoodBox02"]=1; MOVABLE50["Tile09_Box/WoodBox03"]=1; MOVABLE50["Tile09_Box/WoodBox04"]=1; MOVABLE50["Tile09_Box/WoodBox05"]=1; MOVABLE50["Tile10_Box/BasicBlock_Mov00"]=1; MOVABLE50["Tile10_Box/BasicBlock_Mov01"]=1; MOVABLE50["Tile10_Box/BasicBlock_Movable00"]=1; MOVABLE50["Tile10_Box/BasicBlock_Movable02"]=1; MOVABLE50["Tile12_Box/Safety00"]=1; MOVABLE50["Tile12_Box/WoodBox00"]=1; MOVABLE50["Tile12_Box/WoodBox01"]=1; MOVABLE50["Tile12_Box/WoodBox02"]=1;
+  function movableAt50(x, y) {
+    for (var i = 0; i < movableBoxes50.length; i++)
+      if (movableBoxes50[i].gx === x && movableBoxes50[i].gy === y)
+        return movableBoxes50[i];
+    return null;
+  }
+  function convDirAt50(x, y) { return convMap50[x + ',' + y] || null; }
+  function teleportAt50(x, y) { return teleport50[x + ',' + y] || null; }
   /* R49 18圖固定道具放置段187筆(原版Map/*.bin尾段 count+len/name+x,y,100;
    * 182筆在箱格=箱內預定道具,5筆在static格不承載見報告;名稱/座標逐筆原版資料) */
   var FIXED_ITEMS49 = {"Cemetery07": [["Drill", 3, 2], ["Drill", 11, 2], ["Drill", 3, 7], ["Drill", 11, 7], ["Spring", 2, 5], ["Spring", 12, 5], ["Spring", 2, 10], ["Spring", 12, 10]], "Cemetery13": [["Spring", 0, 2], ["Spring", 14, 2], ["Spring", 7, 2], ["Spring", 2, 8], ["Spring", 12, 8], ["Spring", 7, 10], ["Banana8", 5, 6], ["Banana8", 9, 6]], "Cemetery17": [["Drill", 0, 2], ["Drill", 1, 4], ["Drill", 2, 2], ["Drill", 3, 7], ["Drill", 4, 4], ["Drill", 4, 11], ["Drill", 4, 8], ["Drill", 4, 5], ["Drill", 6, 10], ["Drill", 6, 7], ["Drill", 6, 4], ["Drill", 6, 3], ["Drill", 8, 7], ["Drill", 8, 11], ["Drill", 12, 2], ["Drill", 12, 4], ["Drill", 12, 10], ["Drill", 11, 7], ["Drill", 10, 3], ["Drill", 10, 8], ["Drill", 10, 9], ["Drill", 10, 11]], "Kart02": [["Item/Kart", 4, 10], ["Item/Kart", 4, 11], ["Item/Kart", 4, 12], ["Item/Kart", 5, 12], ["Item/Kart", 1, 7], ["Item/Kart", 1, 8], ["Item/Kart", 14, 0], ["Item/Kart", 14, 12], ["Item/Nitro", 3, 1], ["Item/Nitro", 12, 6], ["Item/Nitro", 11, 1]], "Kart03": [["Item/Kart", 8, 5], ["Item/Kart", 6, 5], ["Item/Kart", 3, 8], ["Item/Kart", 5, 10], ["Item/Kart", 10, 10], ["Item/Kart", 12, 7], ["Item/Nitro", 1, 0]], "Kart04": [["Item/Kart", 3, 0], ["Item/Kart", 4, 0], ["Item/Kart", 5, 0], ["Item/Kart", 0, 4], ["Item/Kart", 0, 5], ["Item/Kart", 0, 6], ["Item/Nitro", 0, 7], ["Item/Nitro", 6, 0]], "Kart05": [["Item/Kart", 2, 0], ["Item/Kart", 8, 0], ["Item/Kart", 12, 0], ["Item/Kart", 0, 7], ["Item/Kart", 14, 7], ["Item/Kart", 2, 12], ["Item/Kart", 8, 12], ["Item/Kart", 12, 12]], "Kart06": [["Item/Kart0", 8, 9], ["Item/Kart0", 2, 7], ["Item/Kart0", 4, 7], ["Item/Kart0", 6, 7], ["Item/Kart0", 8, 7], ["Item/Kart0", 10, 7], ["Item/Kart0", 3, 7], ["Item/Kart0", 4, 7], ["Item/Kart0", 2, 9], ["Item/Kart0", 4, 9], ["Item/Kart0", 6, 9], ["Item/Kart0", 8, 9]], "Kart07": [["Item/Kart", 8, 2], ["Item/Kart", 2, 12], ["Item/Kart", 2, 8], ["Item/Kart", 12, 10], ["Item/Kart", 6, 5], ["Item/Kart", 8, 7], ["Item/Kart", 4, 7], ["Item/Kart", 6, 4]], "Kart08": [["Item/Kart", 1, 3], ["Item/Kart", 5, 2], ["Item/Kart", 7, 2], ["Item/Kart", 2, 5]], "Kart09": [["Item/ItemBomb", 9, 2], ["Item/ItemBomb", 3, 8], ["Item/ItemKart", 2, 0], ["Item/ItemKart", 9, 0], ["Item/ItemKart", 14, 2], ["Item/ItemKart", 14, 8], ["Item/ItemKart", 12, 12], ["Item/ItemKart", 5, 12], ["Item/ItemKart", 0, 10], ["Item/ItemKart", 0, 4], ["Nitro", 4, 3], ["Nitro", 6, 5], ["Nitro", 8, 7], ["Nitro", 10, 9]], "Kart10": [["Item/ItemBomb", 11, 9], ["Item/ItemBomb", 4, 2], ["Item/ItemBomb", 4, 3], ["Item/ItemFire", 5, 2], ["Item/ItemBomb", 11, 8], ["Item/ItemFire", 10, 9], ["Item/ItemKart", 2, 1], ["Item/ItemKart", 0, 4], ["Item/ItemKart", 1, 12], ["Item/ItemKart", 4, 11], ["Item/ItemKart", 9, 12], ["Item/ItemKart", 14, 11], ["Item/ItemKart", 14, 6], ["Item/ItemKart", 14, 1], ["Nitro", 5, 3], ["Nitro", 10, 8]], "Kart11": [["Item/Kart", 14, 8], ["Item/Kart", 13, 8], ["Item/Kart", 12, 8], ["Item/Kart", 14, 6], ["Item/Kart", 13, 6], ["Item/Kart", 12, 6], ["Item/Kart", 11, 6], ["Item/Kart", 7, 12], ["Item/Nitro", 14, 9], ["Item/Nitro", 13, 9], ["Item/Nitro", 12, 9], ["Item/Nitro", 11, 9]], "Kart12": [["Item/ItemBomb", 5, 4], ["Item/ItemBomb", 9, 4], ["Item/ItemBomb", 9, 8], ["Item/ItemFire", 5, 6], ["Item/ItemBomb", 5, 8], ["Item/ItemFire", 9, 6], ["Item/ItemKart", 3, 0], ["Item/ItemKart", 10, 0], ["Item/ItemKart", 14, 3], ["Item/ItemKart", 14, 8], ["Item/ItemKart", 11, 12], ["Item/ItemKart", 4, 12], ["Item/ItemKart", 0, 9], ["Item/ItemKart", 0, 4], ["Nitro", 7, 4], ["Nitro", 7, 8]], "Kart13": [["Item/Kart", 1, 2], ["Item/Kart", 13, 2], ["Item/Kart", 1, 10], ["Item/Kart", 13, 10], ["Item/Kart", 2, 1], ["Item/Kart", 12, 1], ["Item/Kart", 2, 11], ["Item/Kart", 12, 11]], "Kart14": [["Item/Kart", 3, 0], ["Item/Kart", 11, 0], ["Item/Kart", 0, 9], ["Item/Kart", 7, 12], ["Item/Kart", 14, 9], ["Item/Nitro", 0, 3], ["Item/Nitro", 14, 3], ["Item/Nitro", 4, 9], ["Item/Nitro", 11, 12]], "Mine05": [["Drill", 2, 1], ["Drill", 9, 1], ["Drill", 14, 3], ["Drill", 14, 8], ["Drill", 11, 11], ["Drill", 5, 11], ["Drill", 3, 11], ["Drill", 2, 5]], "Mine19": [["Drill", 3, 1], ["Drill", 9, 1], ["Drill", 13, 3], ["Drill", 13, 8], ["Drill", 11, 11], ["Drill", 5, 11], ["Drill", 3, 11], ["Drill", 1, 5]]};
@@ -1260,9 +1276,10 @@
   function d2At(x, y) {
     var o = cellObj49(x, y);
     if (o && D2_PASS49[o]) return true;
-    for (var ay = y; ay < y + 4; ay++) for (var ax = x; ax < x + 2; ax++) {
-      var a = cellObj49(ax, ay), hw = a && D2_STATIC49[a];
-      if (hw && ax - x < hw[1] && ay - y < hw[0]) return true;
+    for (var ay = y; ay < y + 2; ay++) for (var ax = x - 3; ax <= x; ax++) {
+      var a = cellObj49(ax, ay), wh = a && D2_STATIC49[a];
+      if (wh && x >= ax && x < ax + wh[0] && y > ay - wh[1] && y <= ay)
+        return true; /* R50 footprint x..x+3,y-1..y */
     }
     return false;
   }
@@ -1306,6 +1323,10 @@
   var world = { get COLS() { return COLS; }, get ROWS() { return ROWS; },
     gridAt: gridAt, balloonAt: balloonAt, passable: passable,
     passFlagsAt: passFlagsAt, d2At: d2At, passStepOk49: passStepOk49,
+    movableAt50: movableAt50, convDirAt50: convDirAt50,
+    teleportAt50: teleportAt50,
+    get movableBoxes50() { return movableBoxes50; },
+    get gasCells50() { return gasCells50; },
     get bats49() { return bats49; }, set bats49(v) { bats49 = v; },
     splashTiles: splashTiles, balloonTiles: balloonTiles, tileOf: tileOf,
     get items() { return items; }, get balloons() { return balloons; },
@@ -1341,6 +1362,7 @@
       kick: false, spring: 0, drill: 0, remote: 0, camo: 0,
       hollow: 0, blind: 0, autoIgnite: 0, diver: 0, scanner: 0, aiLevel: aiLevel || 16, /* R41-A */ ride: null, rideHp: 0, reverse: 0, slow: 0,
       ghost: 0, actionAnim: 0, actionName: '', startAnim: 0.9, releaseAnim: 0,
+      lapSeq50: -1, lapCount50: 0, teleportCd50: 0, /* R50 Lap檢查點序/圈數(0x48e175) */
       anim: new AnimPlayer(charKey), bubbleAnim: new AnimPlayer('Bomb/Bubble'),
       ghostAnim: new AnimPlayer('Game/Ghost'), ghostT: 0, trappedTick: 0,
       team: isPlayer ? teamSel : aiTeamOf(index), /* R35 AI自由分配:預設逐台不同隊,點隊徽循環 */
@@ -1463,6 +1485,53 @@
     setStageBg($('main'), 'image/Fx/Game/' +
       (mode === '2p' ? 'CAStage2p.webp' : 'CAStage.webp')); /* R32 雙路徑fallback */
     grid = mapData.grid.map(function (row) { return row.map(function (c) { return c.kind; }); });
+    /* R50 C路建圖登記還原(Fx 0x415a0e地面層/0x415d71固定層):
+     * A地面(type0且v6!=0)與Static(type1)footprint設硬阻擋kind1,
+     * 人物/AI/水柱/滑球/彈簧/放球一致繼承(0x413160 A/C皆擋,PassBox亦擋);
+     * Event _c(type1但JSON kind0)依TileInfo分派同Static(0x415c3d)。
+     * 可推箱(type2且v2!=0,0x415c9d)登記動態清單;輸送帶傳播出口格
+     * (0x414110);Village00傳送配對(bin尾段,觸發推定見update)。 */
+    movableBoxes50 = []; convMap50 = {}; teleport50 = {}; gasCells50 = [];
+    (function build50() {
+      var convSrc = [];
+      for (var by = 0; by < ROWS; by++) for (var bx = 0; bx < COLS; bx++) {
+        var cell = mapData.grid[by][bx];
+        var af = cell.floor && A_FLOOR50[cell.floor];
+        if (af) for (var fy = by - af[1] + 1; fy <= by; fy++)
+          for (var fx = bx; fx < bx + af[0]; fx++)
+            if (fx >= 0 && fy >= 0 && fx < COLS && fy < ROWS &&
+                grid[fy][fx] === 0) grid[fy][fx] = 1;
+        if (cell.object === 'Tile02_Event/Snowman00_c' && grid[by][bx] === 0)
+          grid[by][bx] = 1; /* R50 type1 1x1 Event static */
+        var sf = cell.object && STATIC_FP50[cell.object];
+        if (sf) for (var sy = by - sf[1] + 1; sy <= by; sy++)
+          for (var sx = bx; sx < bx + sf[0]; sx++)
+            if (sx >= 0 && sy >= 0 && sx < COLS && sy < ROWS &&
+                grid[sy][sx] === 0) grid[sy][sx] = 1;
+        if (cell.object && MOVABLE50[cell.object] && grid[by][bx] === 2)
+          movableBoxes50.push({ gx: bx, gy: by, object: cell.object,
+            px: bx * TILE, py: by * TILE, slide50: null, slideT50: 0 });
+        if (cell.object && /^Tile12_Passable\/GasRight/.test(cell.object))
+          gasCells50.push({ x: bx, y: by });
+        var cm = cell.floor && cell.floor.match(/TileConv\/Conv([UDLR])([UDLR])/);
+        if (cm) {
+          var dirName = { U: 'up', D: 'down', L: 'left', R: 'right' }[cm[2]];
+          convMap50[bx + ',' + by] = dirName;
+          convSrc.push({ x: bx, y: by, dir: dirName });
+        }
+      }
+      convSrc.forEach(function (c) { /* 0x414110出口鄰格寫入方向bit+速度 */
+        var d = DIRS[c.dir], nx = c.x + d[0], ny = c.y + d[1];
+        if (nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS &&
+            !convMap50[nx + ',' + ny]) convMap50[nx + ',' + ny] = c.dir;
+      });
+      if (mapName === 'Village00') {
+        /* bin傳送配對(1,9)<->(1,1),(11,1)<->(11,9)端點為Tree00 static格;
+         * 可站立側格(0,1)<->(0,9),(12,1)<->(12,9)為單機觸發推定 */
+        teleport50['0,1'] = { x: 0, y: 9 }; teleport50['0,9'] = { x: 0, y: 1 };
+        teleport50['12,1'] = { x: 12, y: 9 }; teleport50['12,9'] = { x: 12, y: 1 };
+      }
+    })();
     balloons = []; splashes = []; items = []; hazards = []; darts = [];
     hiddenItems = {}; grid.forEach(function(row,hy){row.forEach(function(k,hx){ if(k===2 && Math.random()<dropRate){ var hd=pickMapItem(); if(hd) hiddenItems[hx+','+hy]=hd; }});});
     /* R49 固定道具:覆蓋隨機預定掉落(b2=100推定必出;static格5筆不承載) */
@@ -1479,7 +1548,11 @@
     elapsed = 0; roundKills = 0; hurryPlayed = false; roundTrapped = false; levelBefore48 = playerLevel48();
     spectateMode = false; lastWinTeam42 = null; /* R42 */
     timeLeft = timeLimit;
-    var spawns = (mapData.spawns && mapData.spawns.length)
+    /* R50 Village00 bin重解析:真出生點4個,JSON誤把傳送配對段解成
+     * (2,1),(9,1)額外出生點(客戶端解析0x415735起) */
+    var spawns = mapName === 'Village00'
+      ? [[0, 0], [12, 0], [12, 10], [0, 10]]
+      : (mapData.spawns && mapData.spawns.length)
       ? mapData.spawns.slice()
       : [[1, 1], [COLS - 2, 1], [1, ROWS - 2], [COLS - 2, ROWS - 2]];
     var seenSpawn = {};
@@ -1517,9 +1590,9 @@
     player2 = (mode === '2p' && spawns[1])
       ? makeEntity(name2, botChars[0], spawns[1][0], spawns[1][1], true, 1) : null;
     entities = [player].concat(player2 ? [player2] : []);
-    var spawnIdx = player2 ? 2 : 1;
     enemySeats.forEach(function (seat, bi) {
-      var sp = spawns[spawnIdx + bi];
+      /* R50 座位對應出生點序(關閉座位不使後座出生點前移,單機推定揭露) */
+      var sp = spawns[seat] || spawns[(player2 ? 2 : 1) + bi];
       entities.push(makeEntity('Computer' + (bi + 1), /* R23 H AIName=Computer Fx字串證據 */
         botChars[(seat - 1) % botChars.length], sp[0], sp[1], false, seat,
         aiLevel41(seat))); /* R41-A */
@@ -1558,6 +1631,8 @@
           var nx = c[0] + d[0], ny = c[1] + d[1];
           if (grid[ny] && grid[ny][nx] === 2) {
             grid[ny][nx] = 0; delete hiddenItems[nx + ',' + ny];
+            movableBoxes50 = movableBoxes50.filter(function (m) {
+              return !(m.gx === nx && m.gy === ny); }); /* R50 */
           }
         });
       });
@@ -1620,6 +1695,9 @@
       if (ox <= 0 || oy <= 0) continue;
       var gv48 = gridAt(gx, gy);
       var solid = gv48 !== 0 && !(gv48 === 2 && (e.ride === 'airship' || e.ride === 'airshipBroken')); /* R48 PassBox:飛碟/破損飛碟穿箱不穿牆(Ship v4=2->0x488080,格判定0x413160) */
+      /* R50 推動中可推箱未對齊以40x40盒阻擋,PassBox亦不可穿(動態迴圈0x4898e1) */
+      if (!solid && movableBoxes50.some(function (mb) {
+            return mb.slide50 && mb.gx === gx && mb.gy === gy; })) solid = true;
       if (!solid) {
         var b = balloonAt(gx, gy);
         if (b && b.id !== e.passId && !(e.passIds && e.passIds[b.id]) &&
@@ -1641,12 +1719,21 @@
      * 四角查0x49ddd0+0x49de70;本版以中心軸前緣格近似,角落細判定未還原揭露) */
     var dx49 = px - e.x, dy49 = py - e.y;
     if (dx49 || dy49) {
-      var ct49 = tileOf(e);
-      var fe49 = Math.abs(dx49) >= Math.abs(dy49)
-        ? { x: Math.floor((px + Math.sign(dx49) * 16) / TILE), y: Math.floor(py / TILE) }
-        : { x: Math.floor(px / TILE), y: Math.floor((py + Math.sign(dy49) * 16) / TILE) };
-      if ((fe49.x !== ct49.x || fe49.y !== ct49.y) &&
-          !passStepOk49(ct49.x, ct49.y, fe49.x, fe49.y)) return true;
+      /* R50 前緣兩角各查Passable出/進格旗標(0x489a3d四角查0x49ddd0/0x49de70;
+       * 舊版只查中心軸前緣格,角落切入單向門格不擋) */
+      var horiz49 = Math.abs(dx49) >= Math.abs(dy49);
+      var corners49 = horiz49
+        ? [[px + Math.sign(dx49) * 16, py - 16], [px + Math.sign(dx49) * 16, py + 16]]
+        : [[px - 16, py + Math.sign(dy49) * 16], [px + 16, py + Math.sign(dy49) * 16]];
+      for (var ci49 = 0; ci49 < 2; ci49++) {
+        var fx49 = Math.floor(corners49[ci49][0] / TILE);
+        var fy49 = Math.floor(corners49[ci49][1] / TILE);
+        var cx49 = Math.floor((corners49[ci49][0] - dx49) / TILE);
+        var cy49 = Math.floor((corners49[ci49][1] - dy49) / TILE);
+        if ((fx49 !== cx49 || fy49 !== cy49) &&
+            Math.abs(fx49 - cx49) + Math.abs(fy49 - cy49) === 1 &&
+            !passStepOk49(cx49, cy49, fx49, fy49)) return true;
+      }
     }
     var prop = solidOverlap(e, px, py), keys = Object.keys(prop);
     if (!keys.length) return false;
@@ -1674,7 +1761,7 @@
     if (e.reverse > 0) /* R46 香蕉只滑倒動畫8tick,不反轉輸入(0x48a990) */
       dirName = { up: 'down', down: 'up', left: 'right', right: 'left' }[dirName];
     var d = DIRS[dirName]; e.dir = dirName;
-    if (e.stuck > 0) { e.moving = false; return; }
+    if (e.stuck > 0 || e.slip > 0 || (e.actionAnim > 0 && /^(Faint|Slide|Slide Ride|Throw|Drill)$/.test(e.actionName))) { e.moving = false; return; } /* R50 Slide27-30/SlideRide39-42(0x48a990狀態)/Faint2/Throw16-19/Drill35-38非移動狀態,動畫期間不可移動 */
     /* 坐騎速度加成依 ItemAttr 船紀錄 value1（Airship10/Owl5/Turtle0 2/
      * Turtle1 9/Broken2/Octopus0 2/Octopus1 9/RailCar2/Kart5，語意推定） */
     var rideLv = e.rideSpeedLv || { airship: 10, owl: 5, turtle: 2, turtle1: 9,
@@ -1682,8 +1769,35 @@
     /* R21 A 騎乘速度取代玩家速度 (Fx 0x48aded, Ship v1); 單位換算同speedLv推定。
      * R23 A 被困速度原版固定2px/tick (Fx 0x48ad70, tick30ms 0x447530)
      * =66.7px/s，不隨速度等級，取代舊x0.35。證據round23 A_movement。 */
+    var kartLv50 = rideLv; /* R50 卡丁燃料速度(0x48e989):0<fuel<240減半(奇數(speed-1)/2),fuel=0固定2,不下車 */
+    if (e.ride === 'kart') kartLv50 = e.fuel > 0 && e.fuel < 240 ? Math.floor((rideLv - 1) / 2) : e.fuel <= 0 ? 2 : rideLv;
     var sp = (e.trapped > 0 || e.slow > 0 ? 2 / 0.03 : /* R46 膠水慢速固定2px/tick(0x48adb8),非x0.55 */
-      (e.ride ? rideLv / 0.03 : e.speed) * (e.boost > 0 ? 2 : 1)) * dt; /* R46 氮氣distx2(0x48e9b1)非x1.55 */
+      (e.ride ? kartLv50 / 0.03 : e.speed) * (e.boost > 0 ? 2 : 1)) * dt; /* R46 氮氣distx2(0x48e9b1)非x1.55 */
+    /* R50 可推箱推動(動態物件+0x728,移動接觸觸發0x440450;推箱查A/C
+     * 0x496aa3):前方格為可推箱且再前方暢通(非牆/箱/A地面/footprint/
+     * 水球/人物)且Passable進格旗標允許時,箱滑一格,grid與預定道具跟隨;
+     * 騎乘PassBox(飛碟)穿箱不推,被困不推。推動速度單機推定=人物速度。 */
+    if (e.trapped <= 0 && e.ride !== 'airship' && e.ride !== 'airshipBroken') {
+      var pt50 = tileOf(e);
+      var mb50 = movableAt50(pt50.x + d[0], pt50.y + d[1]);
+      if (mb50 && !mb50.slide50 &&
+          (d[0] > 0 ? e.x + 18 >= mb50.gx * TILE : d[0] < 0 ? e.x - 18 <= (mb50.gx + 1) * TILE :
+           d[1] > 0 ? e.y + 18 >= mb50.gy * TILE : e.y - 18 <= (mb50.gy + 1) * TILE)) {
+        var bx50 = mb50.gx + d[0], by50 = mb50.gy + d[1];
+        if (gridAt(bx50, by50) === 0 && !balloonAt(bx50, by50) &&
+            passStepOk49(mb50.gx, mb50.gy, bx50, by50) &&
+            !entities.some(function (o) { var ot = tileOf(o);
+              return o.alive && o !== e && ot.x === bx50 && ot.y === by50; })) {
+          grid[mb50.gy][mb50.gx] = 0; grid[by50][bx50] = 2;
+          var hid50 = hiddenItems[mb50.gx + ',' + mb50.gy];
+          if (hid50) { delete hiddenItems[mb50.gx + ',' + mb50.gy];
+            hiddenItems[bx50 + ',' + by50] = hid50; }
+          mb50.slide50 = dirName; mb50.slideT50 = 0;
+          mb50.fromX50 = mb50.gx * TILE; mb50.fromY50 = mb50.gy * TILE;
+          mb50.gx = bx50; mb50.gy = by50;
+        }
+      }
+    }
     /* 踢球（m_fAbKickBomb 0xd8）：有踢球鞋時走進水球格將其踢滑 */
     if (e.kick && e.trapped <= 0) {
       var kt = tileOf(e), kb = balloonAt(kt.x + d[0], kt.y + d[1]);
@@ -1751,7 +1865,8 @@
     /* R48 基礎池(ItemAttr v0>0,v7=0;三能力79.5%)+地圖表附加合併;伺服器合併公式無證據標推定。修130圖基礎三者掉落率0矛盾。護盾非原版不入池。 */
     var pool = [], total = 0;
     var BASE48 = { balloon: 3650, power: 2800, speed: 2000, owl: 350, turtle: 340,
-      glove: 300, kick: 150, airship: 150, turtle1: 60, airshipBroken: 70 };
+      glove: 300, kick: 150, airship: 150, turtle1: 60, airshipBroken: 70,
+      maxpower: 150, hollow: 200, skeleton0: 200, skeleton1: 200 }; /* R50 ItemAttr v0>0,v7=0全池10620,補漏750 */
     Object.keys(BASE48).forEach(function (type) {
       pool.push({ type: type, sprite: null, w: BASE48[type], count: 0 }); total += BASE48[type];
     });
@@ -1759,7 +1874,7 @@
       mapData.items.forEach(function (it) {
         var type = MAP_ITEM_MAP[it.name];
         var attr = itemAttr[it.name.replace(/^Item\//, '')] || itemAttr[it.name];
-        if (attr && attr.values && attr.values[7]) return;
+        /* R50 D 地圖表明列權重者不因v7=1刪除(Lucci六種/RedDevil);v7僅基礎池排除 */
         if (type && type !== 'blind' && type !== 'waterproof' && it.value > 0)
           { pool.push({ type: type, sprite: MAP_ITEM_SPRITE[it.name] || null, w: it.value, count: MAP_ITEM_COUNT[it.name] || (attr && attr.values ? attr.values[1] : 0) || 0 }); total += it.value; }
       });
@@ -1797,8 +1912,11 @@
   function spawnBroken(gx, gy) {
     /* 箱子 Broken 動畫（ObjectTable 102 個箱子物件定義） */
     var cell = mapData && mapData.grid[gy] && mapData.grid[gy][gx];
-    if (!cell || !cell.object) return;
-    var anim = new AnimPlayer(cell.object);
+    var mb50 = movableAt50(gx, gy); /* R50 推動後箱子以自身物件播Broken並移除動態登記 */
+    if (mb50) movableBoxes50 = movableBoxes50.filter(function (m) { return m !== mb50; });
+    var obj50 = mb50 ? mb50.object : (cell && cell.object);
+    if (!obj50) return;
+    var anim = new AnimPlayer(obj50);
     if (anim.play('Broken', true)) {
       var dur46 = anim.duration() || 0.3;
       effects.push({ x: gx * TILE + 20, y: (gy + 1) * TILE, t: 0,
@@ -1871,10 +1989,10 @@
     e.bubbleFx = { anim: e.bubbleAnim, t: 0.36 }; /* R14 ExpKill可達 */
     e.bubbleAnim.play('ExpKill', true);
     e.anim.play('Die', true);
-    e.dying = Math.min(1.2, Math.max(0.8, e.anim.duration() || 1.2)); /* 上限避免拖延結算（M11） */
+    e.dying = e.anim.duration() || 92 * 0.03; /* R50 OT Die總92tick,不截斷 */
     if (by && by !== e) by.kills = (by.kills || 0) + 1;
     if (!e.isPlayer && by && by.isPlayer) { kills++; roundKills++; /* A11-119 P2 擊殺計入 */
-      effects.push({ x: e.x, y: e.y - 36, t: 0, sprite: 'Game/SmallNice' }); }
+      effects.push({ x: e.x, y: e.y - 40, t: 0, sprite: 'Game/SmallNice', kind50: 'nice' }); /* R50 SmallNice init y-40(0x47c330) */ }
     play('pop'); play('ghostTrans');
     if (e.isPlayer) { play('die'); play('ghost'); }
     buildSidePanel();
@@ -1928,7 +2046,7 @@
         if (RIDE_TYPES[type]) {
           e.ride = type; e.rideHp = 1; e.rideSpeedLv = 0;
           e.rideAnim = new AnimPlayer('Ship/' + RIDE_TYPES[type]); play('ship0');
-          if (type === 'kart') { e.fuel = Math.max(e.fuel, 3); }
+          if (type === 'kart') { e.fuel = 680; } /* R50 燃料計680tick(0x488137) */
           if (type === 'airship' || type === 'airshipBroken') play('motor');
           /* R21 A 先有配件後撿坐騎自動消耗升級 (Fx 0x42de17->0x486130) */
           if ((type === 'turtle' || type === 'octopus0') && e.can > 0) { e.can--; tryUpgradeRide(e, 'can'); }
@@ -1943,7 +2061,7 @@
         if (type === 'candy' || type === 'candy1' || type === 'candy2' ||
             type === 'icecon' || type === 'icecon1' || type === 'icecon2') {
           e.collect++; /* 效果99 僅送封包0x95（EVIDENCE7），客戶端不給幣/分 */
-          effects.push({ x: e.x, y: e.y - 30, t: 0, sprite: 'Game/CoinEffImg' });
+          effects.push({ x: e.x, y: e.y - 30, t: 0, sprite: 'Game/CoinEffImg', kind50: 'coin' }); /* R50 CoinEffect */
         }
         if (type === 'potion') e.potion += (cnt || 3);
         if (type === 'oxygen') e.oxygen += (cnt || 1);
@@ -1964,7 +2082,7 @@
         if (type === 'pocket') e.coins += 5000; /* R21 F4 ItemAttr LucciPocket0 value3=5000（205圖無此掉落） */
         if (type === 'chicken' || type === 'itembag') { e.collect++; play('item'); }
         if (type.indexOf('coin') === 0 || type.indexOf('pocket') === 0)
-          effects.push({ x: e.x, y: e.y - 30, t: 0, sprite: 'Game/CoinEffImg' });
+          effects.push({ x: e.x, y: e.y - 30, t: 0, sprite: 'Game/CoinEffImg', kind50: 'coin' }); /* R50 CoinEffect */
         if (type === 'needle') e.needle += (cnt || 1);
         if (type === 'shield') e.shield += (cnt || 1);
         if (type.indexOf('banana') === 0) e.banana += (cnt || 1); /* R15 banana1/2/3/8 */
@@ -2050,15 +2168,15 @@
     u.pool[u.key]--;
     consumeShopBackup(u.pool, u.key);
     if (e.trapped > 0) {
-      e.trapped = 0; e.escape = 0; e.invuln = 1.5; e.releaseAnim = 0.5;
+      e.trapped = 0; e.escape = 0; e.invuln = 1.5; e.releaseAnim = 16 * 0.03; /* R50 OT Release總16tick */
       e.bubbleFx = { anim: e.bubbleAnim, t: 0.36 }; e.bubbleAnim.play('ExpLive', true);
       play('release'); /* R14 釋放anim+音效共用路徑，不多播pop */
       return true;
     }
     e.itemCd = 0.3;
     if (u.key === 'scannerItem') { e.scanner = 400 * 0.03; }
-    else if (u.key === 'fuelItem') { e.fuel = 680 * 0.03 / 10; /* R46 燃料計680tick(0x489600寫0x2a8),換算現行消耗單位 */ play('refuel'); } /* R21 A Fuel重置燃料計0x489600,單位換算推定 */
-    else if (u.key === 'nitro') { e.boost = 2.2; play('kartNitro'); }
+    else if (u.key === 'fuelItem') { e.fuel = 680; /* R50 燃料計680tick(0x489600寫0x2a8),tick單位 */ play('refuel'); } /* R21 A Fuel重置燃料計0x489600,單位換算推定 */
+    else if (u.key === 'nitro') { e.boost = 10 * 0.03; play('kartNitro'); } /* R50 +0x16e0計數0..9後-1(0x48ea4e/0x48ec02),10tick */
     else if (u.key === 'motor' || u.key === 'can' || u.key === 'spanner') {
       tryUpgradeRide(e, u.key); /* R21 A 配件升級,條件已由currentUsable保證 */ }
     else if (u.key === 'pin') {
@@ -2079,7 +2197,7 @@
     } else if (u.key === 'banana') {
       hazards.push({ gx: t.x, gy: t.y, kind: 'banana', owner: e, arm: 0.8, ownerGrace: 2 });
     } else if (u.key === 'trapItem') {
-      hazards.push({ gx: t.x, gy: t.y, kind: 'trap', owner: e, arm: 0.8, ownerGrace: 2 });
+      hazards.push({ gx: t.x, gy: t.y, kind: 'trap', owner: e, arm: 0.8, ownerGrace: 2, dir: e.dir }); /* R50 D OT TrapGround Horizontal/Vertical */
     } else if (u.key === 'potion') {
       e.autoIgnite = 0; e.reverse = 0; e.slow = 0; /* 藥水清三 timer（0x488630） */
     } else if (u.key === 'dart') {
@@ -2209,9 +2327,10 @@
     compact40(effects, function (fx) {
       fx.t += dt;
       if (fx.anim) { fx.anim.update(dt); return fx.t < (isFinite(fx.dur) && fx.dur > 0 ? fx.dur : 0.6); }
-      if (!fx.frames) fx.y -= 26 * dt; return fx.t < (fx.frames ? fx.frames.length * 0.03 : 0.8);
+      if (fx.kind50 === 'nice') fx.y -= dt / 0.03; /* R50 SmallNice y-1/tick,壽命67tick(0x47e220) */
+      return fx.t < (fx.frames ? fx.frames.length * 0.03 : fx.kind50 === 'coin' ? 25 * 0.03 : fx.kind50 === 'nice' ? 67 * 0.03 : 0.8); /* R50 CoinEffect計數>24隱藏(0x47bec0) */
     });
-    compact40(footprints, function (fp) { fp.t += dt; return fp.t < 1.6; });
+    compact40(footprints, function (fp) { fp.t += dt; return fp.t < (fp.kind === 'sand' ? 24 : 9) * 0.03; }); /* R50 OT總delay:KartSand24tick/Footprint9tick */
     for (var pi46 = pendingOpen46.length - 1; pi46 >= 0; pi46--) {
       pendingOpen46[pi46].t -= dt;
       if (pendingOpen46[pi46].t <= 0) {
@@ -2433,22 +2552,67 @@
         return true;
       });
     });
-    /* 輸送帶推動：地圖 cell.floor 為 TileConv/Conv<方向>（方向碼推定） */
+    /* R50 輸送帶:TileConv values[3]=2速度,[4]=來向mask,[5]=出口方向
+     * (地面init0x49d540/方向查詢0x49d470);傳播出口格亦推動(0x414110);
+     * 速度2px/tick=66.7px/s換算推定(舊版自設55且不含傳播格)。
+     * 定身(stuck)不推;被困不推沿用。 */
     entities.forEach(function (e) {
-      if (!e.alive || e.trapped > 0 || !mapData) return;
-      var t = tileOf(e), cell = mapData.grid[t.y] && mapData.grid[t.y][t.x];
-      var convName = cell && ((cell.floor && /TileConv/.test(cell.floor) && cell.floor) ||
-        (cell.object && /TileConv/.test(cell.object) && cell.object));
-      if (convName) {
-        var cm = convName.match(/Conv[UDLR]([UDLR])/);
-        var dirName = { U: 'up', D: 'down', L: 'left', R: 'right' }[cm ? cm[1] : 'R'];
+      if (!e.alive || e.trapped > 0 || e.stuck > 0 || !mapData) return;
+      var t = tileOf(e);
+      var dirName = convDirAt50(t.x, t.y);
+      if (dirName) {
         var d = DIRS[dirName];
-        var cdist = 55 * dt, csteps = Math.max(1, Math.ceil(cdist / 2)); /* R45 輸送帶子步進防隧穿 */
+        if (!e.moving) e.dir = dirName; /* 朝向依輸送方向0x48aa66推定 */
+        var cdist = 2 / 0.03 * dt, /* R50 TileConv TileInfo v3=2px/tick(0x49d540 +0x48) */ csteps = Math.max(1, Math.ceil(cdist / 2)); /* R45 輸送帶子步進防隧穿 */
         for (var ci = 0; ci < csteps; ci++) {
           var nx = e.x + d[0] * cdist / csteps, ny = e.y + d[1] * cdist / csteps;
           if (blockedAt(e, nx, ny)) break;
           e.x = nx; e.y = ny;
         }
+      }
+    });
+    /* R50 可推箱滑動動畫(格位已於推動時更新B/E登記0x43f0ef) */
+    movableBoxes50.forEach(function (mb) {
+      if (!mb.slide50) { mb.px = mb.gx * TILE; mb.py = mb.gy * TILE; return; }
+      mb.slideT50 += dt;
+      var k50 = Math.min(1, mb.slideT50 / 0.24); /* 滑動時長單機推定 */
+      mb.px = mb.fromX50 + (mb.gx * TILE - mb.fromX50) * k50;
+      mb.py = mb.fromY50 + (mb.gy * TILE - mb.fromY50) * k50;
+      if (k50 >= 1) mb.slide50 = null;
+    });
+    /* R50 Village00傳送(配對證實0x415fb0,觸發格推定)+Lap檢查點
+     * (0x48e166:卡丁狀態查Lap物件序號,依序0..4遞增,回Start圈數+1
+     * 0x48e202)+GasRight加油(v7=100啟用0x414bb5,加油量推定)。 */
+    entities.forEach(function (e) {
+      if (!e.alive || !mapData) return;
+      e.teleportCd50 = Math.max(0, (e.teleportCd50 || 0) - dt);
+      var t = tileOf(e);
+      var tp50 = teleportAt50(t.x, t.y);
+      if (tp50 && e.trapped <= 0 && e.teleportCd50 <= 0 &&
+          Math.abs(e.x - (t.x * TILE + 20)) < 10 &&
+          Math.abs(e.y - (t.y * TILE + 20)) < 10 &&
+          gridAt(tp50.x, tp50.y) === 0 && !balloonAt(tp50.x, tp50.y)) {
+        e.x = tp50.x * TILE + 20; e.y = tp50.y * TILE + 20;
+        e.teleportCd50 = 1.5; e.passIds = {}; e.passId = 0;
+        t = tp50;
+      }
+      var cell50 = mapData.grid[t.y] && mapData.grid[t.y][t.x];
+      var floor50 = cell50 && cell50.floor;
+      if (e.ride === 'kart' && floor50) {
+        var seq50 = /^Tile12_Ground\/Start/.test(floor50) ? 0 :
+          (floor50.match(/LapTile0([1-4])_/) || [])[1];
+        if (seq50 !== undefined && seq50 !== null) {
+          seq50 = Number(seq50);
+          if (seq50 === (e.lapSeq50 + 1) % 5) {
+            if (seq50 === 0 && e.lapSeq50 === 4) e.lapCount50++;
+            e.lapSeq50 = seq50;
+          }
+        }
+        if (cell50.object && /^Tile12_Passable\/GasRight/.test(cell50.object) &&
+            e.fuel < 3) {
+          e.fuel = Math.min(3, e.fuel + dt * 1.5); /* 加油速率推定 */
+          if (!e._gasSnd50) { play('refuel'); e._gasSnd50 = 1; }
+        } else e._gasSnd50 = 0;
       }
     });
     balloons.slice().forEach(function (b) {
@@ -2497,8 +2661,8 @@
           var gdir = e.dir[0].toUpperCase() + e.dir.slice(1);
           e.ghostT = (e.ghostT || 0) + dt;
           if (e.ghostT < 2.34) e.ghostAnim.play('Ghost In'); /* R46 OT Ghost In 78tick=2.34s */
-          else if (e.ghostT < 4.14) /* R46 Trans 60tick=1.8s */ e.ghostAnim.play('Trans ' + gdir);
-          else e.ghostAnim.play((e.moving ? 'Run ' : 'Stop ') + gdir);
+          else if (e.ghostT < 2.34 + (gdir === 'Down' ? 28 : 60) * 0.03) /* R50 Trans Down總28tick(後16幀delay1),餘60tick */ e.ghostAnim.play('Trans ' + gdir);
+          else e.ghostAnim.play((e.moving ? 'Walk ' : 'Stop ') + gdir); /* R50 OT Ghost Walk05-08(sprite Ghost),Run13-16為Big非一般移動 */
           e.ghostAnim.update(dt);
           e.anim.play((e.moving ? 'Ghost Walk ' : 'Ghost Stop ') + gdir);
           e.anim.update(dt);
@@ -2520,10 +2684,11 @@
       e.reverse = Math.max(0, e.reverse - dt);
       e.autoIgnite = Math.max(0, e.autoIgnite - dt);
       sweepPassIds(e);
-      if (e.ride === 'kart' && e.moving) { /* 燃料消耗（M13，速率推定） */
-        e.fuel -= dt / 10;
-        if (e.fuel <= 0.5 && e.fuel + dt / 10 > 0.5) play('fuel');
-        if (e.fuel <= 0) { e.ride = null; e.fuel = 0; }
+      if (e.ride === 'kart') { /* R50 燃料:移動狀態-1/tick(0x48af72),<240警告一次(0x48af8d),夾0不下車;GasRight格(v7=100)+7/tick上限680(0x48aeb8) */
+        var gt50 = tileOf(e), gcell50 = mapData && mapData.grid[gt50.y] && mapData.grid[gt50.y][gt50.x];
+        if (gcell50 && /GasRight/.test(gcell50.object || '')) e.fuel = Math.min(680, e.fuel + 7 * dt / 0.03);
+        else if (e.moving) { var pf50 = e.fuel; e.fuel = Math.max(0, e.fuel - dt / 0.03);
+          if (pf50 >= 240 && e.fuel < 240) play('fuel'); }
       }
       if (e.autoIgnite > 0 && e.trapped <= 0 && e.cooldown <= 0) placeBalloon(e);
       e.slow = Math.max(0, e.slow - dt);
@@ -2559,7 +2724,7 @@
         e.bubbleAnim.update(dt);
         /* AI 無隨機掙脫累積（EVIDENCE11_MECH 2.2）；玩家連打為單機機制 */
         if (e.isPlayer && e.escape >= 12) {
-          e.trapped = 0; e.escape = 0; e.invuln = 1.5; e.releaseAnim = 0.5;
+          e.trapped = 0; e.escape = 0; e.invuln = 1.5; e.releaseAnim = 16 * 0.03; /* R50 OT Release總16tick */
           e.bubbleAnim.play('ExpLive', true);
           play('pop'); play('release');
         } else if (e.trapped <= 0) killEntity(e, e.trappedBy);
@@ -2593,7 +2758,7 @@
             Math.floor((a.y + b.y) / 2 / TILE));
           if (midG !== 0) return; /* R14 隔牆不可救援/戳殺 */
           if (a.team === b.team) { /* A11-098 同隊救援、異隊戳殺 */
-            b.trapped = 0; b.escape = 0; b.invuln = 1.5; b.releaseAnim = 0.5;
+            b.trapped = 0; b.escape = 0; b.invuln = 1.5; b.releaseAnim = 16 * 0.03; /* R50 OT Release */
             a.rescues = (a.rescues || 0) + 1; /* R37 結算救援數欄(表頭frame35語意) */
             b.bubbleFx = { anim: b.bubbleAnim, t: 0.36 };
             b.bubbleAnim.play('ExpLive', true);
@@ -2827,10 +2992,13 @@
       var cell = mapData.grid[yy][xx], ent = { x: xx, y: yy, cell: cell };
       if (cell.floor && /TileConv/.test(cell.floor)) cells.conv.push(ent);
       if (cell.floor && /Waterway/.test(cell.floor)) cells.water.push(ent);
-      if (cell.kind === 0 && cell.object) {
+      if (cell.kind === 0 && cell.object && !STATIC_FP50[cell.object] &&
+          cell.object !== 'Tile02_Event/Snowman00_c') {
         ent.isStart = /Start/.test(cell.object); cells.deco.push(ent); }
-      if (cell.kind === 2) cells.box.push(ent);
-      if (cell.kind === 1) {
+      /* R50 Event _c type1依TileInfo為Static繪製;可推箱改動態繪製 */
+      if (cell.kind === 2 && !MOVABLE50[cell.object]) cells.box.push(ent);
+      if (cell.kind === 1 || STATIC_FP50[cell.object] ||
+          cell.object === 'Tile02_Event/Snowman00_c') {
         cells.statik.push(ent);
         /* 動畫 static(cellImage 預設 def 多幀且首幀非 sentinel)
          * 幀變時需重建靜態快取;其餘 static 圖恆定。 */
@@ -2903,6 +3071,7 @@
     else if (kind === 'dart') d.d = ref;
     else if (kind === 'footprint') d.fp = ref;
     else if (kind === 'entity') d.e = ref;
+    else if (kind === 'movable50') d.mb50 = ref; /* R50 */
     drawList40.push(d);
     return d;
   }
@@ -2926,8 +3095,10 @@
       for (y = 0; y < ROWS; y++) for (x = 0; x < COLS; x++) {
         cell = mapData.grid[y][x];
         var floor = cellImage(cell.floor);
-        if (floor && floor.naturalWidth)
-          fx.drawImage(floor, x * TILE, y * TILE); /* R38 原尺寸繪製:41x41幀不透明區40x40,縮放40造成透明邊格線 */
+        if (floor && floor.naturalWidth) {
+          var af50 = A_FLOOR50[cell.floor]; /* R50 多格地面左下錨點:圖往上展開 */
+          fx.drawImage(floor, x * TILE, y * TILE - (af50 ? (af50[1] - 1) * TILE : 0));
+        } /* R38 原尺寸繪製:41x41幀不透明區40x40,縮放40造成透明邊格線 */
         else if (cell.floor) allLoaded = false;
       }
       ctx.drawImage(fc, 0, 0);
@@ -3020,7 +3191,11 @@
           var ih = sobj && (sobj.naturalHeight || sobj.height);
           if (sobj && iw && ih) {
             var w = sobj.naturalWidth || TILE;
-            ctx.drawImage(sobj, gx * TILE + 20 - w / 2,
+            /* R50 多格static左下錨點(init m_nX=x*40 0x49c9d1):圖左緣對齊
+             * footprint左緣,舊版以錨點格中心置中使4寬建築左偏60px */
+            var sf50 = STATIC_FP50[cell.object];
+            var cx50 = gx * TILE + (sf50 ? sf50[0] * 20 : 20);
+            ctx.drawImage(sobj, cx50 - w / 2,
               (gy + 1) * TILE - w * ih / iw, w, w * ih / iw);
           } else {
             ctx.fillStyle = '#2e6b34';
@@ -3058,8 +3233,11 @@
       var dirCap = fp.dir[0].toUpperCase() + fp.dir.slice(1);
       var sprite = fp.kind === 'sand' ? 'Game/KartSand_' + dirCap + '00'
         : 'Game/Footprint_Water_' + dirCap;
-      var img = frameImage(sprite, fp.kind === 'sand' ? Math.min(5, Math.floor(fp.t * 6)) : (fp.alt ? 3 : 0) + Math.min(2, Math.floor(fp.t * 6))); /* R14 左/右腳各3幀 */
-      if (img) { ctx.globalAlpha = Math.max(0, 0.8 - fp.t * 0.5);
+      var fpTick50 = Math.floor(fp.t / 0.03); /* R50 OT Footprint delay3/KartSand delay[6,3,3,6,3,3] */
+      var fpFrame50 = fp.kind === 'sand' ? (fpTick50 < 6 ? 0 : fpTick50 < 9 ? 1 : fpTick50 < 12 ? 2 : fpTick50 < 18 ? 3 : fpTick50 < 21 ? 4 : 5)
+        : ((fp.dir === 'up' && !fp.alt) || (fp.dir === 'down' && fp.alt) ? 3 : 0) + Math.min(2, Math.floor(fpTick50 / 3)); /* R50 Footprint01 Up Left3-5/Right0-2,03 Down Left0-2/Right3-5,00/02單組0-2 */
+      var img = frameImage(sprite, fpFrame50);
+      if (img) { ctx.globalAlpha = 1; /* R50 OT無alpha淡出證據 */
         drawSprite(img, fp.x, fp.y + 8, 30); ctx.globalAlpha = 1; }
     }
     /* 水柱：原版 Bomb/Fire00 影格（Flame/Flame 定義），依方向取影格組 */
@@ -3094,7 +3272,7 @@
       var ish = frameImage('Shadow/Shadow', 7);
       if (ish) { ctx.globalAlpha = 0.5;
         ctx.drawImage(ish, it.gx * TILE, it.gy * TILE - 27); ctx.globalAlpha = 1; }
-      var img = frameImage(it.sprite, /coin|pocket/.test(it.type) ? Math.floor(elapsed / 0.06) % 6 : 0)
+      var img = frameImage(it.sprite, /coin|pocket/.test(it.type) ? Math.floor(elapsed / 0.06) % 8 : 0 /* R50 Item/Lucci 8幀delay2 */)
         || frameImage(it.sprite, 0);
       if (img) ctx.drawImage(img, it.gx * TILE, it.gy * TILE - 27);
     }
@@ -3103,7 +3281,7 @@
         : h.kind === 'bond' ? 'Item/BondGround'
         : h.kind === 'pin' ? 'Item/PushpinGround' : 'Item/TrapGround';
       var hFrame = h.kind === 'trap'
-        ? [4,5,6,7][Math.floor(elapsed / 0.03) % 4] /* OT TrapGround Horizontal */
+        ? ((h.dir === 'up' || h.dir === 'down') ? [0,1,2,3] : [4,5,6,7])[Math.floor(elapsed / 0.03) % 4] /* R50 D OT TrapGround Vertical0-3/Horizontal4-7 delay1 */
         : h.kind === 'bond' ? Math.floor(elapsed / 0.09) % 5 /* R46 BondGround每幀delay3tick */ : Math.floor(elapsed * 6) % 4;
       /* 推定補幀 Shadow：陷阱002 方影、香蕉/膠水006 橢圓影 */
       var hsh = frameImage('Shadow/Shadow', h.kind === 'trap' ? 2 : 6);
@@ -3140,6 +3318,12 @@
     cells40.box.forEach(function (ent) {
       if (grid[ent.y] && grid[ent.y][ent.x] === 2 && !pendingOpen46.some(function(p){return p.gx===ent.x&&p.gy===ent.y;})) /* R46 破壞中不畫底圖 */
         pushDrawable40((ent.y + 1) * TILE, 0, 'tile', null, ent.x, ent.y);
+    });
+    movableBoxes50.forEach(function (mb) { /* R50 可推箱動態繪製(滑動位置) */
+      if (grid[mb.gy] && grid[mb.gy][mb.gx] === 2 &&
+          !pendingOpen46.some(function(p){return p.gx===mb.gx&&p.gy===mb.gy;})) {
+        var md50 = pushDrawable40(mb.py + TILE, 0, 'movable50', mb, mb.gx, mb.gy);
+      }
     });
     items.forEach(function (it) {
       pushDrawable40((it.gy + 1) * TILE, 1, 'item', it); });
@@ -3184,6 +3368,12 @@
       if (d.kind === 'balloon') { drawBalloon25(d.b); return; }
       if (d.kind === 'dart') { drawDart25(d.d); return; }
       if (d.kind === 'footprint') { drawFootprint25(d.fp); return; }
+      if (d.kind === 'movable50') {
+        var mbd50 = d.mb50, mimg50 = mbd50 && cellImage(mbd50.object);
+        if (mbd50) drawSprite(mimg50, mbd50.px + 20, mbd50.py + TILE,
+          mimg50 ? (mimg50.naturalWidth || TILE) : TILE);
+        return;
+      }
       if (d.kind === 'tile') {
         var c = mapData.grid[d.gy][d.gx];
         var obj = cellImage(c.object);
@@ -3230,8 +3420,12 @@
        * 物件+0x70!=0時同分支(+0x70語意推定水道格,沿用cells40.water)。
        * AI是否忽略hollow目標無證據,不改AI。 */
       var tile49 = tileOf(e);
-      var invis49 = e.hollow7 > 0 || (e.diver > 0 && !e.ride &&
-        cells40.water.some(function (w49) { return w49.x === tile49.x && w49.y === tile49.y; }));
+      /* R50 Diver水格=地面values[9]=1(Tile07 Tile00/Tile01,ground+0x70
+       * 0x49d57e);舊版誤用Waterway(v9=0且A硬阻擋根本站不上) */
+      var cell49 = mapData.grid[tile49.y] && mapData.grid[tile49.y][tile49.x];
+      var invis49 = e.hollow7 > 0 || (e.diver > 0 && !e.ride && cell49 &&
+        (cell49.floor === 'Tile07_Ground/Tile00' ||
+         cell49.floor === 'Tile07_Ground/Tile01'));
       var hideBody49 = invis49 && player && e.team !== player.team;
       if (invis49 && !hideBody49) ctx.globalAlpha = Math.min(ctx.globalAlpha, 0.5);
       if (e.invuln > 0 && Math.floor(elapsed * 12) % 2 === 0) ctx.globalAlpha = 0.45;
@@ -3273,20 +3467,21 @@
       }
       ctx.globalAlpha = 1;
       if (e.isPlayer && e.alive) {
-        var ind = frameImage(e === player2 ? 'Game/SelfIndicator01' : 'Game/SelfIndicator00',
-          Math.floor(elapsed * 10) % 9) ||
-          frameImage('Game/SelfIndicator', Math.floor(elapsed * 10) % 9);
+        var indSeq50 = [0,1,2,3,4,5,6,7,8,7,6,5,4,3,2,1,0]; /* R50 OT SelfIndicator 17序delay3 */
+        var indF50 = indSeq50[Math.floor(elapsed / 0.09) % 17];
+        var ind = frameImage(e === player2 ? 'Game/SelfIndicator01' : 'Game/SelfIndicator00', indF50) ||
+          frameImage('Game/SelfIndicator', indF50);
         if (ind) ctx.drawImage(ind, e.x - 15, e.y - 88); /* 原生32x48 ox15,箭尖落頭頂上方(推定) */
       }
       /* First（擊殺領先）/FinalFlag（剩1敵）特效，觸發條件推定 */
       var killLeader = drawLeader;
       if (e.alive && e === killLeader && (e.kills || 0) > 0) {
-        var firstImg = frameImage('Game/First', Math.floor(elapsed * 8) % 4);
-        if (firstImg) drawSprite(firstImg, e.x, e.y - 34, 34);
+        var firstImg = frameImage('Game/FirstFlag', Math.floor(elapsed / 0.12) % 4); /* R50 D OT FirstPlaceFlag sprite=FirstFlag delay4tick */
+        if (firstImg) drawSprite(firstImg, e.x, e.y - 34, 41); /* R50 D 原生41x65 */
       }
       if (e.alive && !e.isPlayer && drawAliveEnemies === 1) {
-        var finalImg = frameImage('Game/FinalFlag', Math.floor(elapsed * 8) % 4);
-        if (finalImg) drawSprite(finalImg, e.x + 22, e.y - 30, 34);
+        var finalImg = frameImage('Game/FinalFlag', Math.floor(elapsed / 0.12) % 4); /* R50 D OT FinalFlag delay4tick */
+        if (finalImg) drawSprite(finalImg, e.x + 22, e.y - 30, 41); /* R50 D 原生41x65 */
       }
       if (e.trapped > 0) {
         var bubble = e.bubbleAnim.image() || frameImage('Bomb/Bubble00', 0);
@@ -3312,14 +3507,16 @@
         if (aimg) drawSprite(aimg, fx.x, fx.y, TILE);
         return;
       }
-      var img = fx.frames ? frameImage(fx.sprite, fx.frames[Math.min(fx.frames.length - 1, Math.floor(fx.t / 0.03))]) : frameImage(fx.sprite, Math.min(21, Math.floor(fx.t * 24))) || frameImage(fx.sprite, 0);
-      if (img) drawSprite(img, fx.x, fx.y + 16, 34);
+      var img = fx.frames ? frameImage(fx.sprite, fx.frames[Math.min(fx.frames.length - 1, Math.floor(fx.t / 0.03))]) : frameImage(fx.sprite, Math.min(21, Math.floor(fx.t / 0.03))) || frameImage(fx.sprite, 0); /* R50 CoinEffImg22幀逐tick */
+      var fxY50 = fx.y + 16;
+      if (fx.kind50 === 'coin') { var ct50 = Math.floor(fx.t / 0.03), cq50 = 4 - Math.floor(ct50 / 2); fxY50 = fx.y - 67 + 2 * cq50 * cq50 + 16; } /* R50 拋物線y=base-0x43+2*(4-(t>>1))^2(0x47bed9) */
+      if (img) drawSprite(img, fx.x, fxY50, 34);
     });
     ctx.restore(); /* R41-A */
     if (bats49 && bats49.length) { /* R49 原版舞台座標(800x600)換算畫布本地:扣地圖原點 */
       var batOx49 = 20 + (15 - COLS) * 20, batOy49 = 40 + (13 - ROWS) * 20;
       bats49.forEach(function (bt49, bi49) {
-        var bimg49 = frameImage('Game/Bat00', (batTick49 + bi49) % 4);
+        var bimg49 = frameImage('Game/Bat00', Math.floor(batTick49 / 2) % 4); /* R50 OT Game/Bat delay2,同群同步 */
         if (bimg49 && bimg49.naturalWidth)
           ctx.drawImage(bimg49, bt49.x - batOx49, bt49.y - batOy49);
       });
@@ -3397,7 +3594,7 @@
     if (player.ride && player.trapped <= 0 && !currentUsable(player))
       return { type: 2, sprite: 'Item/' +
         (RIDE_TYPES[player.ride] || 'Turtle0'),
-        count: Math.ceil(player.fuel || player.rideHp || 1) };
+        count: Math.ceil((player.fuel || 0) / 68) || player.rideHp || 1 }; /* R50 tick換算顯示(680=10) */
     var u = currentUsable(player); /* A11-092 與 useItem 同一選擇 */
     if (!u) return null;
     return { type: 1, sprite: u.sprite, count: u.count };
@@ -3462,7 +3659,7 @@
     setGaugeBox('gauge-bg', null);
     var riding = !!player.ride;
     var frac = riding
-      ? (player.ride === 'kart' ? (player.fuel || 0) / 10
+      ? (player.ride === 'kart' ? (player.fuel || 0) / 680 /* R50 燃料tick/680 */
         : (player.rideHp > 0 ? 1 : 0)) /* A11-106 rideHp 上限1 */
       : (player.power || 1) / Math.max(1, player.maxPower || 9);
     frac = Math.max(0.02, Math.min(1, frac));
@@ -4045,7 +4242,7 @@
         defs.push(D('下一頁', clickId('btn-shop-right'), 'Fx/Shop/BtRight',
           { disabled: shopPage >= shopPageCount - 1 }));
         defs.push(D('換角色', function () { cycleShopChar(1); },
-          'Fx/Prepare/BtSelBomber', { selected: shopSelBomberToggle }));
+          'Fx/Prepare/BtSelBomber')); /* R50-A push無selected */
         defs.push(D('物品欄上一頁', clickId('btn-shop-char-left'), 'Fx/Shop/BtLeft'));
         defs.push(D('物品欄下一頁', clickId('btn-shop-char-right'), 'Fx/Shop/BtRight'));
         if (shopCat === 'item' || shopCat === 'discount')
@@ -4228,7 +4425,8 @@
     if (resetReady) readyFlag = false;
     var readyBtn = $('btn-ready');
     if (readyBtn) {
-      readyBtn.classList.toggle('selected', readyFlag);
+      readyBtn.classList.remove('selected'); /* R50-A BtReady style0x21 push(Fx0x45337f),ready態由座位READY圖呈現,按鈕不釘frame003/filter */
+      readyBtn.setAttribute('aria-pressed', readyFlag ? 'true' : 'false');
       var rimg = readyBtn.querySelector('img');
       if (rimg) { rimg.dataset.sprite = readyFlag ? 'Fx/Prepare/BtStart' : 'Fx/Prepare/BtReady';
         setImgSrc(rimg, 'extracted/image/Fx/Prepare/' + (readyFlag ? 'BtStart' : 'BtReady') +
@@ -4495,8 +4693,8 @@
         portraitLayersHtml({ charKey: c, alive: true, team: teamSel }, 'cell-char');
       var cellBg = b.querySelector('.cell-bg');
       if (c !== selectedChar && cellBg) {
-        b.addEventListener('mouseenter', function () {
-          setImgSrc(cellBg, 'extracted/image/Fx/Prepare/BtSelBomber_frames/frame_000.webp'); });
+        b.addEventListener('mouseenter', function () { /* R50-A push style0x21(Fx0x453218)hover=frame003 */
+          setImgSrc(cellBg, 'extracted/image/Fx/Prepare/BtSelBomber_frames/frame_003.webp'); });
         b.addEventListener('mouseleave', function () {
           setImgSrc(cellBg, 'extracted/image/Fx/Prepare/BtSelBomber_frames/frame_000.webp'); });
         b.addEventListener('mousedown', function () {
@@ -4593,7 +4791,7 @@
        "%s:%d"/"%s:?"），數字圖混排使寬度超出灰框內緣 x=763；
        改回原版純文字格式（座標不動） */
     if (msEl) msEl.textContent = mapSizeLbl17 + ':' +
-      (mapRandomSel || !meta10 ? '? X ?' : meta10[2] + ' X ' + meta10[1]);
+      (mapRandomSel || !meta10 ? '? X ?' : meta10[1] + ' X ' + meta10[2] /* R50 D 寬X高 */);
     if (mmEl) mmEl.textContent = mapMaxLbl17 + ':' +
       (mapRandomSel || !meta10 ? '?' : meta10[3]);
     /* A12-046/047/EVIDENCE12 §7 能力面板證實: 原點(320,45)160x80,
@@ -5350,6 +5548,23 @@
   /* ---------- 流程按鈕 ---------- */
   /* R35 按鈕狀態幀依反編譯(CA 0x417d20):非toggle 000正常/001按下/002停用/003-004 hover發光交替;toggle選取003;
    * 事件委派讓動態建立按鈕（商店子分類/房間格/練習等級）也有狀態幀 */
+  /* R50-A toggle(style 0x11)清單:頻道分類CA0x426e83/0x426f7c/0x427075/0x42716e;
+   * 大廳BtAll/BtFriends/BtGuild Fx0x44afa0/0x44b088/0x44b171;BtCheckBox CA0x40f917。
+   * descriptor style->物件+0x60(CA0x417ac0),Fx0x4b569e testb $0x10,0x60:toggle無hover發光,
+   * 狀態0/2/3/4->frame000/001/002/003,停用frame004;非toggle hover003<->004/按下001/停用002。 */
+  function isToggleSprite50(sprite) {
+    return /(^|\/)Bt(Normal|Free|Premium|Special|All|Friends|Guild|CheckBox)$/.test(sprite || '');
+  }
+  /* R50-A push停用幀frame002(CA0x417d20):箭頭邊界停用換幀,不只加disabled-btn class */
+  function setDisabledFrame50(id, dis) {
+    var el = $(id); if (!el) return;
+    el.classList.toggle('disabled-btn', !!dis);
+    el.disabled = !!dis;
+    el.setAttribute('aria-disabled', dis ? 'true' : 'false');
+    var img = el.querySelector('img[data-sprite]');
+    if (img) setImgSrc(img, 'extracted/image/' + img.dataset.sprite +
+      '_frames/frame_' + (dis ? '002' : '000') + '.webp');
+  }
   function spriteImg(ev) {
     var btn = ev.target.closest ? ev.target.closest('button') : null;
     if (btn && btn.classList.contains('disabled-btn')) return null;
@@ -5369,7 +5584,7 @@
     if (window.matchMedia && !window.matchMedia('(hover:hover)').matches) return;
     var t = spriteImg(ev); if (!t) return;
     if (ev.relatedTarget && t.btn.contains(ev.relatedTarget)) return; /* A11-127 子元素間不閃幀 */
-    if (!t.btn.classList.contains('selected') && !(t.img.dataset.sprite||'').includes('BtSelBomber')) { /* R46 toggle無hover幀 */
+    if (!t.btn.classList.contains('selected') && !isToggleSprite50(t.sprite)) { /* R50-A toggle無hover幀;BtSelBomber style0x21為push有hover */
       t.setFrame('003'); /* R35 hover發光003<->004交替(CA 0x417d20,間隔推定) */
       if (!t.btn._hoverTimer35) { var flip35 = 0;
         t.btn._hoverTimer35 = setInterval(function () {
@@ -5388,12 +5603,16 @@
     t.setFrame(t.btn.classList.contains('selected') ? '003' : '000');
   });
   document.addEventListener('mousedown', function (ev) {
-    var t = spriteImg(ev);
-    if (t) t.setFrame('001'); /* R35 按下=001 */
+    var t = spriteImg(ev); if (!t) return;
+    /* R50-A toggle已選取按下=frame002,未選取=001(Fx0x4b5400狀態2/3);push=001 */
+    t.setFrame(isToggleSprite50(t.sprite) &&
+      t.btn.classList.contains('selected') ? '002' : '001');
   });
   document.addEventListener('mouseup', function (ev) {
     var t = spriteImg(ev); if (!t) return;
-    t.setFrame('003'); /* R35 放開回hover發光(選取toggle亦003) */
+    /* R50-A toggle放開回目前選取態003/000(click後由父層更新),不閃hover幀;push回003 */
+    t.setFrame(isToggleSprite50(t.sprite)
+      ? (t.btn.classList.contains('selected') ? '003' : '000') : '003');
   });
   document.querySelectorAll('img[data-sprite]').forEach(function (img) {
     var base = 'extracted/image/' + img.dataset.sprite + '_frames/frame_';
@@ -5452,7 +5671,9 @@
     b.classList.toggle('selected', !!a.selected);
     var im = b.querySelector('img');
     if (im) setImgSrc(im, 'extracted/image/' + a.sprite + '_frames/frame_' +
-      (a.selected && assetExists('image/' + a.sprite + '_frames/frame_003.webp') ? '003' : '000') + '.webp');
+      (a.disabled && isToggleSprite50(a.sprite) && assetExists('image/' + a.sprite + '_frames/frame_004.webp') ? '004'
+        : a.disabled && assetExists('image/' + a.sprite + '_frames/frame_002.webp') ? '002'
+        : a.selected && assetExists('image/' + a.sprite + '_frames/frame_003.webp') ? '003' : '000') + '.webp'); /* R50-A 停用幀 */
     var sp = b.querySelector('span');
     if (sp) sp.textContent = a.label || '';
     b.setAttribute('aria-label', a.label || '');
@@ -5577,7 +5798,7 @@
           b.innerHTML = '<img alt="" data-sprite="' + a.sprite + '"' +
             (a.has004 ? ' data-has004="1"' : '') +
             ' ' + imgAttr('extracted/image/' + a.sprite + '_frames/frame_' +
-            (a.disabled && assetExists('image/' + a.sprite + '_frames/frame_002.webp') ? '002' /* R47 同上 */ : a.selected && assetExists('image/' + a.sprite + '_frames/frame_003.webp') ? '003' : '000') +
+            (a.disabled && isToggleSprite50(a.sprite) && assetExists('image/' + a.sprite + '_frames/frame_004.webp') ? '004' /* R50-A toggle停用004 */ : a.disabled && assetExists('image/' + a.sprite + '_frames/frame_002.webp') ? '002' /* R47 同上 */ : a.selected && assetExists('image/' + a.sprite + '_frames/frame_003.webp') ? '003' : '000') +
             '.webp') + ' onerror="this.remove()"><span>' + (a.label || '') + '</span>';
           b.classList.add('label-fallback33');
           (function (btn) {
@@ -5668,7 +5889,7 @@
     }
     showDlg('Cx/Dialog/DlgNewUser', [
       { sprite: 'Cx/Dialog/BtNewUserConfirmId', label: '確認ID', has004: 1,
-        x: 269, y: 64, w: 100, h: 32, fn: function () {
+        x: 269, y: 64, w: 80, h: 33, fn: function () { /* R50-A 原生80x33(CA0x40f3d3),舊100x32拉伸 */
           var idEl = $('newuser-6000');
           var txt = $('dlg-text');
           if (txt) { txt.textContent = ''; /* R24 D 非原版提示移除+空白條bug */
@@ -6112,6 +6333,17 @@
   /* A12-036 shopPrice 死碼移除(折扣價於 list 建構處計算) */
   function renderShop() {
     shopSave29(); /* R29 */
+    /* R50-A Mine四鈕(style0x01 Fx0x41ed30迴圈)父層選取態同步:選中frame003其餘000(比照分類setShopCat) */
+    [['btn-shop-mine-item','item'],['btn-shop-mine-chacc','chacc'],
+     ['btn-shop-mine-acc','acc'],['btn-shop-mine-emot','emot']].forEach(function (cfg) {
+      var el = $(cfg[0]); if (!el) return;
+      var on = shopMineCat === cfg[1];
+      el.classList.toggle('selected', on);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var img = el.querySelector('img[data-sprite]');
+      if (img) setImgSrc(img, 'extracted/image/' + img.dataset.sprite +
+        '_frames/frame_' + (on ? '003' : '000') + '.webp');
+    });
     var s = shopState;
     if (s.cash === undefined) s.cash = wins * 100 + kills * 20;
     /* R30 餘額數字幀逐位(證據SHOP_UI §4):Cash黃frame009+d步距16@(590,506),
@@ -6144,6 +6376,10 @@
       el.classList.toggle('disabled-btn', !cfg[1]);
       el.disabled = !cfg[1]; /* A12-068 */
       el.setAttribute('aria-disabled', cfg[1] ? 'false' : 'true');
+      var img = el.querySelector('img[data-sprite]'); /* R50-A 停用frame002,啟用回選取/正常幀 */
+      if (img) setImgSrc(img, 'extracted/image/' + img.dataset.sprite +
+        '_frames/frame_' + (!cfg[1] ? '002'
+          : el.classList.contains('selected') ? '003' : '000') + '.webp');
     });
     /* H08 購物袋舞台狀態：bag 顯示 BtBack、隱藏 BuyAll/翻頁/Mine/選角箭頭 */
     var inBag = shopCat === 'bag';
@@ -6253,10 +6489,7 @@
       /* A10-051 物品欄翻頁邊界停用態 */
       [['btn-shop-char-left', equipPage <= 0],
        ['btn-shop-char-right', equipPage >= equipPageMax]].forEach(function (cfg) {
-        var el = $(cfg[0]); if (!el) return;
-        el.classList.toggle('disabled-btn', cfg[1]);
-        el.disabled = !!cfg[1]; /* A12-068 */
-        el.setAttribute('aria-disabled', cfg[1] ? 'true' : 'false');
+        setDisabledFrame50(cfg[0], cfg[1]); /* R50-A 停用frame002 */
       });
     }
     var curEl = $('shop-currency');
@@ -6351,7 +6584,7 @@
     });
     else if (shopCat === 'chacc') list = SHOP_CHACC.map(function (n, i) {
       return { img: n, key: 'chacc_' + i, price: 60, group: i % 3, cat: 'chacc',
-        cur: 'cash' }; }); /* R39 chacc子分類僅BtBest/BtChAcc_01/02/04無BtLucci(EVIDENCE11),第4頁為篩選非Lucci幣別 */
+        cur: sub0 === 3 ? 'coins' : 'cash' }; }); /* R50 D BtChAcc_04底圖文字LUCCI商品(round26 SHOP_EVIDENCE_A 4.4),第4頁為Lucci幣別 */
     else if (shopCat === 'bag') list = [];
     else list = SHOP_ACCESSORIES.map(function (n, i) {
       return { img: n, key: 'acc_' + i, price: 50, group: i % 5, cat: 'acc',
@@ -6361,7 +6594,7 @@
     var subIdx = shopSubSel[shopCat] || 0;
     if (subIdx > 0 && shopCat !== 'item' && shopCat !== 'discount') {
       var subCount = { emot: 10, acc: 7, chacc: 4 }[shopCat] || 0;
-      var isLucciSub = (shopCat === 'emot' || shopCat === 'acc') && subIdx === subCount - 1;
+      var isLucciSub = ((shopCat === 'emot' || shopCat === 'acc') && subIdx === subCount - 1) || (shopCat === 'chacc' && subIdx === 3); /* R50 D */
       if (!isLucciSub) {
         /* 表情依 type 對應(推定);acc/chacc 模數分組維持推定標明 */
         var wantGroup = shopCat === 'emot' ? EMOT_SUB_TYPES[subIdx - 1] : subIdx - 1;
@@ -6380,9 +6613,7 @@
       fixImgs(pn);
     }
     [['btn-shop-left', shopPage <= 0], ['btn-shop-right', shopPage >= pages - 1]]
-      .forEach(function (cfg) { var el = $(cfg[0]); if (!el) return;
-        el.disabled = cfg[1]; el.classList.toggle('disabled-btn', cfg[1]);
-        el.setAttribute('aria-disabled', cfg[1] ? 'true' : 'false'); }); /* R26 翻頁邊界態 */
+      .forEach(function (cfg) { setDisabledFrame50(cfg[0], cfg[1]); }); /* R50-A 翻頁邊界停用frame002 */
     if (shopSelKey) {
       var foundIdx = list.findIndex(function (it) { return it.key === shopSelKey; });
       if (foundIdx >= 0) shopSelIdx = foundIdx; /* A11-038 以 key 跨頁/篩選 */
@@ -6427,7 +6658,7 @@
         name39.className = 'shop-name'; name39.textContent = shopName39(it);
         div.appendChild(name39);
         var price = document.createElement('span');
-        price.className = 'shop-price';
+        price.className = 'shop-price' + (it.cur === 'coins' ? ' shop-price-lucci' : ''); /* R50 D Lucci數字幀10x14 */
         price.setAttribute('aria-label', '價格' + it.price);
         price.innerHTML = (it.cur === 'cash' ? 'Cash ' : 'Lucci ') +
           frameRowHtml('Fx/Shop/ShopImg', digitFrames(String(it.price), it.cur === 'cash' ? 9 : 19, null)); /* R46 Lucci價綠小數字base19 */ /* R26 價格幣別前綴(0x465059) */
@@ -6543,10 +6774,10 @@
           } else ok = shopDirectBuy(it, cur);
           if (!ok && shopState[cur] < it.price) shopLowBalanceDlg(cur);
           else if (!ok && it.parts && shopInvTotal() + it.parts.length > 400)
-            showNoticeDlg('庫存已滿，無法購買'); /* R46 依失敗原因分訊息 */
+            showNoticeDlg(langZh17('InventoryFull', '道具欄已滿，若仍要購入物品，請先刪除一部份物品')); /* R50 D FxLang原文 */ /* R46 依失敗原因分訊息 */
           else if (!ok && it.parts && it.parts.some(function(g){return cartCount(g.key)>0 && !(shopState.inv[g.key]>0);}))
             showNoticeDlg('套裝組成件已在購物籃中');
-          else if (!ok) showNoticeDlg('已擁有套裝組成件，無法重複購買'); /* R44 套裝靜默失敗修正,訊息單機揭露 */ /* R39 Cash/Lucci不足皆原版訊息,非韓文Popup_Charge */
+          else if (!ok) showNoticeDlg(langZh17('AlreadyHave', '已有的物品')); /* R50 D FxLang原文 */ /* R44 套裝靜默失敗修正,訊息單機揭露 */ /* R39 Cash/Lucci不足皆原版訊息,非韓文Popup_Charge */
           play('button'); renderShop(); } },
       { sprite: 'Fx/Shop/BtPopup_Present', label: '送禮', has004: 1, x: 122, y: 364, w: 80, h: 37,
         disabled: cur !== 'cash', keepDisabled: true, fn: function () { shopPresentDlg(it, cur); } },
@@ -6658,7 +6889,7 @@
       sb.setAttribute('aria-label', ci ? '購物車下捲' : '購物車上捲');
       sb.innerHTML = '<img alt="" data-sprite="' + cfg[1] +
         '" ' + imgAttr('extracted/image/' + cfg[1] + '_frames/frame_' +
-        (scrollDisabled ? '003' : '000') + '.webp') + ' onerror="this.remove()">';
+        (scrollDisabled ? '002' : '000') /* R50-A VScroll停用002非hover003 */ + '.webp') + ' onerror="this.remove()">';
       sb.addEventListener('click', function () {
         if (scrollDisabled) { play('button'); return; } cfg[2](); });
       cart.appendChild(sb);
@@ -6775,7 +7006,7 @@
       g = Object.assign({}, g, { cur: shopCat === 'item' ? (sub === 1 ? 'coins' : 'cash')
         : shopCat === 'emot' ? (sub === 9 ? 'coins' : 'cash')
         : shopCat === 'acc' ? (sub === 6 ? 'coins' : 'cash')
-        : g.cur }); /* R39 chacc無Lucci子分類,維持cash */
+        : shopCat === 'chacc' ? (sub === 3 ? 'coins' : 'cash') : g.cur }); /* R50 D chacc第4頁LUCCI商品 */
     }
     return g;
   }
@@ -7189,7 +7420,7 @@
       el.classList.add('disabled-btn'); el.setAttribute('aria-disabled', 'true');
       el.disabled = true; el.tabIndex = -1; /* A11-015 真 disabled */
       var img = el.querySelector('img[data-sprite]');
-      if (img && img.dataset.has004)
+      if (img) /* R50-A Left01/Right01僅4幀亦有停用frame002,不以has004為條件 */
         setImgSrc(img, 'extracted/image/' + img.dataset.sprite + '_frames/frame_002.webp');
     });
   ['btn-room-all'].forEach(function (id) { /* A12 其餘改接資訊對話框(線上停用於框內) */
@@ -7213,7 +7444,7 @@
   });
   $('btn-room-showall').addEventListener('click', function () {
     roomPage = 0;
-    $('btn-room-showall').classList.add('selected');
+    $('btn-room-showall').classList.remove('selected'); /* R50-A BtShowAll style0x21 push(Fx0x44aa8f),無持久選取幀 */
     syncRoomPage(); play('button');
   });
   /* 大廳房間（單機模擬，報告標明）：房間順序持久化供交換槽位（A10-027）；
@@ -7301,9 +7532,9 @@
             frameRowHtml('Fx/Dialog/RoomInfoImg',
             digitFrames(String(occ.max), 6, null)) +
           '' + frameRowHtml('Fx/Dialog/RoomInfoImg',
-            digitFrames(String(meta[2]), 6, null)) + '<span>X</span>' +
+            digitFrames(String(meta[1]), 6, null)) + '<span>X</span>' +
             frameRowHtml('Fx/Dialog/RoomInfoImg',
-            digitFrames(String(meta[1]), 6, null)) + /* A11-026 分隔符 */
+            digitFrames(String(meta[2]), 6, null)) + /* A11-026 分隔符 */
           '' + frameRowHtml('Fx/Dialog/RoomInfoImg',
             digitFrames(String(meta[4]), 6, null)) + '</div>';
         showDlg('Fx/Dialog/DlgRoomInfo', [
@@ -7377,11 +7608,8 @@
     [['btn-room-left', roomPage <= 0], ['btn-room-left2', roomPage <= 0],
      ['btn-room-right', roomPage >= roomPageMax()],
      ['btn-room-right2', roomPage >= roomPageMax()]].forEach(function (cfg) {
-      var el = $(cfg[0]); if (!el) return;
-      el.classList.toggle('disabled-btn', cfg[1]);
-      el.disabled = !!cfg[1]; /* A12-068 真 disabled */
-      el.setAttribute('aria-disabled', cfg[1] ? 'true' : 'false');
-    }); /* A11-028 邊界停用態 */
+      setDisabledFrame50(cfg[0], cfg[1]); /* R50-A 邊界停用frame002 */
+    });
     syncTouch();
   }
   $('btn-room-left').addEventListener('click', function () {
@@ -7683,7 +7911,7 @@
         var meta = e.map ? MAP_META10[e.map] : null;
         var theme = e.map ? e.map.slice(0, -2) : (e.theme || 'Random');
         var sizeTxt = e.map
-          ? ('  ' + meta[2]).slice(-2) + ' X ' + ('  ' + meta[1]).slice(-2)
+          ? ('  ' + meta[1]).slice(-2) + ' X ' + ('  ' + meta[2]).slice(-2)
           : '?? X ??';
         var playerTxt = e.map ? ('  ' + meta[3]).slice(-2) : '??';
         row.setAttribute('aria-label', selMapEntryName(e) + ' ' +
@@ -7738,7 +7966,7 @@
       var img = btn.querySelector('img');
       if (img) setImgSrc(img, 'extracted/image/Cx/Etc/' +
         (cfg[0] === '.scroll-up' ? 'VScroll_BtUp' : 'VScroll_BtDown') +
-        '_frames/frame_' + (cfg[1] && assetSet ? '003' : '000') + '.webp');
+        '_frames/frame_' + (cfg[1] && assetSet ? '002' : '000') /* R50-A 同上 */ + '.webp');
     });
   }
   function selMapCommand(id) {
@@ -7817,7 +8045,7 @@
     var name, info;
     if (e.map) {
       name = selMapEntryName(e);
-      info = themeZh + ' · ' + meta[2] + ' X ' + meta[1] + ' · ' +
+      info = themeZh + ' · ' + meta[1] + ' X ' + meta[2] + ' · ' +
         meta[3] + '人';
     } else if (e.id === -1) {
       name = selMapEntryName(e); /* 隨機選擇 */
@@ -8031,13 +8259,11 @@
     if (!chars.length) return;
     var i = chars.indexOf(selectedChar);
     selectedChar = chars[(i + step + chars.length) % chars.length];
-    /* R31 toggle翻轉:放開後奇數停淡青frame003,偶數回深藍frame000 */
-    shopSelBomberToggle = !shopSelBomberToggle;
+    /* R50-A push:點擊只換角(Fx0x465fb5),按鈕幀由hover/press通用機制,放開003離開000 */
     var sb = $('btn-shop-selbomber');
-    if (sb) { sb.classList.toggle('selected', shopSelBomberToggle);
+    if (sb) { sb.classList.remove('selected');
       var sbImg = sb.querySelector('img[data-sprite]');
-      if (sbImg) setImgSrc(sbImg, 'extracted/image/Fx/Prepare/BtSelBomber_frames/frame_' +
-        (shopSelBomberToggle ? '003' : '000') + '.webp'); }
+      if (sbImg) setImgSrc(sbImg, 'extracted/image/Fx/Prepare/BtSelBomber_frames/frame_003.webp'); }
     renderShop(); play('button'); syncTouch();
   }
   /* 舞台左右箭頭為 inventory 翻頁（5150/5151）；換角色用 BtSelBomber 大按鈕 */
@@ -8359,7 +8585,7 @@
   function showNoticeDlg(text) {
     /* DlgNotice/BtNoticeClose 回加（DLG9 有字串引用） */
     showDlg('Cx/Dialog/DlgNotice', [
-      { sprite: 'Cx/Dialog/BtNoticeClose', label: '關閉', has004: 1, fn: closeDlg }
+      { sprite: 'Cx/Dialog/BtNoticeClose', label: '關閉', has004: 1, x: 128, y: 160, w: 87, h: 26, fn: closeDlg } /* R50-A 原座標(128,160)Fx0x471b7e/CA0x41041e,原生87x26 */
     ], text);
   }
   /* WhisperLog 16幀：Arrow/Bottom/Middle/Top 各4；Init 0x438780；
@@ -8478,6 +8704,9 @@
     set difficulty(v) { difficulty = v; },
     useTool: useTool, detonateRemote: detonateRemote, useItem: useItem, blockedAt: blockedAt, gridAt: gridAt, ghostMove: ghostMove,
     passFlagsAt: passFlagsAt, d2At: d2At, passStepOk49: passStepOk49,
+    movableAt50: movableAt50, convDirAt50: convDirAt50,
+    teleportAt50: teleportAt50,
+    get movableBoxes50() { return movableBoxes50; },
     get bats49() { return bats49; },
     get hiddenItems() { return hiddenItems; }, get mapData() { return mapData; },
     throwBalloon: throwBalloon, moveEntity: moveEntity, pickup: pickup,

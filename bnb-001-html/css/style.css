@@ -398,7 +398,7 @@ button:hover,.prep-seat:hover,#prep-team img:hover{cursor:pointer}
 .prep-seat .seat-slot-bg{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .prep-char .portrait-layers{height:100%}
 .cell-char .portrait-layers{height:100%}
-.prep-whisper{left:50%;top:88.667%;height:2.75cqw} /* BtWhisper(400,532) */
+.prep-whisper{left:50%;top:88.667%;height:3.625cqw}/*R50-A 原生55x29*/ /* BtWhisper(400,532) */
 .prep-openclose{left:85.5%;top:5.333%;height:2.75cqw} /* Open/Close(684,32) */
 .side-player .side-name{max-width:12cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #result-panel .rp-row .rp-name{max-width:38cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -437,7 +437,7 @@ body{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left)
 /* ===== 第十輪：地圖選擇證據版面（EVIDENCE10_MAP/MAPDATA）＋審計修正 ===== */
 /* Prepare 地圖區：BtSelMap(495,320)66x58、主題大圖 frame0(587,316)84x65、
    名稱(678,326)/MapSize(678,342)/MapMax(678,358)；無預覽縮圖（F10-D12） */
-.prep-selmap{left:61.875%;top:53.333%;height:7.25cqw}
+.prep-selmap{left:61.875%;top:53.333%;height:7.375cqw}/*R50-A 原生67x59 Fx0x453904*/
 #prep-theme{left:73.375%;top:52.667%;width:10.5cqw;height:8.125cqw;object-fit:contain;pointer-events:none}
 .prep-map-info{position:absolute;left:84.75%;font-size:1.55cqw;line-height:1.15;color:#123;
   font-weight:700;white-space:nowrap;pointer-events:none;text-shadow:0 .1cqw .1cqw #fff}
@@ -1229,3 +1229,7 @@ body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif}
 
 /* R49 C P1-1 結算按鈕雙標籤:原版按鈕圖已有字,額外span標籤隱藏(aria-label保留) */
 #overlay-actions .overlay-action span{display:none}
+
+/* R50 D ShopImg Lucci數字幀19-28原生10x14(1.25x1.75cqw),Cash幀9-18原生15x20維持2.5cqw高;持有數字同Lucci幀須cqw縮放 */
+.shop-item .shop-price-lucci img{width:1.25cqw;height:1.75cqw}
+.shop-item .shop-owned img{width:1.25cqw;height:1.75cqw;vertical-align:-.35cqw}

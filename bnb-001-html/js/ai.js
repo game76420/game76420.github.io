@@ -241,8 +241,26 @@ window.EnemyAI = (function () {
     if (fromX !== undefined && world && typeof world.passStepOk49 === 'function' &&
         !world.passStepOk49(fromX, fromY, x, y)) return false;
     var g = gridAt(world, x, y);
-    if (g === 1) return false;
-    if (g === 2 && !(bot.ride === 'airship' || bot.ride === 'airshipBroken')) return false; /* R48 PassBox AI知穿箱(0x49eeed讀getter) */
+    if (g === 1) return false; /* R50 A地面/static footprint/AI一致避讓 */
+    if (g === 2 && !(bot.ride === 'airship' || bot.ride === 'airshipBroken')) {
+      /* R50 可推箱:再前方暢通時AI路徑可穿(移動接觸推動,單機一致性推定;
+       * 原版AI flag B阻擋,推動由Move觸發) */
+      var mb50 = world && typeof world.movableAt50 === 'function' &&
+        world.movableAt50(x, y);
+      if (!mb50 || fromX === undefined) return false;
+      var bx50 = x + (x - fromX), by50 = y + (y - fromY);
+      if (gridAt(world, bx50, by50) !== 0 || balloonAt(world, bx50, by50))
+        return false;
+    } /* R48 PassBox AI知穿箱(0x49eeed讀getter) */
+    /* R50 輸送帶逆向進入會被推回,路徑避讓(單機一致性推定) */
+    if (fromX !== undefined && world && typeof world.convDirAt50 === 'function') {
+      var cd50 = world.convDirAt50(x, y);
+      if (cd50) {
+        var step50 = x > fromX ? 'right' : x < fromX ? 'left' :
+          y > fromY ? 'down' : 'up';
+        if (OPPOSITE[step50] === cd50) return false;
+      }
+    }
     if (g !== 0 && g !== 2) return false;
     if (balloonAt(world, x, y) && key(x, y) !== startKey) return false;
     return true;
@@ -267,6 +285,22 @@ window.EnemyAI = (function () {
         dist[k] = d + 1;
         parent[k] = { from: cur, dir: DIRS[i].name };
         q.push({ x: nx, y: ny });
+      }
+      /* R50 傳送配對邊(Village00,觸發推定):目前格為傳送側格時
+       * 以1步到配對側格,路徑回溯以目前格為前驅 */
+      if (world && typeof world.teleportAt50 === 'function' &&
+          !(maxDepth !== undefined && d >= maxDepth)) {
+        var tp50 = world.teleportAt50(cur.x, cur.y);
+        if (tp50) {
+          var tk50 = key(tp50.x, tp50.y);
+          if (dist[tk50] === undefined && !(blocked && blocked[tk50]) &&
+              passableFor(world, bot, tp50.x, tp50.y, startKey) &&
+              cellSafeAt(bot, info, tp50.x, tp50.y, d + 1)) {
+            dist[tk50] = d + 1;
+            parent[tk50] = { from: cur, dir: 'teleport50' };
+            q.push({ x: tp50.x, y: tp50.y });
+          }
+        }
       }
     }
     return { dist: dist, parent: parent, order: order };
@@ -303,7 +337,8 @@ window.EnemyAI = (function () {
     var dirs = [];
     for (var j = 1; j < cells.length; j++) {
       var dx = cells[j].x - cells[j - 1].x, dy = cells[j].y - cells[j - 1].y;
-      dirs.push(dx === 1 ? 'right' : dx === -1 ? 'left' : dy === 1 ? 'down' : 'up');
+      dirs.push(dx === 1 && dy === 0 ? 'right' : dx === -1 && dy === 0 ? 'left' :
+        dy === 1 && dx === 0 ? 'down' : dy === -1 && dx === 0 ? 'up' : 'teleport50');
     }
     return { dirs: dirs, cells: cells };
   }
@@ -835,7 +870,7 @@ window.EnemyAI = (function () {
     if (!dir) return null;
     /* 反向狀態動作分派方向+2（證實）；engine moveEntity 亦翻轉，
        故輸出反向補償，實際移動朝目標（A15-23） */
-    if (bot && (bot.reverse > 0 || bot.slip > 0)) return OPPOSITE[dir];
+    if (bot && bot.reverse > 0) return OPPOSITE[dir]; /* R50 香蕉Slide不反轉(0x48a990),移除slip補償 */
     return dir;
   }
   /* 跟隨容差（證實值、座標系對應推定）：目標格中心、|dx|<9、-14<dy<4 */
@@ -892,8 +927,8 @@ window.EnemyAI = (function () {
     ai.path = [];
     for (var i = 1; i < cells.length; i++) {
       var dx = cells[i].x - cells[i - 1].x, dy = cells[i].y - cells[i - 1].y;
-      ai.path.push(dx === 1 ? 'right' : dx === -1 ? 'left' :
-        dy === 1 ? 'down' : 'up');
+      ai.path.push(dx === 1 && dy === 0 ? 'right' : dx === -1 && dy === 0 ? 'left' :
+        dy === 1 && dx === 0 ? 'down' : dy === -1 && dx === 0 ? 'up' : 'teleport50');
     }
     ai.state = stateName;
     ai.pathState = pathState;
@@ -920,6 +955,14 @@ window.EnemyAI = (function () {
       return dirTowardCell(bot, tile, only);
     }
     var next = ai.pathCells[1];
+    if (Math.abs(next.x - ai.pathCells[0].x) +
+        Math.abs(next.y - ai.pathCells[0].y) !== 1) {
+      /* R50 傳送步:走到目前側格中心觸發傳送,傳送後路徑失效重算 */
+      if (tile.x === ai.pathCells[0].x && tile.y === ai.pathCells[0].y)
+        return arrivedAtCell(bot, ai.pathCells[0]) ? null :
+          dirTowardCell(bot, tile, ai.pathCells[0]);
+      return undefined;
+    }
     if (tile.x === ai.pathCells[0].x && tile.y === ai.pathCells[0].y) {
       if (Math.abs(next.x - tile.x) + Math.abs(next.y - tile.y) !== 1)
         return undefined;
@@ -970,13 +1013,13 @@ window.EnemyAI = (function () {
   /* 情境用道具（自設觸發，指定種類不經玩家優先序 A15-22） */
   function situationalItem(bot, world, info, tile) {
     if (bot.trapped > 0) return null;
-    if ((bot.reverse > 0 || bot.slip > 0 || bot.slow > 0 ||
-         bot.autoIgnite > 0) && bot.potion > 0) return 'potion';
+    if ((bot.reverse > 0 || bot.slow > 0 ||
+         bot.autoIgnite > 0) && bot.potion > 0) return 'potion'; /* R50 藥水只清三timer(0x488630),slip不觸發 */
     if (bot.scannerItem > 0 && !(bot.scanner > 0) &&
         (world.entities || []).some(function (e) {
           return isEnemy(bot, e) && e.camo > 0; }))
       return 'scannerItem';
-    if (bot.ride && bot.fuelItem > 0 && num(bot.fuel, 0) <= 1) return 'fuelItem';
+    if (bot.ride === 'kart' && bot.fuelItem > 0 && num(bot.fuel, 0) < 240) return 'fuelItem'; /* R50 燃料tick<240警告區 */
     if (bot.ride === 'airshipBroken' && bot.spanner > 0) return 'spanner';
     if (bot.ride === 'railcar' && bot.motor > 0 && bot.rideSpeedLv !== 9) return 'motor';
     if ((bot.ride === 'turtle' || bot.ride === 'octopus0') && bot.can > 0) return 'can';
@@ -1131,6 +1174,20 @@ window.EnemyAI = (function () {
             : pathFromParent(r.parent, tile.x, tile.y, bestCell.x, bestCell.y);
           setPath(ai, p && p.cells ? p.cells : [tile], 'doomed', 1, bestCell);
         }
+      } else if (bot.ride === 'kart' && num(bot.fuel, 0) < 0.5 &&
+          world.gasCells50 && world.gasCells50.length &&
+          !world.gasCells50.some(function (g) {
+            return g.x === tile.x && g.y === tile.y; })) {
+        /* R50 卡丁低油前往GasRight加油(單機一致性推定) */
+        var gasSet50 = {};
+        world.gasCells50.forEach(function (g) { gasSet50[key(g.x, g.y)] = true; });
+        var gasPath50 = findPath(bot, world, tile.x, tile.y, function (x, y) {
+          return !!gasSet50[key(x, y)] &&
+            info.danger[key(x, y)] === undefined;
+        }, info);
+        if (gasPath50 && gasPath50.cells && gasPath50.cells.length > 1)
+          setPath(ai, gasPath50.cells, 'gas50', 1, gasPath50.goal);
+        else setPath(ai, [tile], 'wander', 1, tile);
       } else {
         var pop = nearestTrappedPath(bot, world, info, true);
         var rescuePath = nearestTrappedPath(bot, world, info, false);
