@@ -148,3 +148,12 @@ body.v131-layout-mode .sedit-title{font-size:max(13px,2cqw);padding:.45cqw .85cq
 .dfm94-box select,.dfm94-box input[type=text],.dfm94-box input:not([type]){font-family:"MingLiU","PMingLiU","細明體",serif;font-size:13px}
 /*v150 Warehouse ListBox1 ItemHeight13列checkbox/TSetupForm CheckBox glyph一致13px*/
 .v136-whrow input[type=checkbox],.dfm88-canvas input[type=checkbox]{width:13px!important;height:13px!important}
+
+/*v151 擔任職務單選組依原版ArrangeButtons座標絕對定位(ui.js/dfm90 inline top/left/width/height);
+  不用set-check避免手機全域margin/min-height漏入撐高列距;字體細明體-13原版Font@0x2e49e3*/
+.hire-roles,.tran-roles{font-family:"MingLiU","PMingLiU","細明體",serif}
+.hire-role,.tran-role{display:flex;align-items:center;gap:4px;margin:0!important;padding:0;box-sizing:border-box;font-size:13px;line-height:18px;white-space:nowrap;cursor:pointer}
+.tran-role{line-height:19px}
+.hire-role input[type=radio],.tran-role input[type=radio]{width:13px!important;height:13px!important;flex:none;margin:0}
+.hire-role>span,.tran-role>span{white-space:nowrap}
+.dfm89-radiolab{font-family:"MingLiU","PMingLiU","細明體",serif;margin:0!important;padding:0;box-sizing:border-box;white-space:nowrap}

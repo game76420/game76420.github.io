@@ -57,7 +57,7 @@ function _winFit(r){
   try{
     var root=r.el.querySelector(":scope > .dfm94-wrap, :scope > .dfm94-box");
     if(!root)return;
-    root.style.zoom="";if(!(root.dataset&&root.dataset.dfmW))root.style.width="";
+    root.style.zoom="";root.style.maxHeight="";root.style.minHeight="";var _client0=root.querySelector(":scope > .dfm94-client");if(_client0)_client0.style.maxHeight="";if(!(root.dataset&&root.dataset.dfmW))root.style.width="";
     var natural=Math.max(root.scrollWidth||0,root.offsetWidth||0);
     var naturalH=Math.max(root.scrollHeight||0,root.offsetHeight||0);
     /*dfmBox width:min(w+6,98vw)會遮蔽自然寬,改以DFM client尺寸+外框(w+6/h+25)為準*/
@@ -69,6 +69,8 @@ function _winFit(r){
     if((natural>avail||naturalH>availH)&&"zoom" in root.style){
       var z=Math.min(avail/natural,availH/naturalH);
       root.style.width=natural+"px";root.style.zoom=String(Math.max(0.35,Math.round(z*1000)/1000));
+      /*v151 HTML適配:zoom已等比塞入視口,dfmBox的94dvh min/max-height與client max-height在zoom座標系內會再縮一次(double shrink)裁掉底部(橫式午班下半/用餐區整列被裁);zoom時解除dvh上限,自然高為準*/
+      root.style.minHeight=naturalH+"px";root.style.maxHeight="none";var _client=root.querySelector(":scope > .dfm94-client");if(_client)_client.style.maxHeight="none";
     }
   }catch(e){}
 }
