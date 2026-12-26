@@ -1,111 +1,135 @@
+/* Round 10 layout: no frames anywhere, everything scaled up proportionally.
+   Game canvas is 320x200 (8:5); it is contain-fitted to the full viewport
+   with pure CSS (dvw/dvh), so resize / rotation recalculates instantly.
+   Touch controls are translucent overlays, never a console shell. */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;background:#0b1026;color:#eef;font-family:"Microsoft JhengHei","PingFang TC",sans-serif}
-body{min-height:100dvh;display:flex;flex-direction:column;align-items:center}
-header{width:100%;max-width:1100px;display:flex;justify-content:space-between;align-items:center;padding:8px 14px;gap:10px;flex-wrap:wrap}
-header h1{font-size:18px;margin:0;letter-spacing:1px}
-header nav a{color:#9fd8ff;margin-left:14px;text-decoration:none;font-size:15px}
-header nav a:hover{text-decoration:underline}
-#wrap{width:min(100vw,1100px);display:flex;flex-direction:column;align-items:center;padding:0 8px 12px}
-#stage{position:relative;width:min(100%,960px);aspect-ratio:320/200;background:#000;border:3px solid #334;border-radius:8px;overflow:hidden;touch-action:none}
-canvas#game{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+html,body{margin:0;padding:0;background:#000;color:#eef;
+ font-family:"Microsoft JhengHei","PingFang TC",sans-serif}
+a{color:#9fd8ff}
 
-/* round 9: Game Boy style mobile controls (user-requested presentation, not original).
-   No explanatory text on mobile: game screen + controls only, icon buttons. */
-#console{width:min(100%,960px);display:flex;flex-direction:column;align-items:center}
+/* ---------- game page: full-viewport, frameless ---------- */
+body.gamepage{width:100vw;height:100vh;width:100dvw;height:100dvh;
+ overflow:hidden;overscroll-behavior:none;background:#000}
+body.gamepage #wrap,body.gamepage #console,body.gamepage #stage{
+ width:100%;height:100%;margin:0;padding:0;border:0;border-radius:0;
+ background:#000;box-shadow:none}
+body.gamepage #stage{position:relative;display:flex;align-items:center;
+ justify-content:center;overflow:hidden;touch-action:none}
+canvas#game{display:block;flex:none;border:0;background:#000;touch-action:none;
+ /* contain-max for 320x200: as wide/tall as the viewport allows, never distorted */
+ width:min(100vw,160vh);height:min(100vh,62.5vw);
+ width:min(100dvw,160dvh);height:min(100dvh,62.5dvw);
+ image-rendering:pixelated}
+/* portrait: canvas at maximum width, pinned to the top; controls use the
+   empty area below it */
+@media (orientation:portrait){
+ body.gamepage #stage{align-items:flex-start}
+}
+/* desktop-only one-line hint + viewer link, as translucent overlays so the
+   canvas keeps the whole window (hidden on touch / narrow screens) */
+body.gamepage header{position:fixed;z-index:15;margin:0;padding:0;width:auto;
+ right:max(8px,env(safe-area-inset-right));
+ bottom:max(6px,env(safe-area-inset-bottom))}
+body.gamepage header h1{display:none}
+body.gamepage header nav a{display:block;color:rgba(255,255,255,.78);
+ background:rgba(0,0,0,.35);padding:4px 8px;font-size:13px;text-decoration:none}
+body.gamepage header nav a:hover{color:#fff;text-decoration:underline}
+#hint{position:fixed;z-index:14;left:50%;transform:translateX(-50%);
+ bottom:max(6px,env(safe-area-inset-bottom));max-width:calc(100vw - 240px);
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;
+ font-size:12px;color:rgba(255,255,255,.72);text-shadow:0 1px 2px #000}
+
+/* ---------- touch controls: translucent overlay, no shell ---------- */
 #touch{display:none}
-#hint{max-width:960px;font-size:13px;color:#bcd;line-height:1.6;padding:8px 4px;text-align:center}
-#dpad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
- width:168px;height:168px;touch-action:none;user-select:none;-webkit-user-select:none}
-.dbtn{background:#23262e;display:flex;align-items:center;justify-content:center;pointer-events:none}
-.dbtn svg{width:34%;height:34%;fill:#9aa0ad}
-.dbtn.on{background:#343945}.dbtn.on svg{fill:#ffd250}
-#t-up{grid-area:1/2;border-radius:10px 10px 0 0}
-#t-left{grid-area:2/1;border-radius:10px 0 0 10px}
-.dcenter{grid-area:2/2;background:#23262e;position:relative}
-.dcenter::after{content:"";position:absolute;inset:32%;border-radius:50%;background:#171a20}
-#t-right{grid-area:2/3;border-radius:0 10px 10px 0}
-#t-down{grid-area:3/2;border-radius:0 0 10px 10px}
-#ab{position:relative;width:196px;height:168px;touch-action:none;user-select:none;-webkit-user-select:none}
-.abtn{position:absolute;width:76px;height:76px;border-radius:50%;background:#9e1b46;
- box-shadow:0 5px 0 #5e0f2a,inset 0 -6px 12px rgba(0,0,0,.35),inset 0 4px 8px rgba(255,255,255,.25);
- display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#dpad{position:relative;border-radius:50%;background:rgba(62,66,78,.32);
+ box-shadow:inset 0 0 0 2px rgba(255,255,255,.22);
+ touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.dbtn{position:absolute;width:26%;height:26%;display:flex;align-items:center;
+ justify-content:center;pointer-events:none}
+.dbtn svg{width:62%;height:62%;fill:rgba(255,255,255,.5)}
+.dbtn.on svg{fill:rgba(255,210,80,.95)}
+#t-up{left:37%;top:2%}
+#t-left{left:2%;top:37%}
+#t-right{right:2%;top:37%}
+#t-down{left:37%;bottom:2%}
+#stick{position:absolute;left:50%;top:50%;width:44%;height:44%;border-radius:50%;
+ background:rgba(210,214,228,.55);box-shadow:inset 0 0 0 2px rgba(255,255,255,.45),0 2px 8px rgba(0,0,0,.35);
+ transform:translate(-50%,-50%);pointer-events:none}
+#dpad.active #stick{background:rgba(255,210,80,.72)}
+#ab{position:relative;touch-action:none;user-select:none;
+ -webkit-user-select:none;-webkit-touch-callout:none}
+.abtn{position:absolute;width:39%;aspect-ratio:1;border:0;border-radius:50%;
+ background:rgba(158,27,70,.48);box-shadow:none;
+ display:flex;align-items:center;justify-content:center;touch-action:none;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .abtn svg{width:46%;height:46%;fill:#fff;stroke:#fff;pointer-events:none}
-.abtn.on{background:#c2255c;transform:translateY(4px);box-shadow:0 1px 0 #5e0f2a,inset 0 -4px 10px rgba(0,0,0,.35)}
-#t-jump{right:2px;top:34px;width:88px;height:88px}
-#t-fist{left:0;top:66px}
-#t-face{left:34px;top:0;width:58px;height:58px;background:#6c5ce7;box-shadow:0 5px 0 #3f3690,inset 0 -6px 12px rgba(0,0,0,.35),inset 0 4px 8px rgba(255,255,255,.25)}
-#t-face.on{background:#8577f2;box-shadow:0 1px 0 #3f3690}
-#sys{display:flex;gap:16px;align-items:center;justify-content:center}
-.sbtn{width:64px;height:30px;border-radius:15px;background:#8b8fa3;transform:rotate(-18deg);
- box-shadow:0 3px 0 #555a6e;display:flex;align-items:center;justify-content:center;
- touch-action:none;user-select:none;-webkit-user-select:none;text-decoration:none}
-.sbtn svg{width:20px;height:20px;fill:#2b2f3a;pointer-events:none}
-.sbtn.on{background:#ffd250;transform:rotate(-18deg) translateY(2px);box-shadow:0 1px 0 #555a6e}
+.abtn.on{background:rgba(255,210,80,.78);transform:scale(.93)}
+.abtn.on svg{fill:#222;stroke:#222}
+#t-jump{right:1%;top:20%;width:45%}
+#t-fist{left:0;top:39%}
+#t-face{left:17%;top:0;width:30%;background:rgba(108,92,231,.48)}
+#t-face.on{background:rgba(255,210,80,.78)}
+#sys{display:flex;gap:14px;align-items:center;justify-content:center}
+.sbtn{width:60px;height:28px;border-radius:999px;background:rgba(255,255,255,.34);
+ box-shadow:none;display:flex;align-items:center;justify-content:center;
+ touch-action:none;user-select:none;-webkit-user-select:none;
+ -webkit-touch-callout:none;text-decoration:none}
+.sbtn svg{width:19px;height:19px;fill:rgba(0,0,0,.72);pointer-events:none}
+.sbtn.on{background:rgba(255,210,80,.85)}
 
 @media (pointer:coarse), (max-width:900px){
- body.gamepage{background:#20242e;overflow:hidden}
  body.gamepage header,body.gamepage #hint{display:none}
- body.gamepage #wrap{width:100vw;padding:0}
- /* portrait: Game Boy shell, screen on top, controls below */
- body.gamepage #console{width:min(100vw,540px);height:100dvh;margin:0 auto;
-  background:linear-gradient(160deg,#d8d4c8,#b9b4a6);
-  border-radius:18px 18px 64px 18px;padding:58px 14px 10px;
-  box-shadow:inset 0 2px 0 rgba(255,255,255,.7),inset 0 -6px 14px rgba(0,0,0,.18)}
- body.gamepage #stage{width:100%;flex:none;border:14px solid #343945;border-bottom-width:26px;
-  border-radius:14px 14px 34px 14px;background:#000}
- body.gamepage #touch{display:flex;flex:1;width:100%;align-items:center;
-  justify-content:space-between;align-items:flex-start;padding:34px 2px 0;position:relative;touch-action:none}
- body.gamepage #sys{position:absolute;left:50%;bottom:96px;transform:translateX(-50%)}
+ body.gamepage #touch{display:block;position:fixed;inset:0;z-index:20;
+  pointer-events:none;touch-action:none}
+ body.gamepage #touch>*{pointer-events:auto;position:absolute}
 }
-@media (pointer:coarse) and (orientation:landscape), (max-width:900px) and (orientation:landscape){
- /* landscape: GBA style, dpad left / screen center / buttons right */
- body.gamepage #console{width:100vw;height:100dvh;flex-direction:row;border-radius:0;
-  padding:10px 12px;gap:10px}
- body.gamepage #stage{flex:1;width:auto;height:100%;max-height:100dvh;aspect-ratio:auto;
-  border-width:10px;border-bottom-width:10px;border-radius:16px}
- body.gamepage canvas#game{object-fit:contain;background:#000}
- body.gamepage #touch{display:contents}
- body.gamepage #dpad{order:-1;flex:none;width:min(26vw,168px);height:min(26vw,168px)}
- body.gamepage #ab{flex:none;width:min(28vw,196px);height:min(40vh,168px)}
- body.gamepage #sys{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);z-index:20}
- body.gamepage .sbtn{width:52px;height:24px;opacity:.92}
+@media (pointer:coarse) and (orientation:portrait),
+       (max-width:900px) and (orientation:portrait){
+ /* controls in the empty area under the top-pinned canvas
+    (canvas height = 62.5dvw); shrink if the remaining height is tight */
+ body.gamepage #touch{--ctl:min(42dvw,176px,calc(100dvh - 62.5dvw - 118px))}
+ body.gamepage #dpad{left:max(10px,3dvw,env(safe-area-inset-left));
+  top:calc(62.5dvw + 10dvh);width:var(--ctl);height:var(--ctl)}
+ body.gamepage #ab{right:max(10px,3dvw,env(safe-area-inset-right));
+  top:calc(62.5dvw + 10dvh);width:calc(var(--ctl)*1.17);height:var(--ctl)}
+ body.gamepage #sys{left:50%;transform:translateX(-50%);
+  top:calc(62.5dvw + 10dvh + 18px + var(--ctl))}
 }
-@media (pointer:coarse) and (orientation:portrait) and (max-height:700px){
- #dpad{width:140px;height:140px}#ab{width:168px;height:140px}
- #t-jump{width:76px;height:76px;top:28px}#t-fist{width:66px;height:66px;top:56px}
- #t-face{width:50px;height:50px;left:28px}
+@media (pointer:coarse) and (orientation:landscape),
+       (max-width:900px) and (orientation:landscape){
+ /* canvas fills height (or width); controls overlay the lower left/right */
+ body.gamepage #touch{--ctl:min(34dvh,168px,24dvw)}
+ body.gamepage #dpad{left:max(10px,env(safe-area-inset-left));
+  bottom:max(12px,env(safe-area-inset-bottom));
+  width:var(--ctl);height:var(--ctl)}
+ body.gamepage #ab{right:max(10px,env(safe-area-inset-right));
+  bottom:max(12px,env(safe-area-inset-bottom));
+  width:calc(var(--ctl)*1.17);height:var(--ctl)}
+ body.gamepage #sys{left:50%;transform:translateX(-50%);
+  bottom:max(6px,env(safe-area-inset-bottom))}
+ body.gamepage .sbtn{width:52px;height:25px}
 }
-/* viewer */
-#viewer{width:min(100vw,1200px);padding:0 10px 20px}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
-.tabs button,.vbtn{background:#22305e;color:#eef;border:1px solid #456;border-radius:6px;padding:7px 12px;cursor:pointer;font-size:14px}
-.tabs button.active{background:#d9a441;color:#221}
-.panel{background:#141b38;border:1px solid #334;border-radius:8px;padding:12px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
-select,input[type=search]{background:#0e1430;color:#eef;border:1px solid #456;border-radius:6px;padding:7px;font-size:14px;max-width:100%}
-#vcanvas{display:block;background:repeating-conic-gradient(#2a2a3a 0 25%,#1c1c28 0 50%) 0 0/16px 16px;image-rendering:pixelated;outline:1px solid #456}
-table{border-collapse:collapse;font-size:13px;width:100%}
-td,th{border-bottom:1px solid #334;padding:4px 6px;text-align:left;word-break:break-all}
-.scroll{max-height:420px;overflow:auto}
-.vscroll{max-height:70vh;overflow:auto;cursor:grab;touch-action:none}
-.vscroll:active{cursor:grabbing}
-#vigImg{display:block;height:auto}
-.small{font-size:13px;color:#bcd;line-height:1.6}
-a{color:#9fd8ff}
-@media (orientation:portrait){header h1{font-size:15px}header nav a{margin-left:8px;font-size:14px}}
 
-/* round 7 hamburger settings (user-requested extra panel) */
-#hamburger{position:fixed;left:10px;top:10px;z-index:30;width:42px;height:42px;border-radius:10px;
- border:2px solid rgba(255,255,255,.65);background:rgba(20,30,70,.55);color:#fff;font-size:20px;
- line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:none}
-#hamburger.on{background:rgba(255,210,80,.75);color:#222}
-#settingsPanel{position:fixed;z-index:60;left:50%;top:50%;transform:translate(-50%,-50%);
- width:min(540px,94vw);max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;
- background:rgba(16,22,48,.97);border:2px solid #567;border-radius:12px;padding:14px 16px;
- color:#eef;font-size:15px;box-shadow:0 8px 40px rgba(0,0,0,.6)}
-.sp-head{display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:bold}
-.sp-head button{width:44px;height:44px;font-size:18px;background:#22305e;color:#fff;
- border:1px solid #567;border-radius:8px;cursor:pointer}
+/* ---------- hamburger + settings (extra panel, not an original menu) ---------- */
+#hamburger{position:fixed;z-index:40;width:38px;height:38px;border:0;
+ border-radius:50%;background:rgba(0,0,0,.26);color:rgba(255,255,255,.92);
+ opacity:.55;transition:opacity .2s;
+ font-size:19px;line-height:1;cursor:pointer;display:flex;align-items:center;
+ justify-content:center;touch-action:none;text-shadow:0 1px 2px #000;
+ left:max(6px,env(safe-area-inset-left));
+ top:max(6px,env(safe-area-inset-top))}
+#hamburger:hover,#hamburger:focus-visible{opacity:1}
+#hamburger.on{background:rgba(255,210,80,.85);color:#222;text-shadow:none;opacity:1}
+@media (orientation:portrait){#hamburger{width:32px;height:32px;font-size:17px}}
+#settingsPanel{position:fixed;z-index:60;left:50%;top:50%;
+ transform:translate(-50%,-50%);width:min(540px,94vw);max-height:92dvh;
+ overflow-y:auto;-webkit-overflow-scrolling:touch;
+ background:rgba(16,22,48,.97);border:0;border-radius:0;box-shadow:none;
+ padding:14px 16px;color:#eef;font-size:15px}
+.sp-head{display:flex;justify-content:space-between;align-items:center;
+ font-size:20px;font-weight:bold}
+.sp-head button{width:44px;height:44px;font-size:18px;background:#22305e;
+ color:#fff;border:0;border-radius:0;cursor:pointer}
 .sp-note{font-size:12px;color:#bcd;margin:6px 0 2px;line-height:1.5}
 .sp-sec{margin:14px 0 8px;font-weight:bold;color:#ffd250}
 .sp-toggle{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer}
@@ -114,16 +138,48 @@ a{color:#9fd8ff}
 .sp-row label{flex:0 0 128px}
 .sp-row input[type=range]{flex:1;min-width:0;height:36px;accent-color:#d9a441}
 .sp-val{flex:0 0 52px;text-align:right;font-variant-numeric:tabular-nums}
-.sp-wide{width:100%;min-height:48px;margin-top:10px;background:#22305e;color:#fff;
- border:1px solid #567;border-radius:8px;font-size:15px;cursor:pointer}
+.sp-wide{width:100%;min-height:48px;margin-top:10px;background:#22305e;
+ color:#fff;border:0;border-radius:0;font-size:15px;cursor:pointer}
 .sp-levels{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.sp-lv{min-height:48px;background:#22305e;color:#fff;border:1px solid #567;border-radius:8px;
+.sp-lv{min-height:48px;background:#22305e;color:#fff;border:0;border-radius:0;
  font-size:13px;cursor:pointer;padding:6px}
 .sp-lv.cur{background:#d9a441;color:#221;font-weight:bold}
 .sp-nav{display:flex;gap:8px;margin-top:8px}
-.sp-nav button{flex:1;min-height:48px;background:#22305e;color:#fff;border:1px solid #567;
- border-radius:8px;font-size:15px;cursor:pointer}
+.sp-nav button{flex:1;min-height:48px;background:#22305e;color:#fff;border:0;
+ border-radius:0;font-size:15px;cursor:pointer}
 @media (orientation:portrait){.sp-row label{flex-basis:104px;font-size:14px}
  .sp-levels{grid-template-columns:1fr}}
 
-body.gamepage header{padding-left:64px}
+/* ---------- viewer: frameless, full width ---------- */
+body.viewerpage{background:#0b1026;min-height:100dvh}
+body.viewerpage header{width:100%;max-width:none;display:flex;
+ justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;
+ margin:0;padding:8px 10px}
+body.viewerpage header h1{font-size:18px;margin:0;letter-spacing:1px}
+body.viewerpage header nav a{margin-left:14px;text-decoration:none;font-size:15px}
+body.viewerpage header nav a:hover{text-decoration:underline}
+#viewer{width:100%;max-width:none;margin:0;padding:0 8px 16px}
+#viewer .small{margin:4px 0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.tabs button,.vbtn{background:#22305e;color:#eef;border:0;border-radius:0;
+ padding:8px 12px;cursor:pointer;font-size:14px}
+.tabs button.active{background:#d9a441;color:#221}
+.panel{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+select,input[type=search]{background:#16204a;color:#eef;border:0;border-radius:0;
+ padding:7px;font-size:14px;max-width:100%}
+#vcanvas{display:block;border:0;outline:0;max-width:none;
+ background:repeating-conic-gradient(#2a2a3a 0 25%,#1c1c28 0 50%) 0 0/16px 16px;
+ image-rendering:pixelated}
+table{border-collapse:collapse;font-size:13px;width:100%}
+td,th{border-bottom:1px solid #223;padding:4px 6px;text-align:left;word-break:break-all}
+.scroll{max-height:calc(100dvh - 210px);overflow:auto}
+.vscroll{max-height:calc(100dvh - 195px);overflow:auto;cursor:grab;touch-action:none}
+.vscroll:active{cursor:grabbing}
+#vigImg{display:block;height:auto;border:0;image-rendering:pixelated}
+.small{font-size:13px;color:#bcd;line-height:1.6}
+@media (orientation:portrait){
+ body.viewerpage header h1{font-size:15px}
+ body.viewerpage header nav a{margin-left:8px;font-size:14px}
+ .vscroll{max-height:calc(100dvh - 240px)}
+}
