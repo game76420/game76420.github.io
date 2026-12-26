@@ -305,7 +305,7 @@ window.EnemyAI = (function () {
       f === undefined ? null : f * 1000, dist, 0);
   }
 
-  function passableFor(world, bot, x, y, startKey, fromX, fromY) {
+  function passableFor(world, bot, x, y, startKey, fromX, fromY, noPush55) {
     if (x < 0 || y < 0 || x >= cols(world) || y >= rows(world)) return false;
     /* R49 Passable方向旗標:有來源格時查出格/進格(原版逐步判定0x4138c0) */
     if (fromX !== undefined && world && typeof world.passStepOk49 === 'function' &&
@@ -315,6 +315,12 @@ window.EnemyAI = (function () {
     if (g === 2 && !(bot.ride === 'airship' || bot.ride === 'airshipBroken')) {
       /* R50 可推箱:再前方暢通時AI路徑可穿(移動接觸推動,單機一致性推定;
        * 原版AI flag B阻擋,推動由Move觸發) */
+      /* R55 Ocean19開局自殺根因:逃生判定(noPush55)不可把可推箱當可穿——
+       * 推箱後箱占據再前方格,BFS模型卻當箱消失續行,誤判有退路;
+       * Ocean19走廊段(12,11)放球後推箱(12,10)->(12,9)封死唯一安全格。
+       * 原版AI flag B阻擋箱格(推動由Move觸發,R50註),逃生BFS 0x49eab0
+       * 依flag判定不含推箱;一般評分路徑仍可推箱探索。 */
+      if (noPush55) return false;
       var mb50 = world && typeof world.movableAt50 === 'function' &&
         world.movableAt50(x, y);
       if (!mb50 || fromX === undefined) return false;
@@ -342,7 +348,7 @@ window.EnemyAI = (function () {
   }
 
   /* BFS（到達時刻檢查 A15-05）；blocked 為 0x1000 標記集合 */
-  function bfs(bot, world, info, sx, sy, blocked, maxDepth) {
+  function bfs(bot, world, info, sx, sy, blocked, maxDepth, noPush55) {
     var dist = {}, parent = {}, order = [];
     var startKey = key(sx, sy);
     dist[startKey] = 0;
@@ -355,7 +361,7 @@ window.EnemyAI = (function () {
         var nx = cur.x + DIRS[i].dx, ny = cur.y + DIRS[i].dy, k = key(nx, ny);
         if (dist[k] !== undefined) continue;
         if (blocked && blocked[k]) continue;
-        if (!passableFor(world, bot, nx, ny, startKey, cur.x, cur.y)) continue;
+        if (!passableFor(world, bot, nx, ny, startKey, cur.x, cur.y, noPush55)) continue;
         if (!cellSafeAt(bot, info, nx, ny, d + 1)) continue;
         dist[k] = d + 1;
         parent[k] = { from: cur, dir: DIRS[i].name };
@@ -425,9 +431,9 @@ window.EnemyAI = (function () {
     }
     return { dirs: dirs, cells: cells };
   }
-  function findPath(bot, world, sx, sy, isGoal, info) {
+  function findPath(bot, world, sx, sy, isGoal, info, noPush55) {
     info = info || dangerInfo(world);
-    var r = bfs(bot, world, info, sx, sy, null);
+    var r = bfs(bot, world, info, sx, sy, null, undefined, noPush55);
     var best = null;
     r.order.forEach(function (c) {
       if (c.dist === 0) return;
@@ -617,7 +623,7 @@ window.EnemyAI = (function () {
         var nx = cur.x + DIRS[i].dx, ny = cur.y + DIRS[i].dy, k = key(nx, ny);
         if (seen[k]) continue;
         if (opts.extraBlocked && opts.extraBlocked[k]) continue;
-        if (!passableFor(world, bot, nx, ny, startKey, cur.x, cur.y)) continue;
+        if (!passableFor(world, bot, nx, ny, startKey, cur.x, cur.y, true)) continue; /* R55 逃生不推箱 */
         if (!dangerCheckMs(bot, dangerMsAt(k), flameMsAt(k), dist + cur.d + 1, 0))
           continue;
         seen[k] = true;
@@ -1210,7 +1216,7 @@ window.EnemyAI = (function () {
           return gridAt(world, x, y) === 0 && /* R52 箱格非安全目標 */
             info.danger[key(x, y)] === undefined &&
             info.flame[key(x, y)] === undefined;
-        }, info);
+        }, info, true); /* R55 被困不可推箱(engine trapped不推) */
         if (safe && safe.length) ai.dir = safe[0];
         else {
           var mate = null, mateD = 1e9;
@@ -1284,7 +1290,7 @@ window.EnemyAI = (function () {
           return gridAt(world, x, y) === 0 && /* R52 箱格非逃生目標 */
             info.danger[key(x, y)] === undefined &&
             info.flame[key(x, y)] === undefined;
-        }, info);
+        }, info, true); /* R55 逃生路徑不推箱,與escapeCheck一致 */
         if (flee && flee.cells && flee.cells.length > 1) {
           setPath(ai, flee.cells, 'flee', 1, flee.goal);
         } else {
