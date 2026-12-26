@@ -1,0 +1,9 @@
+類別,項目,結果,狀態
+HTML適配修正,豎版暫停移EXIT下方紅框位,"390x844 pause y=302 right=378(舞台bottom=293,EXIT right=382);360x800 y=279 right=349",PASS
+HTML適配修正,橫版暫停置觸控面板左上,"844x390 pause x=532 y=8(舞台right=520);915x412 x=561 y=8",PASS
+驗證,暫停不重疊控制列,豎橫四尺寸皆不重疊搖桿/道具/水球/動作列,PASS
+驗證,暫停觸發與防誤觸,刻意點paused;點畫面繼續playing;滑入/滑出放開不暫停,PASS
+驗證,205地圖載入,205/205,PASS
+驗證,AI8場隨機圖到結算,Tomb15/Forest05/Village05/Factory04/Mine16/Forest15/Village03/Dessert05 41.5-52.9s(20s後加速揭露),PASS
+驗證,JS錯誤/404,豎版/橫版/桌機皆0/0,PASS
+驗證,file://解壓雙擊,桌機Tomb15 playing到over;豎版暫停y=302 right=378;errs0,PASS

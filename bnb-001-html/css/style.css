@@ -1386,3 +1386,30 @@ canvas#game{will-change:transform}
     padding:0 14px;font-size:15px;opacity:.94;
     box-shadow:0 2px 8px rgba(0,0,0,.45)}
 }
+
+/* ===== R57 熱修:暫停改位置(使用者截圖紅箭頭/紅框) =====
+   R56 左上角暫停擋住遊戲畫面左上。使用者裁決:豎版改到遊戲
+   畫面右下方、EXIT 下方紅框空位。修法:暫停列回觸控面板
+   流程第一列(舞台正下方),豎版靠右對齊 EXIT 下方,不覆蓋
+   舞台、不與搖桿/道具/水球/動作列重疊(流程排版保證間隔);
+   橫版舞台填滿高度、EXIT 下方無空位,暫停列置觸控面板
+   第一列靠左(舞台右側面板左上空位),不擋畫面、遠離右側
+   水球與下方動作列。手機排列屬 HTML 適配,非原版規則,揭露。
+   保留 R52 pointerdown+鈕內 pointerup 才觸發防誤觸。 */
+@media (pointer:coarse){
+  #touch-topbar{position:static;z-index:auto;left:auto;top:auto;
+    display:flex;justify-content:flex-end;align-items:center;
+    padding:0 0 1.5vw}
+  #btn-pause-touch{width:min(32vw,140px);min-width:92px;
+    height:42px;min-height:42px;padding:0 14px;font-size:16px}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  /* 暫停列貼齊舞台正下方(EXIT 下方紅框),其餘間隔均分在
+     控制列與動作列之間,動作列仍貼底 */
+  #touch-game{justify-content:space-between}
+}
+@media (pointer:coarse) and (orientation:landscape){
+  #touch-topbar{justify-content:flex-start;padding:0 0 1vh}
+  #btn-pause-touch{width:min(18vw,120px);min-width:84px;
+    height:38px;min-height:38px;font-size:15px}
+}

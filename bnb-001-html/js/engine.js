@@ -4201,12 +4201,13 @@
     touchInGame40 = inGame;
     syncOverlayActions40(); /* R40-G 桌機暫停/結算按鈕隨狀態顯隱 */
     game.classList.toggle('hidden', !inGame);
-    /* R56 暫停左上角:把topbar搬到#wrap下絕對定位(#touch的contain
-       會使fixed/absolute以面板為基準,橫版跑到右側、豎版跑到控制區) */
-    var topbar56 = $('touch-topbar'), wrap56 = $('wrap');
-    if (topbar56 && wrap56 && topbar56.parentNode !== wrap56)
-      wrap56.appendChild(topbar56);
-    if (topbar56) topbar56.classList.toggle('hidden', !inGame);
+    /* R57 暫停改位置:topbar 留在#touch-game 流程第一列(舞台
+       正下方),豎版靠右對齊 EXIT 下方紅框空位、橫版面板靠左;
+       不再搬到#wrap 絕對定位覆蓋舞台左上(R56)。 */
+    var topbar57 = $('touch-topbar');
+    if (topbar57 && topbar57.parentNode !== game)
+      game.insertBefore(topbar57, game.firstChild);
+    if (topbar57) topbar57.classList.toggle('hidden', !inGame);
     pages.classList.toggle('hidden', inGame);
     if (inGame) { pages.innerHTML = ''; delete pages.dataset.sig;
       hideTouchSelMap47(); return; }
