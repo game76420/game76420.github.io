@@ -24,7 +24,7 @@ const G={
   soundOn:true, musicOn:true, viewScale:1, sensitivity:1,
   mouseSensitivity:1, touchSensitivity:1, pitchRatio:0.75, invertY:false,
   leftHand:false, btnScale:1, btnAlpha:1, musicVol:1, sfxVol:1, msgQueue:[],
-  minimap:false, // round16 仿CS小地圖（原版無，操作層追加，預設關維持原版畫面）
+  minimap:true, // round16仿CS小地圖/round17預設開啟（原版無，操作層追加；已保存選擇優先）
   message:"", messageT:0, redFlash:0, goldFlash:0,
   menuReturn:"menu", menuMessage:"", menuMessageT:0,
   demo:false, levelSettled:false, // B05 結算後禁止存檔刷分
@@ -3623,7 +3623,7 @@ function drawCrosshair(){
 }
 
 // ---------- round16 仿CS小地圖雷達（使用者規格，操作層追加）----------
-// 原版無小地圖，預設關閉維持原版畫面；選單「操作」設定或 M 鍵開啟。
+// 原版無小地圖；round17 起預設開啟，選單「操作」設定或 M 鍵可關閉，已保存選擇優先。
 // 綠色圓形雷達：玩家箭頭居中朝上、牆壁/門輪廓、敵人紅點，
 // 旋轉跟隨玩家朝向（CS式）；資料依目前關卡地圖與敵人實際位置，不自創。
 const MINIMAP_RANGE=12; // 雷達半徑顯示範圍（格）
@@ -3845,7 +3845,7 @@ function renderGameUI(){ // C40 移除未實作 dim 參數（暫停由 drawPause
   if(P.dead)
     menuText("你死了",v.x+v.w/2,v.y+v.h/2,Math.max(30,UI.H*0.07),"#ff2020","center",true);
   drawTouch();
-  drawMinimap(); // round16 仿CS雷達（預設關）
+  drawMinimap(); // round16 仿CS雷達（round17預設開）
   if(G.bjVictory){
     // B54：BJ 狀態表 tictime——跑 408(12)/409(8)/410(12)/411(8) 循環，
     // 跳 412/413/414 各14tic、415 停（呈現位置簡化揭露）
