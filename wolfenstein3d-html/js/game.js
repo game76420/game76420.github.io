@@ -37,6 +37,7 @@ const G={
   viewSize:15, mouseSens9:5, ruleMessages:false, // A44/A45 D39
   damageFlash:0, bonusFlash:0, faceFrame:1, faceCount:0, grinT:0, // D17/D18/D40/D41
   tally:null, scoresWaitT:0, scoresAuto:false, menuCursorMem:{},
+  grenadeHoldT:null, grenadeAnimT:0, grenadeReleased:true, // round27 CS壓住延後投擲
   stats:{kills:0,killTotal:0,treasure:0,treasureTotal:0,secrets:0,secretTotal:0},
   lastIntermission:null,
 };
@@ -45,7 +46,7 @@ const P={ // 玩家
   health:100,ammo:8,score:0,lives:3,nextLifeAt:40000,
   weapon:1,bestWeapon:1,chosenWeapon:1,prevWeapon:0,keys:0,crouch:false,crouchT:0,crouchTouch:false, // keys bit0 金 bit1 銀；chosenWeapon B10
   attackT:0,attackFrame:0,attackElapsed:null,attackPending:0,attackShots:0,
-  bobT:0,dead:false,god:false,
+  bobT:0,dead:false,god:false,grenades:3,grenadeCd:0, // round26 CS手榴彈(使用者追加)
 };
 const PAR_TIMES=[ // proven par表 DG 0xae2 (秒, 第1-8關)
  [90,120,120,210,180,180,150,150],[90,210,180,120,240,360,60,180],
@@ -2011,14 +2012,19 @@ function drawVoxelProps(mvp){
   }
   for(const pr of L.projectiles||[]){
     const facing=Math.atan2(pr.dx||0,-(pr.dz||0));
-    if(pr.kind==="rocket"){
+    if(pr.kind==="grenade"){ // round26 2D像素堆疊偽3D,飛行旋轉
+      const m=grenadeModel(),sc=0.8;
+      const yOff=pr.y-(m.bbox.minY+m.bbox.maxY)/128*sc;
+      draw(m,pr.x,pr.z,(pr.spinA||0),sc,yOff,sc);
+    }else if(pr.kind==="rocket"){
       const m=model8(370);
       const yOff=pr.y-(m.bbox.minY+m.bbox.maxY)/128;
       draw(m,pr.x,pr.z,facing,1,yOff,1);
     }else{
       const m=modelSingle(projectileSprite(pr));
-      const yOff=pr.y-(m.bbox.minY+m.bbox.maxY)/128;
-      draw(m,pr.x,pr.z,pr.kind==="smoke"?P.yaw+Math.PI:facing,1,yOff,1);
+      const sc=pr.scale||1; // round26 爆炸/煙放大
+      const yOff=pr.y-(m.bbox.minY+m.bbox.maxY)/128*sc;
+      draw(m,pr.x,pr.z,pr.kind==="smoke"||pr.kind==="explosion"?P.yaw+Math.PI:facing,sc,yOff,sc);
     }
   }
   for(const ef of L.effects||[]){
@@ -2282,8 +2288,10 @@ function giveAmmo(n){ // GiveAmmo 0x14ec5:ammo原0且非攻擊中切回 chosenwe
 function applyPickup(pk,st){
   let ok=false;
   switch(pk.kind){
-    case "ammo": if(P.ammo>=99)return false;
-      giveAmmo(pk.amount||8);sfx("pickupAmmo");ok=true;break;
+    case "ammo": if(P.ammo>=99)return false; // 原版彈藥滿不拾取,規則不變
+      giveAmmo(pk.amount||8);
+      if(pk.grenade)P.grenades=(P.grenades||0)+pk.grenade; // round30 彈藥箱手榴彈+1,無上限(敵人掉落彈藥無此旗標)
+      sfx("pickupAmmo");ok=true;break;
     case "health": if(P.health>=100)return false;
       if(pk.amount===1&&P.health>10)return false;
       P.health=Math.min(100,P.health+(pk.amount||10));
@@ -3770,6 +3778,7 @@ function controlLines(){
    ["加速",L("run")+"（按住）"],
    ["切武器",L("weapon1")+"刀 "+L("weapon2")+"手槍 "+L("weapon3")+"機槍 "+L("weapon4")+"鏈炮"],
    ["上一把武器",L("prevWeapon")+"／滾輪切換"],
+   ["投擲手榴彈",L("grenade")+"按住舉起、放開投出（CS式，開局3顆，撿彈藥箱+1無上限）"],
    ["暫停",L("pause")],
    ["小地圖雷達",L("minimap")+" 開／關（操作設定亦可）"],
    ["密技","選單「密技」子選單點選；MLI 或除錯 Tab 組合鍵"],
@@ -3782,6 +3791,7 @@ function controlLines(){
    ["射擊／開門","射擊鈕／開門鈕"],
    ["跳躍／蹲下","跳躍鈕／蹲下鈕"],
    ["切武器","武器鈕（顯示目前武器）"],
+   ["投擲手榴彈","手榴彈鈕按住舉起、放開投出（撿彈藥箱+1無上限）"],
    ["暫停","左上 ESC 鈕"],
   ];
 }
@@ -3983,6 +3993,39 @@ function updateFace(dt){ // D22-17 隨機視線;sound38期間凍結近似以grin
   if(G.faceCount>20+Math.floor(rnd()*40)){
     G.faceCount=0;let f=Math.floor(rnd()*4);if(f===3)f=1;G.faceFrame=f;}
 }
+// round31 手榴彈黑影圖（使用者指定）：照 HUD 武器圖風格，藍底框內黑色剪影。
+// 像素格剪影：拉環+保險桿+引信蓋+菠蘿彈體，黑填色與原版武器黑影一致。
+const GRENADE_SILHOUETTE=[
+"....KKKK..KK..",
+"...KKKKKK.K..K",
+"...KKKKKKK.KK.",
+"....KKKK..K...",
+"....KKKKKK....",
+"...KKKKKKKK...",
+"..KKKKKKKKKK..",
+".KKKKKKKKKKKK.",
+".KKKKKKKKKKKK.",
+"KKKKKKKKKKKKKK",
+"KKKKKKKKKKKKKK",
+"KKKKKKKKKKKKKK",
+".KKKKKKKKKKKK.",
+".KKKKKKKKKKKK.",
+"..KKKKKKKKKK..",
+"...KKKKKKKK...",
+"....KKKKKK...."];
+function drawGrenadeSilhouette(c,x,y,w,h){
+  const rows=GRENADE_SILHOUETTE,cols=rows[0].length;
+  const cw=w/cols,ch=h/rows.length;
+  c.fillStyle="#000";
+  for(let r=0;r<rows.length;r++){
+    let run=-1;
+    for(let col=0;col<=cols;col++){
+      const on=col<cols&&rows[r][col]==="K";
+      if(on&&run<0)run=col;
+      if(!on&&run>=0){c.fillRect(x+run*cw,y+r*ch,(col-run)*cw+0.5,ch+0.5);run=-1;}
+    }
+  }
+}
 function drawHUD(){
   const hud=UI.hud,c=uictx,s=hud.w/320;
   drawPic(83,hud.x,hud.y,hud.w,hud.h);
@@ -4019,13 +4062,22 @@ function drawHUD(){
   // 臉
   drawPic(facePic(),hud.x+(HUD_SLOTS.face.x-12)*s,hud.y+4*s,24*s,32*s);
   // 武器圖示 pic88-91（刀/手槍/機槍/鏈炮，derived 順序）
-  drawPic(88+P.weapon,hud.x+256*s,hud.y+8*s,48*s,24*s); // D22-21 x256
+  // round31 右側讓位手榴彈黑影+數量，武器圖略縮不擋
+  drawPic(88+P.weapon,hud.x+250*s,hud.y+9*s,44*s,22*s); // D22-21 x256基準
   // 鑰匙 pic93 金 / pic94 銀；B45 無鑰匙畫空格 pic92
   drawPic((P.keys&1)?93:92,hud.x+240*s,hud.y+4*s,8*s,16*s); // D22-21 (240,4/20)
   drawPic((P.keys&2)?94:92,hud.x+240*s,hud.y+20*s,8*s,16*s);
+  // round31 手榴彈數量醒目顯示（使用者追加）：彈藥旁武器格右側，
+  // 黑色剪影圖（同武器黑影風格，藍底）+數量大字原版數字色#dadaff，
+  // 無上限位數多自動縮字不裁切；uiSig含grenades，增減即時更新
+  drawGrenadeSilhouette(c,hud.x+297*s,hud.y+3*s,13.5*s,17*s);
+  const _gt="×"+(P.grenades||0);
+  menuText(_gt,hud.x+304*s,hud.y+30*s,
+    Math.max(7,Math.min(15*s,34*s/Math.max(2,_gt.length))),"#dadaff","center",true);
 }
 function drawWeapon(){
   const v=UI.view,c=uictx;
+  if(G.grenadeHoldT!=null||G.grenadeAnimT>0){drawHandGrenade(v,c);return;} // round26手持/round27壓住舉起
   const w=WEAPONS[P.weapon];
   // B03：attackinfo frame1-4 各6tic（含收招 frame4），idle frame0
   let frame=0;
@@ -4431,6 +4483,7 @@ function touchButtons(){ // A12 安全區 / A16 貼拇指區 / A17 鏡像與大�
     btns.push({id:"weapon",label:"武器",sub:WEAPONS[P.weapon].name,x:mir(W*0.82-sf.r),y:z.y+40,r:rTop});
     btns.push({id:"jump",label:"跳躍",x:mir(W*0.60),y:z.y+40,r:rTop});
     btns.push({id:"crouch",label:P.crouchTouch?"站起":"蹲下",x:mir(W*0.38),y:z.y+40,r:rTop});
+    btns.push({id:"grenade",label:"手榴彈",sub:"×"+(P.grenades||0),x:mir(W*0.16),y:z.y+40,r:rTop}); // round26
     TOUCH.joyCenter={x:mir(W*0.2+sf.l),y:cy,r:Math.min(W*0.16,78)*bs};
   }else{
     const by=H-UI.hud.h-sf.b;
@@ -4441,6 +4494,7 @@ function touchButtons(){ // A12 安全區 / A16 貼拇指區 / A17 鏡像與大�
     btns.push({id:"weapon",label:"武器",sub:WEAPONS[P.weapon].name,x:mir(W-84-sf.r),y:by-214*k,r:40*bs*rk});
     btns.push({id:"jump",label:"跳躍",x:mir(W-200-sf.r),y:by-170*k,r:40*bs*rk});
     btns.push({id:"crouch",label:P.crouchTouch?"站起":"蹲下",x:mir(W-200-sf.r),y:by-262*k,r:40*bs*rk});
+    btns.push({id:"grenade",label:"手榴彈",sub:"×"+(P.grenades||0),x:mir(W-316-sf.r),y:by-170*k,r:40*bs*rk}); // round26
     TOUCH.joyCenter={x:mir(104+sf.l),y:by-104*k,r:70*bs*rk};
   }
   UI.touchBtns=btns;
@@ -4474,9 +4528,18 @@ function drawTouch(){
     c.fillStyle=b.id==="fire"?"#7a1010":(b.id==="crouch"&&P.crouchTouch?"#6a5200":"#222");
     c.beginPath();c.arc(b.x,b.y,b.r,0,7);c.fill();c.stroke();
     c.globalAlpha=0.95;
-    if(b.sub){
+    if(b.id==="grenade"){ // round31 藍底框+黑影圖+數量大字，與HUD一致
+      menuText(b.label,b.x,b.y-b.r*0.42,Math.max(12,b.r*0.32),"#fff","center",true);
+      const bw=b.r*1.62,bh=b.r*0.72,bx=b.x-bw/2,by=b.y-b.r*0.08;
+      c.fillStyle="#0000aa";c.fillRect(bx,by,bw,bh);
+      c.strokeStyle="#9d9dff";c.lineWidth=1.5;c.strokeRect(bx,by,bw,bh);
+      drawGrenadeSilhouette(c,bx+bw*0.06,by+bh*0.08,bh*0.62,bh*0.84);
+      const _n="×"+(P.grenades||0);
+      menuText(_n,bx+bw*0.66,by+bh*0.52,
+        Math.max(10,Math.min(b.r*0.52,bw*0.62/Math.max(2,_n.length))),"#dadaff","center",true);
+    }else if(b.sub){
       menuText(b.label,b.x,b.y-b.r*0.22,Math.max(13,b.r*0.36),"#fff","center",true);
-      menuText(b.sub,b.x,b.y+b.r*0.30,Math.max(12,b.r*0.34),"#ffcf54","center",true);
+      menuText(b.sub,b.x,b.y+b.r*0.30,Math.max(9,Math.min(b.r*0.34,b.r*1.7/Math.max(2,b.sub.length))),"#ffcf54","center",true); // round30 大數字縮字
     }else menuText(b.label,b.x,b.y,Math.max(14,b.r*0.42),"#fff","center",true);
   }
   c.globalAlpha=1;
@@ -4545,7 +4608,7 @@ function newGame(episode,difficulty){
   G.episode=episode;G.difficulty=difficulty;G.demo=false;
   G.inGame=true;G.confirmNew=false;MUSIC.manual=false; // C08/C36
   resetEpisodeTotals();
-  P.health=100;P.ammo=8;P.score=0;P.lives=3;P.nextLifeAt=40000;
+  P.health=100;P.ammo=8;P.score=0;P.lives=3;P.nextLifeAt=40000;P.grenades=3;
   P.weapon=1;P.bestWeapon=1;P.chosenWeapon=1;P.prevWeapon=0;P.god=false;G.slowMotion=false;P.crouch=false;P.crouchT=0;P.crouchTouch=false;P.eye=EYE_STAND;P.keys=0;P.dead=false;clearAttack();
   startLevel(episode*10);G.oldScore=0;
 }
@@ -4556,6 +4619,7 @@ function clearInputs(){ // D3 全清（暫停/恢復/橫幅結束不暴衝）
   TOUCH.joyId=null;TOUCH.lookId=null;TOUCH.lookLast=null;TOUCH.joyBase=null;
   TOUCH.btnState={};TOUCH.btnIds={};TOUCH.fireLookLast=null;
   G.fireHeld=false;G.dragLook=null;G.jumpBufferT=0;
+  G.grenadeHoldT=null; // round27 暫停/切關/失焦取消壓住,不消耗不誤投
 }
 function startLevel(index){
   P.keys=0;clearInputs();clearAttack();G.levelSettled=false;G.bossDeathT=0;G.bjVictory=null;G.victoryFreeze=false; // B05/R12-5
@@ -4749,7 +4813,7 @@ function playerDied(){
   P.lives--;
   if(P.lives<0){setGameOver();} // proven lives--後 lives>-1才重生
   else{
-    P.health=100;P.ammo=8;P.weapon=1;P.bestWeapon=1;P.chosenWeapon=1;P.prevWeapon=0;P.crouch=false;P.crouchT=0;P.crouchTouch=false;P.eye=EYE_STAND;P.keys=0;clearAttack();
+    P.health=100;P.ammo=8;P.weapon=1;P.bestWeapon=1;P.chosenWeapon=1;P.prevWeapon=0;P.crouch=false;P.crouchT=0;P.crouchTouch=false;P.eye=EYE_STAND;P.keys=0;P.grenades=3;clearAttack(); // round26 死亡重生手榴彈補滿
     P.score=G.oldScore||0; // proven 分數回復進關前
     P.dead=false;startLevel(G.levelIndex);
   }
@@ -4785,7 +4849,7 @@ function saveGame(slot,name){ // B1 10槽 / B2 名稱31字 / B3 checksum / B4 ti
       totalsAccumulated:false, // C20 存檔當下本關未結算，恆 false（不變量）
       prevWeapon:P.prevWeapon,crouchTouch:!!P.crouchTouch, // C13
       exitSecret:!!G.exitSecret,jumpY:P.jumpY,vy:P.vy,
-      health:P.health,ammo:P.ammo,score:P.score,lives:P.lives,
+      health:P.health,ammo:P.ammo,score:P.score,lives:P.lives,grenades:P.grenades,
       weapon:P.weapon,bestWeapon:P.bestWeapon,chosenWeapon:P.chosenWeapon,
       nextLifeAt:P.nextLifeAt,keys:P.keys,oldScore:G.oldScore||0,
       returnLevel:G.returnLevel??null,rngState,
@@ -4809,7 +4873,8 @@ function saveGame(slot,name){ // B1 10槽 / B2 名稱31字 / B3 checksum / B4 ti
         pickup:dr.pickup})),
       projectiles:(L.projectiles||[]).map(pr=>({x:pr.x,z:pr.z,y:pr.y,
         dx:pr.dx,dz:pr.dz,speed:pr.speed,kind:pr.kind,sprite:pr.sprite,
-        animT:pr.animT,life:pr.life})),
+        animT:pr.animT,life:pr.life,vx:pr.vx,vy:pr.vy,vz:pr.vz,
+        fuse:pr.fuse,spin:pr.spin,scale:pr.scale})), // round26
     };
     data.gamestate={difficulty:G.difficulty,mapon:G.levelIndex%10, // A35 DG0x8cd0欄位對照
       episode:G.episode,score:P.score,lives:P.lives,
@@ -4869,7 +4934,7 @@ function loadGame(slot,opts){ // B09 先完整驗證到暫存物件再套用，�
     episode:Math.floor(levelIndex/10), // B09 episode 由 levelIndex 推導
     difficulty:num(d.difficulty,0,3,1)|0,levelIndex,
     health:(Number.isFinite(d.health)&&d.health<=0)?100:num(d.health,1,100,100),
-    ammo:num(d.ammo,0,99,8)|0,
+    ammo:num(d.ammo,0,99,8)|0,grenades:num(d.grenades,0,1e9,3), // round30 無上限
     score:num(d.score,0,9999999,0)|0,lives:num(d.lives,0,9,3)|0,
     bestWeapon:num(d.bestWeapon,1,3,1)|0,
     nextLifeAt:num(d.nextLifeAt,40000,9999999,40000),
@@ -4898,6 +4963,7 @@ function loadGame(slot,opts){ // B09 先完整驗證到暫存物件再套用，�
   try{
     G.episode=v.episode;G.difficulty=v.difficulty;
     P.health=v.health;P.ammo=v.ammo;P.score=v.score;P.lives=v.lives;
+    P.grenades=Math.max(0,num(v.grenades,0,1e9,3)|0); // round30 無上限;舊存檔預設3
     P.bestWeapon=v.bestWeapon;P.weapon=v.weapon;P.chosenWeapon=v.chosenWeapon;
     P.nextLifeAt=v.nextLifeAt;G.oldScore=v.oldScore;G.returnLevel=v.returnLevel;
     P.dead=false;G.demo=false;clearAttack(); // B08 讀檔不帶攻擊 pending
@@ -4987,17 +5053,20 @@ function loadGame(slot,opts){ // B09 先完整驗證到暫存物件再套用，�
       .filter(dr=>dr.pickup);
     // C14 投射物方向正規化、零向量丟棄（smoke 除外）、壽命上限
     L.projectiles=v.projectiles
-      .filter(pr=>["syringe","fireball","rocket","smoke"].includes(pr.kind))
+      .filter(pr=>["syringe","fireball","rocket","smoke","grenade","explosion"].includes(pr.kind))
       .map(pr=>{
         let dx=num(pr.dx,-1,1,0),dz=num(pr.dz,-1,1,0);
         const len=Math.hypot(dx,dz);
-        if(pr.kind!=="smoke"&&len<1e-6)return null;
+        if(!["smoke","grenade","explosion"].includes(pr.kind)&&len<1e-6)return null;
         if(len>0){dx/=len;dz/=len;}
         return {x:num(pr.x,0,64,32),z:num(pr.z,0,64,32),y:num(pr.y,0,1,0.5),
           dx,dz,speed:num(pr.speed,0,20,0),kind:pr.kind,
           ox:num(pr.ox,0,64,pr.x),oz:num(pr.oz,0,64,pr.z),
           sprite:num(pr.sprite,0,435,317)|0,animT:num(pr.animT,0,10,0),
-          life:num(pr.life,0,10,pr.kind==="smoke"?0.45:10)};
+          vx:num(pr.vx,-20,20,0),vy:num(pr.vy,-20,20,0),vz:num(pr.vz,-20,20,0),
+          fuse:num(pr.fuse,0,2,1.6),spin:num(pr.spin,-20,20,0),
+          scale:num(pr.scale,0.2,3,1),
+          life:num(pr.life,0,10,pr.kind==="smoke"?0.45:10)}; // round26
       }).filter(Boolean);
     if(v.enemies.length){
       L.enemies=v.enemies.map(e=>{
@@ -5074,6 +5143,11 @@ function saveSlotsInfo(){ // B1 10 槽 / B2 顯示自訂名稱
 // ---------- 輸入（CS 操作）----------
 const KEYS={};
 let mouseFire=false,pointerLocked=false;
+// round29 窄面板/iframe(Muse空間右半面板):pointer lock在iframe內不穩,
+// 解鎖又自動暫停,面板測試很難用。嵌入模式不鎖定,滑動即轉+左鍵直接射擊。
+const EMBEDDED_PANEL=(()=>{try{return window.self!==window.top;}catch(e){return true;}})();
+function lookWidthFactor(){ // 窄面板靈敏度依寬度放大:滑半個面板約轉90度
+  return clamp(1100/Math.max(320,UI.W||1100),1,2.2);}
 // round12 按鍵設定（操作層，使用者規格）：動作->鍵盤 code 或 Mouse0/1/2。
 // 預設 CS 配置；衝突交換；localStorage wolf3d_settings.keybinds 保存。
 const KEY_ACTIONS=[
@@ -5085,7 +5159,8 @@ const KEY_ACTIONS=[
  ["run","加速","ShiftLeft"],
  ["weapon1","武器1 刀","Digit1"],["weapon2","武器2 手槍","Digit2"],
  ["weapon3","武器3 機槍","Digit3"],["weapon4","武器4 鏈炮","Digit4"],
- ["prevWeapon","上一把武器","KeyQ"],["minimap","小地圖","KeyM"],
+ ["prevWeapon","上一把武器","KeyQ"],["grenade","投擲手榴彈","KeyG"],
+ ["minimap","小地圖","KeyM"],
  ["pause","暫停","Escape"]];
 const KEY_DEFAULTS=Object.fromEntries(KEY_ACTIONS.map(a=>[a[0],a[2]]));
 const KEY_LABELS={Space:"空白鍵",Escape:"Esc",ControlLeft:"Ctrl",ControlRight:"右Ctrl",
@@ -5129,7 +5204,7 @@ const KEY_ORIGINAL={forward:"ArrowUp",back:"ArrowDown",strafeLeft:"ArrowLeft",
   strafeRight:"ArrowRight",turnLeft:"ArrowLeft",turnRight:"ArrowRight",
   fire:"ControlLeft",use:"Space",jump:"Space",crouch:"ControlLeft",
   run:"ShiftLeft",weapon1:"Digit1",weapon2:"Digit2",weapon3:"Digit3",
-  weapon4:"Digit4",prevWeapon:"KeyQ",minimap:"KeyM",pause:"Escape"};
+  weapon4:"Digit4",prevWeapon:"KeyQ",grenade:"KeyG",minimap:"KeyM",pause:"Escape"}; // round26 grenade為追加,原版方案亦保留G
 function applyOriginalKeys(){KEYBINDS={...KEY_ORIGINAL};saveSettings();uiSigCache="";} // A47 原版預設方案,CS保留
 function validKeybinds(d){
   const out={...KEY_DEFAULTS};
@@ -5145,6 +5220,7 @@ function validKeybinds(d){
 function switchWeapon(w){
   if(inTransition())return false;
   if(w<0||w>3||w>P.bestWeapon||w===P.weapon)return false;
+  cancelGrenadeHold(); // round27 CS:壓住手榴彈時切武器取消,不消耗
   if(P.attackElapsed!=null){P.queuedWeapon=w;return true;} // B22-27 攻擊中排隊,不取消攻擊
   P.prevWeapon=P.weapon;P.weapon=w;P.chosenWeapon=w; // B22-38 prev 統一:主動切換才記
   sfx("weaponSwitch");uiSigCache="";return true;
@@ -5499,7 +5575,7 @@ function startDemo(index,attract){
     const hasLevel=!!G.inGame&&!!G.level; // C08 以 inGame 判斷
     const L=hasLevel?G.level:null;
     G.demoSnapshot={difficulty:G.difficulty,health:P.health,ammo:P.ammo,
-      weapon:P.weapon,bestWeapon:P.bestWeapon,chosenWeapon:P.chosenWeapon,
+      weapon:P.weapon,bestWeapon:P.bestWeapon,chosenWeapon:P.chosenWeapon,grenades:P.grenades,
       prevWeapon:P.prevWeapon,crouchTouch:P.crouchTouch,jumpY:P.jumpY,vy:P.vy,
       score:P.score,lives:P.lives,nextLifeAt:P.nextLifeAt,
       keys:P.keys,episode:G.episode,levelIndex:G.levelIndex,oldScore:G.oldScore,
@@ -5566,7 +5642,7 @@ function restoreDemoSnapshot(screen){
       G.levelTime=s.levelTime;G.stats={...s.stats};
       G.levelSettled=s.levelSettled;
     }else{G.level=null;G.levelIndex=s.levelIndex;}
-    P.health=s.health;P.ammo=s.ammo;P.weapon=s.weapon;
+    P.health=s.health;P.ammo=s.ammo;P.weapon=s.weapon;P.grenades=s.grenades??3;
     P.bestWeapon=s.bestWeapon;P.chosenWeapon=s.chosenWeapon;
     P.prevWeapon=s.prevWeapon??0;P.crouchTouch=!!s.crouchTouch;
     P.jumpY=s.jumpY||0;P.vy=s.vy||0;
@@ -5667,6 +5743,7 @@ window.addEventListener("keydown",e=>{
     if(e.code===KEYBINDS.use)useAction();
     for(let w=0;w<4;w++)if(e.code===KEYBINDS["weapon"+(w+1)])switchWeapon(w);
     if(e.code===KEYBINDS.prevWeapon)switchPrevWeapon();
+    if(e.code===KEYBINDS.grenade)startGrenadeHold(); // round27 CS:按下舉起壓住延後
     if(e.code===KEYBINDS.minimap)toggleMinimap(); // round16
     if(e.code===KEYBINDS.jump&&!inTransition()){ // A20/C25
       if(P.jumpY===0){P.vy=2.6;sfx("jump");}else G.jumpBufferT=0.15;}
@@ -5716,6 +5793,7 @@ window.addEventListener("keydown",e=>{
   else if(G.screen==="title")menuActivate();
 });
 window.addEventListener("keyup",e=>{KEYS[e.key.toLowerCase()]=false;HELD_CODES.delete(e.code);
+  if(e.code===KEYBINDS.grenade)releaseGrenadeHold(); // round27 放開才投出
   if(e.code==="KeyM")G.minimapToggleT=0; // round20 單按 M 切換小地圖後放開即定案
   if(!HELD_CODES.has("KeyM")||!HELD_CODES.has("KeyL")||
      !HELD_CODES.has("KeyI"))mliLatch=false;});
@@ -5758,6 +5836,7 @@ function requestWakeLock(){ // A18 遊戲中防休眠（失敗忽略）
   }catch(e){}
 }
 function requestMouseLock(){ // CS：點遊戲畫面鎖定滑鼠，移動直接轉視角
+  if(EMBEDDED_PANEL){G.lockFailed=true;return;} // round29 面板內不鎖定,滑動即轉
   if(pointerLocked||!uiCanvas.requestPointerLock)return;
   // D40 Esc 解鎖後 Chrome 約1.25秒冷卻期拒絕重鎖：不重試、不設永久失敗，
   // 提示稍等（訊息節流避免佇列洗版）
@@ -5783,6 +5862,7 @@ uiCanvas.addEventListener("mousedown",e=>{
   // 觸控後瀏覽器會合成 mousedown，忽略避免選單點擊穿透兩層（round3）
   if(Date.now()-(UI.lastTouchAt||0)<800)return;
   ensureAudio();requestWakeLock();
+  try{uiCanvas.tabIndex=0;uiCanvas.focus({preventScroll:true});}catch(e){} // round29 點遊戲區取得焦點
   if(G.bindingAction){ // round12 滑鼠鍵綁定（左/中/右）
     const act=G.bindingAction,code="Mouse"+e.button;
     const swapped=bindKey(act,code);
@@ -5800,12 +5880,17 @@ uiCanvas.addEventListener("mousedown",e=>{
     G.hoverLook={x:e.clientX,y:e.clientY};
     if(pointerLocked){
       HELD_MOUSE.add(e.button); // 鎖定中：按鍵照常（射擊/使用等綁定）
-    }else if(!G.lockFailed&&Date.now()-(G.lockAttemptAt||0)>1200){
+      if("Mouse"+e.button===KEYBINDS.grenade)startGrenadeHold(); // round27 滑鼠鍵綁定壓住
+    }else if(!EMBEDDED_PANEL&&!G.lockFailed&&Date.now()-(G.lockAttemptAt||0)>1200){ // round29 面板內左鍵直接射擊
       // 首擊只鎖定不射擊；但鎖定在 iframe 內可能無聲失敗（無 error 事件），
       // 嘗試後 1.2 秒仍未鎖定就不再攔截點擊，滑動/拖曳轉向照常（round13）
       requestMouseLock();
     }else{
       HELD_MOUSE.add(e.button); // 鎖定不可用：左鍵照常射擊，滑動即轉視角
+      if("Mouse"+e.button===KEYBINDS.grenade)startGrenadeHold(); // round27
+      // round29 面板內快速點擊不漏射:按下即開火,不等下一幀輪詢
+      if("Mouse"+e.button===KEYBINDS.fire&&G.grenadeHoldT==null){
+        playerShoot();G.fireHeld=true;}
     }
     return;
   }
@@ -5814,8 +5899,13 @@ uiCanvas.addEventListener("mousedown",e=>{
 });
 window.addEventListener("mouseup",e=>{
   HELD_MOUSE.delete(e.button);
+  if("Mouse"+e.button===KEYBINDS.grenade)releaseGrenadeHold(); // round27 放開投出
   if(e.buttons===0)G.dragLook=null; // round13 放開全部按鍵清拖曳座標
   if(HELD_MOUSE.size===0){mouseFire=false;G.dragLook=null;}});
+// round29 滑鼠移出面板/視窗失焦:清座標與按鍵狀態,移回來不跳轉不卡射擊
+document.addEventListener("mouseleave",()=>{G.hoverLook=null;G.dragLook=null;});
+window.addEventListener("blur",()=>{G.hoverLook=null;G.dragLook=null;
+  HELD_MOUSE.clear();mouseFire=false;});
 document.addEventListener("pointerlockerror",()=>{G.lockFailed=true;}); // B52
 document.addEventListener("pointerlockchange",()=>{
   const was=pointerLocked;
@@ -5843,15 +5933,18 @@ window.addEventListener("mousemove",e=>{
   const ms=G.mouseSensitivity!=null?G.mouseSensitivity:G.sensitivity; // A8
   const inv=G.invertY?-1:1;
   // CS方向：滑鼠右移視角右轉、上移抬頭（invertY 可反轉俯仰）
+  const wf=lookWidthFactor(); // round29 窄面板放大靈敏度
   const applyLook=(dx,dy)=>{ // 三層共用：尖峰夾限防甩轉
-    P.yaw+=clamp(dx,-120,120)*0.0021*ms;
-    P.pitch=clamp(P.pitch-inv*clamp(dy,-120,120)*0.0021*ms*
+    P.yaw+=clamp(dx,-120,120)*0.0021*ms*wf;
+    P.pitch=clamp(P.pitch-inv*clamp(dy,-120,120)*0.0021*ms*wf*
       ((G.pitchRatio!=null?G.pitchRatio:0.75)/0.75),-1.25,1.25);};
   if(pointerLocked){
     applyLook(e.movementX||0,e.movementY||0); // 1) CS 鎖定滑鼠移動轉
   }else{
     // 2) 鎖定不可用/未鎖定：滑鼠在畫面上滑動（不按鍵）即轉視角；
     //    3) 按住拖曳同路徑。movementX 優先，無值時用座標差。
+    // round29 滑鼠剛移入面板:只記座標不轉,避免移出再進入視角跳轉卡住
+    if(!G.hoverLook&&!G.dragLook){G.hoverLook={x:e.clientX,y:e.clientY};return;}
     let dx=e.movementX||0,dy=e.movementY||0;
     if(!dx&&!dy&&G.hoverLook){
       dx=e.clientX-G.hoverLook.x;dy=e.clientY-G.hoverLook.y;}
@@ -5949,6 +6042,7 @@ uiCanvas.addEventListener("pointerdown",e=>{
     else if(b.id==="jump"&&!inTransition()){ // A20/C25
       if(P.jumpY===0){P.vy=2.6;sfx("jump");}else G.jumpBufferT=0.15;}
     else if(b.id==="crouch"&&!alreadyBtn){P.crouchTouch=!P.crouchTouch;} // 手機蹲下切換 + D25
+    else if(b.id==="grenade"&&!alreadyBtn)startGrenadeHold(); // round27 手機壓住舉起
     else if(b.id==="pause"&&!alreadyBtn)menuBack();
     // use/weapon：放開且仍在鈕內才觸發（A11 可滑開取消），見 touchEnd
     uiSigCache="";
@@ -5973,7 +6067,7 @@ uiCanvas.addEventListener("pointermove",e=>{
   if(e.pointerType==="pen"){
     if(G.dragLook&&(e.buttons&1)&&G.screen==="game"){
       const ms=G.mouseSensitivity!=null?G.mouseSensitivity:G.sensitivity;
-      P.yaw+=(e.clientX-G.dragLook.x)*0.004*ms;
+      P.yaw+=(e.clientX-G.dragLook.x)*0.004*ms*lookWidthFactor(); // round29
       P.pitch=clamp(P.pitch-(G.invertY?-1:1)*(e.clientY-G.dragLook.y)*0.004*ms*
         ((G.pitchRatio!=null?G.pitchRatio:0.75)/0.75),-1.25,1.25);
       G.dragLook={x:e.clientX,y:e.clientY};
@@ -6017,7 +6111,7 @@ function touchEnd(e){
   if(e.pointerId===TOUCH.lookId){TOUCH.lookId=null;TOUCH.lookLast=null;}
   if(TOUCH.fireLookLast&&TOUCH.fireLookLast.id===e.pointerId)
     TOUCH.fireLookLast=null;
-  for(const id of ["fire","use","weapon","pause","jump","crouch"]){
+  for(const id of ["fire","use","weapon","pause","jump","crouch","grenade"]){
     const set=TOUCH.btnIds&&TOUCH.btnIds[id];
     const wasIn=set&&set.has(e.pointerId);
     if(set)set.delete(e.pointerId);
@@ -6025,6 +6119,10 @@ function touchEnd(e){
     if(!set||set.size===0){
       TOUCH.btnState[id]=false;
       if(id==="fire")TOUCH.fire=false;
+    }
+    // round27 手榴彈鈕放開才投出;pointercancel(來電/手勢)取消不消耗
+    if(wasIn&&id==="grenade"&&(!set||set.size===0)){
+      if(e.type==="pointerup")releaseGrenadeHold();else cancelGrenadeHold();
     }
     // A11 use/weapon 放開觸發：仍在該鈕命中區（最近中心）才執行，滑開取消
     if(wasIn&&(id==="use"||id==="weapon")&&G.screen==="game"&&
@@ -6057,6 +6155,7 @@ if(window.matchMedia&&window.matchMedia("(pointer:coarse)").matches)UI.touch=tru
 // ---------- 更新 ----------
 function updatePlayer(dt){
   if(P.dead){
+    G.grenadeHoldT=null; // round27 壓住中死亡取消,不消耗
     G.deathT=(G.deathT||0)+dt;
     let angDiff=0;
     if(G.killer){ // B22-25 轉向 killerobj 當下位置,步進2tic/幀=140度/秒
@@ -6125,6 +6224,7 @@ function updatePlayer(dt){
     G.weaponHoldT=(G.weaponHoldT||0)+dt;
     if(G.weaponHoldT>0.55){G.weaponHoldT=0.25;G.weaponLongFired=true;cycleWeapon(1);}
   }else G.weaponHoldT=0;
+  P.velX=dt>0?mx/dt:0;P.velZ=dt>0?mz/dt:0; // round26 CS投擲繼承速度
   moveEntity(P,mx,mz,0.34375); // B22-01 MINDIST 0x5800
   // plane1=99 BJ victory proven（Thrust 0x154e0）
   if(G.level&&G.level.p1[Math.floor(P.z)*G.level.w+Math.floor(P.x)]===99&&!G.bjVictory){
@@ -6138,8 +6238,9 @@ function updatePlayer(dt){
     if(P.jumpY<=0){P.jumpY=0;P.vy=0;
       if(G.jumpBufferT>0&&!P.dead){G.jumpBufferT=0;P.vy=2.6;sfx("jump");}}
   }
+  updateGrenadeThrow(dt); // round26 手榴彈投擲動作
   // B02 攻擊狀態機推進（第一擊12tic、連射間隔依武器）
-  const wantFire=actionDown("fire")||TOUCH.fire; // round12 射擊綁定（預設滑鼠左鍵）
+  const wantFire=(actionDown("fire")||TOUCH.fire)&&G.grenadeHoldT==null; // round27 CS壓住手榴彈時不能開槍
   if(wantFire){
     if(WEAPONS[P.weapon].auto||!G.fireHeld)playerShoot();
     G.fireHeld=true;
@@ -6266,6 +6367,757 @@ function update(dt){
     }
   }
 }
+// ---------- round26 CS手榴彈（使用者追加功能，原版無此武器）----------
+// round32 物理改照 CS1.6 復刻版參數＋本遊戲比例換算（derived 揭露）：
+// 參考來源 GitHub anas1412/bootleg16 sim/src/grenades.rs（CS1.6 GoldSrc
+// MOVETYPE_BOUNCE 參數，僅參考參數值、未複製程式碼）：
+//   HE 重力 scale 0.55、friction 0.7（clip backoff 2-0.7=1.3：撞擊法向
+//   分量剩 30% 反彈、切向分量不減速）、引信 1.5 秒、初速 (90-p)*6
+//   上限 750 u/s（p 為出手俯仰重映射，平瞄 p=-10 -> 600 u/s，上抬更快、
+//   下瞄更慢）、出手位置眼+方向*16u、玩家速度繼承 1.0 倍、彈跳 10 次
+//   停、地面滾動衰減、HE 傷害 100、半徑 350u。
+// 比例換算（考慮本遊戲比例，不硬套舊版 1格=100u）：
+//   以身高對齊為基準：CS 玩家身高 72u = 本版站立身高 0.9 格
+//   -> 1 格 = 80 CS units。眼高 CS 64u 換算 0.80 格，本版眼高 0.55 格
+//   （原版比例眼位較低、房高僅 1 格），出手高度維持本版眼高不改；
+//   移動速度 CS 跑速 250u/s 換算 3.125 格/秒，本版跑速 11.216 格/秒
+//   遠快於 CS，故速度繼承量以 CS 跑速換算值為上限，避免飛出地圖。
+//   換算結果：平投初速 600/80=7.5 格/秒（上限 750/80=9.375）、
+//   重力 0.55*800/80=5.5 格/秒^2、出手前移 16/80=0.20 格、
+//   爆炸半徑 350/80=4.375 格、繼承上限 250/80=3.125 格/秒。
+//   舊 round29 用 CS2 參數（初速固定675、重力320、彈跳全分量0.45、
+//   引信1.6、繼承1.25倍、1格=100u），弧線太飄太遠，與 CS1.6 手感差異大。
+// 牆/門遮擋爆炸：真3D視線判定（losClear），被牆擋住不受傷。
+// 模型：2D像素堆疊偽3D（正/背/側三面 derived 像素圖，見 grenadeModel），
+// 飛行旋轉可見立體感。爆炸火光/煙用原版精靈382-384/378-381；
+// 爆炸音效原版無 digi（火箭 sound86 亦無），沿用既有合成 rocketBoom
+// （derived，不宣稱原版音效）。手持圖為使用者提供素材（drawHandGrenade）。
+const GRENADE={unitsPerTile:80,gravity:5.5,fuse:1.5,damage:100,radius:4.375,
+  friction:0.7,normalKeep:0.3,rollFriction:3.0,radiusBody:0.06,windup:0.25,
+  anim:0.45,follow:0.20,pitchBiasDeg:10,spawnForward:0.20,inherit:1.0,
+  inheritCap:3.125,maxBounces:10,settleSpeed:0.375}; // round32 CS1.6+比例換算
+function palNearest(r,g,b){ // 調色盤最近色（derived像素圖用原版調色盤色）
+  let best=0,bd=1e18;
+  for(let i=0;i<S.palette.length;i++){const p=S.palette[i];if(!p)continue;
+    const d=(p[0]-r)*(p[0]-r)+(p[1]-g)*(p[1]-g)+(p[2]-b)*(p[2]-b);
+    if(d<bd){bd=d;best=i;}}
+  return best;
+}
+const GRENADE_COLORS={K:[26,28,20],D:[63,74,38],O:[92,107,53],
+  L:[138,154,82],G:[107,111,114],W:[200,204,206],Y:[168,140,60]};
+// 手榴彈三面2D像素圖（derived新繪，非原版素材）：正面含拉環/壓桿、
+// 背面純彈體、側面壓桿輪廓。堆疊方式同人物：正+背+左側+右側交集。
+const GRENADE_ART_FRONT=[
+".......KKKK.......",
+"......KGGGGK......",
+".....KGWWGGK..KK..",
+".....KGGGGK..K..K.",
+"....KKKKKKKK.KK...",
+"...KDOOOOOODKG....",
+"..KDOOLOOOODDKG...",
+"..KOLOOOOOOODKG...",
+".KDOOOOOOOOODDK...",
+".KOOOOOOOOOOODK...",
+".KODODODODODODK...",
+".KOOOOOOOOOOOODK..",
+".KODODODODODODK...",
+".KOOOOOOOOOOOODK..",
+".KODODODODODODK...",
+".KOOOOOOOOOOOODK..",
+".KDOOOOOOOOOODDK..",
+"..KDOOOOOOOODDK...",
+"..KDDOOOOOODDDK...",
+"...KDDOOOODDK.....",
+"....KKKKKKKK......"];
+const GRENADE_ART_BACK=[
+".......KKKK.......",
+"......KGGGGK......",
+".....KGGGGGK......",
+".....KGGGGK.......",
+"....KKKKKKKK......",
+"...KDOOOOOODK.....",
+"..KDOOOOOOODDK....",
+"..KOOOOOOOOODK....",
+".KDOOOOOOOOODDK...",
+".KOOOOOOOOOOODK...",
+".KODODODODODODK...",
+".KOOOOOOOOOOOODK..",
+".KODODODODODODK...",
+".KOOOOOOOOOOOODK..",
+".KODODODODODODK...",
+".KOOOOOOOOOOOODK..",
+".KDOOOOOOOOOODDK..",
+"..KDOOOOOOOODDK...",
+"..KDDOOOOOODDDK...",
+"...KDDOOOODDK.....",
+"....KKKKKKKK......"];
+const GRENADE_ART_SIDE=[
+"....KKKK........",
+"...KGGGGK...KK..",
+"...KGWWGK..K..K.",
+"...KGGGGK...KK..",
+"..KKKKKKKK..G...",
+".KDOOOOOODKG....",
+"KDOOLOOODDKG....",
+"KOLOOOOOODKG....",
+"KDOOOOOOODDK....",
+"KOOOOOOOOODK....",
+"KODODODODODK....",
+"KOOOOOOOOODK....",
+"KODODODODODK....",
+"KOOOOOOOOODK....",
+"KDOOOOOOODDK....",
+".KDOOOOOODDK....",
+".KDDOOOODDDK....",
+"..KKKKKKKK......"];
+function artMask(art){
+  const h=art.length,w=Math.max(...art.map(r=>r.length));
+  const mask=new Uint8Array(64*64),colorMap=new Int16Array(64*64).fill(-1);
+  const ox=Math.round(32-w/2),oy=Math.round(32-h/2);
+  const cache={};
+  for(let y=0;y<h;y++)for(let x=0;x<art[y].length;x++){
+    const ch=art[y][x];if(ch==="."||ch===" ")continue;
+    if(cache[ch]==null){const c=GRENADE_COLORS[ch]||[128,128,128];
+      cache[ch]=palNearest(c[0],c[1],c[2]);}
+    mask[(oy+y)*64+(ox+x)]=1;colorMap[(oy+y)*64+(ox+x)]=cache[ch];
+  }
+  return{mask,colorMap};
+}
+let _grenadeModel=null;
+function grenadeModel(){ // 2D像素堆疊：正/背/左側/右側（derived）
+  if(_grenadeModel)return _grenadeModel;
+  const f=artMask(GRENADE_ART_FRONT),b=artMask(GRENADE_ART_BACK),
+        sd=artMask(GRENADE_ART_SIDE);
+  _grenadeModel=buildVoxelModel("grenade26",[
+    {sprite:-1,phi:0,mask:f.mask,colorMap:f.colorMap,derived:true},
+    {sprite:-1,phi:Math.PI,mask:b.mask,colorMap:b.colorMap,derived:true},
+    {sprite:-1,phi:Math.PI/2,mask:sd.mask,colorMap:sd.colorMap,derived:true},
+    {sprite:-1,phi:-Math.PI/2,mask:sd.mask,colorMap:sd.colorMap,derived:true},
+  ],0,{chamfer:true});
+  return _grenadeModel;
+}
+// 手持手榴彈第一人稱圖（round28 使用者提供素材 1.png，其他AI繪製）：
+// 原圖透明底，裁切主體、去白邊、縮放192x197像素圖內嵌（資料夾/空間同源，
+// 無 fetch，file:// 可開）。壓住舉起與投擲動作時顯示。
+const HAND_GRENADE_SRC="data:image/png;base64,"+
+  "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";
+let _handGrenadeImg=null,_handGrenadeReady=false;
+function handGrenadeCanvas(){
+  if(!_handGrenadeImg){
+    _handGrenadeImg=new Image();
+    _handGrenadeImg.onload=()=>{_handGrenadeReady=true;};
+    _handGrenadeImg.src=HAND_GRENADE_SRC;
+  }
+  return _handGrenadeReady?_handGrenadeImg:null;
+}
+handGrenadeCanvas(); // 預載,壓住舉起時不閃缺圖
+function drawHandGrenade(v,c){
+  // round27 CS操作：按下0.25秒舉起,壓住停在舉起姿勢(可移動瞄準),
+  // 放開投出後下揮淡出。壓住期間引信未啟動、數量未扣。
+  const img=handGrenadeCanvas();if(!img)return;
+  let raise,follow;
+  if(G.grenadeHoldT!=null){raise=Math.min(1,G.grenadeHoldT/GRENADE.windup);follow=0;}
+  else{raise=1;follow=1-Math.max(0,G.grenadeAnimT||0)/GRENADE.follow;}
+  // round28 使用者素材:右下約畫面1/3寬,袖口切齊右下,等比例不擋HUD
+  const size=Math.min(v.h*0.62,v.w*0.34);
+  const hgt=size*img.naturalHeight/img.naturalWidth;
+  const bobX=Math.sin(P.bobT)*size*0.012;
+  const x=v.x+v.w-size*0.99+bobX+follow*size*0.10;
+  const y=v.y+v.h-hgt*(0.52+0.48*raise)+follow*hgt*0.30;
+  c.imageSmoothingEnabled=false;
+  c.globalAlpha=1-follow*0.7;
+  c.drawImage(img,Math.round(x),Math.round(y),size,hgt);
+  c.globalAlpha=1;
+}
+// round27 CS相同操作（使用者追加）：G/投擲鈕按下舉起手榴彈,壓住不放
+// 延後投擲(期間可移動/轉向瞄準、不能開槍),放開才投出並扣1顆,
+// 引信自放開投出起算1.6秒;切武器/暫停/死亡/pointercancel取消不消耗。
+function startGrenadeHold(){
+  if(G.screen!=="game"||G.demo||P.dead||G.getPsychedT>0||inTransition())return false;
+  if(G.grenadeHoldT!=null||(G.grenadeAnimT||0)>0||(P.grenadeCd||0)>0)return false;
+  if((P.grenades||0)<=0){showMessage("手榴彈用完了");sfx("useInvalid");return false;}
+  G.grenadeHoldT=0;uiSigCache="";return true;
+}
+function cancelGrenadeHold(){
+  if(G.grenadeHoldT==null)return false;
+  G.grenadeHoldT=null;uiSigCache="";return true;
+}
+function releaseGrenadeHold(){
+  if(G.grenadeHoldT==null)return false;
+  G.grenadeHoldT=null;
+  if(G.screen!=="game"||G.demo||P.dead||inTransition()){uiSigCache="";return false;}
+  if((P.grenades||0)<=0){uiSigCache="";return false;}
+  P.grenades--;P.grenadeCd=0.8; // 放開才扣1顆
+  G.grenadeAnimT=GRENADE.follow;G.grenadeReleased=true;
+  releaseGrenade(); // 引信自此起算
+  uiSigCache="";return true;
+}
+function throwGrenade(){ // 相容舊呼叫/測試:舉起後立即放開投出
+  if(G.grenadeHoldT!=null)return releaseGrenadeHold();
+  return startGrenadeHold()&&releaseGrenadeHold();
+}
+function grenadeThrowPitch(pitch){ // CS出手上抬:平瞄+10度,垂直瞄準漸減至0
+  const deg=pitch*180/Math.PI;
+  return pitch+(90-Math.min(90,Math.abs(deg)))*GRENADE.pitchBiasDeg/90*Math.PI/180;
+}
+function grenadeThrowSpeed(pitch){ // round32 CS1.6:初速(90-p)*6上限750u/s,除以80換算格/秒
+  const deg=pitch*180/Math.PI; // 本版pitch正=上抬;GoldSrc p正=下瞄
+  const p=deg>=0?-10-deg*(80/90):-10-deg*(100/90); // 出手俯仰重映射(平瞄p=-10)
+  return Math.min(750,(90-p)*6)/GRENADE.unitsPerTile;
+}
+function releaseGrenade(){
+  const L=G.level;if(!L)return;
+  const eye=playerEye(),tp=grenadeThrowPitch(P.pitch),cp=Math.cos(tp);
+  const dir=[Math.sin(P.yaw)*cp,Math.sin(tp),-Math.cos(P.yaw)*cp];
+  // CS1.6：初速隨俯仰變化 + 1.0*玩家速度繼承（水平量上限見上方註解）
+  const spd=grenadeThrowSpeed(P.pitch);
+  let ix=(P.velX||0)*GRENADE.inherit,iz=(P.velZ||0)*GRENADE.inherit;
+  const imag=Math.hypot(ix,iz);
+  if(imag>GRENADE.inheritCap){ix*=GRENADE.inheritCap/imag;iz*=GRENADE.inheritCap/imag;}
+  const vx=dir[0]*spd+ix;
+  const vz=dir[2]*spd+iz;
+  const vy=dir[1]*spd+(P.vy||0)*GRENADE.inherit; // 跳投:垂直速度1.0倍繼承(CS1.6)
+  // CS出手位置:眼+方向*16u;前方貼牆時退回眼位避免生在牆內
+  let sx=eye[0]+dir[0]*GRENADE.spawnForward,
+      sz=eye[2]+dir[2]*GRENADE.spawnForward,
+      sy=Math.min(1-GRENADE.radiusBody,Math.max(GRENADE.radiusBody,
+        eye[1]+dir[1]*GRENADE.spawnForward));
+  if(projectileBlocked(sx,sz)){sx=eye[0];sz=eye[2];}
+  L.projectiles=L.projectiles||[];
+  L.projectiles.push({kind:"grenade",
+    x:sx,z:sz,y:sy,
+    dx:dir[0],dz:dir[2],speed:0,vx,vy,vz,
+    fuse:GRENADE.fuse,animT:0,life:10,spin:9,spinA:P.yaw,throwSpeed:spd,
+    bounces:0,resting:false,throwPitch:tp});
+  sfx("weaponSwitch"); // 投擲輕響（derived合成）
+}
+function updateGrenadeThrow(dt){
+  if(P.grenadeCd>0)P.grenadeCd-=dt;
+  if(G.grenadeHoldT!=null){ // round27 壓住中:只累計舉起時間,不投不扣
+    if(P.dead||G.screen!=="game")cancelGrenadeHold();
+    else G.grenadeHoldT+=dt;
+    uiSigCache="";
+  }
+  if((G.grenadeAnimT||0)<=0)return;
+  G.grenadeAnimT-=dt;
+  if(G.grenadeAnimT<=0)G.grenadeAnimT=0;
+  uiSigCache="";
+}
+function explodeGrenade(pr,spawned){
+  const L=G.level;
+  sfx("rocketBoom",pr.x,pr.z); // 原版無爆炸digi,沿用合成(derived揭露)
+  G.madeNoise=true; // 爆炸聲驚動敵人（同原版槍聲madenoise機制）
+  // 火光（原版精靈382-384放大）+ 煙（378-381上升）
+  spawned.push({x:pr.x,z:pr.z,y:Math.max(pr.y,0.25),dx:0,dz:0,speed:0,
+    kind:"explosion",sprite:382,animT:0,life:18/70,scale:1.7});
+  for(let i=0;i<3;i++)
+    spawned.push({x:pr.x+(i-1)*0.18,z:pr.z+(i%2?0.15:-0.15),
+      y:Math.max(pr.y,0.2)+i*0.12,dx:0,dz:0,speed:0,kind:"smoke",
+      sprite:378,animT:i*0.05,life:0.8,scale:1.25,vy:0.4});
+  const dmgAt=(tx,ty,tz)=>{
+    const d=Math.hypot(tx-pr.x,ty-pr.y,tz-pr.z);
+    if(d>=GRENADE.radius)return 0;
+    if(!checkLineOriginal(pr.x,pr.z,tx,tz)||
+       !losClear(pr.x,Math.max(pr.y,0.12),pr.z,tx,ty,tz))return 0; // 牆/門擋(原版CheckLine+真3D)
+    return Math.max(1,Math.round(GRENADE.damage*(1-d/GRENADE.radius)));
+  };
+  let hit=0;
+  for(const e of L.enemies){
+    if(e.state==="die"||e.state==="dead")continue;
+    const dmg=dmgAt(e.x,0.45,e.z);
+    if(dmg>0){damageEnemy(e,dmg,{point:[e.x,0.45,e.z]});hit++;}
+    else if(Math.hypot(e.x-pr.x,e.z-pr.z)<6&&!e.alert&&
+      checkLineOriginal(pr.x,pr.z,e.x,e.z))firstSighting(e);
+  }
+  const pdmg=P.dead?0:dmgAt(P.x,playerCenterY(),P.z);
+  if(pdmg>0)damagePlayer(pdmg,"grenade",pr);
+  G.lastGrenadeBoom={x:pr.x,z:pr.z,y:pr.y,enemiesHit:hit,playerDmg:pdmg};
+}
+function updateGrenade(pr,dt,spawned){
+  pr.fuse-=dt;
+  const steps=Math.max(1,Math.ceil(dt/0.008)),h=dt/steps,r=GRENADE.radiusBody;
+  // round32 CS1.6 clip:撞擊法向分量剩30%反彈,切向不減速(friction0.7)
+  const bounce=(axis)=>{
+    pr.bounces++;
+    if(pr.bounces>=GRENADE.maxBounces){pr.vx=0;pr.vy=0;pr.vz=0;pr.resting=true;return;}
+    if(axis==="x")pr.vx=-pr.vx*GRENADE.normalKeep;
+    else if(axis==="z")pr.vz=-pr.vz*GRENADE.normalKeep;
+    else pr.vy=-pr.vy*GRENADE.normalKeep;
+  };
+  for(let i=0;i<steps;i++){
+    if(pr.resting)break;
+    pr.vy-=GRENADE.gravity*h;
+    let nx=pr.x+pr.vx*h;
+    if(projectileBlocked(nx,pr.z)&&pr.y<1){
+      if(Math.abs(pr.vx)>0.6)sfx("wallBump",pr.x,pr.z);
+      bounce("x");
+    }else pr.x=nx;
+    let nz=pr.z+pr.vz*h;
+    if(projectileBlocked(pr.x,nz)&&pr.y<1){
+      if(Math.abs(pr.vz)>0.6)sfx("wallBump",pr.x,pr.z);
+      bounce("z");
+    }else pr.z=nz;
+    pr.y+=pr.vy*h;
+    if(pr.y<=r){
+      pr.y=r;
+      if(pr.vy<-0.45){bounce("y");sfx("wallBump",pr.x,pr.z);
+        // CS1.6:反彈後總速低於30u/s(0.375格/秒)落地停穩改滾動
+        if(Math.hypot(pr.vx,pr.vy,pr.vz)<GRENADE.settleSpeed)pr.vy=0;
+      }else{pr.vy=0; // 地面滾動摩擦衰減
+        const f=Math.exp(-GRENADE.rollFriction*h);
+        pr.vx*=f;pr.vz*=f;
+        if(Math.hypot(pr.vx,pr.vz)<0.05){pr.vx=0;pr.vz=0;pr.resting=true;}
+      }
+    }
+    if(pr.y>=1-r&&pr.vy>0){pr.y=1-r;bounce("y");} // 天花板同clip規則
+  }
+  pr.spinA=(pr.spinA||0)+pr.spin*dt*(pr.resting?0.15:1); // 飛行旋轉
+  if(pr.fuse<=0){pr.dead=true;explodeGrenade(pr,spawned);}
+}
 function projectileBlocked(x,z){ // B22-20/C22-42 CheckPosition 0.125 AABB actorat
   const L=G.level;
   for(let cy=Math.floor(z-0.125);cy<=Math.floor(z+0.125-1e-9);cy++)
@@ -6281,7 +7133,9 @@ function updateProjectiles(dt){
   for(const pr of L.projectiles){
     pr.animT+=dt;
     if(pr.kind==="smoke"||pr.kind==="explosion"){
+      if(pr.vy)pr.y+=pr.vy*dt; // round26 煙上升
       pr.life-=dt;if(pr.life<=0)pr.dead=true;continue;}
+    if(pr.kind==="grenade"){updateGrenade(pr,dt,spawned);continue;} // round26
     // B22-21 無壽命上限,只因撞牆/命中消失
     pr.x+=pr.dx*pr.speed*dt;pr.z+=pr.dz*pr.speed*dt;
     if(pr.kind==="rocket"){ // C22-42 A_Rocket 每3tic生成煙(3tic/幀)
@@ -6322,10 +7176,10 @@ function uiSignature(){
     G.mouseSens9,G.lastSlot||0,G.tally?Math.floor(G.tally.bonusShown)+","+G.tally.stage+","+(G.tally.done?1:0):"",
     Math.round((G.damageFlash||0)),Math.round((G.bonusFlash||0)),facePic());
   if(G.screen==="game"||G.screen==="pause"){
-    parts.push(G.levelIndex,P.health,P.ammo,P.lives,P.keys,P.weapon,facePic(),
+    parts.push(G.levelIndex,P.health,P.ammo,P.lives,P.keys,P.weapon,P.grenades,facePic(),
       P.dead?1:0,G.demo?1:0,G.getPsychedT>0?1:0,
       P.attackT>0?Math.ceil(P.attackT*70):0,
-      P.attackPending>0?1:0,Math.round(P.jumpY*20), // B8
+      P.attackPending>0?1:0,Math.round(P.jumpY*20),Math.ceil((G.grenadeAnimT||0)*20),G.grenadeHoldT==null?-1:Math.min(20,Math.ceil(G.grenadeHoldT*40)), // B8+round26/27壓住舉起動畫
       Math.round(Math.sin(P.bobT)*12), // B9 量化放寬減少全畫布重繪
       G.messageT>0?G.message:"",
       Math.round(G.redFlash*10),Math.round(G.goldFlash*10),
@@ -6561,13 +7415,13 @@ window.__WOLF_GAME__={G,P,S,UI,ASSETS,loadLevel,newGame,startLevel,exitLevel,
   storageAvailable,saveSlotsInfo,startDemo,finishDemo,loadHighScores,insertHighScore,qualifiesHighScore,saveChecksum,soundPriority,JUKEBOX,MUSIC_UNUSED,setEpisodeEnd,setGameOver,confirmTextEntry,cancelTextEntry,doorInFront,applyPickup,accumulateEpisodeTotals,update,updateDemo,
   computeLayout,saveGame,loadGame,touchLookFactor,doorAABB,updateAttack,clearAttack,fireWeapon,findPath,exitDemo,
   touchButtons,escButton,inEscButton,nearestTouchButton,joyAnalog,toggleMinimap,applyMliCheat,checkMliCheat,cheatItems,applyCheat,drawCheatMenu,minimapGeom,minimapProject,drawMinimap,MINIMAP_RANGE,switchWeapon,cycleWeapon,switchPrevWeapon,modelStatic,modelIoU,modelViewStats,buildVoxelModel,playerHeight,adjustSetting,clearInputs,clearConfirms,autoPauseOnHide,TOUCH,
-  KEY_ACTIONS,KEY_DEFAULTS,get KEYBINDS(){return KEYBINDS;},bindKey,resetKeybinds,actionDown,keyLabel,controlLines,requestMouseLock,HELD_CODES,HELD_MOUSE,
+  KEY_ACTIONS,KEY_DEFAULTS,get KEYBINDS(){return KEYBINDS;},bindKey,resetKeybinds,actionDown,keyLabel,controlLines,requestMouseLock,HELD_CODES,HELD_MOUSE,EMBEDDED_PANEL,lookWidthFactor,
   MUSIC,MUSIC_NAMES,LEVEL_SONGS,parseIMF,decodeAllMusic,startMusic,stopMusic,Opl2,ImfPlayer,
   updateMusic,desiredMusic,musicRMS,
   HELP_PAGES,END_TEXTS,finishTally,updateTally,deathTicsOf,deathTotalTic,
   selectRunDir,giveAmmo,ruleMessage,applyOriginalKeys,KEY_ORIGINAL,episodeEnemyCounts,DIFFICULTIES,
   startScoreCheck,finishEndText,pagedKey,doubleColRows,adjustViewSize,acceptViewSize,cancelViewSize,
-  projectileBlocked,enemyDeathScream,doorAreaConnected,
+  drawGrenadeSilhouette,projectileBlocked,enemyDeathScream,doorAreaConnected,throwGrenade,startGrenadeHold,releaseGrenadeHold,cancelGrenadeHold,releaseGrenade,grenadeThrowPitch,grenadeThrowSpeed,updateGrenade,explodeGrenade,grenadeModel,GRENADE,handGrenadeCanvas,handGrenadeReady:()=>_handGrenadeReady,drawHandGrenade,
   warp:(x,z,yaw,pitch)=>{P.x=x;P.z=z;if(yaw!=null)P.yaw=yaw;
     if(pitch!=null)P.pitch=pitch;},
   aimAt:(x,y,z)=>{const dx=x-P.x,dz=z-P.z;

@@ -14,7 +14,7 @@
   P(44,{kind:"key",keyBit:2});               // 銀鑰匙
   P(47,{kind:"health",amount:10});           // 食物
   P(48,{kind:"health",amount:25});           // 急救包
-  P(49,{kind:"ammo",amount:8});              // 彈匣
+  P(49,{kind:"ammo",amount:8,grenade:1});    // 彈藥箱+8發;round30使用者追加:同時手榴彈+1無上限
   P(50,{kind:"weapon",weapon:2,ammo:6}); // proven +6     // 機槍
   P(51,{kind:"weapon",weapon:3,ammo:6});     // 格林機槍
   P(52,{kind:"treasure",score:100});         // 十字架
