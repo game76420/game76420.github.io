@@ -1480,3 +1480,96 @@ canvas#game{will-change:transform}
   #touch-actions .touch-btn{height:min(15vw,7.5dvh);min-height:48px}
   #touch-p2{grid-area:left;align-self:end}
 }
+
+/* ===== R59 熱修:豎版排列不合理(使用者回報) =====
+   R58 豎版問題:控制簇被 grid 1fr 推到下半部、舞台與控制間
+   大片空白、右欄道具/水球/動作擠成直串、彈簧鑽頭落單一行
+   貼底。R59 重排(僅豎版,橫版 R58 掌機排列不變):
+   舞台置中上方;暫停列緊貼舞台右下方(EXIT 下方,R57 位置);
+   主控制列緊接其下——左搖桿、右道具上+水球下;
+   丟球/引爆/彈簧鑽頭改全寬一列三顆等寬,不再落單;
+   暫停貼舞台、主控制列居中、動作列貼底拇指區,三段均分剩餘高度。
+   只借掌機排列法,無遊戲機造型外殼。手機排列屬 HTML 適配,
+   非原版規則,揭露。保留 R52 按下+鈕內放開防誤觸。 */
+@media (pointer:coarse) and (orientation:portrait){
+  #touch-game{display:flex;flex-direction:column;flex:1;min-height:0;
+    justify-content:space-between;gap:3.5vw;padding:1vw 0 2vw}
+  #touch-topbar{order:0;width:100%;padding:0}
+  #btn-pause-touch{width:min(28vw,118px);min-width:92px;height:40px;min-height:40px}
+  #touch-main{order:1;display:flex;flex:none;flex-direction:row;
+    justify-content:space-between;align-items:center;gap:4vw;
+    padding:0 1vw}
+  #joystick{width:min(44vw,24dvh);height:min(44vw,24dvh)}
+  #touch-right{display:flex;flex-direction:column;align-items:center;gap:3vw}
+  .touch-item{width:min(32vw,17dvh);height:min(14vw,7dvh);min-height:50px;font-size:19px}
+  .touch-balloon{width:min(34vw,18dvh);height:min(34vw,18dvh);font-size:25px}
+  #touch-actions{order:2;display:grid;width:100%;margin:0;
+    grid-template-columns:repeat(3,minmax(0,1fr));gap:2.5vw}
+  #touch-actions:has(#btn-p2-balloon-touch:not(.hidden)){
+    grid-template-columns:repeat(4,minmax(0,1fr))}
+  #touch-actions .touch-btn{height:min(15vw,8dvh);min-height:54px;font-size:17px}
+  #touch-p2{order:3}
+}
+
+/* R59 補:豎版主畫面拉最大+人物列下方橫排(使用者裁決)
+   舞台放大至 126vw,地圖畫布約 99vw 滿寬,右側欄裁出畫面;
+   人物/計時/能力/道具由 JS 移到畫面下方橫列(portrait-players)。
+   結算 overlay 寬度反向補償不被裁。僅豎版遊戲頁。 */
+#portrait-players{display:none}
+@media (pointer:coarse) and (orientation:portrait){
+  #wrap:has(#main:not(.hidden)) #main{
+    width:126vw;max-width:none;margin-left:0;flex:none}
+  #main #overlay{width:79.4%;right:auto}
+  #portrait-players{order:0;display:flex;align-items:center;
+    flex-wrap:wrap;gap:1vw 3vw;width:100%;min-height:48px}
+  #touch-topbar{order:1}#touch-main{order:2}
+  #touch-actions{order:3}#touch-p2{order:4}
+  #portrait-players #side-players{position:static;display:flex;
+    align-items:center;gap:3.5vw;width:auto;height:auto;flex:1}
+  #portrait-players .side-player{position:relative;left:auto;top:auto!important;
+    width:auto;height:46px;margin:0;display:flex;align-items:center;gap:1px}
+  #portrait-players .portrait-layers{height:46px}
+  #portrait-players .portrait-layers img{height:46px;width:auto}
+  #portrait-players .portrait-handle{display:none}
+  #portrait-players .level{position:static;display:flex}
+  #portrait-players .level img{height:17px;width:auto}
+  #portrait-players .side-name{position:static;font-size:13px;margin-left:2px}
+  #portrait-players #side-time{position:static;display:flex;align-items:center}
+  #portrait-players #side-time img{height:19px;width:auto}
+  #portrait-players #side-abilities,#portrait-players #side-items{
+    position:static;width:auto;display:flex;gap:1vw}
+  #portrait-players .ab{height:26px}
+  #portrait-players .ab img{height:26px;width:auto}
+}
+
+@media (pointer:coarse) and (orientation:portrait){
+  #portrait-players .portrait-layers{flex:none;width:58px;overflow:visible}
+  #portrait-players .portrait-layers img{max-width:none}
+  #portrait-players .side-name{flex:none;white-space:nowrap}
+  #portrait-players #side-time .t-min,#portrait-players #side-time .t-sec{width:auto}
+  #portrait-players #side-time img{margin:0}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  #portrait-players .side-player{flex:none;height:42px}
+  #portrait-players .portrait-layers{width:51px;height:38px;order:1}
+  #portrait-players .portrait-layers img{height:38px}
+  #portrait-players .level{order:2}
+  #portrait-players .side-name{order:3;font-size:12px;position:relative;z-index:2}
+  #portrait-players #side-time{gap:0}
+  #portrait-players #side-time .t-min{display:flex}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  #portrait-players .side-player .portrait-layers{position:relative;left:auto;top:auto}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  #portrait-players #side-players{flex:none}
+  #portrait-players .side-name{max-width:none;overflow:visible;text-overflow:clip}
+  #portrait-players #side-time{margin-left:auto}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  #portrait-players .side-player{flex-direction:column;height:52px;gap:0}
+  #portrait-players .portrait-layers{width:44px;height:33px}
+  #portrait-players .portrait-layers img{height:33px}
+  #portrait-players .level{position:absolute;right:-4px;top:0}
+  #portrait-players .side-name{font-size:11px;margin:1px 0 0;text-align:center}
+}

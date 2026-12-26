@@ -8302,6 +8302,26 @@
     return !!(window.matchMedia &&
       window.matchMedia('(orientation: portrait)').matches);
   }
+  /* R59 豎版:主畫面拉最大(舞台放大裁去右側欄),人物列/計時/
+   * 能力/道具移到畫面下方橫著排列;橫版/桌機移回原側欄。
+   * 手機排列屬 HTML 適配,非原版規則,揭露。 */
+  function layoutPortraitPlayers59() {
+    var row = $('portrait-players'), panel = $('side-panel');
+    if (!row || !panel) return;
+    var portrait = window.matchMedia &&
+      window.matchMedia('(pointer:coarse) and (orientation:portrait)').matches;
+    ['side-players', 'side-time', 'side-abilities', 'side-items'].forEach(function (id) {
+      var el = $(id); if (!el) return;
+      if (portrait) { if (el.parentNode !== row) row.appendChild(el); }
+      else if (el.parentNode !== panel) panel.appendChild(el);
+    });
+  }
+  if (window.matchMedia) {
+    var mq59 = window.matchMedia('(pointer:coarse) and (orientation:portrait)');
+    if (mq59.addEventListener) mq59.addEventListener('change', layoutPortraitPlayers59);
+    window.addEventListener('resize', layoutPortraitPlayers59);
+  }
+  layoutPortraitPlayers59();
   function hideTouchSelMap47() {
     var menu = $('touch-selmap');
     if (menu) menu.classList.add('hidden');

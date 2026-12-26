@@ -7,14 +7,14 @@
 <meta name="description" content="彈水阿給 BnB_001 HTML 單機重製，解壓雙擊 index.html 即可玩">
 <meta name="theme-color" content="#00599b">
 <link rel="icon" type="image/webp" href="extracted/image/Fx/Icon/Set_defaulticon_frames/frame_000.webp">
-<link rel="stylesheet" href="css/style.css?v=fixed58">
+<link rel="stylesheet" href="css/style.css?v=fixed59">
 <!-- R41-C 效能(index層): 三支JS在body尾才被發現,head先preload平行抓取
      (href須與script src逐字相同含?v=,否則重複下載);file://下preload
      僅為提示,不支援時忽略,不影響雙擊開啟。defer不加:script已在body尾,
      defer只會延後engine並打亂尾端補丁script順序。 -->
-<link rel="preload" as="script" fetchpriority="high" href="js/data36.js?v=fixed58">
-<link rel="preload" as="script" href="js/ai.js?v=fixed58">
-<link rel="preload" as="script" href="js/engine.js?v=fixed58">
+<link rel="preload" as="script" fetchpriority="high" href="js/data36.js?v=fixed59">
+<link rel="preload" as="script" href="js/ai.js?v=fixed59">
+<link rel="preload" as="script" href="js/engine.js?v=fixed59">
 <!-- R41-C: 登入後下一頁頻道背景idle預抓(prefetch低優先,不搶首屏) -->
 <link rel="prefetch" as="image" href="extracted/image/Cx/StageChannel/CAStage.webp">
 <!-- R39 首屏: 登入舞台背景(JS 設定)提前高優先抓取 -->
@@ -22,8 +22,8 @@
 <!-- 第十二輪效能: 關鍵 JSON 在 head 即平行抓取(engine 取用 __bnbEarly;
      link preload as=fetch 實測與 fetch 重複下載,故改此法) -->
 <script>
-window.__bnbEarly = {}; window.__bnbBuild = 'fixed58';
-try { console.log('[BnB] build fixed58'); } catch (e) {}
+window.__bnbEarly = {}; window.__bnbBuild = 'fixed59';
+try { console.log('[BnB] build fixed59'); } catch (e) {}
 if (!window.__bnbData36 && location.protocol !== 'file:') { /* R36 內嵌資料優先;R34 空間 iframe 可能是 blob:/about: 等非 http protocol,仍可 fetch 相對路徑;只擋 file: */
   var __ej = function (u, prio) {
     /* R27 空間搬移防呆:原路徑與 assets/ 前綴都試,任一成功即可 */
@@ -244,6 +244,7 @@ if (!window.__bnbData36 && location.protocol !== 'file:') { /* R36 內嵌資料�
     <div id="touch-selmap" class="hidden" aria-label="選擇地圖選單"></div>
     <div id="touch-pages"></div>
     <div id="touch-game" class="hidden">
+    <div id="portrait-players" aria-label="玩家列"></div>
     <div id="touch-topbar"><button type="button" id="btn-pause-touch" class="touch-btn" aria-label="暫停">❚❚ 暫停</button></div>
     <div id="touch-main">
       <div id="joystick" role="application" aria-label="虛擬搖桿"><div id="joystick-knob"></div></div>
@@ -271,9 +272,9 @@ if (!window.__bnbData36 && location.protocol !== 'file:') { /* R36 內嵌資料�
     </div>
   </div>
 </div>
-<script src="js/data36.js?v=fixed58"></script>
-<script src="js/ai.js?v=fixed58"></script>
-<script src="js/engine.js?v=fixed58"></script>
+<script src="js/data36.js?v=fixed59"></script>
+<script src="js/ai.js?v=fixed59"></script>
+<script src="js/engine.js?v=fixed59"></script>
 
 <script>
 /* ===== R41-C index層補丁(不改js/css;證據 round41_evidence/FIX41_C.md) ===== */
