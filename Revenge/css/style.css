@@ -1,0 +1,70 @@
+/* 《老鼠復仇記》HTML 版樣式：Win3.x 灰底為畫面參照適配；無框等比放大為適配。 */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;background:#808080;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100dvh;background:#c0c0c0}
+#menubar{display:flex;align-items:stretch;background:#c0c0c0;border-bottom:1px solid #808080;position:relative;z-index:30;flex:0 0 auto}
+.menu{position:relative}
+.menu-title{background:#c0c0c0;border:0;padding:6px 12px;font-size:15px;cursor:pointer;color:#000}
+.menu-title:hover,.menu.open .menu-title{background:#000080;color:#fff}
+.menu-drop{display:none;position:absolute;left:0;top:100%;min-width:230px;background:#c0c0c0;border:2px outset #fff;box-shadow:2px 2px 0 rgba(0,0,0,.35);padding:2px}
+.menu.open .menu-drop{display:block}
+.menu-drop button{display:flex;width:100%;text-align:left;background:transparent;border:0;padding:5px 10px 5px 24px;font-size:14px;cursor:pointer;position:relative;color:#000;white-space:nowrap}
+.menu-drop button:hover:not(:disabled){background:#000080;color:#fff}
+.menu-drop button:disabled{color:#808080;cursor:default}
+.menu-drop .sc{margin-left:auto;padding-left:24px}
+.menu-drop .chk{position:absolute;left:7px}
+.menu-drop .sep{border-top:1px solid #808080;border-bottom:1px solid #fff;margin:3px 2px}
+#titleInfo{margin-left:auto;align-self:center;padding-right:10px;font-size:14px;color:#000;white-space:nowrap;overflow:hidden}
+/* HUD 寬=棋盤寬（原版 ScaleWidth=fld.Width），內部絕對座標由 layoutHud 依原版公式等比縮放；
+   左緣由 fitBoard 對齊棋盤左緣（橫版觸控時棋盤左移，HUD 不以視窗置中） */
+#hud{position:relative;background:#c0c0c0;flex:0 0 auto;margin:0}
+#hudBorder{position:absolute;border:1px solid #fff;pointer-events:none}
+#lives{position:absolute;image-rendering:pixelated;background:#808080}
+#clock{position:absolute;image-rendering:pixelated}
+#score{position:absolute;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right;line-height:1}
+#pauseBtn{white-space:nowrap;font-size:13px;padding:4px 10px;margin:3px 6px 3px 10px;background:#c0c0c0;border:2px outset #fff;cursor:pointer;align-self:center}
+#pauseBtn:active{border-style:inset}
+#main{flex:1 1 auto;display:flex;min-height:0;align-items:center;justify-content:center;gap:6px;padding:2px}
+#boardWrap{position:relative;flex:0 0 auto;line-height:0}
+#board{image-rendering:pixelated;background:#808000;display:block}
+#overlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#c0c0c0;color:#000;border:2px outset #fff;padding:8px 14px;font-size:18px;line-height:1.5;text-align:center;white-space:pre-line;pointer-events:none}
+#touch{display:none;flex-direction:column;gap:4px;flex:0 0 auto;touch-action:none;user-select:none}
+.trow{display:flex;gap:4px}
+.tdir{width:58px;height:58px;font-size:24px;background:#c0c0c0;border:2px outset #fff;cursor:pointer;color:#000;touch-action:none}
+.tdir:active{border-style:inset;background:#a8a8a8}
+#touchCenter{width:58px;height:58px;background:transparent}
+#hint{flex:0 0 auto;font-size:12px;color:#222;padding:3px 8px;text-align:center;background:#c0c0c0}
+/* 觸控裝置或窄螢幕顯示方向鍵（適配） */
+@media (pointer:coarse),(max-width:760px){
+  #touch{display:flex}
+  #hint{display:none}
+  #titleInfo{display:none}
+}
+/* 直向：棋盤上、方向鍵下；橫向：棋盤左、方向鍵右（適配） */
+@media (orientation:portrait){#main{flex-direction:column}}
+@media (orientation:landscape){#main{flex-direction:row}}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:50;padding:10px}
+.modal[hidden]{display:none}
+.dialog{background:#c0c0c0;border:2px outset #fff;min-width:280px;max-width:96vw;max-height:92dvh;display:flex;flex-direction:column;box-shadow:3px 3px 0 rgba(0,0,0,.4)}
+.dialog.wide{min-width:min(560px,96vw)}
+.dlg-title{background:#000080;color:#fff;padding:4px 8px;font-size:15px;flex:0 0 auto}
+.dlg-body{padding:14px;overflow:auto}
+.dlg-body p{margin:6px 0}
+.dlg-body.center{text-align:center}
+.dlg-body input[type=text]{display:block;width:100%;margin:8px 0;padding:6px;font-size:16px;border:2px inset #fff;background:#fff}
+.dlg-btns{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.dlg-btns button{padding:5px 22px;font-size:15px;background:#c0c0c0;border:2px outset #fff;cursor:pointer}
+.dlg-btns button:active{border-style:inset}
+.high-cols{display:flex;gap:14px;justify-content:space-between;align-items:flex-start}
+.high-cols h3{margin:0 0 8px;font-size:16px;text-align:center}
+.score-list{margin:0;padding-left:22px;min-width:150px}
+.score-list li{padding:2px 0;font-variant-numeric:tabular-nums}
+.score-list .nm{display:inline-block;max-width:110px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;white-space:nowrap}
+.score-list .pt{float:right;margin-left:12px}
+.note{font-size:12px;color:#333}
+#helpTopics{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+#helpTopics button{padding:4px 10px;font-size:13px;background:#c0c0c0;border:2px outset #fff;cursor:pointer}
+#helpTopics button.cur{border-style:inset;background:#a8a8a8}
+#helpText{background:#fff;border:2px inset #fff;padding:12px;line-height:1.7;font-size:15px;max-height:52dvh;overflow:auto}
+#helpText h3{margin:0 0 8px}
+#helpText p{margin:6px 0}
