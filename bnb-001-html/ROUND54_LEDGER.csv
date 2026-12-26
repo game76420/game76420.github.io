@@ -1,88 +1,35 @@
 category,item,result
-HTML適配修正,"觸控grid欄位改minmax(0,1fr),按鈕/標籤/圖min-width:0 max-width:100%,字體放大/安全區不再撐出裁切",PASS
-HTML適配修正,"橫版粗指標舞台+面板安全區內置中,面板max-width:420px,寬螢幕不再巨大空欄舞台偏左",PASS
-HTML適配修正,面板padding不再重複加safe-area-inset-left,PASS
-HTML適配修正,"粗指標隱藏舞台內overlay重複結算/暫停鈕,只留觸控面板一組;桌機細指標維持",PASS
-HTML適配修正,text-size-adjust:100%防FB webview文字自動放大撐版,PASS
-驗證,960x442 FB橫版 build=fixed53 state=over,PASS
-驗證,960x442 FB橫版 舞台比例=1.333,PASS
-驗證,960x442 FB橫版 舞台不溢出 x=0 right=589/960,PASS
-驗證,"960x442 FB橫版 結算觸控鈕4顆全在視窗內 再玩一局:948,回準備:709,彈水老街:829,離開:948",PASS
-驗證,960x442 FB橫版 舞台內重複結算鈕隱藏 display=none,PASS
-驗證,960x442 FB橫版 橫版面板寬=371<=420,PASS
-驗證,960x442 FB橫版 文件不橫向捲動 960/960,PASS
-驗證,960x442 FB橫版 JS錯誤=0 404=0,PASS
-驗證,844x390 FB橫版 build=fixed53 state=over,PASS
-驗證,844x390 FB橫版 舞台比例=1.333,PASS
-驗證,844x390 FB橫版 舞台不溢出 x=0 right=520/844,PASS
-驗證,"844x390 FB橫版 結算觸控鈕4顆全在視窗內 再玩一局:832,回準備:625,彈水老街:729,離開:832",PASS
-驗證,844x390 FB橫版 舞台內重複結算鈕隱藏 display=none,PASS
-驗證,844x390 FB橫版 橫版面板寬=324<=420,PASS
-驗證,844x390 FB橫版 文件不橫向捲動 844/844,PASS
-驗證,844x390 FB橫版 JS錯誤=0 404=0,PASS
-驗證,800x360 FB橫版 build=fixed53 state=over,PASS
-驗證,800x360 FB橫版 舞台比例=1.333,PASS
-驗證,800x360 FB橫版 舞台不溢出 x=0 right=480/800,PASS
-驗證,"800x360 FB橫版 結算觸控鈕4顆全在視窗內 再玩一局:788,回準備:584,彈水老街:686,離開:788",PASS
-驗證,800x360 FB橫版 舞台內重複結算鈕隱藏 display=none,PASS
-驗證,800x360 FB橫版 橫版面板寬=320<=420,PASS
-驗證,800x360 FB橫版 文件不橫向捲動 800/800,PASS
-驗證,800x360 FB橫版 JS錯誤=0 404=0,PASS
-驗證,1024x768 平板橫版 build=fixed53 state=over,PASS
-驗證,1024x768 平板橫版 舞台比例=1.333,PASS
-驗證,1024x768 平板橫版 舞台不溢出 x=0 right=758/1024,PASS
-驗證,"1024x768 平板橫版 結算觸控鈕4顆全在視窗內 再玩一局:1012,回準備:842,彈水老街:927,離開:1012",PASS
-驗證,1024x768 平板橫版 舞台內重複結算鈕隱藏 display=none,PASS
-驗證,1024x768 平板橫版 橫版面板寬=266<=420,PASS
-驗證,1024x768 平板橫版 文件不橫向捲動 1024/1024,PASS
-驗證,1024x768 平板橫版 JS錯誤=0 404=0,PASS
-驗證,1366x768 觸控筆電 build=fixed53 state=over,PASS
-驗證,1366x768 觸控筆電 舞台比例=1.333,PASS
-驗證,1366x768 觸控筆電 舞台不溢出 x=0 right=1011/1366,PASS
-驗證,"1366x768 觸控筆電 結算觸控鈕4顆全在視窗內 再玩一局:1354,回準備:1122,彈水老街:1238,離開:1354",PASS
-驗證,1366x768 觸控筆電 舞台內重複結算鈕隱藏 display=none,PASS
-驗證,1366x768 觸控筆電 橫版面板寬=355<=420,PASS
-驗證,1366x768 觸控筆電 文件不橫向捲動 1366/1366,PASS
-驗證,1366x768 觸控筆電 JS錯誤=0 404=0,PASS
-驗證,2560x1080 寬螢幕觸控 build=fixed53 state=over,PASS
-驗證,2560x1080 寬螢幕觸控 舞台比例=1.333,PASS
-驗證,2560x1080 寬螢幕觸控 舞台不溢出 x=350 right=1790/2560,PASS
-驗證,"2560x1080 寬螢幕觸控 結算觸控鈕4顆全在視窗內 再玩一局:2198,回準備:1914,彈水老街:2056,離開:2198",PASS
-驗證,2560x1080 寬螢幕觸控 舞台內重複結算鈕隱藏 display=none,PASS
-驗證,2560x1080 寬螢幕觸控 橫版面板寬=420<=420,PASS
-驗證,2560x1080 寬螢幕觸控 文件不橫向捲動 2560/2560,PASS
-驗證,2560x1080 寬螢幕觸控 JS錯誤=0 404=0,PASS
-驗證,390x844 FB豎版 build=fixed53 state=over,PASS
-驗證,390x844 FB豎版 舞台比例=1.333,PASS
-驗證,390x844 FB豎版 舞台不溢出 x=0 right=390/390,PASS
-驗證,"390x844 FB豎版 結算觸控鈕4顆全在視窗內 再玩一局:255,回準備:378,彈水老街:131,離開:255",PASS
-驗證,390x844 FB豎版 舞台內重複結算鈕隱藏 display=none,PASS
-驗證,390x844 FB豎版 文件不橫向捲動 390/390,PASS
-驗證,390x844 FB豎版 JS錯誤=0 404=0,PASS
-驗證,820x1180 平板豎版 build=fixed53 state=over,PASS
-驗證,820x1180 平板豎版 舞台比例=1.333,PASS
-驗證,820x1180 平板豎版 舞台不溢出 x=0 right=820/820,PASS
-驗證,"820x1180 平板豎版 結算觸控鈕4顆全在視窗內 再玩一局:535,回準備:795,彈水老街:275,離開:535",PASS
-驗證,820x1180 平板豎版 舞台內重複結算鈕隱藏 display=none,PASS
-驗證,820x1180 平板豎版 文件不橫向捲動 820/820,PASS
-驗證,820x1180 平板豎版 JS錯誤=0 404=0,PASS
-驗證,1280x800 桌機 build=fixed53 state=over,PASS
-驗證,1280x800 桌機 舞台比例=1.333,PASS
-驗證,1280x800 桌機 舞台不溢出 x=107 right=1173/1280,PASS
-驗證,1280x800 桌機 觸控面板隱藏、舞台結算鈕顯示,PASS
-驗證,1280x800 桌機 舞台置中 left=107 rightGap=107,PASS
-驗證,1280x800 桌機 文件不橫向捲動 1280/1280,PASS
-驗證,1280x800 桌機 JS錯誤=0 404=0,PASS
-驗證,1920x1080 桌機 build=fixed53 state=over,PASS
-驗證,1920x1080 桌機 舞台比例=1.333,PASS
-驗證,1920x1080 桌機 舞台不溢出 x=240 right=1680/1920,PASS
-驗證,1920x1080 桌機 觸控面板隱藏、舞台結算鈕顯示,PASS
-驗證,1920x1080 桌機 舞台置中 left=240 rightGap=240,PASS
-驗證,1920x1080 桌機 文件不橫向捲動 1920/1920,PASS
-驗證,1920x1080 桌機 JS錯誤=0 404=0,PASS
-驗證,"字體放大30px+安全區64px模擬:4鈕全在視窗內 再玩一局:665-948,回準備:665-752,彈水老街:763-850,離開:861-948",PASS
-驗證,字體放大模擬舞台比例=1.333 right=653,PASS
-驗證,字體放大模擬 JS錯誤=0 404=0,PASS
+HTML適配修正,"非控制表面touch-action:pinch-zoom,搖桿/按鈕維持none防選取不退化",PASS
+HTML適配修正,viewport明示minimum-scale=0.25 maximum-scale=5 user-scalable=yes,PASS
+HTML適配修正,瀏覽器縮放補償--zoom-comp:Ctrl+-縮小/Ctrl++放大/Ctrl+0回復,PASS
+HTML適配修正,縮放快捷鍵與Ctrl+滾輪放行(對話框/modal/隊徽/選圖),PASS
+效能修正,"atlas索引登記+Blob URL需求時才建,未用幀零成本",PASS
+效能修正,預解碼idle預算10ms->4ms,PASS
+效能修正,AnimPlayer同影格Image快取+updateHud簽名零陣列配置,PASS
+效能修正,screen/touch paint containment+canvas獨立合成層,PASS
+驗證,豎版 build=fixed54,PASS
+HTML適配修正,"viewport允許縮放 width=device-width, initial-scale=1, minimum-scale=0.25, maximum-scale=5, user-scalable=yes, viewport-fit=cover",PASS
+HTML適配修正,舞台/面板touch-action=pinch-zoom/pinch-zoom 雙指捏合由瀏覽器接管,PASS
+HTML適配修正,搖桿/水球/頁面鈕touch-action=none/none/none 控制不被捏合接管,PASS
+驗證,清單touch-action=pan-y pinch-zoom 保留捲動+捏合,PASS
+驗證,R51防選取不退化 body user-select=none 輸入框=text,PASS
+HTML適配修正,雙指張開放大 visualViewport.scale=3.19 (>1.3),PASS
+HTML適配修正,雙指捏合縮小回 scale=1.00 (~1),PASS
+驗證,豎版進遊戲 state=playing 暫停在搖桿上方(R52) pauseBottom=395<joyTop=468,PASS
+驗證,"搖桿+水球多點:方向=right 水球=3 scale=1 選取=""""",PASS
+驗證,"放開搖桿停止 dir="""" state=playing 未誤觸暫停",PASS
+驗證,豎版 JS錯誤=0 404=0,PASS
+驗證,"橫版結算(R53) state=over 4鈕全在844x390內 再玩一局:832,回準備:625,彈水老街:729,離開:832",PASS
+驗證,橫版舞台不溢出 right=520/844 重複鈕=none,PASS
+驗證,橫版 JS錯誤=0 404=0,PASS
+驗證,桌機100% 舞台物理寬=1440 comp=1,PASS
+HTML適配修正,桌機縮小50%(Ctrl+-) 舞台物理寬=720 約100%一半 comp=0.5,PASS
+HTML適配修正,桌機放大200%(Ctrl++) 舞台物理寬=2880 約100%兩倍 comp=2,PASS
+HTML適配修正,桌機回復100%(Ctrl+0) 舞台物理寬=1440 comp=1,PASS
+驗證,視窗縮小960x540 舞台寬=720 fits comp=1,PASS
+HTML適配修正,"Ctrl+-/+/0與Ctrl+滾輪未被攔截 {""minus"":false,""equal"":false,""zero"":false,""wheel"":false}",PASS
+HTML適配修正,"對話框開啟時Ctrl+-/Ctrl+滾輪仍放行 {""minus"":false,""wheel"":false,""plainWheel"":true}",PASS
+驗證,桌機 JS錯誤=0 404=0,PASS
 驗證,205地圖載入 205/205,PASS
 驗證,地圖載入 #1/205,PASS
 驗證,地圖載入 #2/205,PASS
@@ -289,17 +236,23 @@ HTML適配修正,text-size-adjust:100%防FB webview文字自動放大撐版,PASS
 驗證,地圖載入 #203/205,PASS
 驗證,地圖載入 #204/205,PASS
 驗證,地圖載入 #205/205,PASS
-驗證,AI第1場 Kart06 到結算 27.9s,PASS
-驗證,AI第2場 Kart04 到結算 22.0s,PASS
-驗證,AI第3場 Tomb15 到結算 39.9s,PASS
-驗證,AI第4場 Ocean07 到結算 39.8s,PASS
-驗證,AI第5場 Cemetery09 到結算 40.2s,PASS
-驗證,AI第6場 Ice03 到結算 37.3s,PASS
-驗證,AI第7場 Kart03 到結算 37.4s,PASS
-驗證,AI第8場 Village10 到結算 36.2s,PASS
+驗證,AI第1場 Kart03 到結算 26.2s,PASS
+驗證,AI第2場 Mine15 到結算 36.2s,PASS
+驗證,AI第3場 Patrit03 到結算 36.2s,PASS
+驗證,AI第4場 Village01 到結算 36.3s,PASS
+驗證,AI第5場 Ice11 到結算 36.1s,PASS
+驗證,AI第6場 Forest02 到結算 17.1s,PASS
+驗證,AI第7場 Ocean11 到結算 19.1s,PASS
+驗證,AI第8場 Ice04 到結算 36.2s,PASS
 驗證,AI桌機 JS錯誤=0 ,PASS
 驗證,AI桌機 404=0,PASS
-驗證,file:// build=fixed53,PASS
+效能修正,桌機1280x800 FPS 43.2->60 幀p95 66.7->16.8ms longtask 48->0個,PASS
+驗證,桌機1280x800 優化後JS錯誤=0 state=playing map=Village01,PASS
+效能修正,豎版390x844 CPU節流4x FPS 11.3->48.7 幀p95 183.3->33.4ms longtask 102->0個,PASS
+驗證,豎版390x844 CPU節流4x 優化後JS錯誤=0 state=playing map=Village01,PASS
+效能修正,橫版844x390 CPU節流4x FPS 26.1->49.4 幀p95 100->33.4ms longtask 51->2個,PASS
+驗證,橫版844x390 CPU節流4x 優化後JS錯誤=0 state=playing map=Village01,PASS
+驗證,file:// build=fixed54,PASS
 驗證,file:// loadDone,PASS
 驗證,file:// 登入進頻道,PASS
 驗證,file:// 進遊戲 playing,PASS

@@ -400,7 +400,7 @@
       if (rel === null) return;
       var _ab = atlasBlobFor(rel); if (_ab) { img.setAttribute('src', _ab); return; } /* R16 alias canonical */
       var pack = atlasPackFor(rel);
-      if (pack && atlasPackReady[pack] && !atlasBlobs[rel]) {
+      if (pack && atlasPackReady[pack] && !atlasIndex54[rel]) { /* R54 索引判斷 */
         /* A12 素材接線: pack 已到但未含此影格(新匯入 Fx/Etc、Fx/Item 等
          * 非遊戲物件不在 atlas12 內) -> 逐圖載入,不永遠等待 */
         var fx12 = aliasUrl(src); if (fx12 !== src) img.setAttribute('src', fx12);
@@ -575,7 +575,7 @@
    * extra/charx=坐騎/Ghost/結算/角色其餘圖層(背景)。
    * pack 未到時 sprite 以 waiter 等待填入 blob,不逐圖請求;
    * pack 缺失(空間未同步)自動 fallback 逐圖,不崩潰。 */
-  var atlasBlobs = {}, atlasPacks = {}, atlasPackReady = {},
+  var atlasBlobs = {}, atlasIndex54 = {}, atlasPacks = {}, atlasPackReady = {},
       atlasPackFailed = {}, atlasWaiters = {};
   function atlasPackFor(path) {
     if (!path || path.indexOf('image/Fx/') !== 0) return null;
@@ -608,7 +608,7 @@
         setTimeout(chunk, 600); return;
       }
       var t039 = performance.now();
-      while (i < list.length && performance.now() - t039 < 10) {
+      while (i < list.length && performance.now() - t039 < 4) { /* R54 預解碼預算10->4ms */
         /* R40 修復:舊版迴圈內 i 從未遞增,第一張建好後 continue
          * 空轉到10ms預算耗盡,每批 idle 回呼都燒滿10ms且永不結束,
          * extra/charx 預解碼也永遠只完成第一張。 */
@@ -617,7 +617,7 @@
         if (imgCache[path40]) continue;
         var img = new Image(); img.decoding = 'async';
         img.onload = function () { floorRetryAt = 0; };
-        img.src = atlasBlobs[path40];
+        img.src = atlasBlobFor(path40); /* R54 需求時才建blob URL */
         imgCache[path40] = img; imgCacheAdds40++;
       }
       if (i < list.length) {
@@ -670,50 +670,41 @@
           header.g[sprite].forEach(function (e) {
             entries39.push([sprite, e]); });
         });
-        return new Promise(function (resolve39) {
-          var ei39 = 0;
-          var bgPack40 = /extra|charx/.test(name); /* R40 背景包 */
-          (function slice39() {
-            /* R40:extra/charx 背景包在遊戲進行中降速切片(8張/32ms),
-             * 不與 draw/update/AI 搶主執行緒(比照 R39 idle 滴漏與
-             * instantiate 暫停政策);common/char 關鍵包維持80張全速,
-             * 上場素材出現時機不變。 */
-            var slow40 = bgPack40 && state === 'playing' && screen === 'main';
-            var end39 = Math.min(entries39.length, ei39 + (slow40 ? 8 : 80));
-            for (; ei39 < end39; ei39++) {
-              var sprite = entries39[ei39][0], e = entries39[ei39][1];
-              var path = 'image/Fx/' + sprite + '_frames/frame_' +
-                pad(e[0]) + '.webp';
-              var blob = new Blob(
-                [new Uint8Array(buf, dataStart + e[1], e[2])],
-                { type: 'image/webp' });
-              atlasBlobs[path] = URL.createObjectURL(blob);
-              paths.push(path);
-              var ws = atlasWaiters[path];
-              if (ws) {
-                delete atlasWaiters[path];
-                ws.forEach(function (img) {
-                  delete img.dataset.atlasPending;
-                  img.src = atlasBlobs[path];
-                });
-              }
-            }
-            if (ei39 < entries39.length) { setTimeout(slice39, slow40 ? 32 : 0); return; }
-            resolve39(paths);
-          })();
-        }).then(function (paths) {
+        /* R54 效能:pack 到達只登記索引(buf/offset/len),不再逐幀
+         * 建 Blob+createObjectURL(common545+extra343+charx每隻202幀,
+         * 開局背景包在遊戲中切片建URL實測 createObjectURL 佔主執行緒
+         * 約6.6%+Blob/fetch,幀時間p95被拖到66ms)。Blob URL 改
+         * atlasBlobFor 需求時才建一次並快取,未用到的幀零成本;
+         * 索引登記本身廉價,同步完成,pack 就緒不再等切片。 */
+        entries39.forEach(function (en54) {
+          var sprite = en54[0], e = en54[1];
+          var path = 'image/Fx/' + sprite + '_frames/frame_' +
+            pad(e[0]) + '.webp';
+          atlasIndex54[path] = [buf, dataStart + e[1], e[2]];
+          paths.push(path);
+          var ws = atlasWaiters[path];
+          if (ws) {
+            delete atlasWaiters[path];
+            ws.forEach(function (img) {
+              delete img.dataset.atlasPending;
+              img.src = atlasBlobFor(path);
+            });
+          }
+        });
+        return Promise.resolve(paths).then(function (paths) {
         atlasPackReady[name] = true;
         document.querySelectorAll('img[data-atlas]').forEach(function (im) {
           var rel = im.dataset.atlas;
-          if (atlasBlobs[rel]) {
-            im.src = atlasBlobs[rel]; delete im.dataset.atlas;
+          var blob54 = atlasBlobFor(rel);
+          if (blob54) {
+            im.src = blob54; delete im.dataset.atlas;
           } else if (atlasPackFor(rel) === name) {
             /* pack 未含此影格(新素材) -> 逐圖 fallback */
             setImgSrc(im, 'extracted/' + rel); delete im.dataset.atlas;
           }
         });
         Object.keys(atlasWaiters).forEach(function (path) {
-          if (atlasPackFor(path) !== name || atlasBlobs[path]) return;
+          if (atlasPackFor(path) !== name || atlasIndex54[path]) return; /* R54 */
           var ws2 = atlasWaiters[path]; delete atlasWaiters[path];
           ws2.forEach(function (img) {
             delete img.dataset.atlasPending;
@@ -759,7 +750,8 @@
     img.decoding = 'async';
     try { img.fetchPriority = prio || 'high'; } catch (e) {}
     img.onload = function () { floorRetryAt = 0; };
-    if (atlasBlobs[path]) img.src = atlasBlobs[path];
+    var blob54m = atlasBlobFor(path); /* R54 */
+    if (blob54m) img.src = blob54m;
     else {
       var pack = atlasPackFor(path);
       if (pack && atlasPackReady[pack]) img.src = fileUrl(path);
@@ -778,8 +770,18 @@
    * pack 已到但缺幀(58 幀未打包)或非 pack 圖 -> 逐圖 fallback(檔案保留)。 */
   function atlasBlobFor(rel) {
     if (atlasBlobs[rel]) return atlasBlobs[rel];
-    var c = aliasMap[rel];
-    return (c && atlasBlobs[c]) || null;
+    var ent54 = atlasIndex54[rel];
+    if (!ent54) {
+      var c = aliasMap[rel];
+      if (c && c !== rel) return atlasBlobFor(c);
+      return null;
+    }
+    /* R54 首次需求才建 Blob URL 並快取(見 loadAtlasPack) */
+    var url54 = URL.createObjectURL(new Blob(
+      [new Uint8Array(ent54[0], ent54[1], ent54[2])],
+      { type: 'image/webp' }));
+    atlasBlobs[rel] = url54;
+    return url54;
   }
   var imgSwapCache35 = {};
   function setImgSrc(el, url) {
@@ -1201,7 +1203,18 @@
   };
   AnimPlayer.prototype.image = function () {
     if (!this.current) return null;
-    return frameImage(this.current.sprite, this.current.frames[this.framePos][0]);
+    /* R54 同影格 Image 快取:每幀不重組 sprite|frame 鍵查表;
+     * 壞圖(complete且無naturalWidth)不凍結,失效重查。 */
+    var idx54 = this.current.frames[this.framePos][0];
+    if (this._img54 && this._img54Sprite === this.current.sprite &&
+        this._img54Idx === idx54 &&
+        !(this._img54.complete && !this._img54.naturalWidth &&
+          !this._img54.dataset.atlasPending))
+      return this._img54;
+    var img54 = frameImage(this.current.sprite, idx54);
+    this._img54 = img54; this._img54Sprite = this.current.sprite;
+    this._img54Idx = idx54;
+    return img54;
   };
   AnimPlayer.prototype.images = function () {
     if (!this.current) return [];
@@ -3891,18 +3904,26 @@
      * 舊版只畫1位分,冒號(背景烘焙)前空一格成「3 :00」。 */
     var text = ('0' + Math.floor(t / 60)).slice(-2) + ':' +
       ('0' + t % 60).slice(-2);
-    var hudKey = entities.filter(function (e) { return e.alive; }).length +
-      '|' + balloons.filter(function (b) { return b.remote && b.owner === player; }).length +
-      '|' + (player ? [player.maxBalloons, player.power, player.speedLv, player.needle,
-        player.shield, player.dart, player.trapItem, player.banana, player.glove,
-        player.kick, player.spanner, player.pin, player.spring, player.drill, player.remote,
-        Math.ceil(player.camo), Math.ceil(player.hollow), player.ride, player.coins,
-        player.motor, player.can, Math.ceil(player.diver || 0),
-        player.bond, player.oxygen, player.potion, player.nitro,
-        player.trapped > 0, Math.ceil(player.scanner || 0),
-        player2 ? [player2.alive, player2.trapped > 0, player2.needle,
-          player2.oxygen, player2.kills || 0].join(',') : '', /* A11-107 P2 狀態 */
-        Math.ceil(player.fuel || 0)].join(',') : '');
+    /* R54 hudKey 改迴圈計數+字串串接,不每幀配置 filter 陣列/欄位陣列 */
+    var alive54 = 0, remote54 = 0, hi54;
+    for (hi54 = 0; hi54 < entities.length; hi54++)
+      if (entities[hi54].alive) alive54++;
+    for (hi54 = 0; hi54 < balloons.length; hi54++)
+      if (balloons[hi54].remote && balloons[hi54].owner === player) remote54++;
+    var hudKey = alive54 + '|' + remote54 + '|' + (player ?
+      player.maxBalloons + ',' + player.power + ',' + player.speedLv + ',' +
+      player.needle + ',' + player.shield + ',' + player.dart + ',' +
+      player.trapItem + ',' + player.banana + ',' + player.glove + ',' +
+      player.kick + ',' + player.spanner + ',' + player.pin + ',' +
+      player.spring + ',' + player.drill + ',' + player.remote + ',' +
+      Math.ceil(player.camo) + ',' + Math.ceil(player.hollow) + ',' +
+      player.ride + ',' + player.coins + ',' + player.motor + ',' +
+      player.can + ',' + Math.ceil(player.diver || 0) + ',' + player.bond +
+      ',' + player.oxygen + ',' + player.potion + ',' + player.nitro + ',' +
+      (player.trapped > 0) + ',' + Math.ceil(player.scanner || 0) + ',' +
+      (player2 ? player2.alive + ',' + (player2.trapped > 0) + ',' +
+        player2.needle + ',' + player2.oxygen + ',' + (player2.kills || 0)
+        : '') + ',' + Math.ceil(player.fuel || 0) : '');
     var st0 = gel40('side-time'); /* R40 */
     if (st0 && st0.dataset.t !== text) {
       st0.dataset.t = text;
@@ -4701,6 +4722,7 @@
             else cycleTeam35(ev.shiftKey ? -1 : 1); /* R35 */
           });
           tb29.addEventListener('wheel', function(ev){ /* R39 滾輪改顏色 */
+            if (ev.ctrlKey) return; /* R54 Ctrl+滾輪縮放放行 */
             ev.preventDefault(); ev.stopPropagation();
             cycleColor39(ev.deltaY > 0 ? 1 : -1);
           }, { passive: false });
@@ -5319,7 +5341,7 @@
       /* 關鍵完成後 idle 分批預解碼 pack 其餘影格(Walk其他向/FireBlind/
        * 道具輪替幀等),首次出現即完整且不塞啟動主執行緒 */
       queueIdle(function () {
-        instantiateAtlasPaths(Object.keys(atlasBlobs)); });
+        instantiateAtlasPaths(Object.keys(atlasIndex54)); }); /* R54 */
       /* R39 預染色: 上場角色 LayerAdjust 幀在準備頁 idle 先算
        * 兩隊色 dyedCanvas 快取,遊戲中 draw 不再首次逐像素染色。 */
       var dyeJobs39 = [];
@@ -7145,6 +7167,11 @@
 
   /* ---------- 輸入與版面 ---------- */
   window.addEventListener('keydown', function (ev) {
+    /* R54 瀏覽器縮放快捷鍵(Ctrl/Cmd + -/+/0)一律放行,不攔截
+       (對話框開啟時舊碼會 preventDefault 擋掉 Ctrl+-) */
+    if ((ev.ctrlKey || ev.metaKey) &&
+        ['Minus','Equal','Digit0','NumpadSubtract','NumpadAdd','Numpad0']
+          .indexOf(ev.code) >= 0) return;
     var tag = (ev.target && ev.target.tagName) || '';
     if (dlgOpen) {
       if (ev.isComposing) return; /* R16 IME組字放行 */
@@ -7250,6 +7277,7 @@
   ['click','pointerdown','mousedown','touchstart','wheel',
    'contextmenu','dragstart'].forEach(function (type) {
     document.addEventListener(type, function (ev) {
+      if (type === 'wheel' && ev.ctrlKey) return; /* R54 Ctrl+滾輪縮放放行 */
       if (!dlgOpen) return;
       if (ev.target.closest && ev.target.closest('#dlg-overlay')) return;
       if (ev.target.closest && ev.target.closest('#touch-pages button')) return;
@@ -7290,6 +7318,40 @@
     if (r51Editable(sel.anchorNode && sel.anchorNode.parentElement)) return;
     try { sel.removeAllRanges(); } catch (e) {}
   });
+  /* R54 瀏覽器縮放補償:舞台以100vw/100dvh撐滿,Ctrl+-時CSS像素
+     反向增加,物理尺寸不變=縮不小。以載入時devicePixelRatio為
+     基準,縮放後dpr同比例變化,係數=dpr/基準dpr寫入--zoom-comp,
+     CSS舞台/面板尺寸乘係數,縮小真的縮小、放大真的放大、
+     Ctrl+0回復1。手機雙指捏合走visualViewport不改dpr,不受影響;
+     視窗拖曳縮放dpr不變,仍由vw/dvh跟隨。HTML適配,非原版規則。 */
+  (function () {
+    var baseDpr = window.devicePixelRatio || 1;
+    function applyZoomComp() {
+      var f = (window.devicePixelRatio || 1) / baseDpr;
+      if (!(f > 0)) f = 1;
+      f = Math.min(5, Math.max(0.2, f));
+      var root = document.documentElement;
+      if (Math.abs(f - 1) < 0.001) {
+        root.style.removeProperty('--zoom-comp');
+        root.classList.remove('zoom-comp-in');
+      } else {
+        root.style.setProperty('--zoom-comp', String(f));
+        root.classList.toggle('zoom-comp-in', f > 1);
+      }
+      window.__bnbZoomComp = f;
+    }
+    applyZoomComp();
+    window.addEventListener('resize', applyZoomComp);
+    (function watchDpr() {
+      try {
+        var mq = window.matchMedia(
+          '(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
+        var onChange = function () { applyZoomComp(); watchDpr(); };
+        if (mq.addEventListener) mq.addEventListener('change', onChange, { once: true });
+        else if (mq.addListener) mq.addListener(onChange);
+      } catch (e) {}
+    })();
+  })();
   /* 豎版大按鈕多點觸控：pointerId 追蹤，方向與放球可同時按 */
   var touchPointers = {};
   function bindTouch(el, down, up) {
@@ -8027,6 +8089,7 @@
     });
     var listEl = $('dlg-list');
     listEl.onwheel = function (ev) {
+      if (ev.ctrlKey) return; /* R54 Ctrl+滾輪縮放放行 */
       if (!selMapState) { listEl.onwheel = null; return; }
       if (!selMapState) return;
       ev.preventDefault();
