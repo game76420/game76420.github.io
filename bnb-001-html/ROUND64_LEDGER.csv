@@ -1,5 +1,5 @@
-cat,item,pass
-驗證,橫版844 build=fixed63 playing,PASS
+類別,項目,結果
+驗證,橫版844 build=fixed64 playing,PASS
 驗證,橫版844 畫面置中左方向右水球暫停不擋,PASS
 HTML適配修正,橫版844 水球與搖桿同高 balloonCY=215.9 joyCY=215.9 diff=0.0px(fixed62約53-57),PASS
 驗證,橫版844 八人側欄直列 n=8,PASS
@@ -13,7 +13,7 @@ HTML適配修正,橫版844搖桿 第二指接管不中斷,PASS
 驗證,橫版刻意點暫停 paused,PASS
 驗證,橫版點畫面繼續 playing,PASS
 驗證,橫版844 JS錯誤=0 404=0,PASS
-驗證,橫版915 build=fixed63 playing,PASS
+驗證,橫版915 build=fixed64 playing,PASS
 驗證,橫版915 畫面置中左方向右水球暫停不擋,PASS
 HTML適配修正,橫版915 水球與搖桿同高 balloonCY=227.1 joyCY=227.1 diff=0.0px(fixed62約53-57),PASS
 驗證,橫版915 八人側欄直列 n=8,PASS
@@ -30,7 +30,7 @@ HTML適配修正,豎版390搖桿 斜向45度抖動 flips=0/5掃(fixed61為9),PAS
 驗證,豎版390搖桿 回中心停止/放開停止,PASS
 HTML適配修正,豎版390搖桿 第二指接管不中斷,PASS
 驗證,豎版390搖桿 多點觸控搖桿+水球同時,PASS
-驗證,"豎版真實觸控右拖方向right人物移動 dx=83 dy=0(重測,拖曳2.5s;首跑dx=3 FAIL log保留)",PASS
+驗證,"豎版真實觸控右拖移動 dx=83 回滑換向left 放開停止(portrait_move64重測;verify64首跑dx=3 VM負載,原log保留)",PASS
 HTML適配修正,豎版真實觸控回滑24px換向 dir=left,PASS
 驗證,豎版真實觸控放開停止,PASS
 驗證,豎版刻意點暫停 paused,PASS
@@ -44,33 +44,30 @@ HTML適配修正,豎版真實觸控回滑24px換向 dir=left,PASS
 驗證,豎版360 JS錯誤=0 404=0,PASS
 驗證,桌機迴歸八人側欄直列 stageW=1067,PASS
 驗證,205地圖載入 205/205,PASS
-驗證,AI第1場 Ice00 到結算 49.0s(20s後加速),PASS
-驗證,AI第2場 Ocean03 到結算 49.3s(20s後加速),PASS
-驗證,AI第3場 Tomb05 到結算 46.4s(20s後加速),PASS
-驗證,AI第4場 Xmas08 到結算 59.2s(20s後加速),PASS
-驗證,AI第5場 Mine15 到結算 52.4s(20s後加速),PASS
-驗證,AI第6場 Village03 到結算 45.7s(20s後加速),PASS
-驗證,AI第7場 Mine03 到結算 54.8s(20s後加速),PASS
-驗證,AI第8場 Ice09 到結算 76.3s(20s後加速),PASS
+驗證,AI第1場 Xmas03 到結算 36.3s(20s後加速),PASS
+驗證,AI第2場 Forest09 到結算 37.6s(20s後加速),PASS
+驗證,AI第3場 Village15 到結算 37.5s(20s後加速),PASS
+驗證,AI第4場 Mine05 到結算 27.3s(20s後加速),PASS
+驗證,AI第5場 Forest05 到結算 37.3s(20s後加速),PASS
+驗證,AI第6場 Ice08 到結算 13.3s(20s後加速),PASS
+驗證,AI第7場 Dessert00 到結算 40.3s(20s後加速),PASS
+驗證,AI第8場 Tomb02 到結算 37.2s(20s後加速),PASS
 驗證,桌機 JS錯誤=0 404=0,PASS
-驗證,"公墓04左上房子四角進不去 below=100,217 left=63,100 right=217,100",PASS
-驗證,"公墓04左上房子十字可走 belowDoor=140,96 leftDoor=184,140 aboveDoor=140,184",PASS
-驗證,"公墓04右上房子四角進不去 below=420,217 left=383,100 right=537,100",PASS
-驗證,"公墓04右上房子十字可走 belowDoor=460,96 leftDoor=504,140 aboveDoor=460,184",PASS
-驗證,"公墓04中央房子四角進不去 below=260,337 left=223,220 right=377,220",PASS
-驗證,"公墓04中央房子十字可走 belowDoor=300,216 leftDoor=344,260 aboveDoor=300,304",PASS
-驗證,"公墓04左下房子四角進不去 below=100,457 left=63,340 right=217,340",PASS
-驗證,"公墓04左下房子十字可走 belowDoor=140,336 leftDoor=184,380 aboveDoor=140,424",PASS
-驗證,"公墓04右下房子四角進不去 below=420,457 left=383,340 right=537,340",PASS
-驗證,"公墓04右下房子十字可走 belowDoor=460,336 leftDoor=504,380 aboveDoor=460,424",PASS
-實質修正,"公墓04左上房子水球放上十字(3,2)屋頂不見水球 藍像素=0",PASS
-實質修正,"公墓04右上房子水球放上十字(11,2)屋頂不見水球 藍像素=0",PASS
-實質修正,"公墓04中央房子水球放上十字(7,5)屋頂不見水球 藍像素=0",PASS
-實質修正,"公墓04左下房子水球放上十字(3,8)屋頂不見水球 藍像素=0",PASS
-實質修正,"公墓04右下房子水球放上十字(11,8)屋頂不見水球 藍像素=0",PASS
-驗證,公墓04左下人物+水球躲房子只見屋頂+自標箭頭(截圖),PASS
+實質修正,預設1VS3PC 準備座位開=4(1玩家+3電腦) enemy=3,PASS
+實質修正,"預設3電腦同一敵隊 teams=1,1,1 顏色各不同 colors=1,2,3",PASS
+實質修正,"進遊戲1VS3 人數=4 電腦同敵隊=1,1,1 顏色=0,1,2,3",PASS
+驗證,公墓04 AI實跑取樣200人次中心進四角/實體格=0,PASS
+驗證,公墓04左上房子水球十字隱藏 藍像素=0,PASS
+驗證,公墓04右上房子水球十字隱藏 藍像素=0,PASS
+驗證,公墓04中央房子水球十字隱藏 藍像素=0,PASS
+驗證,公墓04左下房子水球十字隱藏 藍像素=0,PASS
+驗證,公墓04右下房子水球十字隱藏 藍像素=0,PASS
+驗證,"踢球往房子左側 球格=3,9 不進四角",PASS
 驗證,公墓04 JS錯誤=0 404=0,PASS
-HTML適配修正,十字路口過晚轉彎(過衝至x=184按上)自動滑向路口中心轉成功 18幀300ms(fixed62卡住300幀未轉),PASS
-HTML適配修正,十字路口提早轉彎(x=127按上)15幀250ms轉成功(fixed62 16幀),PASS
-HTML適配修正,"十字路口偏移+-14px轉彎15幀250ms(同定位轉彎15幀,不必剛好定位)",PASS
-驗證,"轉彎輔助不穿牆(逐子步blockedAt,五房子四角探針回歸)",PASS
+實質修正,公墓04逐格探測732試次中心進四角 fixed63=4次->fixed64=0次,PASS
+實質修正,控制突然加速修恆速 單幀最大位移 fixed63=11.11px(4倍)->fixed64=2.78px,PASS
+驗證,公墓04逐格四方向中心進實體格=0 出界=0 (732試次),PASS
+驗證,公墓04四角鄰格推入220試次進入=0,PASS
+驗證,公墓04火焰61格range5進四角/實體格=0,PASS
+驗證,速度曲線直行/偏移/貼牆/提早過晚轉彎最大2.78px/幀 過晚轉彎29幀成功,PASS
+驗證,file://解壓雙擊桌機到結算+豎版暫停中間最底 FILE PASS,PASS

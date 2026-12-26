@@ -144,8 +144,8 @@
   var roomPage = 0, shopPage = 0, shopCat = 'item', shopSubSel = {}, readyFlag = false, startGlyphUntil = 0, hurryGlyphUntil = 0;
   var seatOpen = null, aiTeam = [null,null,null,null,null,null,null,null], /* R29 AI隊別: null=敵隊預設, 0-7指定(單機控制,原版座位/ImgTeam素材) */ aiColor = [null,null,null,null,null,null,null,null], /* R39 AI顏色: null=跟隨隊伍, 0-7指定後與隊伍獨立(單機功能揭露;同隊可不同色/不同隊可同色,敵我判定只看隊伍) */ buyAllArmed = false, buyAllTimer = 0, cartEmptyArmed = false, chatBalloonUntil = 0, roundTrapped = false;
   var loadInFlight = false, lastDlgFocus = null, aiLevelSeatCursor = null;
-  function aiTeamOf(i){ if (aiTeam[i] != null) return aiTeam[i]; var rel35 = i - (mode === '2p' ? 2 : 1); return rel35 % 2 === 0 ? (teamSel + 1) % 8 : teamSel; } /* R35 預設交錯分隊(敵/隊友/敵,預設3AI=2v2合原版等額),非固定一隊;單機預設揭露 */
-  function aiColorOf(i){ return aiColor[i] != null ? aiColor[i] : aiTeamOf(i); } /* R39 顏色未指定跟隨隊伍,指定後獨立 */
+  function aiTeamOf(i){ if (aiTeam[i] != null) return aiTeam[i]; return (teamSel + 1) % 8; } /* R64 使用者指定預設1VS3PC:全部電腦同一敵隊(取代R35交錯2v2預設);仍可點隊徽自由改隊,單機預設揭露 */
+  function aiColorOf(i){ if (aiColor[i] != null) return aiColor[i]; var rel64 = i - (mode === '2p' ? 2 : 1); return (teamSel + 1 + ((rel64 % 7) + 7) % 7) % 8; } /* R64 預設每台電腦顏色不同且異於玩家(隊伍同為敵隊,顏色獨立R39);點人物仍可改色 */
   var spectateMode = false; /* R42 觀戰加速保底;不再拆隊互獵 */
   var lastWinTeam42 = null; /* R42 結算勝隊(多隊正確標籤) */
   var startLockUntil = 0, timerGoAt = 0, shopPickedOffset = {}, lastQuickMap = '', chanSelRow = 0, loadErrorShown = false, titlePlayed = false;
@@ -1806,6 +1806,17 @@
     return out;
   }
   function blockedAt(e, px, py) {
+    /* R64 公墓04穿牆根因:人物貼房子邊走時r16盒前緣已重疊四角格
+     * (Building00/02/06/08旗標[0,0,0,0]),前緣跨格檢查看不到
+     * 「跨入」,R63轉角輔助又選到房子另一側行/列吸附,把中心
+     * 拉進四角格(逐格探測732試次4次,左上/右上/左下/右下各1)。
+     * 修:中心不得新進入全0旗標格(四方向皆禁入,R49旗標語意),
+     * 已在格內者不擋(脫困)。適用全部全0旗標格(Building/IceHouse四角)。 */
+    var pcx64 = Math.floor(px / TILE), pcy64 = Math.floor(py / TILE);
+    if (pcx64 !== Math.floor(e.x / TILE) || pcy64 !== Math.floor(e.y / TILE)) {
+      var pf64 = passFlagsAt(pcx64, pcy64);
+      if (pf64 && !pf64[0] && !pf64[1] && !pf64[2] && !pf64[3]) return true;
+    }
     /* R49 Passable方向旗標:前緣(r16)跨入新格時查出格/進格旗標(原版0x489a3d起
      * 四角查0x49ddd0+0x49de70;本版以中心軸前緣格近似,角落細判定未還原揭露) */
     var dx49 = px - e.x, dy49 = py - e.y;
@@ -1922,18 +1933,30 @@
      * 本版舊snap只往目前格中心靠:過了路口中心就被拉回目前格
      * 中心,該行/列前方是牆角時永遠轉不過去(實測過衝44px
      * 按上5秒卡住)。改:對齊目標選前方通暢行/列中最近的格
-     * 中心(+-2格內,gridAt=0且Passable旗標允許),偏移>4px
-     * (碰撞半徑16,走廊淨空4)時輔助速率2倍主速(HTML適配
-     * 揭露:原版輔助量<=剩餘距離,2倍為使用者要求改善手感),
+     * 中心(+-2格內,gridAt=0且Passable旗標允許),偏移時輔助滑向中心(R64改總速恆定,見下),
      * 仍逐子步過blockedAt不穿牆。提早/過晚按轉彎皆自動滑向
      * 路口中心再轉,不必剛好定位。 */
     var tx63 = cx, ty63 = cy;
+    /* R64 輔助候選行/列須與目前行/列連通:逐格查中間格grid=0且
+     * Passable旗標可跨,否則吸附會隔著房子四角把人拉穿牆
+     * (公墓04:列1往右候選列3隔列2四角,舊版照選)。 */
+    var laneOk64 = function (fx, fy, tx2, ty2) {
+      var sx = Math.sign(tx2 - fx), sy = Math.sign(ty2 - fy);
+      var x = fx, y = fy;
+      while (x !== tx2 || y !== ty2) {
+        var nx = x + sx, ny = y + sy;
+        if (gridAt(nx, ny) !== 0 || !passStepOk49(x, y, nx, ny)) return false;
+        x = nx; y = ny;
+      }
+      return true;
+    };
     if (d[1] !== 0) {
       var gy63 = Math.floor(e.y / TILE), best63 = 1e9;
       for (var gx63 = Math.floor(e.x / TILE) - 2;
            gx63 <= Math.floor(e.x / TILE) + 2; gx63++) {
         if (gridAt(gx63, gy63 + d[1]) !== 0) continue;
         if (!passStepOk49(gx63, gy63, gx63, gy63 + d[1])) continue;
+        if (!laneOk64(Math.floor(e.x / TILE), gy63, gx63, gy63)) continue;
         var cc63 = gx63 * TILE + 20;
         if (Math.abs(cc63 - e.x) < best63) { best63 = Math.abs(cc63 - e.x); tx63 = cc63; }
       }
@@ -1943,33 +1966,39 @@
            gy63b <= Math.floor(e.y / TILE) + 2; gy63b++) {
         if (gridAt(gx63b + d[0], gy63b) !== 0) continue;
         if (!passStepOk49(gx63b, gy63b, gx63b + d[0], gy63b)) continue;
+        if (!laneOk64(gx63b, Math.floor(e.y / TILE), gx63b, gy63b)) continue;
         var cc63b = gy63b * TILE + 20;
         if (Math.abs(cc63b - e.y) < best63b) { best63b = Math.abs(cc63b - e.y); ty63 = cc63b; }
       }
     }
-    var rate63 = function (off) { return Math.abs(off) > 4 ? sp * 2 : sp; };
-    if (d[0] !== 0) { /* R14 吸附逐幀靠攏不瞬移穿牆角 */
-      var dySnap = Math.sign(ty63 - e.y) *
-        Math.min(rate63(ty63 - e.y), Math.abs(ty63 - e.y));
-      if (dySnap) tryMove23(0, dySnap);
-    } else {
-      var dxSnap = Math.sign(tx63 - e.x) *
-        Math.min(rate63(tx63 - e.x), Math.abs(tx63 - e.x));
-      if (dxSnap) tryMove23(dxSnap, 0);
-    }
-    if (tryMove23(d[0] * sp, d[1] * sp)) { e.moving = true; }
+    /* R64 使用者:控制會突然加速。根因R63輔助2倍速與主速疊加:
+     * 斜向合成sqrt(1+4)=2.24倍,主移動被擋時吸附+貼牆滑行
+     * 各2倍速同幀疊加=4倍(實測單幀位移11.1px,正常2.78px)。
+     * 修:每幀總位移上限=sp(恆速),吸附與主移動合成向量
+     * 超過sp等比縮放;貼牆滑行只用剩餘額度。轉彎輔助保留
+     * (提早/過晚仍自動滑向路口中心),但不再加速。 */
+    var off64 = d[0] !== 0 ? ty63 - e.y : tx63 - e.x;
+    var snap64 = Math.sign(off64) * Math.min(sp, Math.abs(off64));
+    var pvx64 = d[0] !== 0 ? 0 : snap64, pvy64 = d[0] !== 0 ? snap64 : 0;
+    var mvx64 = d[0] * sp, mvy64 = d[1] * sp;
+    var mag64 = Math.hypot(pvx64 + mvx64, pvy64 + mvy64);
+    var sc64 = mag64 > sp ? sp / mag64 : 1;
+    var startX64 = e.x, startY64 = e.y;
+    if (pvx64 || pvy64) tryMove23(pvx64 * sc64, pvy64 * sc64);
+    if (tryMove23(mvx64 * sc64, mvy64 * sc64)) { e.moving = true; }
     else {
-      /* 貼牆滑行：往通暢行/列中心靠攏，避免卡在轉角 */
-      if (d[0] !== 0 && Math.abs(e.y - ty63) > 2) {
-        var sy = e.y + Math.sign(ty63 - e.y) *
-          Math.min(rate63(ty63 - e.y), Math.abs(ty63 - e.y));
-        if (!blockedAt(e, e.x, sy)) { e.y = sy; e.moving = true; }
-      } else if (d[1] !== 0 && Math.abs(e.x - tx63) > 2) {
-        var sx = e.x + Math.sign(tx63 - e.x) *
-          Math.min(rate63(tx63 - e.x), Math.abs(tx63 - e.x));
-        if (!blockedAt(e, sx, e.y)) { e.x = sx; e.moving = true; }
+      /* 貼牆滑行:只用本幀剩餘位移額度,總速不超過sp */
+      var used64 = Math.hypot(e.x - startX64, e.y - startY64);
+      var remain64 = Math.max(0, sp - used64);
+      var offNow64 = d[0] !== 0 ? ty63 - e.y : tx63 - e.x;
+      if (remain64 > 0 && Math.abs(offNow64) > 2) {
+        var slide64 = Math.sign(offNow64) *
+          Math.min(remain64, Math.abs(offNow64));
+        if (d[0] !== 0) { if (tryMove23(0, slide64)) e.moving = true; }
+        else if (tryMove23(slide64, 0)) e.moving = true;
       }
     }
+    if (e.x !== startX64 || e.y !== startY64) e.moving = true;
     sweepPassIds(e);
   }
 
@@ -6247,9 +6276,9 @@
      * (敵數/難度/時限/掉率為單機自設,非原版證據,報告標明) */
     if (lastChannelApplied === channel && seatOpen) return;
     enemyCountSetting = 3; difficulty = 'normal'; timeLimit = 180; dropRate = 0.38;
-    if (channel === 'normal') { enemyCountSetting = 2; difficulty = 'easy'; }
-    if (channel === 'special') { enemyCountSetting = 5; }
-    if (channel === 'premium') { enemyCountSetting = 4; } /* 單機預設差別，非原版證據 */
+    if (channel === 'normal') { difficulty = 'easy'; }
+    /* R64 使用者指定:進入遊戲預設1玩家VS3電腦,各頻道皆3台
+     * (取代舊頻道敵數2/5/4單機預設);座位仍可手動增減。 */
     /* H11：切換頻道時重建座位預設，同頻道重進保留玩家座位設定 */
     if (!seatOpen || lastChannelApplied !== channel) {
       seatOpen = [true,true,true,true,true,true,true,true].map(function (v, i) {
