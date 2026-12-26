@@ -725,7 +725,8 @@ function showFatal(msg){ // B68 錯誤層附重新載入按鈕
 }
 function initGL(){
   // B25：MSAA 以畫面尺寸決定，不以觸控有無（觸控筆電不再被關）
-  gl=glCanvas.getContext("webgl",{antialias:Math.max(window.innerWidth,window.innerHeight)>900,
+  gl=glCanvas.getContext("webgl",{antialias:Math.max(window.innerWidth,window.innerHeight)>900&&
+      !(window.matchMedia&&window.matchMedia("(pointer:coarse)").matches), // round18 手機關MSAA
     alpha:false, // D31 部分 Android desynchronized 造成 tearing，粗指標裝置關閉
     desynchronized:!(window.matchMedia&&window.matchMedia("(pointer:coarse)").matches),
     powerPreference:"high-performance"});
@@ -795,7 +796,7 @@ function initGL(){
     gl.generateMipmap(gl.TEXTURE_2D);
     // B12：MIPMAP_NEAREST 減少跨 mip 層級相鄰 tile 滲色（derived）
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,
-      linearMin?gl.LINEAR_MIPMAP_NEAREST:gl.NEAREST_MIPMAP_NEAREST);
+      linearMin?gl.LINEAR_MIPMAP_LINEAR:gl.NEAREST_MIPMAP_LINEAR); // round18 mip層級平滑過渡，轉向不閃爍跳層
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
     const aniso=gl.getExtension("EXT_texture_filter_anisotropic");
     if(aniso)gl.texParameterf(gl.TEXTURE_2D,
@@ -810,7 +811,7 @@ function initGL(){
   const maxTex=gl.getParameter(gl.MAX_TEXTURE_SIZE)||2048;
   const sprCell=maxTex>=2048?64:(maxTex>=1024?32:16);
   wallTex=tex(makeAtlas(S.walls.map((_,i)=>wallCanvas(i)),WALL_COLS,64),true);
-  sprTex=tex(makeAtlas(S.sprites.map((_,i)=>spriteCanvas(i)),SPR_COLS,sprCell));
+  sprTex=tex(makeAtlas(S.sprites.map((_,i)=>spriteCanvas(i)),SPR_COLS,sprCell),true); // round18
   flatCanvas=document.createElement("canvas");
   flatCanvas.width=flatCanvas.height=64;
   paintFlat(0);
@@ -2743,6 +2744,9 @@ function computeLayout(){
   const vv=window.visualViewport; // B4 以 visualViewport 為準
   const W=Math.round(vv?vv.width:window.innerWidth);
   const H=Math.round(vv?vv.height:window.innerHeight);
+  // round18：visualViewport 1-2px 捨入抖動不重設 canvas（重設=整層清空閃一幀）
+  if(UI.W&&Math.abs(W-UI.W)<=2&&Math.abs(H-UI.H)<=2&&
+     Math.abs((window.devicePixelRatio||1)-UI.dpr)<0.01)return;
   UI.vvOffset={x:vv?vv.offsetLeft||0:0,y:vv?vv.offsetTop||0:0};
   const sizeChanged=(UI.W&&Math.abs(W-UI.W)>2)||(UI.H&&Math.abs(H-UI.H)>2);
   readSafeInsets();
@@ -2812,7 +2816,9 @@ window.addEventListener("orientationchange",()=>{ // B3 立即套用
 });
 if(window.visualViewport){
   window.visualViewport.addEventListener("resize",scheduleLayout);
-  window.visualViewport.addEventListener("scroll",scheduleLayout); // B4 offset
+  window.visualViewport.addEventListener("scroll",()=>{ // round18 純offset捲動不觸發版面
+    const vv=window.visualViewport;
+    if(Math.abs(vv.width-UI.W)>2||Math.abs(vv.height-UI.H)>2)scheduleLayout();});
 }
 
 // ---------- 圖片快取 ----------
@@ -2899,7 +2905,9 @@ function render3D(){
       e._cullVis=true;
       if(d2>2*2){
         const toE=Math.atan2(e.x-P.x,-(e.z-P.z));
-        if(Math.abs(angNorm(toE-P.yaw))>1.9)continue;
+        // round18 角度剔除遲滯（進1.9/出2.1 rad），邊緣敵人不因微轉向閃現閃消
+        if(Math.abs(angNorm(toE-P.yaw))>(e._angleVis?2.1:1.9)){e._angleVis=false;continue;}
+        e._angleVis=true;
         if(!e._losNext||nowMs>=e._losNext){
           // D36 到期時間依位置錯開，同批敵人不同幀集中 LOS
           e._losNext=nowMs+90+(Math.abs(Math.floor(e.x*7+e.z*13))%9)*10;
@@ -3650,54 +3658,104 @@ function minimapProject(wx,wz){ // 世界座標->雷達座標（前方朝上、�
   const fwd=dx*fx+dz*fz,right=dx*rx+dz*rz,s=g.r/MINIMAP_RANGE;
   return {x:g.cx+right*s,y:g.cy-fwd*s,fwd,right,dist:Math.hypot(dx,dz)};
 }
+// round18 雷達獨立小 canvas：轉向只重繪雷達本身（約168px），
+// 不再使全螢幕 UI 層每幀 clear+重繪+上傳（手機轉視角閃爍主因，
+// 量測：小地圖開轉向150幀UI全層重繪150次/2D操作130650次，
+// 關閉時12次/912次）。牆格批次單一路徑 fill，不逐格 fill/stroke。
+let minimapCanvas=null,minimapCtx=null,minimapSig="",minimapLastDraw=0;
+function ensureMinimapCanvas(){
+  if(minimapCanvas)return minimapCanvas;
+  minimapCanvas=document.getElementById("minimap");
+  if(!minimapCanvas){
+    minimapCanvas=document.createElement("canvas");
+    minimapCanvas.id="minimap";
+    (document.getElementById("wrap")||document.body).appendChild(minimapCanvas);
+  }
+  minimapCanvas.style.cssText="position:absolute;z-index:3;pointer-events:none;"+
+    "display:none;transform:translateZ(0);";
+  minimapCtx=minimapCanvas.getContext("2d");
+  return minimapCanvas;
+}
 function drawMinimap(){
-  if(!G.minimap||!G.level||G.screen!=="game")return;
-  const c=uictx,L=G.level,g=minimapGeom(),s=g.r/MINIMAP_RANGE;
+  const cv=ensureMinimapCanvas();
+  if(!G.minimap||!G.level||G.screen!=="game"){
+    if(cv.style.display!=="none")cv.style.display="none";
+    minimapSig="";return;
+  }
+  const L=G.level,g=minimapGeom(),s=g.r/MINIMAP_RANGE,dpr=UI.dpr||1;
+  // 簽章：位置/朝向/敵人量化，未變不重繪（靜止時零成本）
+  const sig=[Math.round(P.x*8),Math.round(P.z*8),Math.round(P.yaw*80),
+    Math.round(g.cx),Math.round(g.cy),Math.round(g.r),dpr,G.levelIndex,
+    L.enemies.filter(e=>e.hp>0&&e.state!=="die"&&e.state!=="dead"&&
+      Math.abs(e.x-P.x)<=13&&Math.abs(e.z-P.z)<=13)
+      .map(e=>Math.round(e.x*8)+","+Math.round(e.z*8)).join(";")].join("|");
+  if(sig===minimapSig&&cv.style.display!=="none")return;
+  const nowMs=performance.now();
+  if(cv.style.display!=="none"&&nowMs-minimapLastDraw<33)return; // round18 雷達30Hz
+  minimapLastDraw=nowMs;
+  minimapSig=sig;
+  const size=Math.ceil(g.r*2),bw=Math.round(size*dpr);
+  if(cv.width!==bw||cv.height!==bw){cv.width=bw;cv.height=bw;}
+  cv.style.width=size+"px";cv.style.height=size+"px";
+  cv.style.left=(g.cx-g.r)+"px";cv.style.top=(g.cy-g.r)+"px";
+  cv.style.display="block";
+  const c=minimapCtx;
+  c.setTransform(dpr,0,0,dpr,-(g.cx-g.r)*dpr,-(g.cy-g.r)*dpr);
+  c.clearRect(g.cx-g.r,g.cy-g.r,size,size);
   c.save();
   c.beginPath();c.arc(g.cx,g.cy,g.r,0,7);c.clip();
   c.fillStyle="rgba(0,45,0,0.55)";
   c.fillRect(g.cx-g.r,g.cy-g.r,g.r*2,g.r*2);
-  // 牆壁/暗門/門格（依目前關卡 plane0 與 doors 實際資料）
+  // 牆壁/門：批次路徑（牆一 fill、門一 fill），不逐格 fill/stroke
   const x0=Math.max(0,Math.floor(P.x-MINIMAP_RANGE-1)),
         x1=Math.min(L.w-1,Math.ceil(P.x+MINIMAP_RANGE+1)),
         y0=Math.max(0,Math.floor(P.z-MINIMAP_RANGE-1)),
         y1=Math.min(L.h-1,Math.ceil(P.z+MINIMAP_RANGE+1));
-  for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
-    const v=tileAt(L,tx,ty),door=L.doors.get(tx+","+ty);
-    const wall=(v>=1&&v<=89)||pushwallOccupies(L,tx,ty);
-    if(!wall&&!door)continue;
-    const pts=[[tx,ty],[tx+1,ty],[tx+1,ty+1],[tx,ty+1]]
-      .map(([wx,wz])=>minimapProject(wx,wz));
-    c.beginPath();
-    pts.forEach((pt,i)=>i?c.lineTo(pt.x,pt.y):c.moveTo(pt.x,pt.y));
-    c.closePath();
-    if(door){ // 門黃色，開啟後變淡
-      c.fillStyle=door.open>0.7?"rgba(255,220,0,0.25)":"rgba(255,220,0,0.85)";
-      c.fill();
-    }else{
-      c.fillStyle="rgba(0,255,0,0.42)";c.fill();
-      c.strokeStyle="rgba(0,255,0,0.8)";c.lineWidth=1;c.stroke();
+  const wallPath=new Path2D(),doorPath=new Path2D(),doorOpenPath=new Path2D();
+  let hasWall=false,hasDoor=false,hasDoorOpen=false;
+  // round18 牆/門格清單快取（暗門移動時重建），不每幀掃729格查表
+  const pwKey=L.pushwalls.map(pw=>pw.moving?1:0).join("");
+  if(!L._radarTiles||L._radarPwKey!==pwKey){
+    L._radarPwKey=pwKey;L._radarTiles=[];
+    for(let ty=0;ty<L.h;ty++)for(let tx=0;tx<L.w;tx++){
+      const v=tileAt(L,tx,ty),door=L.doors.get(tx+","+ty);
+      if(door)L._radarTiles.push([tx,ty,door]);
+      else if((v>=1&&v<=89)||pushwallOccupies(L,tx,ty))L._radarTiles.push([tx,ty,null]);
     }
   }
+  for(const [tx,ty,door] of L._radarTiles){
+    if(tx<x0||tx>x1||ty<y0||ty>y1)continue;
+    if(Math.hypot(tx+0.5-P.x,ty+0.5-P.z)>MINIMAP_RANGE+1)continue;
+    const pts=[[tx,ty],[tx+1,ty],[tx+1,ty+1],[tx,ty+1]]
+      .map(([wx,wz])=>minimapProject(wx,wz));
+    const path=door?(door.open>0.7?doorOpenPath:doorPath):wallPath;
+    if(door){if(door.open>0.7)hasDoorOpen=true;else hasDoor=true;}
+    else hasWall=true;
+    pts.forEach((pt,i)=>i?path.lineTo(pt.x,pt.y):path.moveTo(pt.x,pt.y));
+    path.closePath();
+  }
+  if(hasWall){c.fillStyle="rgba(0,255,0,0.5)";c.fill(wallPath);} // round18 不逐牆描邊
+  if(hasDoor){c.fillStyle="rgba(255,220,0,0.85)";c.fill(doorPath);}
+  if(hasDoorOpen){c.fillStyle="rgba(255,220,0,0.25)";c.fill(doorOpenPath);}
   // 同心圈與十字線（CS雷達風格）
   c.strokeStyle="rgba(0,255,0,0.35)";c.lineWidth=1;
-  for(const rr of [g.r/3,g.r*2/3]){
-    c.beginPath();c.arc(g.cx,g.cy,rr,0,7);c.stroke();}
   c.beginPath();
+  for(const rr of [g.r/3,g.r*2/3]){c.moveTo(g.cx+rr,g.cy);c.arc(g.cx,g.cy,rr,0,7);}
   c.moveTo(g.cx-g.r,g.cy);c.lineTo(g.cx+g.r,g.cy);
   c.moveTo(g.cx,g.cy-g.r);c.lineTo(g.cx,g.cy+g.r);c.stroke();
   // 敵人紅點（存活敵人實際位置，範圍內；Boss 較大）
   let dots=0;
+  c.beginPath();
   for(const e of L.enemies){
     if(e.hp<=0||e.state==="die"||e.state==="dead")continue;
     const pt=minimapProject(e.x,e.z);
     if(pt.dist>MINIMAP_RANGE)continue;
     dots++;
     const dr=Math.max(3,s*(e.def&&e.def.boss?0.3:0.2));
-    c.beginPath();c.arc(pt.x,pt.y,dr,0,7);
-    c.fillStyle="#ff2020";c.fill();
-    c.strokeStyle="rgba(255,255,255,0.85)";c.lineWidth=1;c.stroke();
+    c.moveTo(pt.x+dr,pt.y);c.arc(pt.x,pt.y,dr,0,7);
   }
+  if(dots){c.fillStyle="#ff2020";c.fill();
+    c.strokeStyle="rgba(255,255,255,0.85)";c.lineWidth=1;c.stroke();}
   UI.minimapDots=dots; // 量化測試對照用
   // 玩家箭頭居中朝上
   const ah=Math.max(9,g.r*0.16),aw=ah*0.62;
@@ -3845,7 +3903,7 @@ function renderGameUI(){ // C40 移除未實作 dim 參數（暫停由 drawPause
   if(P.dead)
     menuText("你死了",v.x+v.w/2,v.y+v.h/2,Math.max(30,UI.H*0.07),"#ff2020","center",true);
   drawTouch();
-  drawMinimap(); // round16 仿CS雷達（round17預設開）
+  // round18 雷達在獨立 canvas 由 loop 繪製，不進全螢幕 UI 層
   if(G.bjVictory){
     // B54：BJ 狀態表 tictime——跑 408(12)/409(8)/410(12)/411(8) 循環，
     // 跳 412/413/414 各14tic、415 停（呈現位置簡化揭露）
@@ -5456,12 +5514,7 @@ function uiSignature(){
       // D26 蹲下鈕標籤/浮動搖桿底座即時重繪
       P.crouchTouch?1:0,
       TOUCH.joyBase?TOUCH.joyBase.x+","+TOUCH.joyBase.y:"");
-    if(G.minimap&&G.level){ // round16 雷達跟隨移動/旋轉/敵人位置重繪
-      parts.push(Math.round(P.x*4),Math.round(P.z*4),Math.round(P.yaw*40),
-        G.level.enemies.filter(e=>e.hp>0&&e.state!=="die"&&e.state!=="dead"&&
-          Math.abs(e.x-P.x)<=13&&Math.abs(e.z-P.z)<=13)
-          .map(e=>Math.round(e.x*4)+","+Math.round(e.z*4)).join(";"));
-    }
+    // round18 雷達改獨立小 canvas，轉向不再使全螢幕 UI 簽章每幀改變
   }
   if(G.menuMessageT>0)parts.push(G.menuMessage);
   // B53：簽名補齊存檔槽/結算欄位/level存在/游標交替相位
@@ -5619,10 +5672,15 @@ function loop(t){
   G.dynResT=(G.dynResT||0)+rawDt;
   if(G.dynResT>2&&G.screen==="game"){
     G.dynResT=0;
+    // round18 動態解析度遲滯：連續2次低fps才降、連續4次高fps才升，
+    // 觸控轉向/搖桿進行中不 resize（canvas重設=閃一幀），防升降震盪閃爍
     const fps=G.fps||60;let ns=UI.glScale||1;
-    if(fps<28)ns=Math.max(0.55,ns-0.15);
-    else if(fps>55)ns=Math.min(1,ns+0.1);
-    if(Math.abs(ns-(UI.glScale||1))>0.01){UI.glScale=ns;computeLayout();}
+    G.dynLow=fps<28?(G.dynLow||0)+1:0;
+    G.dynHigh=fps>55?(G.dynHigh||0)+1:0;
+    if(G.dynLow>=2){ns=Math.max(0.55,ns-0.15);G.dynLow=0;}
+    else if(G.dynHigh>=4){ns=Math.min(1,ns+0.1);G.dynHigh=0;}
+    const touching=typeof TOUCH!=="undefined"&&(TOUCH.lookId!=null||TOUCH.joyId!=null);
+    if(Math.abs(ns-(UI.glScale||1))>0.01&&!touching){UI.glScale=ns;computeLayout();}
   }
   if(G.screen==="game"&&!G.glLost){render3D();G.glClearedKey=null;}
   else if(G.screen==="pause"&&G.pauseDirty&&!G.glLost){
@@ -5634,6 +5692,7 @@ function loop(t){
       gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);}
   }
   drawScreen();
+  drawMinimap(); // round18 獨立小 canvas 雷達（自帶簽章，未變不重繪）
 }
 function init(){
   try{
