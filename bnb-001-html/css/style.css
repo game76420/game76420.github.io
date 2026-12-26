@@ -1277,3 +1277,50 @@ html,body,#wrap,#wrap *{
   #touch-topbar{padding:0 0 1.5vh}
   #btn-pause-touch{width:min(20vw,130px);height:38px;min-height:38px}
 }
+
+/* ===== R53 熱修:結算畫面右側巨大按鈕被裁切(使用者截圖) =====
+   截圖:舞台縮小偏左,右側再玩一局/回準備/彈水老街按鈕巨大且右緣
+   被裁。現代 Chromium 960x442 同尺寸未溢出;截圖特徵符合手機/FB
+   橫版安全區(瀏海)加系統字體放大:舊 grid 欄位 repeat(3,1fr) 等同
+   minmax(auto,1fr),欄寬不小於按鈕圖/標籤 min-content,字體放大或
+   安全區吃掉面板寬時欄位被撐出容器右側;且 #touch padding 又加
+   safe-area-inset-left,與舞台位移重複計。另舞台內 overlay 結算鈕
+   與右側觸控鈕在橫版粗指標同時顯示(重複)。
+   版面適配修正,非原版規則,揭露。修法:
+   1) 所有觸控 grid 欄位改 minmax(0,1fr),按鈕/標籤/圖 min-width:0
+      且 max-width:100%,欄位永遠可縮進面板,不溢出裁切。
+   2) 橫版粗指標:#wrap 以安全區內距置中舞台+面板,面板 flex 上限
+      420px(寬螢幕不再巨大空欄、舞台不偏左),面板 padding 不再
+      重複加 safe-area。
+   3) 粗指標(觸控面板顯示)時隱藏舞台內 overlay 結算/暫停鈕,
+      只留觸控面板一組;細指標桌機維持舞台內按鈕。
+   4) text-size-adjust:100% 防 FB webview 文字自動放大撐版。 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#touch-pages{grid-template-columns:repeat(4,minmax(0,1fr));
+  min-width:0;max-width:100%;overflow-x:hidden}
+#touch-pages.cols2{grid-template-columns:repeat(2,minmax(0,1fr))}
+#touch-pages.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#touch-pages.cols4{grid-template-columns:repeat(4,minmax(0,1fr))}
+#touch-pages.cols5{grid-template-columns:repeat(5,minmax(0,1fr))}
+#touch-pages.cols6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.touch-page-btn{min-width:0;max-width:100%}
+.touch-page-btn img{max-width:calc(100% - 4px)}
+.touch-page-btn .tb-label{min-width:0;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis}
+@media (pointer:coarse){
+  #overlay-actions{display:none!important}
+}
+@media (orientation:landscape) and (pointer:coarse){
+  #wrap{justify-content:center;max-width:100vw;overflow:hidden;
+    padding-left:env(safe-area-inset-left);
+    padding-right:env(safe-area-inset-right)}
+  .screen{flex:0 0 auto;min-width:0}
+  #touch{flex:1 1 0;min-width:0;max-width:420px;
+    padding-left:12px;padding-right:12px}
+  #touch #touch-pages,#touch #touch-pages.cols2,#touch #touch-pages.cols3,
+  #touch #touch-pages.cols4,#touch #touch-pages.cols5,#touch #touch-pages.cols6{
+    grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (orientation:portrait) and (pointer:coarse){
+  #touch{max-width:100vw;overflow-x:hidden}
+}
