@@ -3314,6 +3314,7 @@ const MAIN_MENU=[ // 原版順序（exe 0x241b2 起字串表 proven），文字�
   {id:"scores",zh:"查看分數"},{id:"help",zh:"說明"},
   {id:"demo",zh:"返回示範"},
   {id:"cheat",zh:"密技"}, // round21 密技子選單入口（MLI 移入子選單）
+  {id:"warp",zh:"自由跳關"}, // round35 使用者指定追加
   {id:"quit",zh:"離開"},
 ];
 function menuBg(titlePic){
@@ -3551,12 +3552,12 @@ function drawMainMenu(){
   const top=titleY+24,bottom=box.by+box.bh-112; // 預留返回鈕+訊息列（round20 11項）
   if(H<520&&!UI.portrait){
     // 手機橫版：雙欄（5+4），每項觸控高 >=44
-    const lineH=Math.min(48,(bottom-top)/5);
+    const lineH=Math.min(48,(bottom-top)/6); // round35 12項雙欄6列
     const colW=(box.bw-70)/2;
     drawMenuItems(items,G.menuIndex,box.bx+78,top+lineH/2,lineH,21,
       {cols:2,colW});
   }else{
-    const lineH=Math.min(54,(bottom-top)/11); // round20 主選單11項
+    const lineH=Math.min(54,(bottom-top)/12); // round35 主選單12項
     drawMenuItems(items,G.menuIndex,W/2-Math.min(130,W*0.3),
       top+lineH/2,lineH,Math.min(30,lineH*0.62),
       {colW:Math.min(box.bw-40,430)});
@@ -3953,6 +3954,68 @@ function drawTextEntry(box,title){
   drawBackButton(box,"← 取消");
   drawActionButton(box,"確定");
 }
+
+// ---------- round35 自由跳關（使用者指定追加，非原版規則）----------
+// 主選單：選集+層後進難度選單，以新遊戲狀態（血100/彈8/手槍/雷3/分0）開局。
+// 暫停：保留血量/武器/彈藥/手榴彈/分數/命數/難度，直接跳到所選集層；
+// 鑰匙依原版切關規則清空。死亡狀態跳關復活為100血（揭露）。
+function openWarp(from){
+  G.warpReturn=from;G.warpEpisode=clamp(G.episode||0,0,5);
+  G.warpFloor=from==="pause"?clamp(G.levelIndex%10,0,9):0;
+  G.screen="warp";G.menuIndex=G.warpFloor;sfx("menuSelect");uiSigCache="";
+}
+function confirmWarp(){
+  const ep=clamp(G.warpEpisode||0,0,5),fl=clamp(G.warpFloor||0,0,9);
+  sfx("menuSelect");
+  if(G.warpReturn==="pause"){
+    G.episode=ep;G.demo=false;G.inGame=true;
+    if(P.dead||P.health<=0){P.health=100;P.dead=false;}
+    G.bossDeathT=0;G.bjVictory=null;G.victoryFreeze=false;G.levelSettled=false;
+    resetEpisodeTotals();
+    startLevel(ep*10+fl);
+    G.message="自由跳關：第"+(ep+1)+"集 第"+(fl+1)+"層";G.messageT=2.2;G.msgQueue=[];
+  }else{
+    G.pendingWarp={episode:ep,floor:fl};G.episode=ep;
+    G.screen="difficulty";G.menuIndex=G.difficulty;uiSigCache="";
+  }
+}
+function drawWarpMenu(){
+  const box=menuBg(null);const {W,H}=UI,c=uictx;
+  menuText("自由跳關",W/2,box.by+34,clamp(H*0.05,22,36),"#ffcf54","center",true);
+  const ep=clamp(G.warpEpisode||0,0,5),fl=clamp(G.warpFloor||0,0,9);
+  menuText("第"+["一","二","三","四","五","六"][ep]+"集　"+EPISODES[ep].zh,
+    W/2,box.by+66,fitSize("第六集　"+EPISODES[ep].zh,box.bw-60,24),"#ffff54","center",true);
+  UI.menuRects=[];
+  const chipY=box.by+84,chipH=H<520&&!UI.portrait?44:52;
+  const chipW=(box.bw-56)/6;
+  for(let i=0;i<6;i++){
+    const x=box.bx+28+i*chipW;
+    UI.menuRects.push({x,y:chipY,w:chipW-6,h:chipH,index:-1,warpEp:i});
+    c.fillStyle=i===ep?"#a80000":"#300000";c.fillRect(x,chipY,chipW-6,chipH);
+    c.strokeStyle=i===ep?"#ffcf54":"#580000";c.lineWidth=2;
+    c.strokeRect(x,chipY,chipW-6,chipH);
+    menuText("第"+(i+1)+"集",x+(chipW-6)/2,chipY+chipH/2,
+      fitSize("第1集",chipW-14,20),i===ep?"#ffff54":"#c8c8c8","center",true);
+  }
+  const gridY=chipY+chipH+16,gridBottom=box.by+box.bh-118;
+  const cellH=Math.max(44,(gridBottom-gridY)/2),cellW=(box.bw-56)/5;
+  for(let i=0;i<10;i++){
+    const col=i%5,row=Math.floor(i/5);
+    const x=box.bx+28+col*cellW,y=gridY+row*cellH;
+    UI.menuRects.push({x,y,w:cellW-6,h:cellH-8,index:i,warpFloor:i});
+    c.fillStyle=i===fl?"#a80000":"#300000";c.fillRect(x,y,cellW-6,cellH-8);
+    c.strokeStyle=i===fl?"#ffcf54":"#580000";c.lineWidth=2;
+    c.strokeRect(x,y,cellW-6,cellH-8);
+    const lab="第"+(i+1)+"層"+(i===8?" Boss":i===9?" 秘密":"");
+    menuText(lab,x+(cellW-6)/2,y+(cellH-8)/2,fitSize(lab,cellW-14,20),
+      i===fl?"#ffff54":"#c8c8c8","center",true);
+  }
+  menuText(G.warpReturn==="pause"?"保留目前血量武器彈藥手榴彈分數":"選好後選難度，以新遊戲狀態開局",
+    W/2,box.by+box.bh-84,fitSize("保留目前血量武器彈藥手榴彈分數",box.bw-300,15),"#9a9a9a","center");
+  drawBackButton(box,"← 返回");
+  drawActionButton(box,"確認跳關 →");
+  drawMenuMessage(box);
+}
 function drawPause(){
   renderGameUI();
   const {W,H}=UI,c=uictx;
@@ -3974,6 +4037,7 @@ function drawPause(){
     {id:"music",zh:"背景音樂："+(G.musicOn?"開":"關")},
     {id:"control",zh:"操作設定"},
     {id:"cheat",zh:"密技"}, // round21 密技子選單（手機也能用）
+    {id:"warp",zh:"自由跳關"}, // round35
     {id:"menu",zh:"回主選單"},{id:"end",zh:"結束遊戲"}];
   const top=by+78,bottom=by+bh-112; // round20 9項預留訊息列；round24 難度副標
   if(H<520&&!UI.portrait){
@@ -3981,7 +4045,7 @@ function drawPause(){
     drawMenuItems(items,G.menuIndex,bx+78,top+lineH/2,lineH,21,
       {cols:2,colW:(bw-70)/2});
   }else{
-    const lineH=Math.min(52,(bottom-top)/9);
+    const lineH=Math.min(52,(bottom-top)/10); // round35 暫停10項
     drawMenuItems(items,G.menuIndex,W/2-Math.min(120,W*0.28),
       top+lineH/2,lineH,Math.min(29,lineH*0.58),
       {colW:Math.min(bw-40,400)});
@@ -4673,13 +4737,13 @@ function accumulateEpisodeTotals(){
   G.episodeTotals.time=G.episodeTotals.levels.reduce((s,v)=>s+(v?v.time||0:0),0);
   G.totalsAccumulated=true;
 }
-function newGame(episode,difficulty){
+function newGame(episode,difficulty,startFloor){ // round35 自由跳關可指定起始層
   G.episode=episode;G.difficulty=difficulty;G.demo=false;
   G.inGame=true;G.confirmNew=false;MUSIC.manual=false; // C08/C36
   resetEpisodeTotals();
   P.health=100;P.ammo=8;P.score=0;P.lives=3;P.nextLifeAt=40000;P.grenades=3;
   P.weapon=1;P.bestWeapon=1;P.chosenWeapon=1;P.prevWeapon=0;P.god=false;G.slowMotion=false;P.crouch=false;P.crouchT=0;P.crouchTouch=false;P.eye=EYE_STAND;P.keys=0;P.dead=false;clearAttack();
-  startLevel(episode*10);G.oldScore=0;
+  startLevel(episode*10+clamp(startFloor||0,0,9));G.oldScore=0;
 }
 function clearInputs(){ // D3 全清（暫停/恢復/橫幅結束不暴衝）
   for(const k of Object.keys(KEYS))KEYS[k]=false;
@@ -5450,7 +5514,7 @@ function menuActivate(){
   if(scr==="help"||scr==="endText"){pagedKey(scr,"enter");return;}
   if(scr==="menu"){
     const id=MAIN_MENU[G.menuIndex].id;sfx("menuSelect");
-    if(id==="new"){G.confirmNew=false;G.screen="episode";G.menuIndex=G.episode||0;} // A21 先選集
+    if(id==="new"){G.pendingWarp=null;G.confirmNew=false;G.screen="episode";G.menuIndex=G.episode||0;} // A21 先選集
     else if(id==="load"){G.menuReturn="menu";G.screen="load";G.menuIndex=G.lastSlot||0;}
     else if(id==="save"){ // C08 結束/死亡/結算後不可存
       if(canSaveNow()){G.menuReturn="menu";G.screen="save";G.menuIndex=G.lastSlot||0;}
@@ -5468,6 +5532,7 @@ function menuActivate(){
         G.confirmAt=G.time;uiSigCache="";}}
     else if(id==="cheat"){G.cheatReturn="menu";G.cheatMode="main";
       G.screen="cheat";G.menuIndex=0;} // round21 密技子選單
+    else if(id==="warp")openWarp("menu"); // round35
     else if(id==="demo"){
       if(G.inGame){G.confirmEnd=true;setMenuMessage("確定要結束目前的遊戲嗎？（Y 或 N）");}
       else{G.screen="title";G.attractStage=0;G.attractT=0;uiSigCache="";}} // A17 回 attract 循環
@@ -5479,7 +5544,9 @@ function menuActivate(){
     G.confirmNew=false;G.screen="difficulty";
     G.menuIndex=G.difficulty;sfx("menuSelect");return;}
   if(scr==="difficulty"){sfx("menuSelect");
-    newGame(G.episode,G.menuIndex);return;}
+    const pw=G.pendingWarp;G.pendingWarp=null;
+    newGame(G.episode,G.menuIndex,pw&&pw.episode===G.episode?pw.floor:0);return;}
+  if(scr==="warp"){confirmWarp();return;} // round35
   if(scr==="save"){
     let existing=null;
     try{existing=localStorage.getItem("wolf3d_save_"+G.menuIndex);}catch(e){}
@@ -5509,7 +5576,7 @@ function menuActivate(){
     return;
   }
   if(scr==="pause"){
-    const ids=["resume","save","load","sound","music","control","cheat","menu","end"];
+    const ids=["resume","save","load","sound","music","control","cheat","warp","menu","end"]; // round35
     const id=ids[G.menuIndex];sfx("menuSelect");
     if(id!=="end")G.confirmEnd=false; // D11 切換項目清確認
     if(id==="resume"){clearInputs();G.screen="game";} // D3 恢復不暴衝
@@ -5526,6 +5593,7 @@ function menuActivate(){
     else if(id==="control"){G.menuReturn="pause";G.screen="control";G.menuIndex=0;} // A7
     else if(id==="cheat"){G.cheatReturn="pause";G.cheatMode="main";
       G.screen="cheat";G.menuIndex=0;} // round21 密技子選單
+    else if(id==="warp")openWarp("pause"); // round35
     else if(id==="menu"){clearConfirms();G.screen="menu";G.menuIndex=0;}
     else if(id==="end"){ // C06 原版文句（exe 0x3b4ff）Y/N，再按一次亦可
       if(G.confirmEnd)doEndGame();
@@ -5582,7 +5650,11 @@ function menuBack(){
     G.menuIndex=G.screen==="pause"?6:9;return;}
   if(scr==="pause"){clearInputs();G.screen="game";return;} // D3
   if(scr==="menu"){G.screen="title";return;}
-  if(scr==="difficulty"){G.screen="episode";G.menuIndex=G.episode||0;return;}
+  if(scr==="warp"){G.screen=G.warpReturn||"menu";
+    G.menuIndex=G.screen==="pause"?7:10;uiSigCache="";return;} // round35
+  if(scr==="difficulty"){if(G.pendingWarp){G.screen="warp";
+      G.menuIndex=G.warpFloor||0;uiSigCache="";return;}
+    G.screen="episode";G.menuIndex=G.episode||0;return;}
   if(scr==="episode"){G.screen="menu";G.menuIndex=0;return;}
   if(scr==="save"||scr==="load"){
     G.screen=G.menuReturn||"menu";
@@ -5608,7 +5680,7 @@ function clearConfirms(){G.confirmSave=null;G.confirmEnd=false;G.confirmAt=0;
 function doubleColRows(){ // A24 雙欄版面列數
   if(UI.H<520&&!UI.portrait){
     if(G.screen==="save"||G.screen==="load")return 5;
-    if(G.screen==="menu"||G.screen==="pause")return 5;
+    if(G.screen==="menu")return 6; if(G.screen==="pause")return 5; // round35
     if(G.screen==="cheat"||G.screen==="jukebox")return Math.ceil((G.screen==="cheat"?cheatItems().length:18)/2);
   }
   if(G.screen==="cheat")return Math.ceil(cheatItems().length/2);
@@ -5623,7 +5695,7 @@ function cancelViewSize(){
   if(G.viewSizeOld!=null){G.viewSize=G.viewSizeOld;G.viewScale=clamp(G.viewSize/15,0.9,1.15);G.viewSizeOld=null;}
   menuBack();}
 function menuMove(d){
-  const counts={menu:MAIN_MENU.length,episode:6,difficulty:4,pause:9,save:10,load:10,sound:4,jukebox:18,control:CONTROL_ACTIONS.length,keybind:KEY_ACTIONS.length+1,cheat:cheatItems().length};
+  const counts={menu:MAIN_MENU.length,episode:6,difficulty:4,pause:10,warp:10,save:10,load:10,sound:4,jukebox:18,control:CONTROL_ACTIONS.length,keybind:KEY_ACTIONS.length+1,cheat:cheatItems().length};
   const n=counts[G.screen];if(!n)return;
   if(G.confirmQuit||G.confirmNew||G.confirmSave!=null)return; // A26 modal
   const step=d>0?1:-1;let idx=G.menuIndex;
@@ -5829,7 +5901,7 @@ window.addEventListener("keydown",e=>{
     return;}
   if(G.screen==="menu"&&k==="h"){G.menuReturn="menu";G.screen="help";G.helpPage=0;return;} // B47 help 入口
   if(G.screen==="menu"&&"nclsvrbq".includes(k)){ // A25 首字母含 S 循環
-    const map={n:[0],s:canSaveNow()?[1,4]:[1],c:[2],l:[3],v:[5,6],r:[7],b:[8],q:[10]};
+    const map={n:[0],s:canSaveNow()?[1,4]:[1],c:[2],l:[3],v:[5,6],r:[7],b:[8],q:[11]};
     const opts=map[k];
     let next=opts.find(o=>o>G.menuIndex);
     if(next==null)next=opts[0];
@@ -5849,6 +5921,14 @@ window.addEventListener("keydown",e=>{
   if(G.screen==="scores"&&G.scoresAuto){
     if(k==="enter"||k===" "||k==="escape"){G.scoresAuto=false;G.screen="menu";G.menuIndex=6;uiSigCache="";}
     return;}
+  if(G.screen==="warp"){ // round35 ←→選集 ↑↓選層 Enter確認 Esc返回
+    if(k==="arrowleft"||k==="a"){G.warpEpisode=(clamp(G.warpEpisode||0,0,5)+5)%6;sfx("menuMove");}
+    else if(k==="arrowright"||k==="d"){G.warpEpisode=(clamp(G.warpEpisode||0,0,5)+1)%6;sfx("menuMove");}
+    else if(k==="arrowup"||k==="w"){G.warpFloor=(clamp(G.warpFloor||0,0,9)+5)%10;G.menuIndex=G.warpFloor;sfx("menuMove");}
+    else if(k==="arrowdown"||k==="s"){G.warpFloor=(clamp(G.warpFloor||0,0,9)+5)%10;G.menuIndex=G.warpFloor;sfx("menuMove");}
+    else if(k==="enter"||k===" ")menuActivate();
+    else if(k==="escape")menuBack();
+    uiSigCache="";return;}
   if(k==="arrowup"||k==="w")menuMove(-1);
   else if(k==="arrowdown"||(k==="s"&&G.screen!=="menu"))menuMove(1);
   else if(k==="arrowleft"||k==="a"){
@@ -5992,7 +6072,7 @@ window.addEventListener("mousemove",e=>{
   if(G.screen!=="game"){G.hoverLook=null;G.dragLook=null;} // round13 選單/暫停不轉、清座標防跳轉
   if(G.screen!=="game"&&!G.textEntry&&!UI.touch){ // C04 hover 游標跟隨
     for(const r of UI.menuRects)
-      if(r.index>=0&&e.clientX>=r.x&&e.clientX<=r.x+r.w&&
+      if(r.index>=0&&G.screen!=="warp"&&e.clientX>=r.x&&e.clientX<=r.x+r.w&&
          e.clientY>=r.y&&e.clientY<=r.y+r.h){
         if(G.menuIndex!==r.index){G.menuIndex=r.index;uiSigCache="";}
         break;}
@@ -6057,6 +6137,9 @@ function handleMenuClick(x,y){
       if(r.bind){G.menuIndex=r.index;G.bindingAction=r.bind;
         sfx("menuSelect");uiSigCache="";return;} // round12 點選改鍵
       if(r.action){adjustSetting(r.action,r.delta||0);return;} // A7/C16
+      if(r.warpEp!=null){G.warpEpisode=r.warpEp;sfx("menuMove");uiSigCache="";return;} // round35
+      if(r.warpFloor!=null){G.warpFloor=r.warpFloor;G.menuIndex=r.warpFloor;
+        sfx("menuMove");uiSigCache="";return;}
       if(r.index>=0)G.menuIndex=r.index;
       menuActivate();return;
     }
@@ -7285,6 +7368,7 @@ function uiSignature(){
   if(["control","keybind","controls"].includes(G.screen))
     parts.push(JSON.stringify(KEYBINDS),G.bindingAction||"");
   if(G.screen==="jukebox")parts.push(MUSIC.current);
+  if(G.screen==="warp")parts.push(G.warpReturn,G.warpEpisode,G.warpFloor); // round35
   if(G.screen==="cheat")parts.push(G.cheatMode,P.god?1:0,G.slowMotion?1:0,
     G.borderColor,G.extraVbl,P.health,P.ammo,P.score);
   parts.push(G.level?1:0,G.levelSettled?1:0);
@@ -7313,6 +7397,7 @@ function drawScreen(){
   else if(scr==="difficulty")drawDifficultyMenu();
   else if(scr==="pause")drawPause();
   else if(scr==="cheat")drawCheatMenu();
+  else if(scr==="warp")drawWarpMenu(); // round35
   else if(scr==="intermission")drawIntermission();
   else if(scr==="episodeEnd"){ // A10 Victory 0xd113
     const t=G.episodeTotals||{time:0,levels:Array(8).fill(null)};
@@ -7508,7 +7593,7 @@ window.__WOLF_GAME__={G,P,S,UI,ASSETS,loadLevel,newGame,startLevel,exitLevel,
   HELP_PAGES,END_TEXTS,finishTally,updateTally,deathTicsOf,deathTotalTic,
   selectRunDir,giveAmmo,ruleMessage,applyOriginalKeys,KEY_ORIGINAL,episodeEnemyCounts,DIFFICULTIES,
   startScoreCheck,finishEndText,pagedKey,doubleColRows,adjustViewSize,acceptViewSize,cancelViewSize,
-  drawGrenadeSilhouette,renderAdlibSfx,playAdlibSfx,projectileBlocked,enemyDeathScream,doorAreaConnected,throwGrenade,startGrenadeHold,releaseGrenadeHold,cancelGrenadeHold,releaseGrenade,grenadeThrowPitch,grenadeThrowSpeed,updateGrenade,explodeGrenade,grenadeBounceSound,grenadeModel,GRENADE,handGrenadeCanvas,handGrenadeReady:()=>_handGrenadeReady,drawHandGrenade,
+  openWarp,confirmWarp,drawWarpMenu,drawGrenadeSilhouette,renderAdlibSfx,playAdlibSfx,projectileBlocked,enemyDeathScream,doorAreaConnected,throwGrenade,startGrenadeHold,releaseGrenadeHold,cancelGrenadeHold,releaseGrenade,grenadeThrowPitch,grenadeThrowSpeed,updateGrenade,explodeGrenade,grenadeBounceSound,grenadeModel,GRENADE,handGrenadeCanvas,handGrenadeReady:()=>_handGrenadeReady,drawHandGrenade,
   warp:(x,z,yaw,pitch)=>{P.x=x;P.z=z;if(yaw!=null)P.yaw=yaw;
     if(pitch!=null)P.pitch=pitch;},
   aimAt:(x,y,z)=>{const dx=x-P.x,dz=z-P.z;
