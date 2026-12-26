@@ -4913,12 +4913,12 @@ function startScoreCheck(after){ // A41 先畫表;入榜在名次列輸入,未�
   else{G.screen="scores";G.scoresAuto=true;G.scoresWaitT=500/70;uiSigCache="";}
 }
 function setEpisodeEnd(){ // A12 先 Victory 總計,之後 EndText->高分
-  G.inGame=false;
+  G.inGame=false;G.suppressLockPause=true;syncCursorState(); // round36
   accumulateEpisodeTotals();
   G.screen="episodeEnd";uiSigCache="";
 }
 function setGameOver(){ // A12 死亡直接 CheckHighScore,無 generic 遊戲結束畫面
-  G.inGame=false;G.lastGameOver={score:P.score};
+  G.inGame=false;G.suppressLockPause=true;syncCursorState(); // round36 立即解鎖恢復游標G.lastGameOver={score:P.score};
   startScoreCheck("menu");
 }
 function confirmTextEntry(){
@@ -6068,6 +6068,23 @@ document.addEventListener("pointerlockchange",()=>{
     G.suppressLockPause=false;
   }
 });
+// round36 死亡/遊戲結束/結算/高分/選單等非遊戲狀態:解除 pointer lock
+// 並恢復游標可見可點(舊版 setGameOver 未解鎖,回主選單游標消失);
+// 遊戲中鎖定時隱藏、未鎖定(窄面板滑動轉視角)保持可見。
+function syncCursorState(){
+  const inGame=G.screen==="game"&&!P.dead&&!G.demo;
+  if(!inGame){
+    if(document.pointerLockElement)document.exitPointerLock&&document.exitPointerLock();
+    pointerLocked=false;mouseFire=false;HELD_MOUSE.clear();
+    G.dragLook=null;G.hoverLook=null;
+    if(uiCanvas.style.cursor!=="pointer")uiCanvas.style.cursor="pointer";
+    if(document.body.style.cursor!=="pointer")document.body.style.cursor="pointer";
+  }else{
+    const c=pointerLocked?"none":"default";
+    if(uiCanvas.style.cursor!==c)uiCanvas.style.cursor=c;
+    if(document.body.style.cursor!==c)document.body.style.cursor=c;
+  }
+}
 window.addEventListener("mousemove",e=>{
   if(G.screen!=="game"){G.hoverLook=null;G.dragLook=null;} // round13 選單/暫停不轉、清座標防跳轉
   if(G.screen!=="game"&&!G.textEntry&&!UI.touch){ // C04 hover 游標跟隨
@@ -7553,6 +7570,7 @@ function loop(t){
       gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);}
   }
   if(G.screen==="game"&&G.level&&G.getPsychedT<=0&&!P.dead)updatePickups(); // B22-23 每渲染幀
+  syncCursorState(); // round36 每幀守衛:非遊戲狀態游標必恢復
   drawScreen();
   drawMinimap(); // round18 獨立小 canvas 雷達（自帶簽章，未變不重繪）
 }
@@ -7587,7 +7605,7 @@ window.__WOLF_GAME__={G,P,S,UI,ASSETS,loadLevel,newGame,startLevel,exitLevel,
   storageAvailable,saveSlotsInfo,startDemo,finishDemo,loadHighScores,insertHighScore,qualifiesHighScore,saveChecksum,soundPriority,JUKEBOX,MUSIC_UNUSED,setEpisodeEnd,setGameOver,confirmTextEntry,cancelTextEntry,doorInFront,applyPickup,accumulateEpisodeTotals,update,updateDemo,
   computeLayout,saveGame,loadGame,touchLookFactor,doorAABB,updateAttack,clearAttack,fireWeapon,findPath,exitDemo,
   touchButtons,escButton,inEscButton,nearestTouchButton,joyAnalog,toggleMinimap,applyMliCheat,checkMliCheat,cheatItems,applyCheat,drawCheatMenu,minimapGeom,minimapProject,drawMinimap,MINIMAP_RANGE,switchWeapon,cycleWeapon,switchPrevWeapon,modelStatic,modelIoU,modelViewStats,buildVoxelModel,playerHeight,adjustSetting,clearInputs,clearConfirms,autoPauseOnHide,TOUCH,
-  KEY_ACTIONS,KEY_DEFAULTS,get KEYBINDS(){return KEYBINDS;},bindKey,resetKeybinds,actionDown,keyLabel,controlLines,requestMouseLock,HELD_CODES,HELD_MOUSE,EMBEDDED_PANEL,lookWidthFactor,
+  KEY_ACTIONS,KEY_DEFAULTS,get KEYBINDS(){return KEYBINDS;},bindKey,resetKeybinds,actionDown,keyLabel,controlLines,requestMouseLock,syncCursorState,get pointerLocked(){return pointerLocked;},HELD_CODES,HELD_MOUSE,EMBEDDED_PANEL,lookWidthFactor,
   MUSIC,MUSIC_NAMES,LEVEL_SONGS,parseIMF,decodeAllMusic,startMusic,stopMusic,Opl2,ImfPlayer,
   updateMusic,desiredMusic,musicRMS,
   HELP_PAGES,END_TEXTS,finishTally,updateTally,deathTicsOf,deathTotalTic,
