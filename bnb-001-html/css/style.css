@@ -1654,3 +1654,11 @@ canvas#game{will-change:transform}
   .touch-balloon{width:min(32vw,16.5dvh);height:min(32vw,16.5dvh)}
   #touch-actions .touch-btn{height:min(14vw,7dvh);min-height:50px}
 }
+
+/* ===== R62 手機方向搖桿順滑化(HTML適配,非原版規則) =====
+   搖桿頭合成層移動不重繪;觸控感應區向外擴14px(視覺不變,
+   不擋水球/動作列/舞台),拇指不必精準落在圓內。排列不變:
+   豎版主畫面滿寬/八人同排/三顆上移/暫停中間最底皆保留,
+   只借掌機排列法,無遊戲機造型。 */
+#joystick::before{content:'';position:absolute;inset:-14px;border-radius:50%}
+#joystick-knob{will-change:transform}

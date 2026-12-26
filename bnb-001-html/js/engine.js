@@ -3523,6 +3523,39 @@
         return;
       }
       var e = d.e;
+      /* R62 公墓04左下房子「穿牆」查證(網友反映):不是碰撞穿牆
+       * (四角旗標[0,0,0,0]進不去、十字[1,1,1,1]可走,探針證實),
+       * 是缺原版「躲進passable物件整人隱藏」:人物Draw 0x48fa80
+       * 取樣點(m_nX+20,m_nY-15)/(m_nX+20,m_nY)任一在valid的
+       * type3 CGOTilePassable格且狀態非31-34(被困推定)直接return
+       * 不畫本體,影子0x48b480同理。適用全部type3(Building/
+       * IceHouse十字、Herb、帳篷、Plant、GasRight、BasicBlock_
+       * pass、Shower),不分玩家/AI。HTML換算gx=floor(e.x/40)、
+       * gy1=floor((e.y+4)/40)、gy2=floor((e.y+19)/40)(推定);
+       * 已燒毀deco不隱藏(valid對應推定)。自標箭頭原版是否另層
+       * 顯示未解,保留讓玩家知道躲藏位置,揭露非原版證實。
+       * 證據round62_evidence/CEMETERY04_EVIDENCE.md。 */
+      if (e.alive && e.trapped <= 0 && mapData && mapData.grid) {
+        var gx62 = Math.floor(e.x / TILE);
+        var hit62 = [Math.floor((e.y + 4) / TILE),
+                     Math.floor((e.y + 19) / TILE)].some(function (gy62) {
+          var c62 = mapData.grid[gy62] && mapData.grid[gy62][gx62];
+          return c62 && c62.object &&
+            /_Passable\/|_Passble\//.test(c62.object) &&
+            !burnedDeco52[gx62 + ',' + gy62];
+        });
+        if (hit62) {
+          if (e.isPlayer) {
+            var indSeq62 = [0,1,2,3,4,5,6,7,8,7,6,5,4,3,2,1,0];
+            var indF62 = indSeq62[Math.floor(elapsed / 0.09) % 17];
+            var ind62 = frameImage(e === player2 ?
+              'Game/SelfIndicator01' : 'Game/SelfIndicator00', indF62) ||
+              frameImage('Game/SelfIndicator', indF62);
+            if (ind62) ctx.drawImage(ind62, e.x - 15, e.y - 88);
+          }
+          return;
+        }
+      }
       /* R37 SelfIndicator改頭頂繪製(原位置腳下被遮,頭頂為圖面推定) */
       /* 推定補幀 Shadow 依狀態切幀（逐幀用途未證實）：幽靈007/008 輪替、
        * 死亡009、被困001 環影、坐騎003 寬影、脫困/無敵004-006 輪替、
@@ -7421,54 +7454,140 @@
       });
     });
   }
-  /* R16 圓形虛擬搖桿:拖曳方向移動,放開回中停止,多點觸控獨立pointerId */
+  /* R62 手機方向搖桿順滑化(HTML 適配,非原版規則;使用者反映
+   * 「用手機玩方向鍵很卡不好操控」)。改前實測(fixed61,合成
+   * PointerEvent 量測,見 round62_evidence/bench_before.log):
+   * 死區 max(10,寬*12%)=豎版20px,占搖桿頭行程49px的41%,拇指
+   * 要拖很遠才開始動;固定圓心判定,拖到右邊再反向要滑110px、
+   * 轉向上要滑91px才換向;45度附近無遲滯,斜向來回掃方向翻轉
+   * 9次,人物在轉角抖動;每次 pointermove 都 getBoundingClientRect
+   * +knob.offsetWidth 強制版面讀取。
+   * 改法:死區縮至寬*4.5%(豎版約8px,放開/回中心仍停止);
+   * 換向改錨點滑動判定——以目前方向確立點為錨,拇指再滑約
+   * 寬*7%(約12px)且新方向占優(軸遲滯1.25倍防斜向抖動)即換向,
+   * 不必滑回圓心另一側;版面尺寸只在按下/旋轉時量一次快取,
+   * move 用 getCoalescedEvents 取最新點、passive 監聽,不逐次量
+   * 版面;第二指壓上搖桿時登記,主指放開由第二指接管不中斷;
+   * 搖桿頭 translate3d 合成層。放開停止、回中心停止、多點觸控
+   * 與水球同時按、被困掙脫計數語意不變。 */
   (function () {
     var joy = $('joystick'), knob = $('joystick-knob');
     if (!joy || !knob) return;
-    var activeId = null;
-    function setKnob(dx, dy) {
-      knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
-    }
-    function update(ev) {
+    var activeId = null, pointers62 = {};
+    var cx62 = 0, cy62 = 0, w62 = 0, travel62 = 0;
+    var cur62 = null, refX62 = 0, refY62 = 0, knobX62 = 0, knobY62 = 0;
+    function refresh62() {
       var r = joy.getBoundingClientRect();
-      var dx = ev.clientX - (r.left + r.width / 2);
-      var dy = ev.clientY - (r.top + r.height / 2);
-      var max = r.width / 2 - knob.offsetWidth / 2;
-      var len = Math.hypot(dx, dy);
-      if (len > max && len > 0) { dx = dx / len * max; dy = dy / len * max; }
-      setKnob(dx, dy);
-      var dead = Math.max(10, r.width * 0.12);
-      var dir = null;
-      if (len >= dead)
-        dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left')
-                                           : (dy > 0 ? 'down' : 'up');
-      if (dir !== touchDir && dir && state === 'playing' && screen === 'main' &&
-          player && player.trapped > 0) player.escape += 1.6;
+      cx62 = r.left + r.width / 2; cy62 = r.top + r.height / 2;
+      w62 = r.width;
+      travel62 = Math.max(0, r.width / 2 - knob.offsetWidth / 2);
+    }
+    function setKnob62(dx, dy) {
+      if (Math.abs(dx - knobX62) < 0.5 && Math.abs(dy - knobY62) < 0.5)
+        return;
+      knobX62 = dx; knobY62 = dy;
+      knob.style.transform = 'translate(-50%,-50%) translate3d(' +
+        dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0)';
+    }
+    function applyDir62(dir) {
+      if (dir !== cur62 && dir && state === 'playing' &&
+          screen === 'main' && player && player.trapped > 0)
+        player.escape += 1.6;
+      cur62 = dir;
       touchDir = (state === 'playing') ? dir : null;
       joy.dataset.dir = dir || '';
     }
+    function dominant62(dx, dy) {
+      return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left')
+                                           : (dy > 0 ? 'down' : 'up');
+    }
+    function update62(x, y) {
+      var dx = x - cx62, dy = y - cy62;
+      var len = Math.hypot(dx, dy);
+      var kx = dx, ky = dy;
+      if (len > travel62 && len > 0) {
+        kx = dx / len * travel62; ky = dy / len * travel62;
+      }
+      setKnob62(kx, ky);
+      var deadIn62 = Math.max(7, w62 * 0.045);
+      if (len <= deadIn62 * 0.6) { /* 回中心停止 */
+        refX62 = x; refY62 = y;
+        if (cur62) applyDir62(null);
+        return;
+      }
+      if (!cur62) {
+        if (len >= deadIn62) {
+          refX62 = x; refY62 = y;
+          applyDir62(dominant62(dx, dy));
+        }
+        return;
+      }
+      var ux = x - refX62, uy = y - refY62;
+      var thresh62 = Math.max(10, w62 * 0.07);
+      if (Math.hypot(ux, uy) < thresh62) return;
+      var cand62 = dominant62(ux, uy);
+      var curHoriz62 = (cur62 === 'left' || cur62 === 'right');
+      var candHoriz62 = (cand62 === 'left' || cand62 === 'right');
+      if (cand62 !== cur62 && curHoriz62 !== candHoriz62) {
+        /* 軸遲滯:新軸須占優1.25倍才換軸,45度附近不抖動 */
+        var curAxis62 = curHoriz62 ? Math.abs(ux) : Math.abs(uy);
+        var candAxis62 = candHoriz62 ? Math.abs(ux) : Math.abs(uy);
+        if (candAxis62 <= curAxis62 * 1.25) cand62 = cur62;
+      }
+      refX62 = x; refY62 = y;
+      if (cand62 !== cur62) applyDir62(cand62);
+    }
+    function resetJoy() {
+      activeId = null; pointers62 = {};
+      joy.classList.remove('pressed'); setKnob62(0, 0);
+      if (cur62) applyDir62(null);
+      touchDir = null; joy.dataset.dir = '';
+    }
     joy.addEventListener('pointerdown', function (ev) {
       ev.preventDefault();
-      if (activeId !== null) return;
+      pointers62[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      if (activeId !== null) return; /* 第二指登記待接管 */
       activeId = ev.pointerId;
       try { joy.setPointerCapture(ev.pointerId); } catch (e) {}
-      joy.classList.add('pressed'); update(ev);
+      joy.classList.add('pressed');
+      refresh62();
+      refX62 = ev.clientX; refY62 = ev.clientY;
+      update62(ev.clientX, ev.clientY);
     });
     joy.addEventListener('pointermove', function (ev) {
+      var rec62 = pointers62[ev.pointerId];
+      if (rec62) { rec62.x = ev.clientX; rec62.y = ev.clientY; }
       if (ev.pointerId !== activeId) return;
-      ev.preventDefault(); update(ev);
-    });
-    function resetJoy() { /* R19 pointerup/cancel 遺失時不永久鎖定搖桿 */
-      activeId = null; touchDir = null;
-      joy.dataset.dir = ''; joy.classList.remove('pressed'); setKnob(0, 0);
-    }
+      var x = ev.clientX, y = ev.clientY;
+      if (ev.getCoalescedEvents) {
+        var list62 = ev.getCoalescedEvents();
+        if (list62 && list62.length) {
+          var last62 = list62[list62.length - 1];
+          x = last62.clientX; y = last62.clientY;
+        }
+      }
+      update62(x, y);
+    }, { passive: true });
     ['pointerup', 'pointercancel'].forEach(function (type) {
       joy.addEventListener(type, function (ev) {
+        delete pointers62[ev.pointerId];
         if (ev.pointerId !== activeId) return;
+        var rest62 = Object.keys(pointers62);
+        if (rest62.length) { /* 主指放開,第二指接管不中斷 */
+          activeId = isNaN(+rest62[0]) ? rest62[0] : +rest62[0];
+          var p62 = pointers62[rest62[0]];
+          refX62 = p62.x; refY62 = p62.y;
+          cur62 = null;
+          update62(p62.x, p62.y);
+          return;
+        }
         ev.preventDefault(); resetJoy();
       });
     });
     window.addEventListener('blur', resetJoy);
+    window.addEventListener('resize', function () {
+      if (activeId !== null) refresh62();
+    });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) resetJoy();
     });
