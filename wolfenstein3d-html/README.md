@@ -1,4 +1,4 @@
-# Wolfenstein 3D HTML 重製（第十八輪）
+# Wolfenstein 3D HTML 重製（第十九輪）
 
 經典 Wolfenstein 3D 以真 3D 方式 HTML 重製：原版 60 張地圖直接長出 3D 空間，人物用正面／背面／側面多角度像素堆疊，遊戲內容（地圖、敵人、道具、武器、數值、流程）依原版反編譯證據還原，選單改繁體中文。
 
@@ -24,9 +24,9 @@
 
 ## 離線遊玩
 
-下載 `wolfenstein3d_round18_game.zip`，解壓後雙擊 `game/index.html` 即可玩（不要在壓縮檔內直接點開）。資料夾結構：`css/`、`js/`、`image/`、`sound/`。
+下載 `wolfenstein3d_round19_game.zip`，解壓後雙擊 `game/index.html` 即可玩（不要在壓縮檔內直接點開）。資料夾結構：`css/`、`js/`、`image/`、`sound/`。
 
-- zip 大小：19,942,200 bytes
-- zip SHA-256：`ee2c306c0a4be16e25b367ffbcf561b03d0bf35376b81c3bb933a4e40858abaf`
+- zip 大小：21,083,557 bytes
+- zip SHA-256：`51f298326d554ac7c4c6627b304a46003914ea201eea8ee9005e9a8768c7c980`
 
-第十八輪：修正手機版轉動視角畫面閃爍。
+第十九輪：修正手機版按按鈕／滑動上方畫面閃藍綠色（Android 點按高亮罩全螢幕），豎版全部按鈕逐顆驗證。

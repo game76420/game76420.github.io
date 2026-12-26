@@ -3672,7 +3672,8 @@ function ensureMinimapCanvas(){
     (document.getElementById("wrap")||document.body).appendChild(minimapCanvas);
   }
   minimapCanvas.style.cssText="position:absolute;z-index:3;pointer-events:none;"+
-    "display:none;transform:translateZ(0);";
+    "display:none;transform:translateZ(0);"+
+    "-webkit-tap-highlight-color:transparent;touch-action:none;outline:none;";
   minimapCtx=minimapCanvas.getContext("2d");
   return minimapCanvas;
 }
@@ -5255,6 +5256,14 @@ function touchEnd(e){
   }
   uiSigCache="";
 }
+// round19 手機藍綠閃爍根治：touchstart 預設行為會觸發 Android Chrome
+// tap highlight（藍色半透明層罩住全螢幕 canvas）與選取/長按。
+// 以 passive:false 明確 preventDefault 阻斷；Pointer Events 不受影響，
+// 觸控操作（按鈕/搖桿/滑動轉視角）照常由 pointerdown/move/up 處理。
+for(const _tt of ["touchstart","touchmove","touchend","touchcancel"])
+  uiCanvas.addEventListener(_tt,e=>{e.preventDefault();},{passive:false});
+document.addEventListener("gesturestart",e=>e.preventDefault()); // iOS 捏合縮放
+document.addEventListener("selectstart",e=>e.preventDefault()); // 選取反白
 uiCanvas.addEventListener("pointerup",touchEnd);
 uiCanvas.addEventListener("pointercancel",touchEnd);
 // D28 以主要指標為準：觸控筆電桌機不常駐手機按鈕；
