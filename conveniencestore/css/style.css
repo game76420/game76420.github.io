@@ -110,3 +110,11 @@ body.v131-layout-mode .sedit-title{font-size:max(13px,2cqw);padding:.45cqw .85cq
   .dfm94-title比照.dfm88-title navy標題19px,與dfmBox外框h+25(邊框6+標題19)度量一致*/
 #overlay .dfm94-box .dfm94-title{display:block;height:19px;line-height:19px;font-size:13px;font-weight:700;background:#000080;color:#fff;margin:0;padding:0 34px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:move;user-select:none}
 @media(max-width:760px){#overlay .dfm94-box .dfm94-title{height:32px;line-height:32px}}
+/*v149 桌面(fine pointer)DFM控件高度/字體:ComboBox/Edit DFM h21 Font.Height-13,ScrollBar h15/18,CheckBox h17;手機/coarse維持觸控適配*/
+@media(min-width:761px) and (pointer:fine){
+#overlayBox .dfm94-canvas select.dfm89-in:not([size="8"]):not([size="6"]),#tabBody .dfm94-canvas select.dfm89-in:not([size="8"]):not([size="6"]),.cs-win .dfm94-canvas select.dfm89-in:not([size="8"]):not([size="6"]),#overlayBox .dfm88-canvas select:not([size="8"]):not([size="6"]),#tabBody .dfm88-canvas select:not([size="8"]):not([size="6"]),.cs-win .dfm88-canvas select:not([size="8"]):not([size="6"]){height:21px!important;min-height:0!important;font-size:13px!important}
+#overlayBox .dfm94-canvas input.dfm89-in:not([type=range]):not([type=checkbox]):not([type=radio]):not([data-dfm89="StoreName"]),#tabBody .dfm94-canvas input.dfm89-in:not([type=range]),.cs-win .dfm94-canvas input.dfm89-in:not([type=range]),#overlayBox .dfm88-canvas input[type=text],#tabBody .dfm88-canvas input[type=text],.cs-win .dfm88-canvas input[type=text]{height:21px!important;min-height:0!important;font-size:13px!important}
+.dfm94-canvas input[type=range].dfm89-in,.dfm88-canvas input[type=range]{min-height:0!important}
+.dfm94-canvas label.dfm88-lab,.dfm88-canvas label.dfm88-lab{min-height:0!important}
+.dfm94-canvas label.dfm88-lab input[type=checkbox],.dfm94-canvas label.dfm88-lab input[type=radio],.dfm88-canvas label.dfm88-lab input[type=checkbox],.dfm88-canvas label.dfm88-lab input[type=radio]{width:13px!important;height:13px!important}
+}

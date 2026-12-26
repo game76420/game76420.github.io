@@ -95,6 +95,7 @@ function _winDefaultPos(cls,el){
 function focusWindow(cls,opts){
   var r=_winReg.get(cls);
   if(!r)return null;
+  if(opts&&opts.restoreMin&&r.el.classList.contains("cs-win-min")){r.el.classList.remove("cs-win-min");_winRestoreTileMaxW(r);}/*v149 最小化窗再Show/點選還原(biMinimize:TStretchForm0x38dbf8/TStoreList0x38d540,MDI Show語意)*/
   r.seq=++_winSeq;
   _winRenumber();
   if((!opts||opts.focusContent!==false)&&!_winModalOpen()){
@@ -136,7 +137,7 @@ function showWindow(cls,html,opts){
   var existing=_winReg.get(cls);
   if(existing){
     if(!opts.refresh){ /* 已開不重建只聚焦（Visible 檢查＋SetFocus 置前證據） */
-      return focusWindow(cls,opts);
+      return focusWindow(cls,Object.assign({},opts,{restoreMin:true}));
     }
     var active=document.activeElement;
     var activeKey=null;
@@ -231,7 +232,7 @@ document.addEventListener("pointerdown",function(e){
   var cls=win.getAttribute("data-win");
   var r=_winReg.get(cls);
   if(!r)return;
-  focusWindow(cls,{focusContent:false});
+  focusWindow(cls,{focusContent:false,restoreMin:true});
   if(!r.draggable)return;
   if(t.closest("button,input,select,textarea,a,label"))return;
   var title=t.closest(".dfm88-title,.dfm94-title,.dfm94-box > h2,.choice-store-title,#choiceStoreTypeBox > h2,.setup-steps");
