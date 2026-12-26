@@ -100,28 +100,68 @@ window.EnemyAI = (function () {
     if (world && typeof world.splashTiles === 'function')
       tiles = world.splashTiles(gx, gy, range).slice();
     else {
+      /* R52 C路 與engine火焰一致:查Passable旗標(0x4137b0)、
+       * 火焰不入箱格(state2,0x414437)。 */
       tiles = [{ x: gx, y: gy }];
       DIRS.forEach(function (d) {
+        var px = gx, py = gy;
         for (var i = 1; i <= range; i++) {
           var x = gx + d.dx * i, y = gy + d.dy * i, g = gridAt(world, x, y);
           if (g === 1) break;
-          tiles.push({ x: x, y: y });
+          if (world && typeof world.passStepOk49 === 'function' &&
+              !world.passStepOk49(px, py, x, y)) break;
           if (g === 2) break;
+          tiles.push({ x: x, y: y });
+          px = x; py = y;
         }
       });
     }
-    if (hollow) { /* hollow 穿箱語意推定，與 engine balloonTiles 一致 */
+    if (hollow) { /* hollow 穿箱但不入箱格/不穿旗標，與 engine balloonTiles 一致 */
       var seen = {};
       tiles.forEach(function (t) { seen[key(t.x, t.y)] = true; });
       DIRS.forEach(function (d) {
+        var px = gx, py = gy;
         for (var i = 1; i <= range; i++) {
           var x = gx + d.dx * i, y = gy + d.dy * i;
           if (gridAt(world, x, y) === 1) break;
-          if (!seen[key(x, y)]) tiles.push({ x: x, y: y });
+          if (world && typeof world.passStepOk49 === 'function' &&
+              !world.passStepOk49(px, py, x, y)) break;
+          if (gridAt(world, x, y) !== 2 && !seen[key(x, y)])
+            tiles.push({ x: x, y: y });
+          px = x; py = y;
         }
       });
     }
     return tiles;
+  }
+  /* R52 C路 火焰命中箱格(state2):AI危險表須含箱格,否則candidate
+   * 射線bd(0x4a0fc0)與箱鄰+250(0x4a03c0)永遠讀不到危險值。 */
+  function hitBoxesOf52(world, gx, gy, range, hollow) {
+    if (world && typeof world.splashHitBoxes52 === 'function')
+      return world.splashHitBoxes52(gx, gy, range, hollow);
+    var hits = [];
+    DIRS.forEach(function (d) {
+      var px = gx, py = gy;
+      for (var i = 1; i <= range; i++) {
+        var x = gx + d.dx * i, y = gy + d.dy * i, g = gridAt(world, x, y);
+        if (g === 1) break;
+        if (world && typeof world.passStepOk49 === 'function' &&
+            !world.passStepOk49(px, py, x, y)) break;
+        if (g === 2) {
+          hits.push({ x: x, y: y });
+          if (!hollow) break;
+        }
+        px = x; py = y;
+      }
+    });
+    return hits;
+  }
+  function entityAt52(world, x, y, except) {
+    return (world.entities || []).some(function (e) {
+      if (!e || !e.alive || e === except) return false;
+      var t = tileOf(world, e);
+      return t.x === x && t.y === y;
+    });
   }
   function balloonTilesOf(world, b) {
     if (world && typeof world.balloonTiles === 'function' && !b._sim)
@@ -135,7 +175,11 @@ window.EnemyAI = (function () {
     var x = b.gx, y = b.gy;
     for (var i = 0; i < 20; i++) {
       var nx = x + d.dx, ny = y + d.dy;
-      if (gridAt(world, nx, ny) !== 0 || balloonAt(world, nx, ny)) break;
+      /* R52 C路 與engine滑球一致:人物格/旗標格前停,不高估終點危險 */
+      if (gridAt(world, nx, ny) !== 0 || balloonAt(world, nx, ny) ||
+          entityAt52(world, nx, ny, null) ||
+          (world && typeof world.passStepOk49 === 'function' &&
+           !world.passStepOk49(x, y, nx, ny))) break;
       x = nx; y = ny;
     }
     return (x === b.gx && y === b.gy) ? null : { x: x, y: y };
@@ -161,7 +205,24 @@ window.EnemyAI = (function () {
           .forEach(function (tl) {
             if (!seen[key(tl.x, tl.y)]) tiles.push(tl); });
       }
-      return { b: b, eff: t, tiles: tiles };
+      /* R52 C路 爆炸地面:任一水球爆炸即引爆未覆蓋Tile07格威力1
+       * (0x414c90),危險表併入其十字火焰,連鎖判定一併生效。 */
+      if (world && world.explosiveCells52 && world.explosiveCells52.length) {
+        var seen52 = {};
+        tiles.forEach(function (tl) { seen52[key(tl.x, tl.y)] = true; });
+        world.explosiveCells52.forEach(function (c) {
+          if (gridAt(world, c.x, c.y) === 2) return;
+          if (typeof world.movableAt50 === 'function' &&
+              world.movableAt50(c.x, c.y)) return;
+          splashTilesOf(world, c.x, c.y, 1, false).forEach(function (tl) {
+            if (!seen52[key(tl.x, tl.y)]) {
+              seen52[key(tl.x, tl.y)] = true; tiles.push(tl); } });
+        });
+      }
+      var boxes52 = hitBoxesOf52(world, b.gx, b.gy, num(b.range, 1), !!b.hollow);
+      if (stop) hitBoxesOf52(world, stop.x, stop.y, num(b.range, 1), !!b.hollow)
+        .forEach(function (hb) { boxes52.push(hb); });
+      return { b: b, eff: t, tiles: tiles, boxes52: boxes52 };
     });
     /* 連鎖：B 在 A 水柱內 → effB = min(effB, effA+0.08)（engine 連鎖延遲） */
     for (var iter = 0; iter < entries.length; iter++) {
@@ -177,9 +238,17 @@ window.EnemyAI = (function () {
       if (!changed) break;
     }
     var balloon = {}, flame = {}, hazard = {}, danger = {}, all = {};
+    var boxDanger52 = {};
     entries.forEach(function (en) {
       en.tiles.forEach(function (t) {
         var k = key(t.x, t.y);
+        if (balloon[k] === undefined || en.eff < balloon[k]) balloon[k] = en.eff;
+      });
+      /* R52 箱格危險(state2)併入balloon表供candidate/箱鄰+250讀取 */
+      (en.boxes52 || []).forEach(function (t) {
+        var k = key(t.x, t.y);
+        if (boxDanger52[k] === undefined || en.eff < boxDanger52[k])
+          boxDanger52[k] = en.eff;
         if (balloon[k] === undefined || en.eff < balloon[k]) balloon[k] = en.eff;
       });
     });
@@ -202,7 +271,8 @@ window.EnemyAI = (function () {
     Object.keys(danger).forEach(function (k) { all[k] = danger[k]; });
     Object.keys(flame).forEach(function (k) { all[k] = 0; });
     return { balloon: balloon, flame: flame, hazard: hazard,
-             danger: danger, all: all, entries: entries };
+             danger: danger, all: all, entries: entries,
+             boxDanger52: boxDanger52 };
   }
   function dangerMap(world, extraBalloon) {
     return dangerInfo(world, extraBalloon).all;
@@ -249,7 +319,12 @@ window.EnemyAI = (function () {
         world.movableAt50(x, y);
       if (!mb50 || fromX === undefined) return false;
       var bx50 = x + (x - fromX), by50 = y + (y - fromY);
-      if (gridAt(world, bx50, by50) !== 0 || balloonAt(world, bx50, by50))
+      /* R52 C路 與engine推箱一致:再前方進格旗標(帳篷側面)與有人
+       * 皆推不動,舊版AI路徑規劃推箱進旗標格/有人格後卡住。 */
+      if (gridAt(world, bx50, by50) !== 0 || balloonAt(world, bx50, by50) ||
+          entityAt52(world, bx50, by50, bot) ||
+          (world && typeof world.passStepOk49 === 'function' &&
+           !world.passStepOk49(x, y, bx50, by50)))
         return false;
     } /* R48 PassBox AI知穿箱(0x49eeed讀getter) */
     /* R50 輸送帶逆向進入會被推回,路徑避讓(單機一致性推定) */
@@ -294,6 +369,7 @@ window.EnemyAI = (function () {
         if (tp50) {
           var tk50 = key(tp50.x, tp50.y);
           if (dist[tk50] === undefined && !(blocked && blocked[tk50]) &&
+              !entityAt52(world, tp50.x, tp50.y, bot) && /* R52 目的地有人不傳送 */
               passableFor(world, bot, tp50.x, tp50.y, startKey) &&
               cellSafeAt(bot, info, tp50.x, tp50.y, d + 1)) {
             dist[tk50] = d + 1;
@@ -329,6 +405,13 @@ window.EnemyAI = (function () {
         if (dist[key(nx, ny)] === d - 1 &&
             !(world && typeof world.passStepOk49 === 'function' &&
               !world.passStepOk49(nx, ny, cur.x, cur.y))) { found = { x: nx, y: ny }; break; }
+      }
+      /* R52 C路 BFS含傳送邊但backtrace只找相鄰格,Village00跨傳送
+       * 最佳格回null變wander;補傳送配對前驅(配對格dist=d-1)。 */
+      if (!found && world && typeof world.teleportAt50 === 'function') {
+        var tp52 = world.teleportAt50(cur.x, cur.y);
+        if (tp52 && dist[key(tp52.x, tp52.y)] === d - 1)
+          found = { x: tp52.x, y: tp52.y };
       }
       if (!found) return null; /* 原版找不到格不變；HTML 回 null 觸發重算 */
       cur = found;
@@ -377,7 +460,10 @@ window.EnemyAI = (function () {
       memo[mk] = 0;
       var d = DIRS[di], nx = x + d.dx, ny = y + d.dy;
       var g = gridAt(world, nx, ny), v;
-      if (g !== 0) v = 0;
+      /* R52 C路 射線/封閉長不穿Passable旗標(帳篷側面視同封閉,
+       * 逐步判定0x4138c0一致性;原版射線flag對應推定揭露) */
+      if (g !== 0 || (world && typeof world.passStepOk49 === 'function' &&
+          !world.passStepOk49(x, y, nx, ny))) v = 0;
       else if (info.balloon[key(nx, ny)] !== undefined) v = 0; /* R46 射線封閉:水球格flag&7!=0回0(0x49e240) */
       else v = 1 + ray(nx, ny, di);
       memo[mk] = v;
@@ -519,8 +605,12 @@ window.EnemyAI = (function () {
     while (head < q.length) {
       var cur = q[head++], ck = key(cur.x, cur.y);
       var total = dist + cur.d;
+      /* R52 C路 可推箱格非可站立安全格(飛碟PassBox除外):
+       * 舊版逃生/放球候選以箱格為安全格,實際站不上去。 */
       if (dangerMsAt(ck) === null &&
           dangerCheckMs(bot, null, flameMsAt(ck), total, 0) &&
+          !(gridAt(world, cur.x, cur.y) === 2 &&
+            !(bot.ride === 'airship' || bot.ride === 'airshipBroken')) &&
           !(cur.d === 0 && opts.simulate !== false))
         return true;
       for (var i = 0; i < DIRS.length; i++) {
@@ -532,6 +622,22 @@ window.EnemyAI = (function () {
           continue;
         seen[k] = true;
         q.push({ x: nx, y: ny, d: cur.d + 1 });
+      }
+      /* R52 C路 逃生BFS認傳送邊(Village00):與bfs一致,舊版
+       * 逃生/放球/攻擊/追擊判定不認傳送,誤判無退路。 */
+      if (world && typeof world.teleportAt50 === 'function') {
+        var tp52 = world.teleportAt50(cur.x, cur.y);
+        if (tp52) {
+          var tk52 = key(tp52.x, tp52.y);
+          if (!seen[tk52] && !(opts.extraBlocked && opts.extraBlocked[tk52]) &&
+              !entityAt52(world, tp52.x, tp52.y, bot) &&
+              passableFor(world, bot, tp52.x, tp52.y, startKey) &&
+              dangerCheckMs(bot, dangerMsAt(tk52), flameMsAt(tk52),
+                            dist + cur.d + 1, 0)) {
+            seen[tk52] = true;
+            q.push({ x: tp52.x, y: tp52.y, d: cur.d + 1 });
+          }
+        }
       }
     }
     return false;
@@ -559,16 +665,24 @@ window.EnemyAI = (function () {
     var items = world.items || [];
     var raySum = 0;
     DIRS.forEach(function (dir) {
+      var px52 = gx, py52 = gy;
       for (var i = 1; i <= powerOf(bot); i++) {
         var x = gx + dir.dx * i, y = gy + dir.dy * i, g = gridAt(world, x, y);
         if (g === 1) break; /* 牆：flag 對應推定，停止無分 */
+        /* R52 C路 射線不穿Passable旗標(火焰0x4137b0一致):
+         * 舊版計入帳篷側面/Building四角後方箱子與道具分。 */
+        if (world && typeof world.passStepOk49 === 'function' &&
+            !world.passStepOk49(px52, py52, x, y)) break;
         if (g === 2) {
           var bd = info.balloon[key(x, y)];
           if (bd === undefined) raySum += 2;
           else if (bd !== candDanger) raySum -= 3;
           else raySum += 1;
-          break;
+          if (!(bot.hollow > 0)) break; /* R52 hollow火焰穿箱,射線續計 */
+          px52 = x; py52 = y;
+          continue;
         }
+        px52 = x; py52 = y;
         if (balloonAt(world, x, y)) continue; /* R46 射線穿水球不加分不停止(分支不可達) */
         var it = null;
         for (var j = 0; j < items.length; j++)
@@ -681,6 +795,9 @@ window.EnemyAI = (function () {
     var target = null;
     for (var i = 0; i < DIRS.length; i++) {
       var nx = et.x + DIRS[i].dx, ny = et.y + DIRS[i].dy;
+      /* R52 C路 追擊目標格不可為可推箱格(站不上去,飛碟除外) */
+      if (gridAt(world, nx, ny) === 2 &&
+          !(bot.ride === 'airship' || bot.ride === 'airshipBroken')) continue;
       if (distMap[key(nx, ny)] !== undefined &&
           distMap[key(nx, ny)] + 1 === enemyDist) {
         target = { x: nx, y: ny }; break;
@@ -798,7 +915,9 @@ window.EnemyAI = (function () {
       var bd = info.balloon[k];
       if (bd !== undefined)
         score[k] += -100 + Math.trunc((CONSTANTS.fuseMs - bd * 1000) / 3); /* R46 整數除法 */
-      var count = enclosedCount(closed[k]);
+      /* R52 C路 可推箱格closed未定義->count8誤標blocked,使BFS2
+       * 推箱路徑全被封死(R50推箱路徑失效);箱格不套封閉罰。 */
+      var count = gridAt(world, c.x, c.y) === 2 ? 0 : enclosedCount(closed[k]);
       if (count >= 8) { score[k] -= 1000; blocked[k] = true; }
       else if (count >= 6 && nearestEnemyDist >= 0 && nearestEnemyDist <= 5)
         score[k] -= 300;
@@ -812,6 +931,9 @@ window.EnemyAI = (function () {
     var candidate = {}, attack = {};
     bfs2.order.forEach(function (c) {
       k = key(c.x, c.y);
+      /* R52 C路 可推箱格非放球候選/攻擊格(站不上去,飛碟除外) */
+      if (gridAt(world, c.x, c.y) === 2 &&
+          !(bot.ride === 'airship' || bot.ride === 'airshipBroken')) return;
       var cand = candidateEval(bot, world, info, closed, c.x, c.y, c.dist);
       candidate[k] = cand;
       score[k] += cand.scorePenalty + cand.scoreDelta;
@@ -836,6 +958,9 @@ window.EnemyAI = (function () {
       for (x = 0; x < cols(world); x++) {
         k = key(x, y);
         if (blocked[k]) continue;
+        /* R52 C路 最佳格不可為可推箱格(飛碟PassBox除外) */
+        if (gridAt(world, x, y) === 2 &&
+            !(bot.ride === 'airship' || bot.ride === 'airshipBroken')) continue;
         if (bfs2.dist[k] === undefined || bfs2.dist[k] < 0) continue;
         if (score[k] > best) { best = score[k]; bestCell = { x: x, y: y }; }
       }
@@ -1082,7 +1207,8 @@ window.EnemyAI = (function () {
       if (ai.timer <= 0 || !ai.dir) {
         ai.timer = 0.4;
         var safe = findPath(bot, world, tile.x, tile.y, function (x, y) {
-          return info.danger[key(x, y)] === undefined &&
+          return gridAt(world, x, y) === 0 && /* R52 箱格非安全目標 */
+            info.danger[key(x, y)] === undefined &&
             info.flame[key(x, y)] === undefined;
         }, info);
         if (safe && safe.length) ai.dir = safe[0];
@@ -1155,7 +1281,8 @@ window.EnemyAI = (function () {
       ai.worldSig = worldSig;
       if (urgentDanger || centerDanger) { /* R18 放球後立即逃生,不站等緊急門檻 */
         var flee = findPath(bot, world, tile.x, tile.y, function (x, y) {
-          return info.danger[key(x, y)] === undefined &&
+          return gridAt(world, x, y) === 0 && /* R52 箱格非逃生目標 */
+            info.danger[key(x, y)] === undefined &&
             info.flame[key(x, y)] === undefined;
         }, info);
         if (flee && flee.cells && flee.cells.length > 1) {
@@ -1165,6 +1292,7 @@ window.EnemyAI = (function () {
           var r = bfs(bot, world, info, tile.x, tile.y, null);
           var bestCell = tile, bestTime = myDanger === undefined ? 1e9 : myDanger;
           r.order.forEach(function (c) {
+            if (gridAt(world, c.x, c.y) === 2) return; /* R52 箱格站不上去 */
             var d = info.danger[key(c.x, c.y)];
             var t = d === undefined ? 1e9 : d;
             if (t > bestTime) { bestTime = t; bestCell = c; }
@@ -1174,7 +1302,7 @@ window.EnemyAI = (function () {
             : pathFromParent(r.parent, tile.x, tile.y, bestCell.x, bestCell.y);
           setPath(ai, p && p.cells ? p.cells : [tile], 'doomed', 1, bestCell);
         }
-      } else if (bot.ride === 'kart' && num(bot.fuel, 0) < 0.5 &&
+      } else if (bot.ride === 'kart' && num(bot.fuel, 0) < 240 && /* R52 B 燃料tick單位,警告門檻240(0x48af8d) */
           world.gasCells50 && world.gasCells50.length &&
           !world.gasCells50.some(function (g) {
             return g.x === tile.x && g.y === tile.y; })) {
@@ -1355,7 +1483,11 @@ window.EnemyAI = (function () {
         var kb = balloonAt(world, tile.x + kd.dx, tile.y + kd.dy);
         if (!kb || kb.slide) continue;
         var bx = tile.x + kd.dx * 2, by = tile.y + kd.dy * 2;
-        if (gridAt(world, bx, by) !== 0 || balloonAt(world, bx, by)) continue;
+        /* R52 C路 踢入旗標格/有人格滑不動,與engine踢球一致不觸發 */
+        if (gridAt(world, bx, by) !== 0 || balloonAt(world, bx, by) ||
+            entityAt52(world, bx, by, bot) ||
+            (world && typeof world.passStepOk49 === 'function' &&
+             !world.passStepOk49(tile.x + kd.dx, tile.y + kd.dy, bx, by))) continue;
         if (info.danger[key(bx, by)] !== undefined) continue;
         var enemyBeyond = (world.entities || []).some(function (e) {
           if (!isEnemy(bot, e) || !isVisible(bot, e)) return false;

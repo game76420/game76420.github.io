@@ -122,7 +122,7 @@ html,body{margin:0;padding:0;background:#005ca5;font-family:"Microsoft JhengHei"
 #prep-practice .lv-btn{position:absolute;background:none;border:0;padding:0;cursor:pointer;line-height:0;width:2.625cqw;height:2.25cqw} /* R21 B: Bt_LevelUp/Down frame21x18 表0x574768 */
 #prep-practice .lv-btn img{height:100%;width:100%;display:block}
 #prep-practice .lv-num{position:absolute;font-size:2cqw;color:#ffe98a;text-shadow:0 .15cqw .2cqw #003;pointer-events:none}
-#prep-practice .title-practice{position:absolute;left:34%;top:1%;height:5cqw;width:auto;pointer-events:none}
+#prep-practice .title-practice{position:absolute;left:34%;top:1%;height:4cqw;width:auto;pointer-events:none} /* R52-A04 TitlePractice原生157x32 */
 #game{position:absolute;left:1.4%;top:6.8%;width:75%;aspect-ratio:600/520}
 .game-exit{left:81.125%;top:92.5%;height:4.625cqw;z-index:8}
 .game-shop{left:59.375%;top:95.5%;height:2.75cqw;z-index:5}
@@ -326,7 +326,7 @@ button:hover,.prep-seat:hover,#prep-team img:hover{cursor:pointer}
 #dlg-actions .dlg-action img{height:72%;width:auto}
 #dlg-actions .dlg-action.disabled-btn{filter:grayscale(1);opacity:.55}
 #dlg-wait-num{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);
-  height:7cqw;width:auto;z-index:2}
+  height:5.625cqw;width:auto;z-index:2} /* R52-A01 WaitNumber原生51x45 */
 .disabled-btn{filter:grayscale(1);opacity:.6}
 .gauge{left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .gauge img{position:absolute;object-fit:contain}
@@ -339,7 +339,7 @@ button:hover,.prep-seat:hover,#prep-team img:hover{cursor:pointer}
 #shop-decor{position:absolute;inset:0;pointer-events:none}
 #shop-decor img{position:absolute;height:4.5cqw;width:auto;max-width:10cqw;object-fit:contain;opacity:.95}
 .shop-item .shop-selectbox{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#shop-bag .bag-slot-bg{height:92%;width:92%;max-width:92%;object-fit:fill;opacity:.9}
+#shop-bag .bag-slot-bg{height:4.75cqw;width:4.75cqw;object-fit:fill;opacity:.9} /* R52-A19 ShopImg frame004原生38x38 */
 #shop-cart .cart-selectbox{position:absolute;left:0;top:0;height:100%;width:auto;pointer-events:none}
 #shop-cart .cart-scroll-up,#shop-cart .cart-scroll-down{height:2.25cqw}
 .room-name{position:absolute;left:8%;top:18%;font-size:2.2cqw;color:#123;font-weight:700;
@@ -438,7 +438,7 @@ body{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left)
 /* Prepare 地圖區：BtSelMap(495,320)66x58、主題大圖 frame0(587,316)84x65、
    名稱(678,326)/MapSize(678,342)/MapMax(678,358)；無預覽縮圖（F10-D12） */
 .prep-selmap{left:61.875%;top:53.333%;height:7.375cqw}/*R50-A 原生67x59 Fx0x453904*/
-#prep-theme{left:73.375%;top:52.667%;width:10.5cqw;height:8.125cqw;object-fit:contain;pointer-events:none}
+#prep-theme{left:73.375%;top:52.667%;width:10.625cqw;height:8.25cqw;object-fit:contain;pointer-events:none} /* R52-A13 Theme frame000原生85x66 */
 .prep-map-info{position:absolute;left:84.75%;font-size:1.55cqw;line-height:1.15;color:#123;
   font-weight:700;white-space:nowrap;pointer-events:none;text-shadow:0 .1cqw .1cqw #fff}
 #prep-map-name{top:54.333%}
@@ -451,12 +451,12 @@ body{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left)
 #prep-team img{height:3.6cqw}
 .prep-chat{width:30%}
 /* 遊戲 header 主題小圖示 frame1 (20,10)12x12、名稱(42,10)（F10-D06） */
-#game-theme{left:2.5%;top:1.667%;width:1.5cqw;height:1.5cqw;object-fit:contain}
+#game-theme{left:2.5%;top:1.667%;width:1.625cqw;height:1.625cqw;object-fit:contain} /* R52-A14 Theme frame001原生13x13 */
 .game-chat{width:52%}
 #side-abilities{top:70%}
 #side-items{top:78.5%}
 /* 大廳房間格證據相對座標：圖示+(105,52)12x12、名稱+(121,52)、人數+(232,52) */
-#room-cells .room-cell .room-theme{position:absolute;left:38.18%;top:67.53%;width:1.5cqw;height:1.5cqw;object-fit:contain;pointer-events:none}
+#room-cells .room-cell .room-theme{position:absolute;left:38.18%;top:67.53%;width:1.625cqw;height:1.625cqw;object-fit:contain;pointer-events:none} /* R52-A15 Theme frame001原生13x13 */
 #room-cells .room-cell .room-name{left:44%;top:67.53%;display:flex;align-items:center;pointer-events:none}
 #room-cells .room-cell .room-name img{height:1.6cqw;width:auto;margin-right:-.25cqw}
 /* R17 房間格中文地圖名 CxUni canvas：去底色、高度對齊原字母圖 */
@@ -474,7 +474,7 @@ body{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left)
 .selmap-ctrl.selected{outline:.3cqw solid #ffd23e;outline-offset:-.3cqw}
 .selmap-row{position:absolute;background:none;border:0;padding:0;cursor:pointer;text-align:left}
 .selmap-row .selbar-bg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
-.selmap-row .selmap-icon{position:absolute;top:7%;width:5.6%;height:80%;object-fit:contain;pointer-events:none}
+.selmap-row .selmap-icon{position:absolute;top:6.667%;width:6.075%;height:86.667%;object-fit:contain;pointer-events:none} /* R52-A16 Theme frame001原生13x13 */
 .selmap-row .selmap-name{position:absolute;top:8%;font-size:1.5cqw;line-height:1.2;color:#fff;text-shadow:0 1px 2px rgba(0,40,90,.85); /* R43 使用者指定:選擇地圖名稱白色 */font-weight:700;white-space:nowrap;overflow:hidden;pointer-events:none}
 .selmap-row .selmap-size{position:absolute;top:8%;font-size:1.5cqw;line-height:1.2;color:#fff;text-shadow:0 1px 2px rgba(0,40,90,.85); /* R43 原版三欄皆白 Fx 0x46ec10/0x50dc05 */white-space:nowrap;pointer-events:none}
 .selmap-row .selmap-players{position:absolute;top:8%;font-size:1.5cqw;line-height:1.2;color:#fff;text-shadow:0 1px 2px rgba(0,40,90,.85);white-space:nowrap;pointer-events:none}
@@ -516,7 +516,7 @@ body{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left)
 .prep-seat .seat-nameplate{position:absolute;left:6%;bottom:3%;width:10.875cqw;height:2.625cqw;object-fit:fill;pointer-events:none} /* R21 B: PrepareImg名牌87x21 */
 .prep-seat .seat-charname{position:absolute;left:50%;bottom:4.5%;transform:translateX(-50%);height:1.875cqw;width:auto;max-width:10.875cqw;object-fit:contain;pointer-events:none} /* R21 B: 角色名高15,不溢名牌87 */
 .prep-seat .seat-ready{position:absolute;left:50%;top:4%;transform:translateX(-50%);height:2.2cqw;width:auto;pointer-events:none}
-.prep-seat .seat-flag{position:absolute;right:3%;top:3%;height:3.4cqw;width:auto;pointer-events:none}
+.prep-seat .seat-flag{position:absolute;right:3%;top:3%;width:4.25cqw;height:auto;pointer-events:none} /* R52-A07 座位旗原生寬34 */
 .prep-seat .seat-q{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:5cqw;width:auto;pointer-events:none;opacity:.85}
 #prep-practice .lv-num{display:flex;align-items:center}
 #prep-practice .lv-num img{height:1.8cqw;width:auto}
@@ -544,7 +544,7 @@ body{padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left)
 .login-input{height:1.5cqw;min-height:14px;font-size:1.35cqw;line-height:1.5cqw;padding:0 .4cqw;box-sizing:border-box}
 @media (pointer:coarse){.login-input{font-size:13px;line-height:16px;min-height:16px}.chat-input{font-size:16px}}
 /* SelChannelImg 13列 (580,80+23i)172x22，top 由 JS 依選取列移動 */
-.chan-sel{left:72.5%;width:21.5cqw;height:2.75cqw;object-fit:fill}
+.chan-sel{left:72.5%;width:21.625cqw;height:2.875cqw;object-fit:fill} /* R52-A02 SelChannelImg原生173x23 */
 /* 購物袋合計移出6列區（列188+22i，末列底320/600=53.3%） */
 #shop-cart .cart-total{top:55.5%}
 #shop-bag{display:none}
@@ -685,9 +685,9 @@ img{image-rendering:pixelated}
 /* C1/G1-7 側欄肖像42x31(660,rowY) Fx 0x4435b0表0x574250;
  * Handle(660,rowY); 等級圖示(707,rowY+1) Fx 0x4435f9;
  * 名字(704,rowY+21) Fx 0x44366f 維持; 排名牌/旗幟一般模式移除(JS) */
-.side-player .portrait-layers{left:0;top:0;height:3.875cqw;width:5.25cqw}
+.side-player .portrait-layers{left:0;top:0;height:4cqw;width:5.375cqw} /* R52-A17 肖像原生43x32 */
 .side-player .portrait-layers img.portrait{height:100%;width:100%;object-fit:fill}
-.side-player img.portrait-handle{left:0;top:0;width:5.25cqw;height:3.875cqw}
+.side-player img.portrait-handle{left:0;top:0;width:5.375cqw;height:4cqw} /* R52-A18 PortraitHandle原生43x32 */
 .side-player img.level{left:5.875cqw;top:.125cqw;height:1.875cqw;width:auto}
 /* G1-8 ItemBox框(647,439)136x94 Fx 0x443a47 */
 #itembox-frame{position:absolute;left:80.875%;top:73.167%;width:17cqw;height:11.75cqw;pointer-events:none;z-index:1}
@@ -696,7 +696,7 @@ img{image-rendering:pixelated}
 #gauge-num{gap:0}
 #gauge-num img{height:1.375cqw;width:1.75cqw;object-fit:fill}
 /* C5 準備名牌 seat+(6,10)86x20 Fx 0x4a3010; 名稱 seatY+14寬86置中 */
-.prep-seat .seat-nameplate{left:.75cqw;top:1.25cqw;bottom:auto;width:10.75cqw;height:2.5cqw}
+.prep-seat .seat-nameplate{left:.75cqw;top:1.25cqw;bottom:auto;width:10.875cqw;height:2.625cqw} /* R52-A06 名牌原生87x21 */
 .prep-seat .seat-playername{position:absolute;left:.75cqw;top:1.75cqw;width:10.75cqw;text-align:center;font-size:1.55cqw;color:#fff;text-shadow:0 .12cqw .18cqw #003;white-space:nowrap;overflow:hidden;pointer-events:none;z-index:2}
 .prep-seat .seat-charname{bottom:4.5%}
 /* G2 結算: 名次高20 frame15+列序; 每列勝負標籤x35; 經驗% x330;
@@ -773,7 +773,7 @@ img{image-rendering:pixelated}
 #shop-cart .cart-unit{position:absolute;left:21.5cqw;top:.2cqw;font-size:1.6cqw;color:#ffe98a}
 #shop-cart .cart-qty{left:29.5cqw;top:.2cqw;font-size:1.6cqw}
 #shop-cart .cart-line{position:absolute;left:38.5cqw;top:.2cqw;font-size:1.6cqw;color:#ffe98a}
-#shop-cart .cart-check{position:absolute;left:0;top:.3cqw;height:1.875cqw;width:1.875cqw}
+#shop-cart .cart-check{position:absolute;left:0;top:.3cqw;height:2cqw;width:2cqw} /* R52-A11 BtCheckBox原生16x16 */
 #shop-cart .cart-total{left:0;top:56.667%;width:100%;font-size:1.8cqw}
 #shop-cart .cart-total .tot-cash{position:absolute;left:26.25%}
 #shop-cart .cart-total .tot-lucci{position:absolute;left:47.5%}
@@ -853,7 +853,7 @@ img{image-rendering:pixelated}
 .shop-item .shop-icon{left:2.5cqw;top:1.25cqw;width:5.125cqw;height:8.5cqw;max-width:none;object-fit:fill}
 /* 餘額數字幀:Cash黃15x20步距16,Lucci綠10x14步距10 */
 .shop-num{display:flex;line-height:0}
-.shop-num .bal-cash{width:2cqw;height:2.5cqw;object-fit:fill}
+.shop-num .bal-cash{width:1.875cqw;height:2.5cqw;object-fit:fill} /* R52-A10 Cash數字原生15x20 */
 .shop-num .bal-lucci{width:1.25cqw;height:1.75cqw;object-fit:fill}
 #shop-equip .equip-cell>img.equip-icon30{left:1.25cqw;top:.25cqw;width:5.125cqw;height:8.5cqw}
 #shop-equip .equip-cell>img.equip-sel30{width:7.75cqw;height:7.125cqw}
@@ -908,7 +908,8 @@ img:not([src]),img[src=""]{visibility:hidden}
 #prep-ability-panel .ab-name{width:auto;height:1.875cqw}
 #prep-chars button.selected{outline:.25cqw solid #ffd23e;outline-offset:-.25cqw}
 #prep-team{padding:.5cqw 0 0 .5cqw;gap:0;align-items:flex-start}
-#prep-team .team-cell{width:4.25cqw;height:4.625cqw}
+#prep-team .team-cell{width:4.375cqw;height:4.75cqw} /* R52-A05 ImgTeam原生35x38 */
+#prep-team .team-cell img{height:100%}
 #prep-team .team-btn{width:100%;height:100%;object-fit:fill}
 
 /* ===== R37 熱修 ===== */
@@ -1159,7 +1160,8 @@ body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif}
 /* R46 反編譯對照修正 */
 .selected img{filter:none}
 .disabled-btn,#dlg-actions .dlg-action.disabled-btn{filter:none;opacity:1}
-.shop-item .shop-selectbox{height:3.5cqw;opacity:1}
+.shop-item .shop-selectbox{height:6.375cqw;opacity:1} /* R52-A12 SelectBox原生79x51 */
+.shop-item .shop-selectbox.emot{height:3.5cqw} /* SelectBoxSingle原生79x28 */
 .shop-item .shop-price img{height:2.5cqw}
 .shop-page-num img{height:1.375cqw}
 #prep-practice .lv-num img{height:1.375cqw}
@@ -1257,3 +1259,21 @@ html,body,#wrap,#wrap *{
 .tsm-list{touch-action:pan-y;overscroll-behavior:contain}
 #dlg-list{touch-action:pan-y;overscroll-behavior:contain}
 .screen{touch-action:none}
+
+/* ===== R52 熱修:手機豎版排列重排,控制鍵一直按到暫停 =====
+   根因:fixed51 豎版暫停在右下動作列第4顆,緊鄰彈簧鑽頭且位於
+   水球(右拇指)正下方路徑,拇指滑移/落點偏移即誤觸;bindTouch 又在
+   pointerdown 立即觸發,擦到就暫停。手機排列屬 HTML 適配,非原版
+   規則,揭露。修法:暫停移出動作列,置控制區上方中央獨立小藥丸,
+   與搖桿/道具/水球/動作列皆留間距;動作列改3顆加大好按;
+   暫停改 pointerdown+鈕內 pointerup 才觸發(engine R52)。 */
+#touch-topbar{display:flex;justify-content:center;align-items:center;
+  padding:0 0 2.5vw}
+#btn-pause-touch{width:min(30vw,150px);height:42px;min-height:42px;
+  border-radius:999px;font-size:16px;opacity:.92}
+#touch-actions{grid-template-columns:repeat(3,1fr)}
+#touch-actions:has(#btn-p2-balloon-touch:not(.hidden)){grid-template-columns:repeat(4,1fr)}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+  #touch-topbar{padding:0 0 1.5vh}
+  #btn-pause-touch{width:min(20vw,130px);height:38px;min-height:38px}
+}
