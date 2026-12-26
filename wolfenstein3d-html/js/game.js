@@ -905,7 +905,7 @@ function spriteMask(si,flip){
 // 單方向精靈的推導側面（derived）：側面剪影逐列深度與正面逐列寬度成比例
 // （頭/肢細、軀幹/桌面厚），最寬列深度=maxDepth；側面顏色取正面該列
 // 對應側邊緣像素（左側面取正面圖右緣=人物左側，右側面取圖左緣）。
-function sideMask(si,side,maxDepth){
+function sideMask(si,side,maxDepth,minFrac){
   const spr=S.sprites[si],mask=new Uint8Array(64*64),
         colorMap=new Int16Array(64*64).fill(-1);
   if(!spr)return{phi:side*Math.PI/2,sprite:si,mask,colorMap,derived:true};
@@ -915,7 +915,7 @@ function sideMask(si,side,maxDepth){
     let x0=64,x1=-1;
     for(let x=0;x<64;x++)if(spr.idx[y*64+x]>=0){if(x<x0)x0=x;if(x>x1)x1=x;}
     if(x1<0)continue;
-    depth[y]=clamp(Math.round((x1-x0+1)*maxDepth/bw),3,maxDepth);
+    depth[y]=clamp(Math.round((x1-x0+1)*maxDepth/bw),Math.max(3,Math.round(maxDepth*(minFrac||0))),maxDepth);
   }
   const smooth=new Float32Array(64);
   for(let y=0;y<64;y++){
@@ -1124,40 +1124,33 @@ function modelSingle(si,depth){ // 單方向：正面+鏡像背面+推導左右�
 // 靜態物件/道具/掉落物（原版單方向精靈）：正面+鏡像背面+推導側面。
 // 深度依物件型態推導（derived 呈現層）：扁平物（血窪/骨頭/鑰匙/食物）
 // 薄、家具/桶/燈柱厚、旗/柵欄/藤蔓薄板。keepVerts 供合併幾何。
-const STATIC_FLAT_DEPTH={41:8,46:8,48:8,49:8,17:10,6:14,16:14,4:18,19:18};
-// round14 底部地面陰影列偵測：原版精靈底部寬幅暗灰陰影列若堆體素，
-// 會變成地面實心黑/灰厚板（使用者回報）。只裁連續底部列（最多4列），
-// 條件：寬幅、絕大多數暗中性色；物件本體彩色/亮色列不受影響。
-function staticShadowRows(si){
-  const spr=S.sprites[si];if(!spr)return 0;
-  const bb=spriteBBoxCached(si),w=bb.maxX-bb.minX+1;
-  let trim=0;
-  for(let y=63;y>=60&&y>bb.minY+2;y--){
-    let opaque=0,dark=0,x0=64,x1=-1;
-    for(let x=0;x<64;x++){
-      const idx=spr.idx[y*64+x];if(idx<0)continue;
-      opaque++;if(x<x0)x0=x;if(x>x1)x1=x;
-      const c=S.palette[idx],mx=Math.max(c[0],c[1],c[2]),mn=Math.min(c[0],c[1],c[2]);
-      if(mx<110&&mx-mn<14)dark++;
-    }
-    if(opaque>=16&&(x1-x0+1)>=w*0.6&&dark/opaque>0.75)trim++;
-    else break;
-  }
-  return trim;
-}
+// round15 全面稽核（逐精靈量測 sprite2-49 底部列/寬深高，derived 呈現層）：
+// 多數精靈底部有淺灰地面陰影橢圓列（灰125-170），round14 只裁深色陰影，
+// 淺灰陰影被堆成灰色長板（使用者截圖：武器/道具前灰綠長板根因）。
+// 改逐精靈陰影裁切列數表（依底部列寬度突增/中性灰比例量測）+
+// 逐精靈深度表（小型道具/武器薄、家具厚、牆面物薄板），不再用寬度公式
+// 把扁平寬物堆成滿格厚板。地板扁平物（血窪/骨頭/碎屑）改貼地 decal，
+// 不堆體素（原版即地面圖案，堆高必變奇怪厚板）。
+const STATIC_FLOOR_FLAT=new Set([2,11,21,36,40,43,44,45]);
+const STATIC_TRIM={3:6,4:5,5:6,6:5,7:3,8:3,10:5,12:4,13:3,14:4,15:5,16:5,
+  18:4,19:4,20:4,22:3,23:3,24:4,25:2,26:3,27:4,28:2,29:5,30:5,31:3,32:4,
+  33:2,34:3,35:3,37:3,38:3,39:3,41:3,46:3,47:2,48:2};
+const STATIC_DEPTH={3:20,4:18,5:10,6:16,7:10,8:6,9:20,10:16,12:14,13:14,
+  14:14,15:18,16:14,17:8,18:14,19:16,20:16,22:4,23:4,24:20,25:12,26:8,
+  27:10,28:5,29:6,30:7,31:5,32:6,33:9,34:7,35:5,37:20,38:24,39:24,41:6,
+  42:6,46:10,47:16,48:8,49:6};
 function modelStatic(si){
   const bb=spriteBBoxCached(si),w=bb.maxX-bb.minX+1,h=bb.maxY-bb.minY+1;
-  let d=STATIC_FLAT_DEPTH[si];
-  // round14 深度收斂：舊版 w*0.8（上限42）使床/井/桌變滿格厚板
+  let d=STATIC_DEPTH[si];
   if(d==null)d=h<=15?clamp(Math.round(w*0.35),5,18)
                      :clamp(Math.round(w*0.45),8,24);
-  const trim=staticShadowRows(si);
-  const key="mst14_"+si+"_"+d+"_"+trim;
+  const trim=STATIC_TRIM[si]||0;
+  const key="mst15_"+si+"_"+d+"_"+trim;
   if(modelCache[key])return buildVoxelModel(key,[]); // D33 快取先行
   return buildVoxelModel(key,[
     {sprite:si,phi:0},
     {sprite:si,phi:Math.PI,flip:true,derived:true},
-    sideMask(si,1,d),sideMask(si,-1,d)],d,
+    sideMask(si,1,d,0.55),sideMask(si,-1,d,0.55)],d,
     {keepVerts:true,step:2,shadeSet:[1,.9,.94,.94,1,.6],
      trimBottomRows:trim}); // D07 flatShade
 }
@@ -1724,6 +1717,7 @@ function buildStaticVoxelVerts(){
   for(const st of L.statics){
     if(st.taken)continue;
     if(!st._vox)continue; // D15 遲滯判定（見上方鍵計算）
+    if(STATIC_FLOOR_FLAT.has(st.sprite))continue; // round15 地板扁平物走 decal
     const m=modelStatic(st.sprite);
     if(!m.verts)continue;
     m._usedFrame=G.frameId||0;
@@ -1750,13 +1744,29 @@ function buildSpriteVerts(){
   for(const s of L.statics){if(s.taken)continue;
     s._d2=dist2(P.x,P.z,s.x,s.z);
     s._vox=s._vox?s._d2<11.5*11.5:s._d2<10.5*10.5; // D15 LOD 遲滯
-    if(s._vox)continue;
+    if(s._vox&&!STATIC_FLOOR_FLAT.has(s.sprite))continue; // round15 扁平物近距也 decal
     const cr=s._cullVis?36:34;
     if(s._d2<cr*cr){s._cullVis=true;list.push(s);}else s._cullVis=false;}
   list.sort((a,b)=>b._d2-a._d2);
   for(const st of list){
     // D15 billboard 半寬依精靈 bbox 夾限，貼牆物件角落不穿牆
     const hw=clamp(st.hw||0.4,0.3,0.46),uv=uvRect(st.sprite,SPR_COLS,S.sprites.length);
+    if(STATIC_FLOOR_FLAT.has(st.sprite)){
+      // round15 地板扁平物貼地 decal：原版地面圖案平鋪，不堆成厚板
+      const bb=spriteBBoxCached(st.sprite);
+      const hd=clamp((bb.maxY-bb.minY+1)/64*0.95,0.12,0.42);
+      const f=staticFacing(L,st);
+      const fx=Math.sin(f),fz=-Math.cos(f),lx=-Math.cos(f),lz=-Math.sin(f);
+      const corner=(a,b)=>[st.x+lx*a+fx*b,0.012,st.z+lz*a+fz*b];
+      const p=[corner(-hw,-hd),corner(hw,-hd),corner(hw,hd),corner(-hw,hd)];
+      // UV 裁到精靈內容 bbox（扁平物內容只佔底部列，全圖映射會縮成細線）
+      const cu0=uv[0]+bb.minX/64*(uv[2]-uv[0]),cu1=uv[0]+(bb.maxX+1)/64*(uv[2]-uv[0]);
+      const cvT=uv[5]+bb.minY/64*(uv[1]-uv[5]),cvB=uv[5]+(bb.maxY+1)/64*(uv[1]-uv[5]);
+      const cuv=[cu0,cvB,cu1,cvB,cu1,cvT,cu0,cvT];
+      const idx=[0,1,2,0,2,3];
+      for(const i of idx)verts.push(p[i][0],p[i][1],p[i][2],cuv[i*2],cuv[i*2+1],0.97);
+      continue;
+    }
     const p=[[st.x-rx*hw,0,st.z-rz*hw],[st.x+rx*hw,0,st.z+rz*hw],
              [st.x+rx*hw,1,st.z+rz*hw],[st.x-rx*hw,1,st.z-rz*hw]];
     const idx=[0,1,2,0,2,3];

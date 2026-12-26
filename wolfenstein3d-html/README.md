@@ -1,4 +1,4 @@
-# Wolfenstein 3D HTML 重製（第十四輪）
+# Wolfenstein 3D HTML 重製（第十五輪）
 
 經典 Wolfenstein 3D 以真 3D 方式 HTML 重製：原版 60 張地圖直接長出 3D 空間，人物用正面／背面／側面多角度像素堆疊，遊戲內容（地圖、敵人、道具、武器、數值、流程）依原版反編譯證據還原，選單改繁體中文。
 
@@ -18,7 +18,7 @@
 
 ## 離線遊玩
 
-下載 `wolfenstein3d_round14_game.zip`，解壓後雙擊 `game/index.html` 即可玩（不要在壓縮檔內直接點開）。資料夾結構：`css/`、`js/`、`image/`、`sound/`。
+下載 `wolfenstein3d_round15_game.zip`，解壓後雙擊 `game/index.html` 即可玩（不要在壓縮檔內直接點開）。資料夾結構：`css/`、`js/`、`image/`、`sound/`。
 
-- zip 大小：17,351,267 bytes
-- zip SHA-256：`ce7ebe6c357496f74e6583845237cfded97eaa4f837bb47a20f725078c990713`
+- zip 大小：18,705,532 bytes
+- zip SHA-256：`9de2ced7ce2f5f8ec499909ac8e6f1abd949017e10679e7be57e56a96a5918d2`
