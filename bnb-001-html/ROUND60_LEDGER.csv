@@ -1,0 +1,47 @@
+類別,項目,結果
+HTML適配修正,橫版844 build=fixed60 playing,PASS
+HTML適配修正,橫版844 畫面置中 stageCx=422 vpCx=422,PASS
+HTML適配修正,橫版844 左方向 joy.right=159<=stage.x=186,PASS
+HTML適配修正,橫版844 右水球 balloon.x=699>=stage.right=658,PASS
+驗證,橫版844 暫停不擋畫面不重疊控制,PASS
+驗證,橫版刻意點暫停 state=paused,PASS
+驗證,橫版點畫面繼續 state=playing,PASS
+驗證,橫版844 八人側欄直列迴歸 n=8,PASS
+驗證,橫版844 JS錯誤=0 404=0,PASS
+HTML適配修正,橫版915 build=fixed60 playing,PASS
+HTML適配修正,橫版915 畫面置中 stageCx=457 vpCx=457.5,PASS
+HTML適配修正,橫版915 左方向 joy.right=171<=stage.x=201,PASS
+HTML適配修正,橫版915 右水球 balloon.x=759>=stage.right=714,PASS
+驗證,橫版915 暫停不擋畫面不重疊控制,PASS
+驗證,橫版915 八人側欄直列迴歸 n=8,PASS
+驗證,橫版915 JS錯誤=0 404=0,PASS
+HTML適配修正,豎版390 主畫面拉最大 mapW=388/390 mapX=2,PASS
+HTML適配修正,"豎版390 八人同一排名字格內 n=8 ys=382,382,382,382,382,382,382,382",PASS
+HTML適配修正,豎版390 左方向右水球 joyCx=121 balloonCx=289,PASS
+HTML適配修正,豎版390 動作列全寬三顆等寬同列 throw=116 det=116 spring=116 y=768/768/768,PASS
+HTML適配修正,豎版390 暫停人物列下方 gap=107 主列居中 joyY=556 actionsBottom=826/844,PASS
+驗證,豎版390 暫停舞台下方不擋畫面不重疊,PASS
+驗證,豎版刻意點暫停 state=paused,PASS
+驗證,豎版點畫面繼續 state=playing,PASS
+驗證,豎版滑入/滑出放開不誤觸 playing/playing,PASS
+HTML適配修正,豎版390 計時第二列不壓名字 timeY=432,PASS
+驗證,豎版390 JS錯誤=0 404=0,PASS
+HTML適配修正,豎版360 主畫面拉最大 mapW=358/360 mapX=2,PASS
+HTML適配修正,"豎版360 八人同一排名字格內 n=8 ys=353,353,353,353,353,353,353,353",PASS
+HTML適配修正,豎版360 左方向右水球 joyCx=112 balloonCx=266,PASS
+HTML適配修正,豎版360 動作列全寬三顆等寬同列 throw=107 det=107 spring=107 y=730/730/730,PASS
+HTML適配修正,豎版360 暫停人物列下方 gap=108 主列居中 joyY=530 actionsBottom=784/800,PASS
+驗證,豎版360 暫停舞台下方不擋畫面不重疊,PASS
+HTML適配修正,豎版360 計時第二列不壓名字 timeY=403,PASS
+驗證,豎版360 JS錯誤=0 404=0,PASS
+驗證,桌機迴歸八人側欄直列 n=8 stageW=1067,PASS
+驗證,205地圖載入 205/205,PASS
+驗證,AI第1場 Tomb18 到結算 47.0s(20s後加速),PASS
+驗證,AI第2場 Dessert09 到結算 48.5s(20s後加速),PASS
+驗證,AI第3場 Tomb10 到結算 43.1s(20s後加速),PASS
+驗證,AI第4場 Xmas03 到結算 45.5s(20s後加速),PASS
+驗證,AI第5場 Cemetery17 到結算 45.6s(20s後加速),PASS
+驗證,AI第6場 Mine09 到結算 38.6s(20s後加速),PASS
+驗證,AI第7場 Village02 到結算 46.7s(20s後加速),PASS
+驗證,AI第8場 Dessert12 到結算 51.2s(20s後加速),PASS
+驗證,桌機 JS錯誤=0 404=0,PASS

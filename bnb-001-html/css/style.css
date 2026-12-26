@@ -1573,3 +1573,56 @@ canvas#game{will-change:transform}
   #portrait-players .level{position:absolute;right:-4px;top:0}
   #portrait-players .side-name{font-size:11px;margin:1px 0 0;text-align:center}
 }
+
+/* ===== R60 熱修:豎版底下顯示八人(使用者:束版底下可以顯示八人嗎) =====
+   R59 人物列每人固定寬(頭像44+名字),八人時溢出右緣(x至532/390)
+   且計時壓住名字。R60:人物列改等寬 flex 八格滿寬一列全員顯示,
+   頭像/名字隨格寬縮小不溢出;計時/能力/道具移第二列左→右,
+   不再壓名字。主畫面維持滿寬最大,左方向右水球不變。
+   只借掌機排列法,無遊戲機造型。手機排列屬 HTML 適配,非原版規則。 */
+@media (pointer:coarse) and (orientation:portrait){
+  #portrait-players{flex-wrap:wrap;gap:2px 2vw;min-height:0}
+  #portrait-players #side-players{flex:1 1 100%;width:100%;
+    display:flex;gap:0}
+  #portrait-players .side-player{flex:1 1 0;min-width:0;height:46px;
+    align-items:center}
+  #portrait-players .portrait-layers{width:min(40px,100%);height:30px}
+  #portrait-players .portrait-layers img{height:30px;max-width:100%}
+  #portrait-players .level{right:0;top:0}
+  #portrait-players .level img{height:13px}
+  #portrait-players .side-name{font-size:9px;letter-spacing:-.5px;
+    max-width:100%;overflow:hidden;white-space:nowrap;text-align:center}
+  #portrait-players #side-time{order:2;margin-left:0}
+  #portrait-players #side-time img{height:17px}
+  #portrait-players #side-abilities{order:3}
+  #portrait-players #side-items{order:4}
+  #portrait-players .ab{height:22px}
+  #portrait-players .ab img{height:22px}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  #portrait-players .side-player{height:44px;overflow:hidden}
+  #portrait-players .portrait-layers{height:28px}
+  #portrait-players .portrait-layers img{height:28px}
+  #portrait-players .side-name{width:100%;font-size:8px;line-height:12px;
+    text-overflow:clip}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  #portrait-players .side-player{height:50px}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  #portrait-players .side-player{height:54px}
+  #portrait-players .side-name{white-space:normal;word-break:break-all;
+    font-size:9px;line-height:11px;height:22px;overflow:hidden}
+}
+/* R60 補:八人同一排,名字橫向壓縮完整顯示不截斷 */
+@media (pointer:coarse) and (orientation:portrait){
+  #portrait-players .side-player{height:48px}
+  #portrait-players .side-name{width:170%;max-width:none;height:14px;
+    white-space:nowrap;word-break:normal;font-size:10px;line-height:14px;
+    letter-spacing:0;transform:scaleX(.58);transform-origin:center;
+    overflow:visible}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  #portrait-players .side-name{left:auto;top:auto}
+  #portrait-players .side-player{overflow:visible}
+}
