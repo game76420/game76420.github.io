@@ -3,7 +3,7 @@
 直接遊玩：https://game76420.github.io/rayman-html/
 資源檢視器：https://game76420.github.io/rayman-html/viewer.html
 
-1995 DOS demo 版 HTML 重製（第十五輪）：8 個 demo 關卡、寬螢幕左右場景延伸無黑邊、背景 bande 接縫修正、
+1995 DOS demo 版 HTML 重製（第十七輪）：8 個 demo 關卡（開始從第一關、依序推進、選關編號）、寬螢幕左右場景延伸無黑邊、第二關背景接縫修正、
 HUD 命數/水球無黑底常駐、手機圓形搖桿、操作手感反編譯對齊原版、
 紫果乘坐依面向航行。左上角 ☰ 漢堡設定：物理參數、無限命、跳關（額外功能、非原版）。
 

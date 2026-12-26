@@ -1,4 +1,4 @@
-雷曼超人 RAYMAN（1995 DOS demo）HTML 重製 — 第十五輪
+雷曼超人 RAYMAN（1995 DOS demo）HTML 重製 — 第十七輪
 ====================================================
 
 【開啟方式】
@@ -12,8 +12,8 @@
 - image/            VIGNET.DAT 解出的 13 張 PCX 背景圖 PNG
 - sound/            SNDD8B.DAT 解出的 48 個音效 WAV（11025 Hz 8-bit mono）
 - js/               遊戲/讀取器程式與靜態解析出的原版資料（data.js）
-- ROUND15_REPORT.md 本輪報告（左右黑邊場景延伸、背景 bande 接縫修正）
-- ROUND1~14_REPORT.md 歷輪報告
+- ROUND17_REPORT.md 本輪報告（關卡順序從第一關開始、第二關背景接縫修正）
+- ROUND1~16_REPORT.md 歷輪報告
 
 【操作】（原版 README 證據）
 方向鍵移動、Ctrl 跳（也可 Space/Z）、Alt 出拳（按住越久拳飛越遠，也可 C）、

@@ -151,14 +151,14 @@ function buildSettingsPanel(){
   }
   document.getElementById('sp-reset').addEventListener('click',()=>{
     PHYS_DEFS.forEach(d=>PHYS[d[0]]=d[2]);saveSettings();sync();});
-  const jumpTo=i=>{
-    i=((i%D.levels.length)+D.levels.length)%D.levels.length;
+  const jumpTo=i=>{ // R17: clamp, no wrap (prev at level 1 must not jump to last)
+    i=Math.max(0,Math.min(D.levels.length-1,i));
     if(player.hp<0){player.hp=2;player.maxHp=Math.max(2,player.maxHp);}
     startLevel(i,false);fixonT=300;togglePanel(false);};
   panel.querySelectorAll('.sp-lv').forEach(el=>
     el.addEventListener('click',()=>jumpTo(+el.dataset.lv)));
   document.getElementById('sp-prev').addEventListener('click',()=>jumpTo((level?levelIdx:0)-1));
-  document.getElementById('sp-next').addEventListener('click',()=>jumpTo((level?levelIdx:-1)+1));
+  document.getElementById('sp-next').addEventListener('click',()=>jumpTo(level?levelIdx+1:0));
   sync();
 }
 function togglePanel(force){
@@ -665,15 +665,14 @@ function acceptContinue(){if(!continueState||continueState.phase!=='wait')return
   finContinue=1;continueState=null;departLevel=1;startLevel(levelIdx,false);finContinue=0; // FIN_CONTINUE_PRG
   writeCurrentSlot(levelIdx);}
 function endContinueToTitle(){continueState=null;finDuJeu=false;exitMenu=false;screen='title';menuSel=0;}
-function startFromSlot(){const s=loadSaveSlots()[saveSel];currentSaveSlot=saveSel;
-  if(!s){unlockedLevel=0;departLevel=1;startLevel(0,true);writeCurrentSlot(0);return;}
-  unlockedLevel=Math.max(0,Math.min(D.levels.length-1,s.unlocked||s.level||0));
-  departLevel=1;startLevel(Math.max(0,Math.min(D.levels.length-1,s.level||0)),true);
-  // restore slot progress over the fresh-game reset (save_zone fields available in demo)
-  lives=s.lives;continues=s.continues;tings=s.tings;worldCages=s.worldCages||{};
-  bonusTaken=new Set(s.bonusTaken||[]);cages=worldCages[level.world]||0;
-  for(const o of objects)if(bonusTaken.has(levelIdx+':'+o.idx)){o.alive=false;o.spawned=false;}
-  save1=saveGameState(null);save2=saveGameState(null);}
+function startFromSlot(){currentSaveSlot=saveSel;
+  // R17 user requirement: START always begins at level 1 (index 0).
+  // Root cause of "level order changed": a residual save slot (written on
+  // advance/quit/continue) resumed at its stored level (e.g. JUNGLE/RAY9,
+  // the 2nd demo excerpt), so a fresh START appeared to skip level 1.
+  // Stored slot progress no longer decides the starting level; the slot is
+  // rewritten at level 1. (Deviation from original save-resume, user-directed.)
+  unlockedLevel=0;levelSel=0;departLevel=1;startLevel(0,true);writeCurrentSlot(0);}
 function onPress(k,repeat){
   tempsDemo=0;
   if(confirmState){if(k==='left'||k==='right'){confirmState.sel^=1;playSoundOld(68);}
@@ -765,7 +764,7 @@ function onPress(k,repeat){
       if(continueState&&continueState.phase==='wait')acceptContinue();
       else endContinueToTitle();}
   }else if(screen==='complete'){ // R16 demo end screen -> level select
-    if(k==='enter'||k==='jump'||k==='fist'||k==='esc'||k==='face'){screen='levels';levelSel=levelIdx;}
+    if(k==='enter'||k==='jump'||k==='fist'||k==='esc'||k==='face'){screen='levels';levelSel=0;} // R17: back to level 1 default
   }else if(screen==='gameover'){endContinueToTitle();
   }else if(screen==='exited'){finDuJeu=false;screen='title';menuSel=0;}
 }
@@ -3882,9 +3881,14 @@ function drawBackground(){
     }
     return;
   }
-  if(info.type===1){ // vertical bands (columns); extension mirrors the
-    // 320-wide bande composition (type1 images do not tile horizontally;
-    // repeating bande total length left black columns / misaligned seams)
+  if(info.type===1){ // vertical bands (columns); R17: central 320 bande
+    // composition stays at original scale/position (strip boundaries align
+    // with terrain); extension mirrors the composition (column-continuous
+    // at the boundary). R16 seam was mainly mirrored front-sprite copies
+    // duplicating the framing rings/leaves in the extension; those copies
+    // are removed in drawScrollSprites. Proportional widening was tried
+    // and rejected: it moved strip boundaries off the terrain (visible
+    // vertical strip at x=256 boundary in RAY9).
     const offsets=[];let acc0=0;
     def.bands.forEach(b=>{offsets.push(acc0);acc0+=b[0];});
     let destX=0;
@@ -3939,11 +3943,13 @@ function drawScrollSprites(front){
       let y=sy-off;
       if(y>200)y-=vig.h;
       const copies=[y];if(y+vig.h<200)copies.push(y+vig.h);
-      for(const yy of copies){
-        const cv=drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,sx+viewHalf,yy,palette,palId,{mode:'diff'});
-        if(cv&&viewHalf>0){ // R16: mirror copies into extension so leaves are not cut at boundary
-          drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,2*viewHalf-(sx+viewHalf)-cv.width,yy,palette,palId,{mode:'diff',mirrorX:true});
-          drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,2*(viewHalf+320)-(sx+viewHalf)-cv.width,yy,palette,palId,{mode:'diff',mirrorX:true});}}
+      // R17: front framing sprites anchor to the actual screen edges
+      // (left sx -> sx, right sx -> viewW-(320-sx)) instead of the original
+      // 320 boundary, so they are not cut at the extension seam; back
+      // sprites keep original position. No mirror copies.
+      const destX=isFront?(sx<160?sx:viewW-(VW-sx)):sx+viewHalf;
+      for(const yy of copies)
+        drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,destX,yy,palette,palId,{mode:'diff'});
     }else{
       let x=sx-off;
       if(x>320)x-=vig.w;
@@ -4138,7 +4144,7 @@ function drawSaves(){
     else{plasmaText('/'+(s.name||'ray')+'/',90,y,menuPal,'menu',1,i===saveSel,2);
       const pct=Math.floor((s.cages||0)*100/102); // DISPLAY_SAVE_SPRITES cages*100/102
       drawText(ctx,'lives '+s.lives+' cont '+s.continues,205,y-8,menuPal,'menu',2,5);
-      drawText(ctx,'tings '+s.tings+' cages '+pct+'%',205,y+8,menuPal,'menu',2,5);}});
+      drawText(ctx,'level '+((s.level||0)+1)+' tings '+s.tings+' cages '+pct+'%',205,y+8,menuPal,'menu',2,5);}});
   if(saveCopyFrom>=0)drawText(ctx,'/copy from '+(saveCopyFrom+1)+'/',160,158,menuPal,'menu',2,1);
   [['/copy/',53],['/erase/',159],['/start/',265]].forEach((a,i)=>
     plasmaText(a[0],a[1],185,menuPal,'menu',1,i===saveAction,5));
@@ -4206,7 +4212,7 @@ function drawLevels(){ // non-original select (world map assets absent); user-re
   drawText(ctx,'/start/',160,24,menuPal,'menu',1,1);
   D.levels.forEach((lv,i)=>{const y=48+i*16;
     if(i===levelSel)drawText(ctx,'?',14,y,menuPal,'menu',2,1);
-    drawText(ctx,(lv.world_name+' '+lv.folder+' '+lv.file.replace('.LEV','')).toLowerCase(),
+    drawText(ctx,((i+1)+'. '+lv.world_name+' '+lv.folder+' '+lv.file.replace('.LEV','')).toLowerCase(),
       30,y,menuPal,'menu',2,i===levelSel?1:5);});
   const y=48+D.levels.length*16;
   if(levelSel===D.levels.length)drawText(ctx,'?',14,y,menuPal,'menu',2,1);
@@ -4331,5 +4337,6 @@ window.__ray={get screen(){return screen;},startLevel,onPress,PHYS,PHYS_DEFS,che
   get stats(){const st=rayState(curAnimName);return{lives,tings,cages,cagesTotal,palIdx,levelIdx,anim:curAnimName,animIdx:st?st.anim:-1,frame:player.animFrame};},setAnim,
   setScreen(s){screen=s;},get menuSel(){return menuSel;},get continues(){return continues;},
   get confirm(){return confirmState;},get creditVig(){return creditVig;},get mapTime(){return mapTime;},
-  get horloge(){return horloge;},advanceAfterLevel,acceptContinue};
+  get horloge(){return horloge;},advanceAfterLevel,acceptContinue,startFromSlot,loadSaveSlots,
+  get levelSel(){return levelSel;},get levelsOrder(){return D.levels.map(l=>l.folder+'/'+l.file);}};
 })();
