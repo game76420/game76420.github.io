@@ -1476,8 +1476,8 @@ function advanceAnim(o){
   flushPendingSnd(o);
   const g=getDES(level.world,o.des);const a=g&&g.des.anims[o.state.anim];
   if(!a)return;
-  const spd=o.state.animSpeed&15; // DO_ANIM horloge[anim_speed&15]; horloge[0]=0 always advances
-  if(spd!==0&&horloge[spd]!==0)return;
+  const spd=o.state.animSpeed&15; // r19 DO_ANIM (moteur.c:545): anim_speed 0 holds frame
+  if(spd===0||horloge[spd]!==0)return;
   {
     const rev=o.state.flags&16; // ReverseAnimation flag bit4
     if(rev){o.frame--;if(o.frame<0){o.animDone=true;
@@ -2551,7 +2551,11 @@ function advancePlayerAnim(){
   const g=getDES(1,1);const a=g.des.anims[st.anim];if(!a)return;
   const spd=st.animSpeed&15; // DO_ANIM: horloge[anim_speed & 15]
   if(player.animFrame>=a.frames)player.animFrame=a.frames-1;
-  if(spd===0||horloge[spd]===0){ // DO_ANIM horloge[anim_speed&15]==0 (horloge[0]=0)
+  // r19 DO_ANIM (moteur.c:545): frame advances only if anim_speed!=0 &&
+  // horloge[anim_speed]==0. anim_speed 0 = hold frame (crouch 0/15 anim27
+  // spd0 flags120 reverse: holds frame 8). Old spd===0 advance cycled
+  // crouch frames 8..0 = visible jitter while holding down.
+  if(spd!==0&&horloge[spd]===0){
     if(st.flags&16){ // reverse animation
       player.animFrame--;
       if(player.animFrame<0){
