@@ -81,3 +81,14 @@ body.v131-layout-mode .sedit-title{font-size:max(13px,2cqw);padding:.45cqw .85cq
 .cs-win .choice-store-title,.cs-win #choiceStoreTypeBox>h2{cursor:move;user-select:none}
 @media(max-width:480px){.cs-win{max-width:calc(100vw - 8px);max-height:94dvh}}
 @media(max-height:480px){.cs-win{max-height:calc(100dvh - 8px)}}
+
+/*v147 Windows多視窗還原:原版ShowModal(0x5da274)只停用底層輸入,底層可見、無遮罩;
+  clAppWorkSpace #808080是TMainForm工作區底色不是模態遮罩。移除實色全屏遮罩屬證據還原;
+  半透明dim屬待裁決,本版不加。模態窗改浮動視窗,底層舞台/winLayer窗原樣可見不可操作(inert保留)。*/
+#overlay{background:transparent!important;backdrop-filter:none!important}
+#overlay .box,#overlayBox{box-shadow:6px 6px 0 rgba(0,0,0,.45)!important}
+#modalStackLayer{position:fixed;inset:0;pointer-events:none;z-index:49}
+.modal-stack-clone{position:absolute;pointer-events:none;overflow:hidden;background:#d4d0c8;border:2px outset #fff;box-shadow:4px 4px 0 rgba(0,0,0,.35)}
+.cs-win.cs-win-min{max-height:26px!important;overflow:hidden!important}
+.cs-win.cs-win-min>*{visibility:hidden}
+.cs-win.cs-win-min .dfm88-title,.cs-win.cs-win-min .dfm94-title,.cs-win.cs-win-min .choice-store-title,.cs-win.cs-win-min #choiceStoreTypeBox>h2{visibility:visible}
