@@ -24,6 +24,7 @@ const G={
   soundOn:true, musicOn:true, viewScale:1, sensitivity:1,
   mouseSensitivity:1, touchSensitivity:1, pitchRatio:0.75, invertY:false,
   leftHand:false, btnScale:1, btnAlpha:1, musicVol:1, sfxVol:1, msgQueue:[],
+  minimap:false, // round16 仿CS小地圖（原版無，操作層追加，預設關維持原版畫面）
   message:"", messageT:0, redFlash:0, goldFlash:0,
   menuReturn:"menu", menuMessage:"", menuMessageT:0,
   demo:false, levelSettled:false, // B05 結算後禁止存檔刷分
@@ -3225,6 +3226,7 @@ function adjustSetting(action,delta){ // A7/A8/A17/C16 觸控調整並存檔
   else if(action==="pitchRatio")G.pitchRatio=clamp(G.pitchRatio+0.05*step,0.3,1.5);
   else if(action==="invertY")G.invertY=delta>0; // C10 −必關/＋必開
   else if(action==="leftHand")G.leftHand=delta>0;
+  else if(action==="minimap")G.minimap=delta>0; // round16 −必關/＋必開
   else if(action==="btnScale")G.btnScale=clamp(G.btnScale+0.1*step,0.8,1.3);
   else if(action==="btnAlpha")G.btnAlpha=clamp(G.btnAlpha+0.1*step,0.4,1);
   else if(action==="musicVol"){G.musicVol=clamp(G.musicVol+0.1*step,0,1.5);
@@ -3249,7 +3251,7 @@ function drawAdjustRow(box,y,label,value,action,lineH,x0,colW,sel){
   }
 }
 const CONTROL_ACTIONS=["touchSens","mouseSens","pitchRatio","invertY",
-  "leftHand","btnScale","btnAlpha"]; // C10 與 drawControlScreen rows 同序
+  "leftHand","btnScale","btnAlpha","minimap"]; // C10 與 drawControlScreen rows 同序
 function drawControlScreen(){ // A7 手機可調靈敏度等（觸控 −／＋）
   const box=menuBg(null);const {W,H}=UI;
   menuText("操作",W/2,box.by+34,clamp(H*0.05,22,36),"#ffcf54","center",true);
@@ -3262,6 +3264,7 @@ function drawControlScreen(){ // A7 手機可調靈敏度等（觸控 −／＋�
     ["左手模式",G.leftHand?"開":"關","leftHand"],
     ["按鈕大小",Math.round(G.btnScale*100)+"%","btnScale"],
     ["按鈕透明度",Math.round(G.btnAlpha*100)+"%","btnAlpha"],
+    ["小地圖雷達（仿CS）",G.minimap?"開":"關","minimap"], // round16
   ];
   const top=box.by+64,bottom=box.by+box.bh-150;
   if(H<520&&!UI.portrait){ // 橫版矮螢幕雙欄，觸控高>=44
@@ -3284,7 +3287,7 @@ function drawControlScreen(){ // A7 手機可調靈敏度等（觸控 −／＋�
       keyLabel(KEYBINDS.fire)+"射擊　"+keyLabel(KEYBINDS.jump)+"跳躍　"+
       keyLabel(KEYBINDS.crouch)+"蹲下",
     keyLabel(KEYBINDS.run)+"加速　"+keyLabel(KEYBINDS.use)+"開門　1-4切武器　"+
-      keyLabel(KEYBINDS.prevWeapon)+"上一把　滾輪切換　"+keyLabel(KEYBINDS.pause)+"暫停",
+      keyLabel(KEYBINDS.prevWeapon)+"上一把　滾輪切換　"+keyLabel(KEYBINDS.minimap)+"小地圖　"+keyLabel(KEYBINDS.pause)+"暫停",
     "蹲下/跳躍為CS化追加（原版無）；手機：搖桿+拖曳+射擊/開門/武器/跳躍/蹲下鈕"];
   csLines.forEach((line,i)=>menuText(line,W/2,hintY+i*22,
     fitSize(line,box.bw-44,16),"#9a9a9a","center"));
@@ -3349,6 +3352,7 @@ function controlLines(){
    ["切武器",L("weapon1")+"刀 "+L("weapon2")+"手槍 "+L("weapon3")+"機槍 "+L("weapon4")+"鏈炮"],
    ["上一把武器",L("prevWeapon")+"／滾輪切換"],
    ["暫停",L("pause")],
+   ["小地圖雷達",L("minimap")+" 開／關（操作設定亦可）"],
    ["選單","↑↓選擇 Enter確定 Esc返回"],
    ["手機觸控",""],
    ["移動","左虛擬搖桿（推到底加速）"],
@@ -3617,6 +3621,103 @@ function drawCrosshair(){
   c.stroke();
   c.fillStyle="rgba(0,255,0,0.9)";c.fillRect(cx-1,cy-1,2,2);
 }
+
+// ---------- round16 仿CS小地圖雷達（使用者規格，操作層追加）----------
+// 原版無小地圖，預設關閉維持原版畫面；選單「操作」設定或 M 鍵開啟。
+// 綠色圓形雷達：玩家箭頭居中朝上、牆壁/門輪廓、敵人紅點，
+// 旋轉跟隨玩家朝向（CS式）；資料依目前關卡地圖與敵人實際位置，不自創。
+const MINIMAP_RANGE=12; // 雷達半徑顯示範圍（格）
+function toggleMinimap(){
+  G.minimap=!G.minimap;saveSettings();uiSigCache="";
+  sfx("menuSelect");
+  if(G.screen==="game")showMessage("小地圖："+(G.minimap?"開":"關"));
+}
+function minimapGeom(){ // 左上圓形雷達；手機放 ESC 鈕下方同側不擋搖桿/按鈕
+  const sf=UI.safe||{t:0,r:0,b:0,l:0};
+  const r=UI.touch?clamp(Math.min(UI.W,UI.H)*0.15,46,84)
+                 :clamp(Math.min(UI.W,UI.H)*0.16,52,110);
+  let cx,cy;
+  if(UI.touch){ // ESC 中心 (54,38) 84x52；左手模式鏡像右上，雷達同側下方
+    cx=G.leftHand?UI.W-r-10-sf.r:r+10+sf.l;
+    cy=38+sf.t+26+8+r;
+  }else{cx=r+14+sf.l;cy=r+14+sf.t;}
+  return {cx,cy,r};
+}
+function minimapProject(wx,wz){ // 世界座標->雷達座標（前方朝上、右方朝右）
+  const g=minimapGeom(),dx=wx-P.x,dz=wz-P.z;
+  const fx=Math.sin(P.yaw),fz=-Math.cos(P.yaw); // 玩家前方
+  const rx=Math.cos(P.yaw),rz=Math.sin(P.yaw);  // 玩家右方
+  const fwd=dx*fx+dz*fz,right=dx*rx+dz*rz,s=g.r/MINIMAP_RANGE;
+  return {x:g.cx+right*s,y:g.cy-fwd*s,fwd,right,dist:Math.hypot(dx,dz)};
+}
+function drawMinimap(){
+  if(!G.minimap||!G.level||G.screen!=="game")return;
+  const c=uictx,L=G.level,g=minimapGeom(),s=g.r/MINIMAP_RANGE;
+  c.save();
+  c.beginPath();c.arc(g.cx,g.cy,g.r,0,7);c.clip();
+  c.fillStyle="rgba(0,45,0,0.55)";
+  c.fillRect(g.cx-g.r,g.cy-g.r,g.r*2,g.r*2);
+  // 牆壁/暗門/門格（依目前關卡 plane0 與 doors 實際資料）
+  const x0=Math.max(0,Math.floor(P.x-MINIMAP_RANGE-1)),
+        x1=Math.min(L.w-1,Math.ceil(P.x+MINIMAP_RANGE+1)),
+        y0=Math.max(0,Math.floor(P.z-MINIMAP_RANGE-1)),
+        y1=Math.min(L.h-1,Math.ceil(P.z+MINIMAP_RANGE+1));
+  for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
+    const v=tileAt(L,tx,ty),door=L.doors.get(tx+","+ty);
+    const wall=(v>=1&&v<=89)||pushwallOccupies(L,tx,ty);
+    if(!wall&&!door)continue;
+    const pts=[[tx,ty],[tx+1,ty],[tx+1,ty+1],[tx,ty+1]]
+      .map(([wx,wz])=>minimapProject(wx,wz));
+    c.beginPath();
+    pts.forEach((pt,i)=>i?c.lineTo(pt.x,pt.y):c.moveTo(pt.x,pt.y));
+    c.closePath();
+    if(door){ // 門黃色，開啟後變淡
+      c.fillStyle=door.open>0.7?"rgba(255,220,0,0.25)":"rgba(255,220,0,0.85)";
+      c.fill();
+    }else{
+      c.fillStyle="rgba(0,255,0,0.42)";c.fill();
+      c.strokeStyle="rgba(0,255,0,0.8)";c.lineWidth=1;c.stroke();
+    }
+  }
+  // 同心圈與十字線（CS雷達風格）
+  c.strokeStyle="rgba(0,255,0,0.35)";c.lineWidth=1;
+  for(const rr of [g.r/3,g.r*2/3]){
+    c.beginPath();c.arc(g.cx,g.cy,rr,0,7);c.stroke();}
+  c.beginPath();
+  c.moveTo(g.cx-g.r,g.cy);c.lineTo(g.cx+g.r,g.cy);
+  c.moveTo(g.cx,g.cy-g.r);c.lineTo(g.cx,g.cy+g.r);c.stroke();
+  // 敵人紅點（存活敵人實際位置，範圍內；Boss 較大）
+  let dots=0;
+  for(const e of L.enemies){
+    if(e.hp<=0||e.state==="die"||e.state==="dead")continue;
+    const pt=minimapProject(e.x,e.z);
+    if(pt.dist>MINIMAP_RANGE)continue;
+    dots++;
+    const dr=Math.max(3,s*(e.def&&e.def.boss?0.3:0.2));
+    c.beginPath();c.arc(pt.x,pt.y,dr,0,7);
+    c.fillStyle="#ff2020";c.fill();
+    c.strokeStyle="rgba(255,255,255,0.85)";c.lineWidth=1;c.stroke();
+  }
+  UI.minimapDots=dots; // 量化測試對照用
+  // 玩家箭頭居中朝上
+  const ah=Math.max(9,g.r*0.16),aw=ah*0.62;
+  c.beginPath();
+  c.moveTo(g.cx,g.cy-ah);
+  c.lineTo(g.cx+aw,g.cy+ah*0.8);
+  c.lineTo(g.cx,g.cy+ah*0.35);
+  c.lineTo(g.cx-aw,g.cy+ah*0.8);
+  c.closePath();
+  c.fillStyle="#ffffff";c.fill();
+  c.strokeStyle="#00c800";c.lineWidth=1.5;c.stroke();
+  c.restore();
+  // 外圈與朝向刻度
+  c.beginPath();c.arc(g.cx,g.cy,g.r,0,7);
+  c.strokeStyle="rgba(0,255,0,0.9)";c.lineWidth=2;c.stroke();
+  c.beginPath();
+  c.moveTo(g.cx,g.cy-g.r);c.lineTo(g.cx,g.cy-g.r+8);
+  c.strokeStyle="#ffffff";c.lineWidth=2.5;c.stroke();
+  UI.minimapRect={x:g.cx-g.r,y:g.cy-g.r,w:g.r*2,h:g.r*2,cx:g.cx,cy:g.cy,r:g.r};
+}
 // ---------- 觸控（手機橫豎版）----------
 const TOUCH={joyId:null,joyBase:null,joyVec:[0,0],joyMag:0,lookId:null,lookLast:null,
   fire:false,btnState:{},btnIds:{},menuPending:null,fireLookLast:null};
@@ -3744,6 +3845,7 @@ function renderGameUI(){ // C40 移除未實作 dim 參數（暫停由 drawPause
   if(P.dead)
     menuText("你死了",v.x+v.w/2,v.y+v.h/2,Math.max(30,UI.H*0.07),"#ff2020","center",true);
   drawTouch();
+  drawMinimap(); // round16 仿CS雷達（預設關）
   if(G.bjVictory){
     // B54：BJ 狀態表 tictime——跑 408(12)/409(8)/410(12)/411(8) 循環，
     // 跳 412/413/414 各14tic、415 停（呈現位置簡化揭露）
@@ -4270,7 +4372,8 @@ const KEY_ACTIONS=[
  ["run","加速","ShiftLeft"],
  ["weapon1","武器1 刀","Digit1"],["weapon2","武器2 手槍","Digit2"],
  ["weapon3","武器3 機槍","Digit3"],["weapon4","武器4 鏈炮","Digit4"],
- ["prevWeapon","上一把武器","KeyQ"],["pause","暫停","Escape"]];
+ ["prevWeapon","上一把武器","KeyQ"],["minimap","小地圖","KeyM"],
+ ["pause","暫停","Escape"]];
 const KEY_DEFAULTS=Object.fromEntries(KEY_ACTIONS.map(a=>[a[0],a[2]]));
 const KEY_LABELS={Space:"空白鍵",Escape:"Esc",ControlLeft:"Ctrl",ControlRight:"右Ctrl",
  ShiftLeft:"Shift",ShiftRight:"右Shift",AltLeft:"Alt",AltRight:"右Alt",
@@ -4344,7 +4447,7 @@ function saveSettings(){
      sensitivity:G.sensitivity,mouseSensitivity:G.mouseSensitivity,
      touchSensitivity:G.touchSensitivity,pitchRatio:G.pitchRatio,
      invertY:G.invertY,leftHand:G.leftHand,btnScale:G.btnScale,
-     btnAlpha:G.btnAlpha,musicVol:G.musicVol,sfxVol:G.sfxVol,
+     btnAlpha:G.btnAlpha,musicVol:G.musicVol,sfxVol:G.sfxVol,minimap:G.minimap,
      keybinds:KEYBINDS,quickSlot:G.quickSlot||0}));}catch(e){} // C03
 }
 function loadSettings(){
@@ -4365,6 +4468,7 @@ function loadSettings(){
     if(Number.isFinite(d.btnAlpha))G.btnAlpha=clamp(d.btnAlpha,0.4,1);
     if(Number.isFinite(d.musicVol))G.musicVol=clamp(d.musicVol,0,1.5);
     if(Number.isFinite(d.sfxVol))G.sfxVol=clamp(d.sfxVol,0,1.5);
+    if(typeof d.minimap==="boolean")G.minimap=d.minimap; // round16
     if(Number.isFinite(d.quickSlot))G.quickSlot=clamp(d.quickSlot|0,0,9); // C03
     KEYBINDS=validKeybinds(d.keybinds); // round12 改鍵重開保留
   }catch(e){}
@@ -4750,6 +4854,7 @@ window.addEventListener("keydown",e=>{
     if(e.code===KEYBINDS.use)useAction();
     for(let w=0;w<4;w++)if(e.code===KEYBINDS["weapon"+(w+1)])switchWeapon(w);
     if(e.code===KEYBINDS.prevWeapon)switchPrevWeapon();
+    if(e.code===KEYBINDS.minimap)toggleMinimap(); // round16
     if(e.code===KEYBINDS.jump&&!inTransition()){ // A20/C25
       if(P.jumpY===0){P.vy=2.6;sfx("jump");}else G.jumpBufferT=0.15;}
     return;
@@ -4856,6 +4961,7 @@ uiCanvas.addEventListener("mousedown",e=>{
   if(G.screen==="game"&&G.demo){exitDemo();return;} // 點擊退出示範
   if(G.screen==="game"){
     if(G.getPsychedT>0&&!G.demo)return; // D2
+    if("Mouse"+e.button===KEYBINDS.minimap)toggleMinimap(); // round16
     G.dragLook={x:e.clientX,y:e.clientY}; // round13 按住拖曳也轉（任一鍵）
     G.hoverLook={x:e.clientX,y:e.clientY};
     if(pointerLocked){
@@ -5330,7 +5436,7 @@ function uiSignature(){
   const parts=[G.screen,UI.W,UI.H,UI.dpr,UI.touch?1:0,G.menuIndex,
     G.soundOn?1:0,G.musicOn?1:0,G.viewScale,G.sensitivity,
     G.touchSensitivity,G.mouseSensitivity,G.pitchRatio,G.invertY?1:0,
-    G.leftHand?1:0,G.btnScale,G.btnAlpha,G.musicVol,G.sfxVol,
+    G.leftHand?1:0,G.btnScale,G.btnAlpha,G.musicVol,G.sfxVol,G.minimap?1:0,
     MUSIC.current,MUSIC.desired,MUSIC.playing?1:0,P.score,G.episode,G.menuReturn,
     TOUCH.menuPending?TOUCH.menuPending.x+","+TOUCH.menuPending.y:"",
     G.bjVictory?Math.floor(G.bjVictory.t*10):0,G.confirmEnd?1:0,G.confirmSave,
@@ -5350,6 +5456,12 @@ function uiSignature(){
       // D26 蹲下鈕標籤/浮動搖桿底座即時重繪
       P.crouchTouch?1:0,
       TOUCH.joyBase?TOUCH.joyBase.x+","+TOUCH.joyBase.y:"");
+    if(G.minimap&&G.level){ // round16 雷達跟隨移動/旋轉/敵人位置重繪
+      parts.push(Math.round(P.x*4),Math.round(P.z*4),Math.round(P.yaw*40),
+        G.level.enemies.filter(e=>e.hp>0&&e.state!=="die"&&e.state!=="dead"&&
+          Math.abs(e.x-P.x)<=13&&Math.abs(e.z-P.z)<=13)
+          .map(e=>Math.round(e.x*4)+","+Math.round(e.z*4)).join(";"));
+    }
   }
   if(G.menuMessageT>0)parts.push(G.menuMessage);
   // B53：簽名補齊存檔槽/結算欄位/level存在/游標交替相位
@@ -5553,7 +5665,7 @@ window.__WOLF_GAME__={G,P,S,UI,ASSETS,loadLevel,newGame,startLevel,exitLevel,
   handleFunctionKey,canSaveNow,inTransition,stopAllSfx,QUIT_MSGS,CONTROL_ACTIONS,
   storageAvailable,saveSlotsInfo,startDemo,finishDemo,loadHighScores,insertHighScore,qualifiesHighScore,saveChecksum,soundPriority,JUKEBOX,MUSIC_UNUSED,setEpisodeEnd,setGameOver,confirmTextEntry,cancelTextEntry,doorInFront,applyPickup,accumulateEpisodeTotals,update,updateDemo,
   computeLayout,saveGame,loadGame,touchLookFactor,doorAABB,updateAttack,clearAttack,fireWeapon,findPath,exitDemo,
-  touchButtons,escButton,inEscButton,nearestTouchButton,joyAnalog,switchWeapon,cycleWeapon,switchPrevWeapon,modelStatic,modelIoU,playerHeight,adjustSetting,clearInputs,clearConfirms,autoPauseOnHide,TOUCH,
+  touchButtons,escButton,inEscButton,nearestTouchButton,joyAnalog,toggleMinimap,minimapGeom,minimapProject,drawMinimap,MINIMAP_RANGE,switchWeapon,cycleWeapon,switchPrevWeapon,modelStatic,modelIoU,playerHeight,adjustSetting,clearInputs,clearConfirms,autoPauseOnHide,TOUCH,
   KEY_ACTIONS,KEY_DEFAULTS,get KEYBINDS(){return KEYBINDS;},bindKey,resetKeybinds,actionDown,keyLabel,controlLines,requestMouseLock,HELD_CODES,HELD_MOUSE,
   MUSIC,MUSIC_NAMES,LEVEL_SONGS,parseIMF,decodeAllMusic,startMusic,stopMusic,Opl2,ImfPlayer,
   updateMusic,desiredMusic,musicRMS,
