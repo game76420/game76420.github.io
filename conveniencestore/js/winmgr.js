@@ -57,22 +57,31 @@ function _winFit(r){
   try{
     var root=r.el.querySelector(":scope > .dfm94-wrap, :scope > .dfm94-box");
     if(!root)return;
-    root.style.zoom="";
+    root.style.zoom="";if(!(root.dataset&&root.dataset.dfmW))root.style.width="";
     var natural=Math.max(root.scrollWidth||0,root.offsetWidth||0);
+    var naturalH=Math.max(root.scrollHeight||0,root.offsetHeight||0);
+    /*dfmBox width:min(w+6,98vw)會遮蔽自然寬,改以DFM client尺寸+外框(w+6/h+25)為準*/
+    if(root.dataset&&root.dataset.dfmW){natural=Math.max(natural,(+root.dataset.dfmW||0)+6);naturalH=Math.max(naturalH,(+root.dataset.dfmH||0)+25);}
     var avail=Math.max(200,window.innerWidth-16);
-    if(natural>avail&&"zoom" in root.style){
-      root.style.zoom=String(Math.max(0.45,Math.round(avail/natural*1000)/1000));
+    var availH=Math.max(160,window.innerHeight-16);
+    /*v150 人事窗整齊:等比縮放同時看寬高(HTML適配明標),避免底部被切/靠捲軸找內容;
+      原版bsDialog窗無捲軸(TEmploy_StoreMan 166x402@0x2e36c0/TManControl 654x415@0x3192b8)*/
+    if((natural>avail||naturalH>availH)&&"zoom" in root.style){
+      var z=Math.min(avail/natural,availH/naturalH);
+      root.style.width=natural+"px";root.style.zoom=String(Math.max(0.35,Math.round(z*1000)/1000));
     }
   }catch(e){}
 }
 function _winClamp(r){
   var el=r.el,vw=window.innerWidth,vh=window.innerHeight;
-  var w=el.offsetWidth||0;
+  var w=el.offsetWidth||0,h=el.offsetHeight||0;
   var left=parseFloat(el.style.left)||0,top=parseFloat(el.style.top)||0;
   /*HTML適配:窄於視口的窗完整入鏡(手機右緣不溢出),寬窗靠窗內捲動*/
   if(w<=vw-8)left=Math.max(4,Math.min(left,vw-w-4));
   else left=Math.max(4,Math.min(left,Math.max(4,vw-80)));
-  top=Math.max(4,Math.min(top,Math.max(4,vh-40)));
+  /*v150 窗高放得下時完整入鏡(底部不切),放不下才保留標題可達*/
+  if(h<=vh-8)top=Math.max(4,Math.min(top,vh-h-4));
+  else top=Math.max(4,Math.min(top,Math.max(4,vh-40)));
   el.style.left=Math.round(left)+"px";
   el.style.top=Math.round(top)+"px";
 }

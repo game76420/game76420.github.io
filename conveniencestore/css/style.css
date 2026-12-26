@@ -118,3 +118,33 @@ body.v131-layout-mode .sedit-title{font-size:max(13px,2cqw);padding:.45cqw .85cq
 .dfm94-canvas label.dfm88-lab,.dfm88-canvas label.dfm88-lab{min-height:0!important}
 .dfm94-canvas label.dfm88-lab input[type=checkbox],.dfm94-canvas label.dfm88-lab input[type=radio],.dfm88-canvas label.dfm88-lab input[type=checkbox],.dfm88-canvas label.dfm88-lab input[type=radio]{width:13px!important;height:13px!important}
 }
+
+/*v150 DFM UI/人事窗整齊(audit_v150/audit_dfm_ui.md)
+  根因:#overlayBox scoped規則未及#winLayer非模態窗,標題/client padding/radio尺寸失控造成截斷捲軸。
+  原版bsDialog標題19px、外框w+6xh+25;TEmploy_StoreMan@0x2e36c0 166x402 BorderIcons[] bsDialog fsStayOnTop poDesigned L442/T189*/
+.cs-win .dfm94-box .dfm94-title{display:block;height:19px;line-height:19px;font-size:13px;font-weight:700;background:#000080;color:#fff;margin:0;padding:0 34px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:move;user-select:none}
+.cs-win-inactive .dfm94-box .dfm94-title{background:#808080;color:#d4d0c8}
+.cs-win .dfm94-box.form-employ .dfm94-client{padding:0;overflow:hidden;background:transparent}
+.cs-win .dfm94-box.form-employ{width:min(708px,96vw);overflow:hidden}/*v150 winLayer合併窗寬702+外框6,勿落.form-employ舊166寬*/
+.cs-win .form-employ .hire-roles{display:flex;flex-direction:column;gap:0}
+.cs-win .form-employ .hire-roles .set-check{display:flex;align-items:center;gap:4px;height:18px;min-height:0!important;margin:0;padding:0;font-size:13px;line-height:18px;white-space:nowrap;cursor:pointer}
+.cs-win .form-employ .hire-roles input[type=radio]{width:13px;height:13px;flex:none;margin:0}
+/*人事肖像:DFM TImage 105x120(Panel 107x122 bvLowered內+1,+1),border不得吃掉圖寬*/
+.dfm88-portrait{box-sizing:border-box;border:0}
+.dfm88-portrait>img{width:100%!important;height:100%!important}
+/*手寫表單ComboBox/Edit Font.Name=細明體 Font.Height=-13(逐表offset見稽核),不得落Arial*/
+.dfm88-canvas select,.dfm88-canvas input[type=text],.dfm88-canvas input:not([type]){font-family:"MingLiU","PMingLiU","細明體",serif}
+/*RadioGroup Font.Height=-13,radio glyph 13px;TTranMan RadioGroup Cursor=crHandPoint*/
+.dfm89-radiolab{display:flex;align-items:center;gap:4px;cursor:pointer}
+.dfm89-radiolab input[type=radio]{width:13px!important;height:13px!important;flex:none;margin:0}
+/*TSetupForm CheckBox1-7@0x359e1e..0x35a36d h17 Font.Height=-16,glyph 13px一致*/
+.dfm94-canvas label.dfm88-lab input[type=checkbox]{width:13px!important;height:13px!important;flex:none}
+/*TWareHouseSet ListBox1@0x392d5f ItemHeight13:列高13,checkbox不得撐高列*/
+.dfm88-canvas .v136-whrow input[type=checkbox]{width:13px;height:13px}
+/*TStep CheckListBox1/2@0x38d20e/0x38d3b3 ItemHeight20 Font.Height=-16:列高20*/
+.dfm89-list[role=list] [role=listitem]{height:20px;line-height:20px;overflow:hidden}
+/*v150 dfmBox手寫窗(TSAccess@0x34ab2c Edit1@0x34b3a8/ListBox1@0x34b2b1 Font.Name=細明體-13)字體不得落body/Arial*/
+.dfm94-box,.cs-win{font-family:"MingLiU","PMingLiU","細明體",serif}
+.dfm94-box select,.dfm94-box input[type=text],.dfm94-box input:not([type]){font-family:"MingLiU","PMingLiU","細明體",serif;font-size:13px}
+/*v150 Warehouse ListBox1 ItemHeight13列checkbox/TSetupForm CheckBox glyph一致13px*/
+.v136-whrow input[type=checkbox],.dfm88-canvas input[type=checkbox]{width:13px!important;height:13px!important}
