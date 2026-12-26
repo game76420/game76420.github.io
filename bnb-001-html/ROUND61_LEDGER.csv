@@ -1,0 +1,53 @@
+類別,項目,結果
+驗證,橫版844 build=fixed61 playing,PASS
+驗證,橫版844 畫面置中 stageCx=422 vpCx=422,PASS
+驗證,橫版844 左方向 joy.right=159<=stage.x=186,PASS
+驗證,橫版844 右水球 balloon.x=699>=stage.right=658,PASS
+驗證,橫版844 暫停不擋畫面不重疊控制,PASS
+驗證,橫版刻意點暫停 state=paused,PASS
+驗證,橫版點畫面繼續 state=playing,PASS
+驗證,橫版844 八人側欄直列迴歸 n=8,PASS
+驗證,橫版844 JS錯誤=0 404=0,PASS
+驗證,橫版915 build=fixed61 playing,PASS
+驗證,橫版915 畫面置中 stageCx=457 vpCx=457.5,PASS
+驗證,橫版915 左方向 joy.right=171<=stage.x=201,PASS
+驗證,橫版915 右水球 balloon.x=759>=stage.right=714,PASS
+驗證,橫版915 暫停不擋畫面不重疊控制,PASS
+驗證,橫版915 八人側欄直列迴歸 n=8,PASS
+驗證,橫版915 JS錯誤=0 404=0,PASS
+驗證,豎版390 主畫面拉最大 mapW=388/390 mapX=2,PASS
+驗證,"豎版390 八人同一排名字格內 n=8 ys=382,382,382,382,382,382,382,382",PASS
+驗證,豎版390 左方向右水球 joyCx=125 balloonCx=285,PASS
+驗證,豎版390 動作列全寬三顆等寬同列 throw=116 det=116 spring=116 y=701/701/701,PASS
+HTML適配修正,豎版390 三顆放高 actionsY=701<fixed60 768,PASS
+HTML適配修正,豎版390 暫停比三顆還下面 pauseY=788 actionsBottom=756 gap=32,PASS
+HTML適配修正,豎版390 暫停放中間 pauseCx=195 vpCx=195,PASS
+驗證,豎版390 主列與八人列不變 joyY=493 playersBottom=449,PASS
+驗證,豎版390 暫停不擋畫面不重疊控制,PASS
+驗證,豎版刻意點暫停 state=paused,PASS
+驗證,豎版點畫面繼續 state=playing,PASS
+驗證,豎版滑入/滑出放開不誤觸 playing/playing,PASS
+驗證,豎版390 計時第二列不壓名字 timeY=432,PASS
+驗證,豎版390 JS錯誤=0 404=0,PASS
+驗證,豎版360 主畫面拉最大 mapW=358/360 mapX=2,PASS
+驗證,"豎版360 八人同一排名字格內 n=8 ys=353,353,353,353,353,353,353,353",PASS
+驗證,豎版360 左方向右水球 joyCx=115 balloonCx=263,PASS
+驗證,豎版360 動作列全寬三顆等寬同列 throw=107 det=107 spring=107 y=661/661/661,PASS
+HTML適配修正,豎版360 三顆放高 actionsY=661<fixed60 730,PASS
+HTML適配修正,豎版360 暫停比三顆還下面 pauseY=746 actionsBottom=712 gap=34,PASS
+HTML適配修正,豎版360 暫停放中間 pauseCx=180 vpCx=180,PASS
+驗證,豎版360 主列與八人列不變 joyY=465 playersBottom=420,PASS
+驗證,豎版360 暫停不擋畫面不重疊控制,PASS
+驗證,豎版360 計時第二列不壓名字 timeY=403,PASS
+驗證,豎版360 JS錯誤=0 404=0,PASS
+驗證,桌機迴歸八人側欄直列 n=8 stageW=1067,PASS
+驗證,205地圖載入 205/205,PASS
+驗證,AI第1場 Xmas09 到結算 58.8s(20s後加速),PASS
+驗證,AI第2場 Ocean09 到結算 48.6s(20s後加速),PASS
+驗證,AI第3場 Factory06 到結算 46.7s(20s後加速),PASS
+驗證,AI第4場 Forest07 到結算 42.8s(20s後加速),PASS
+驗證,AI第5場 Cemetery01 到結算 30.3s(20s後加速),PASS
+驗證,AI第6場 Ocean12 到結算 44.6s(20s後加速),PASS
+驗證,AI第7場 Tomb06 到結算 43.0s(20s後加速),PASS
+驗證,AI第8場 Tomb13 到結算 44.8s(20s後加速),PASS
+驗證,桌機 JS錯誤=0 404=0,PASS

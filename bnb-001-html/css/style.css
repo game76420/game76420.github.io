@@ -1626,3 +1626,31 @@ canvas#game{will-change:transform}
   #portrait-players .side-name{left:auto;top:auto}
   #portrait-players .side-player{overflow:visible}
 }
+
+
+/* ===== R61 熱修:豎版暫停放三顆按鈕下面中央(使用者裁決) =====
+   使用者:「暫停鍵拿到底下那三顆按鈕的最下面,最不會按到」
+   「比那三顆還下面,那三顆放高一點」「暫停要放中間」。
+   僅 pointer:coarse + portrait:人物列(八人同一排)不變,
+   主控制列左方向/右道具水球不變;三顆動作鈕(丟球/引爆/
+   彈簧鑽頭)順序提前並上移,暫停列改排在三顆下方、水平置中、
+   貼齊控制區最底部。縮小列間距並略縮搖桿/水球/動作鈕高度,
+   讓新增的底部暫停列完整落在視窗內,不擠出畫面、不重疊。
+   只借掌機排列法,無遊戲機造型。手機排列屬 HTML 適配,非原版
+   規則,揭露。保留 R52 按下+鈕內放開才觸發防誤觸。
+   電腦版與手機橫版不在此媒體查詢內,不受影響。 */
+@media (pointer:coarse) and (orientation:portrait){
+  #touch-game{gap:2.2vw;padding:1vw 0 calc(1.5vw + env(safe-area-inset-bottom))}
+  #portrait-players{order:0}
+  #touch-main{order:1}
+  #touch-actions{order:2}
+  #touch-p2{order:3;margin-top:0}
+  #touch-topbar{order:4;width:100%;padding:0;
+    display:flex;justify-content:center;align-items:center}
+  #btn-pause-touch{width:min(30vw,124px);min-width:96px;
+    height:40px;min-height:40px}
+  #joystick{width:min(42vw,22.5dvh);height:min(42vw,22.5dvh)}
+  .touch-item{height:min(13vw,6.5dvh);min-height:48px}
+  .touch-balloon{width:min(32vw,16.5dvh);height:min(32vw,16.5dvh)}
+  #touch-actions .touch-btn{height:min(14vw,7dvh);min-height:50px}
+}
