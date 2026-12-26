@@ -92,3 +92,21 @@ body.v131-layout-mode .sedit-title{font-size:max(13px,2cqw);padding:.45cqw .85cq
 .cs-win.cs-win-min{max-height:26px!important;overflow:hidden!important}
 .cs-win.cs-win-min>*{visibility:hidden}
 .cs-win.cs-win-min .dfm88-title,.cs-win.cs-win-min .dfm94-title,.cs-win.cs-win-min .choice-store-title,.cs-win.cs-win-min #choiceStoreTypeBox>h2{visibility:visible}
+
+/*v148 DFM UI/多視窗(audit_v148/audit_dfm_ui.md)*/
+/*D1 非聚焦視窗標題inactive色(Win32 inactive caption #808080/#d4d0c8);作用窗維持navy,不加遮罩(遮罩半透明待裁決不碰)*/
+.cs-win-inactive .dfm88-title,.cs-win-inactive .dfm94-title,.cs-win-inactive .dfm94-box>h2,.cs-win-inactive .choice-store-title,.cs-win-inactive #choiceStoreTypeBox>h2{background:#808080;color:#d4d0c8}
+/*D2 外框度量與d94OuterSize宣稱一致:bsDialog w+6xh+25(邊框3x2+標題19)/bsToolWindow w+4xh+17(邊框2x2+標題13)/bsNone wxh。
+  明確覆寫.dfm88-wrap舊padding-bottom:6px,避免畫布下方留白;粗指標標題放大為既有HTML適配另計*/
+.dfm88-wrap.dfm94-wrap{padding:0}
+.dfm94-wrap.dfm94-bsDialog{border-width:3px}
+.dfm94-wrap.dfm94-bsToolWindow{border-width:2px}
+.dfm94-wrap.dfm94-bsNone{border-width:0;padding:0}
+/*E1 TAboutBox SpeedButton1@0x2dbe0d Flat=True:平時無凸起,hover outset/active inset,border-box預留1px不跳動*/
+.dfm88-canvas button.dfm98-flat{border:1px solid transparent;background:transparent;box-shadow:none;box-sizing:border-box}
+.dfm88-canvas button.dfm98-flat:hover{border-color:#fff #808080 #808080 #fff}
+.dfm88-canvas button.dfm98-flat:active{border-color:#808080 #fff #fff #808080}
+/*C1/C2 dfmBox標題列可見化:既有#overlay h2{display:none}使TCM/Complain標題與倒數不可見;
+  .dfm94-title比照.dfm88-title navy標題19px,與dfmBox外框h+25(邊框6+標題19)度量一致*/
+#overlay .dfm94-box .dfm94-title{display:block;height:19px;line-height:19px;font-size:13px;font-weight:700;background:#000080;color:#fff;margin:0;padding:0 34px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:move;user-select:none}
+@media(max-width:760px){#overlay .dfm94-box .dfm94-title{height:32px;line-height:32px}}

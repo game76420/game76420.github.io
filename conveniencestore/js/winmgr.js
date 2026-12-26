@@ -8,6 +8,9 @@
    不自創工作列/分頁；✕ 維持現況不增刪。手機 cascade/夾限/縮放為 HTML 適配（明標）。 */
 var CS_WIN_PURE_NONMODAL={TStep:1,TStretchForm:1,TStoreList:1,TEmploy_StoreMan:1,TChoiceStore:1,TChoiceStoreType:1,TProgressForm:1,TLevelCheck:1};
 var CS_WIN_STAY_ON_TOP={TStep:1,TStretchForm:1,TStoreList:1,TEmploy_StoreMan:1,TChoiceStore:1,TChoiceStoreType:1,TProgressForm:1,TManControl:1,TManControlSpeech:1,TSellProTalk:1,TSEdit:1,TSpecialDay:1,TLevelCheck:1};
+/*v148 D4 最小化資格依DFM BorderIcons含biMinimize:TStretchForm@0x38dbf8/TStoreList@0x38d540預設三圖示,
+  TMDIChild@0x321c28/TInStore@0x3122b4[biSystemMenu,biMinimize];其餘[]/[biSystemMenu]不可最小化(只限資格,不碰✕外觀待裁決)*/
+var CS_WIN_MINIMIZABLE={TStretchForm:1,TStoreList:1,TMDIChild:1,TInStore:1};
 var _winReg=new Map();
 var _winSeq=0;
 var _winPrevFocusBeforeModal=null;
@@ -45,6 +48,9 @@ function _winRenumber(){
       r.el.style.zIndex=String(band.length===1?base+4:base+Math.round(i*4/(band.length-1)));
     });
   });
+  /*v148 D1 非聚焦視窗標題inactive色:作用窗(seq最大且無模態)navy,其餘灰(Win32 inactive caption);不加遮罩*/
+  var _activeCls=_winModalOpen()?null:topWindowCls();
+  _winReg.forEach(function(r,cls){r.el.classList.toggle("cs-win-inactive",cls!==_activeCls);});
 }
 function _winFit(r){
   /* HTML 適配：寬於視窗的 DFM 表單等比縮小（下限 45%），再寬則窗內捲動，無死路。 */
@@ -190,19 +196,17 @@ function hideWindow(cls,opts){
   opts=opts||{};
   var r=_winReg.get(cls);
   if(!r)return false;
-  if(!opts.silent){
-    /* onClose 回傳 false 阻止關閉（caNone 語意，如 TStretchForm FormClose 0x4bbca8 條件式；
-       條件本身待證據，未自創阻擋條件，僅提供機制） */
-    if(r.onClose&&r.onClose()===false)return false;
-    _winDefaultOnClose(cls);
-  }
+  /*v148 D7 silent只抑制焦點還原,仍執行清理;否決(caNone)僅force跳過(首畫面全重置)。
+    keepState為既有v146「先離開保留應徵者」明示例外(candExit),不跑清理。*/
+  if(!opts.force&&r.onClose&&r.onClose()===false)return false;
+  if(!opts.keepState)_winDefaultOnClose(cls);
   _winReg.delete(cls);
   if(r.el.parentNode)r.el.parentNode.removeChild(r.el);
   _winRenumber();
   if(cls==="TStretchForm"&&opts.silent){
     try{window._stretchOpen=false;if(typeof draw==="function")draw();}catch(e){}
   }
-  if(!_winModalOpen()&&!opts.keepFocus){
+  if(!_winModalOpen()&&!opts.keepFocus&&!opts.silent){/*v148 D7 silent不還焦點*/
     var top=topWindowCls();
     if(top)focusWindow(top,{focusContent:false});
     else if(r.prevFocus&&r.prevFocus.isConnected&&r.prevFocus.focus){
@@ -214,8 +218,8 @@ function hideWindow(cls,opts){
 function closeAllWindows(opts){
   opts=opts||{};
   var keys=[];
-  _winReg.forEach(function(r,cls){keys.push(cls);});
-  keys.forEach(function(cls){hideWindow(cls,{silent:opts.silent!==false,keepFocus:true});});
+  _winReg.forEach(function(r,cls){if(!opts.only||opts.only[cls])keys.push(cls);});/*v148 D5 only過濾*/
+  keys.forEach(function(cls){hideWindow(cls,{silent:opts.silent!==false,keepFocus:true,force:!!opts.force,keepState:!!opts.keepState});});
 }
 /* 點選置前（Show/SetFocus BringToFront）＋標題列拖曳（bsNone 除外） */
 document.addEventListener("pointerdown",function(e){
@@ -315,7 +319,7 @@ document.addEventListener("keydown",function(e){
   hideWindow(cls);
 });
 window.addEventListener("resize",function(){
-  _winReg.forEach(function(r){_winFit(r);_winClamp(r);});
+  _winReg.forEach(function(r){_winRestoreTileMaxW(r);_winFit(r);_winClamp(r);});/*v148 D6 resize離開tile排列還原maxWidth*/
 });
 /* 模態層互動：模態開啟時非模態層保留顯示但不可操作（遮罩攔截＋inert），
    關閉後焦點回原非模態窗。模態內容不取代非模態窗（規格計數 8）。 */
@@ -334,6 +338,7 @@ window.addEventListener("resize",function(){
         layer.inert=true;
         layer.setAttribute("aria-hidden","true");
       }
+      _winRenumber();/*v148 D1 模態開啟時非模態窗標題全inactive*/
       return r;
     };
     _showWrapped._winmgr=true;
@@ -369,6 +374,7 @@ window.addEventListener("resize",function(){
         }
         _winPrevFocusBeforeModal=null;
       }
+      _winRenumber();/*v148 D1 模態關閉後作用窗標題回復navy*/
       return r;
     };
     _hideWrapped._winmgr=true;
@@ -394,7 +400,7 @@ function _modalStackLayer(){
 function _modalCloneCurrent(){
   var box=document.querySelector("#overlayBox");if(!box||!box.childNodes.length)return;
   var r=box.getBoundingClientRect();if(!r.width)return;
-  var clone=document.createElement("div");clone.className="modal-stack-clone";clone.inert=true;
+  var clone=document.createElement("div");clone.className="modal-stack-clone cs-win-inactive";clone.inert=true;/*v148 D1 巢狀模態下層clone標題inactive*/
   clone.style.left=Math.max(4,r.left-28)+"px";clone.style.top=Math.max(4,r.top-28)+"px";
   clone.style.width=r.width+"px";clone.style.height=r.height+"px";
   var inner=box.cloneNode(true);inner.removeAttribute("id");
@@ -430,8 +436,9 @@ function _modalCloneClear(){while(_modalClones.length)_modalClonePop();}
     _h1._v147=true;_h1._winmgr=true;hideOverlay=_h1;
   }
 })();
+function _winRestoreTileMaxW(r){if(r._tileMaxW!=null){r.el.style.maxWidth=r._tileMaxW;r._tileMaxW=null;}}/*v148 D6*/
 function cascadeWindows(){
-  var i=0;_winReg.forEach(function(r){r.el.classList.remove("cs-win-min");
+  var i=0;_winReg.forEach(function(r){r.el.classList.remove("cs-win-min");_winRestoreTileMaxW(r);
     r.el.style.left=(24+i*28)+"px";r.el.style.top=(48+i*28)+"px";_winClamp(r);r.seq=++_winSeq;i++;});
   _winRenumber();
 }
@@ -441,17 +448,20 @@ function tileWindows(){
   var cols=Math.ceil(Math.sqrt(wins.length)),rows=Math.ceil(wins.length/cols);
   var cw=Math.floor(window.innerWidth/cols),ch=Math.floor((window.innerHeight-40)/rows);
   wins.forEach(function(r,i){r.el.classList.remove("cs-win-min");
+    if(r._tileMaxW==null)r._tileMaxW=r.el.style.maxWidth||"";/*v148 D6 tile前保存原maxWidth*/
     r.el.style.left=(4+(i%cols)*cw)+"px";r.el.style.top=(44+Math.floor(i/cols)*ch)+"px";
     r.el.style.maxWidth=(cw-8)+"px";_winClamp(r);});
   _winRenumber();
 }
-function minimizeAllWindows(){_winReg.forEach(function(r){r.el.classList.add("cs-win-min");});}
-function restoreWindow(cls){var r=_winReg.get(cls);if(r){r.el.classList.remove("cs-win-min");focusWindow(cls,{focusContent:false});}}
+function minimizeAllWindows(){_winReg.forEach(function(r,cls){if(CS_WIN_MINIMIZABLE[cls])r.el.classList.add("cs-win-min");});}/*v148 D4 全部最小化僅biMinimize資格窗*/
+function restoreWindow(cls){var r=_winReg.get(cls);if(r){r.el.classList.remove("cs-win-min");_winRestoreTileMaxW(r);focusWindow(cls,{focusContent:false});}}/*v148 D6 restore還原maxWidth*/
 document.addEventListener("dblclick",function(e){
   var t=e.target;if(!t||!t.closest)return;
   var title=t.closest(".dfm88-title,.dfm94-title,.choice-store-title,#choiceStoreTypeBox > h2");
   if(!title)return;var win=t.closest(".cs-win");if(!win)return;
+  var _cls=win.getAttribute("data-win");if(!CS_WIN_MINIMIZABLE[_cls])return;/*v148 D4 無biMinimize雙擊不最小化*/
   win.classList.toggle("cs-win-min");
+  if(!win.classList.contains("cs-win-min")){var _r=_winReg.get(_cls);if(_r)_winRestoreTileMaxW(_r);}/*v148 D6*/
 });
 document.addEventListener("click",function(e){
   var t=e.target;if(!t||!t.closest)return;
@@ -461,7 +471,7 @@ document.addEventListener("click",function(e){
   if(label==="視窗重疊顯示")act=cascadeWindows;
   else if(label==="視窗並排顯示")act=tileWindows;
   else if(label==="全部最小化")act=minimizeAllWindows;
-  else if(label==="全部關閉")act=function(){closeAllWindows({silent:false});};
+  else if(label==="全部關閉")act=function(){closeAllWindows({silent:false,only:{TStretchForm:1,TMDIChild:1,TInStore:1}});};/*v148 D5 Close All 0x4273d0僅MDI子窗+TStretchForm,不關一般對話窗*/
   if(!act)return;
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
   var panel=item.closest(".v132-menu-panel");if(panel)panel.remove();
