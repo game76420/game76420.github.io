@@ -6069,20 +6069,21 @@ document.addEventListener("pointerlockchange",()=>{
   }
 });
 // round36 死亡/遊戲結束/結算/高分/選單等非遊戲狀態:解除 pointer lock
-// 並恢復游標可見可點(舊版 setGameOver 未解鎖,回主選單游標消失);
-// 遊戲中鎖定時隱藏、未鎖定(窄面板滑動轉視角)保持可見。
+// 並恢復游標可見可點(舊版 setGameOver 未解鎖,回主選單游標消失)。
+// round37 遊戲進行中只顯示十字準心:不論 pointer lock 或未鎖定滑動
+// 轉視角(窄面板/空間 iframe),系統游標一律隱藏,不得與準心同時存在;
+// 選單/暫停/死亡/高分恢復 pointer。所有覆蓋元素同步,切換不殘留。
 function syncCursorState(){
   const inGame=G.screen==="game"&&!P.dead&&!G.demo;
+  const c=inGame?"none":"pointer";
   if(!inGame){
     if(document.pointerLockElement)document.exitPointerLock&&document.exitPointerLock();
     pointerLocked=false;mouseFire=false;HELD_MOUSE.clear();
     G.dragLook=null;G.hoverLook=null;
-    if(uiCanvas.style.cursor!=="pointer")uiCanvas.style.cursor="pointer";
-    if(document.body.style.cursor!=="pointer")document.body.style.cursor="pointer";
-  }else{
-    const c=pointerLocked?"none":"default";
-    if(uiCanvas.style.cursor!==c)uiCanvas.style.cursor=c;
-    if(document.body.style.cursor!==c)document.body.style.cursor=c;
+  }
+  for(const el of [uiCanvas,glCanvas,minimapCanvas,document.body,
+                   document.documentElement,document.getElementById("wrap")]){
+    if(el&&el.style.cursor!==c)el.style.cursor=c;
   }
 }
 window.addEventListener("mousemove",e=>{
