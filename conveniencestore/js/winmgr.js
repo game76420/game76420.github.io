@@ -6,7 +6,7 @@
    單例遮罩＋佇列/inert/Esc/noPause 語意不變。Show 含 BringToFront（0x5da1c4→0x5e83d0）、
    已開 Visible 檢查不重建（0x439554 等）＋InStore SetFocus 置前（0x4105cc）。
    不自創工作列/分頁；✕ 維持現況不增刪。手機 cascade/夾限/縮放為 HTML 適配（明標）。 */
-var CS_WIN_PURE_NONMODAL={TStep:1,TStretchForm:1,TStoreList:1,TEmploy_StoreMan:1,TChoiceStore:1,TChoiceStoreType:1,TProgressForm:1};
+var CS_WIN_PURE_NONMODAL={TStep:1,TStretchForm:1,TStoreList:1,TEmploy_StoreMan:1,TChoiceStore:1,TChoiceStoreType:1,TProgressForm:1,TLevelCheck:1};
 var CS_WIN_STAY_ON_TOP={TStep:1,TStretchForm:1,TStoreList:1,TEmploy_StoreMan:1,TChoiceStore:1,TChoiceStoreType:1,TProgressForm:1,TManControl:1,TManControlSpeech:1,TSellProTalk:1,TSEdit:1,TSpecialDay:1,TLevelCheck:1};
 var _winReg=new Map();
 var _winSeq=0;
@@ -375,3 +375,96 @@ window.addEventListener("resize",function(){
     hideOverlay=_hideWrapped;
   }
 })();
+
+/* v147 Windows多視窗還原（audit_v147/audit_multiwindow.md）：
+   1) 巢狀模態多窗同框：原版 ManControl->AttackForm(0x4c1603)->AttackActive(0x4dc072)
+      三層同框、下層可見不可操作。HTML _overlayStack 原把下層移出DOM只剩一扇；
+      此處在 nested 開啟前把下層視窗快照為 inert 克隆留在畫面（去id、防重複操作），
+      hide 還原下層時移除克隆。克隆僅視覺承載，狀態仍由 _overlayStack 節點還原。
+   2) 視窗選單真功能：Cascade 0x4104f4/Tile 0x4104fc/全部最小化 0x410504/全部關閉 0x4273d0。
+   3) TLevelCheck CS 純非模態（Show 0x43a1d5；ShowModal 0x50ffe8 屬SF版）已加入純非模態表。 */
+var _modalClones=[];
+function _modalStackLayer(){
+  var layer=document.querySelector("#modalStackLayer");
+  if(!layer){layer=document.createElement("div");layer.id="modalStackLayer";layer.setAttribute("aria-hidden","true");
+    var ov=document.querySelector("#overlay");
+    if(ov&&ov.parentNode)ov.parentNode.insertBefore(layer,ov);else document.body.appendChild(layer);}
+  return layer;
+}
+function _modalCloneCurrent(){
+  var box=document.querySelector("#overlayBox");if(!box||!box.childNodes.length)return;
+  var r=box.getBoundingClientRect();if(!r.width)return;
+  var clone=document.createElement("div");clone.className="modal-stack-clone";clone.inert=true;
+  clone.style.left=Math.max(4,r.left-28)+"px";clone.style.top=Math.max(4,r.top-28)+"px";
+  clone.style.width=r.width+"px";clone.style.height=r.height+"px";
+  var inner=box.cloneNode(true);inner.removeAttribute("id");
+  inner.querySelectorAll("[id]").forEach(function(e){e.removeAttribute("id");});
+  inner.querySelectorAll("button,input,select,textarea,a").forEach(function(e){e.disabled=true;e.tabIndex=-1;});
+  inner.style.transform="";inner.style.margin="0";
+  clone.appendChild(inner);_modalStackLayer().appendChild(clone);_modalClones.push(clone);
+}
+function _modalClonePop(){var c=_modalClones.pop();if(c&&c.parentNode)c.parentNode.removeChild(c);}
+function _modalCloneClear(){while(_modalClones.length)_modalClonePop();}
+(function(){
+  if(typeof showOverlay==="function"&&!showOverlay._v147){
+    var _s0=showOverlay;
+    var _s1=function(html,nested,keepStack){
+      var wasOpen=_winModalOpen();
+      if(wasOpen&&nested)_modalCloneCurrent();
+      else if(wasOpen&&!keepStack)_modalCloneClear();
+      else if(!wasOpen)_modalCloneClear();
+      return _s0(html,nested,keepStack);
+    };
+    _s1._v147=true;_s1._winmgr=true;showOverlay=_s1;
+  }
+  if(typeof hideOverlay==="function"&&!hideOverlay._v147){
+    var _h0=hideOverlay;
+    var _h1=function(){
+      var stackLen=0;try{stackLen=(typeof _overlayStack!=="undefined"&&Array.isArray(_overlayStack))?_overlayStack.length:0;}catch(e){}
+      var wasOpen=_winModalOpen();
+      var r=_h0();
+      if(wasOpen&&stackLen>0)_modalClonePop();
+      if(!_winModalOpen())_modalCloneClear();
+      return r;
+    };
+    _h1._v147=true;_h1._winmgr=true;hideOverlay=_h1;
+  }
+})();
+function cascadeWindows(){
+  var i=0;_winReg.forEach(function(r){r.el.classList.remove("cs-win-min");
+    r.el.style.left=(24+i*28)+"px";r.el.style.top=(48+i*28)+"px";_winClamp(r);r.seq=++_winSeq;i++;});
+  _winRenumber();
+}
+function tileWindows(){
+  var wins=[];_winReg.forEach(function(r){wins.push(r);});
+  if(!wins.length)return;
+  var cols=Math.ceil(Math.sqrt(wins.length)),rows=Math.ceil(wins.length/cols);
+  var cw=Math.floor(window.innerWidth/cols),ch=Math.floor((window.innerHeight-40)/rows);
+  wins.forEach(function(r,i){r.el.classList.remove("cs-win-min");
+    r.el.style.left=(4+(i%cols)*cw)+"px";r.el.style.top=(44+Math.floor(i/cols)*ch)+"px";
+    r.el.style.maxWidth=(cw-8)+"px";_winClamp(r);});
+  _winRenumber();
+}
+function minimizeAllWindows(){_winReg.forEach(function(r){r.el.classList.add("cs-win-min");});}
+function restoreWindow(cls){var r=_winReg.get(cls);if(r){r.el.classList.remove("cs-win-min");focusWindow(cls,{focusContent:false});}}
+document.addEventListener("dblclick",function(e){
+  var t=e.target;if(!t||!t.closest)return;
+  var title=t.closest(".dfm88-title,.dfm94-title,.choice-store-title,#choiceStoreTypeBox > h2");
+  if(!title)return;var win=t.closest(".cs-win");if(!win)return;
+  win.classList.toggle("cs-win-min");
+});
+document.addEventListener("click",function(e){
+  var t=e.target;if(!t||!t.closest)return;
+  var item=t.closest(".v132-menu-item");if(!item)return;
+  var label=(item.textContent||"").replace("✓","").trim();
+  var act=null;
+  if(label==="視窗重疊顯示")act=cascadeWindows;
+  else if(label==="視窗並排顯示")act=tileWindows;
+  else if(label==="全部最小化")act=minimizeAllWindows;
+  else if(label==="全部關閉")act=function(){closeAllWindows({silent:false});};
+  if(!act)return;
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  var panel=item.closest(".v132-menu-panel");if(panel)panel.remove();
+  document.querySelectorAll("#menubar .dead-menu[aria-expanded=\"true\"]").forEach(function(b){b.setAttribute("aria-expanded","false");});
+  act();
+},true);
