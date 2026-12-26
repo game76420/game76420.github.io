@@ -900,9 +900,11 @@ function modelMatrix(x,z,facing,scaleY,yOff,scaleXZ){ // round11 scaleXZ
 // ---------- 多角度像素堆疊（visual hull，round11 正面/背面/側面）----------
 // 偽3D原則（使用者規格）：人物/物件不是單張精靈擠出厚板，而是用
 // 正面+背面+側面（原版有對角方向時含對角，共8方向）精靈做像素堆疊：
-//  - 8方向（站立/走路，exe狀態表 rotate=1 proven）：8張精靈剪影交集，
-//    每面顏色取最接近該面朝向的方向精靈（正面取正面、背面取背面、
-//    左側取左側、右側取右側、對角面取對角精靈）。
+//  - 8方向（站立/走路，exe狀態表 rotate=1 proven）：round23 八圖投票
+//    堆疊——體素須被8張剪影中至少7張支持（原版背對角兩張畫師畫得
+//    較窄、與其餘6張幾何不一致，舊版8張全交集把腿/臉/手臂削掉，
+//    側面看起來糟的根因）；表面做45°切角面，軸面顏色取軸方向精靈、
+//    切角面顏色取對角精靈，正/對角/側/對角/背逐面對應原版精靈。
 //  - 4方向（受傷，rotate=2 proven）：正/左/背/右4張交集，同上取色。
 //  - 單方向（射擊/死亡/Boss/幽靈/靜態物件/道具/投射物，rotate=0 或
 //    不在狀態表）：原版只有正面一張。背面=正面鏡像（derived）、
@@ -978,20 +980,32 @@ function buildVoxelModel(key,masks,maxDepth,opts){
   let minX=64,maxX=-1,minY=64,maxY=-1,minZ=64,maxZ=-1,voxels=0;
   // round14：靜態物件底部地面陰影列不堆體素（陰影被堆成實心黑/灰板根因）
   const trimBot=(opts&&opts.trimBottomRows)||0;
+  // round23 投票門檻：8方向組 minVotes=7（容許1張畫師不一致剪影），
+  // 其餘預設全交集（單方向推導組/靜態物件不變，屍體高度不退步）
+  const minVotes=(opts&&opts.minVotes)||ms.length;
   for(let y=0;y<64-trimBot;y++)for(let iz=0;iz<64;iz++)for(let ix=0;ix<64;ix++){
     if(maxDepth&&Math.abs(iz-31.5)>maxDepth/2)continue;
-    let ok=true;
+    let votes=0;
     for(const m of ms){const u=m.uMap[iz*64+ix];
-      if(u<0||u>63||!m.mask[y*64+u]){ok=false;break;}}
-    if(!ok)continue;
+      if(u>=0&&u<=63&&m.mask[y*64+u])votes++;}
+    if(votes<minVotes)continue;
     occ[(y*64+iz)*64+ix]=1;voxels++;
     if(ix<minX)minX=ix;if(ix>maxX)maxX=ix;if(y<minY)minY=y;if(y>maxY)maxY=y;
     if(iz<minZ)minZ=iz;if(iz>maxZ)maxZ=iz;
   }
+  const orderCache={};
   function sampleColor(dir,ix,y,iz){
     const phi=dir.phi;
-    let best=null,bd=1e9;
-    for(const m of ms){const d=Math.abs(angNorm(phi-m.phi));if(d<bd){bd=d;best=m;}}
+    // round23 逐面對應：依面朝向與各精靈方位角距離排序取色，
+    // 軸面取軸精靈、45°切角面取對角精靈；投票堆疊新增的表面體素
+    // 若在該面精靈投影為透明，改取次近方向精靈的對應像素
+    // （舊版2D最近搜尋會把鄰近顏色塗抹成糊塊），最後才2D最近。
+    const okey=phi.toFixed(3);
+    let order=orderCache[okey];
+    if(!order){order=ms.slice().sort((a,b)=>
+      Math.abs(angNorm(phi-a.phi))-Math.abs(angNorm(phi-b.phi)));
+      orderCache[okey]=order;}
+    const best=order[0];
     const u=clamp(best.uMap[iz*64+ix],0,63);
     const spr=S.sprites[best.sprite];
     const px=(uu,yy)=>spr?spr.idx[yy*64+(best.flip?63-uu:uu)]:-1;
@@ -1002,8 +1016,14 @@ function buildVoxelModel(key,masks,maxDepth,opts){
       if(dir.sign>0){for(let yy=0;yy<64&&idx<0;yy++)idx=px(u,yy);}
       else{for(let yy=63;yy>=0&&idx<0;yy--)idx=px(u,yy);}
     }
-    if(idx<0&&best.colorMap)idx=best.colorMap[y*64+u];
-    if(idx<0)idx=px(u,y);
+    if(idx<0)for(const m of order){
+      const uu=m.uMap[iz*64+ix];
+      if(uu<0||uu>63)continue;
+      if(m.colorMap)idx=m.colorMap[y*64+uu];
+      if(idx<0){const s2=S.sprites[m.sprite];
+        if(s2)idx=s2.idx[y*64+(m.flip?63-uu:uu)];}
+      if(idx>=0)break;
+    }
     if(idx<0&&spr){ // 交集外取樣 fallback：2D 最近不透明（舊版只找同列，
       // 整列空白時 idx=-1 落到 palette[0] 純黑，地面黑板根因之一）
       outer:for(let r=1;r<64;r++){
@@ -1036,7 +1056,9 @@ function buildVoxelModel(key,masks,maxDepth,opts){
     occS[(iy*N+iz)*N+ix];
   // D07 頂面 shade 1.08->1.0 不夾白；opts.shadeSet 供靜態物件降低方向差，
   // 與遠距 billboard 平均亮度接近，LOD 切換不跳亮度（derived 呈現）
-  const shSet=(opts&&opts.shadeSet)||[1.0,0.82,0.88,0.78,1.0,0.55];
+  // round23 側/背面明暗拉近正面（舊0.88/0.78側面過暗糊成一片），
+  // 仍保留方向差辨識立體感；對角面明暗取相鄰軸面平均
+  const shSet=(opts&&opts.shadeSet)||[1.0,0.92,0.95,0.90,1.0,0.55];
   const DIRS=[
     {axis:2,sign:1, phi:0,          sh:shSet[0]},  // 正面 +Z
     {axis:2,sign:-1,phi:Math.PI,    sh:shSet[1]},  // 背面 -Z
@@ -1056,6 +1078,118 @@ function buildVoxelModel(key,masks,maxDepth,opts){
     return[[A,Y0,Z0],[B,Y0,Z0],[B,Y0,Z1],[A,Y0,Z1]];
   }
   const verts=[];let faceCount=0;
+  // round23 切角面網格（敵人模型）：凸角處軸面修邊0.5格＋45°切角面，
+  // 切角面顏色取對角精靈（8方向組）/次近精靈（單方向組 derived），
+  // 側面與對角面不再是方塊稜角。垂直同色同修邊面合併成一 quad 保效能。
+  if(opts&&opts.chamfer&&STEP===1){
+    const CT=(opts&&opts.chamferTrim)!=null?opts.chamferTrim:0.4;
+    const occAt=(ix,iy,iz)=>ix>=0&&ix<64&&iy>=0&&iy<64&&iz>=0&&iz<64&&
+      occ[((63-iy)*64+iz)*64+ix];
+    const pushQuad=(q,r,g,b)=>{
+      for(const i of[0,1,2,0,2,3])verts.push(q[i][0],q[i][1],q[i][2],r,g,b);
+      faceCount++;};
+    const colOf=(phi,sh,ix,iy,iz)=>{
+      const p=sampleColor({phi,axis:0,sign:1},ix,63-iy,iz);
+      return [Math.min(1,p[0]/255*sh),Math.min(1,p[1]/255*sh),
+              Math.min(1,p[2]/255*sh)];};
+    // 軸面（+Z/-Z/+X/-X）+ 頂/底面，逐欄垂直合併
+    const AXES=[
+      {dx:0,dz:1,phi:0,sh:shSet[0]},{dx:0,dz:-1,phi:Math.PI,sh:shSet[1]},
+      {dx:1,dz:0,phi:Math.PI/2,sh:shSet[2]},{dx:-1,dz:0,phi:-Math.PI/2,sh:shSet[3]}];
+    for(const ax of AXES){
+      const tx=ax.dz,tz=ax.dx; // 切線方向
+      for(let iz=0;iz<64;iz++)for(let ix=0;ix<64;ix++){
+        let iy=0;
+        while(iy<64){
+          if(!occAt(ix,iy,iz)||occAt(ix+ax.dx,iy,iz+ax.dz)){iy++;continue;}
+          const trimP=(!occAt(ix+tx,iy,iz+tz)&&!occAt(ix+ax.dx+tx,iy,iz+ax.dz+tz))?CT:0;
+          const trimM=(!occAt(ix-tx,iy,iz-tz)&&!occAt(ix+ax.dx-tx,iy,iz+ax.dz-tz))?CT:0;
+          const rgb=colOf(ax.phi,ax.sh,ix,iy,iz);
+          let iy2=iy;
+          while(iy2+1<64&&occAt(ix,iy2+1,iz)&&!occAt(ix+ax.dx,iy2+1,iz+ax.dz)){
+            const tP=(!occAt(ix+tx,iy2+1,iz+tz)&&!occAt(ix+ax.dx+tx,iy2+1,iz+ax.dz+tz))?CT:0;
+            const tM=(!occAt(ix-tx,iy2+1,iz-tz)&&!occAt(ix+ax.dx-tx,iy2+1,iz+ax.dz-tz))?CT:0;
+            if(tP!==trimP||tM!==trimM)break;
+            const c2=colOf(ax.phi,ax.sh,ix,iy2+1,iz);
+            if(c2[0]!==rgb[0]||c2[1]!==rgb[1]||c2[2]!==rgb[2])break;
+            iy2++;
+          }
+          const Y0=iy,Y1=iy2+1;
+          let q;
+          if(ax.dz===1){const Z=iz-31,X0=ix-32+trimM,X1=ix-31-trimP;
+            q=[[X0,Y0,Z],[X1,Y0,Z],[X1,Y1,Z],[X0,Y1,Z]];}
+          else if(ax.dz===-1){const Z=iz-32,X0=ix-32+trimP,X1=ix-31-trimM;
+            q=[[X1,Y0,Z],[X0,Y0,Z],[X0,Y1,Z],[X1,Y1,Z]];}
+          else if(ax.dx===1){const X=ix-31,Z0=iz-32+trimM,Z1=iz-31-trimP;
+            q=[[X,Y0,Z1],[X,Y0,Z0],[X,Y1,Z0],[X,Y1,Z1]];}
+          else{const X=ix-32,Z0=iz-32+trimP,Z1=iz-31-trimM;
+            q=[[X,Y0,Z0],[X,Y0,Z1],[X,Y1,Z1],[X,Y1,Z0]];}
+          pushQuad(q,rgb[0],rgb[1],rgb[2]);
+          iy=iy2+1;
+        }
+      }
+    }
+    // 45°切角面：凸角（兩軸鄰居與對角鄰居皆空）
+    const DIAGS=[
+      {dx:1,dz:1,phi:Math.PI/4,sh:(shSet[0]+shSet[2])/2},
+      {dx:1,dz:-1,phi:3*Math.PI/4,sh:(shSet[1]+shSet[2])/2},
+      {dx:-1,dz:-1,phi:-3*Math.PI/4,sh:(shSet[1]+shSet[3])/2},
+      {dx:-1,dz:1,phi:-Math.PI/4,sh:(shSet[0]+shSet[3])/2}];
+    for(const dg of DIAGS){
+      for(let iz=0;iz<64;iz++)for(let ix=0;ix<64;ix++){
+        let iy=0;
+        while(iy<64){
+          const corner=occAt(ix,iy,iz)&&!occAt(ix+dg.dx,iy,iz)&&
+            !occAt(ix,iy,iz+dg.dz)&&!occAt(ix+dg.dx,iy,iz+dg.dz);
+          if(!corner){iy++;continue;}
+          const rgb=colOf(dg.phi,dg.sh,ix,iy,iz);
+          let iy2=iy;
+          while(iy2+1<64&&occAt(ix,iy2+1,iz)&&!occAt(ix+dg.dx,iy2+1,iz)&&
+                !occAt(ix,iy2+1,iz+dg.dz)&&!occAt(ix+dg.dx,iy2+1,iz+dg.dz)){
+            const c2=colOf(dg.phi,dg.sh,ix,iy2+1,iz);
+            if(c2[0]!==rgb[0]||c2[1]!==rgb[1]||c2[2]!==rgb[2])break;
+            iy2++;
+          }
+          const P1=[dg.dx>0?ix-31:ix-32,iz-31.5+dg.dz*(0.5-CT)],P2=[ix-31.5+dg.dx*(0.5-CT),dg.dz>0?iz-31:iz-32];
+          pushQuad([[P2[0],iy,P2[1]],[P1[0],iy,P1[1]],
+                    [P1[0],iy2+1,P1[1]],[P2[0],iy2+1,P2[1]]],
+                   rgb[0],rgb[1],rgb[2]);
+          iy=iy2+1;
+        }
+      }
+    }
+    // 頂/底面（不修邊）：同層同色矩形 greedy 合併（Boss寬模型面數控制）
+    for(const dir of DIRS.slice(4)){
+      for(let iy=0;iy<64;iy++){
+        const key=new Int32Array(64*64).fill(-1),rgb=new Float32Array(64*64*3);
+        for(let iz=0;iz<64;iz++)for(let ix=0;ix<64;ix++){
+          if(!occAt(ix,iy,iz)||occAt(ix,iy+dir.sign,iz))continue;
+          const p=sampleColor(dir,ix,63-iy,iz),gi=iz*64+ix;
+          rgb[gi*3]=Math.min(1,p[0]/255*dir.sh);
+          rgb[gi*3+1]=Math.min(1,p[1]/255*dir.sh);
+          rgb[gi*3+2]=Math.min(1,p[2]/255*dir.sh);
+          key[gi]=((rgb[gi*3]*255|0)<<16)|((rgb[gi*3+1]*255|0)<<8)|
+                  (rgb[gi*3+2]*255|0);
+        }
+        const used=new Uint8Array(64*64);
+        for(let iz=0;iz<64;iz++)for(let ix=0;ix<64;ix++){
+          const gi=iz*64+ix,k=key[gi];
+          if(k<0||used[gi])continue;
+          let ix2=ix;
+          while(ix2+1<64&&key[iz*64+ix2+1]===k&&!used[iz*64+ix2+1])ix2++;
+          let iz2=iz;
+          outer:while(iz2+1<64){
+            for(let x=ix;x<=ix2;x++)
+              if(key[(iz2+1)*64+x]!==k||used[(iz2+1)*64+x])break outer;
+            iz2++;
+          }
+          for(let z=iz;z<=iz2;z++)for(let x=ix;x<=ix2;x++)used[z*64+x]=1;
+          pushQuad(quadCorners(dir,iy,ix,ix2,iz,iz2),
+                   rgb[gi*3],rgb[gi*3+1],rgb[gi*3+2]);
+        }
+      }
+    }
+  }else{
   const gridKey=new Int32Array(N*N),gridRGB=new Float32Array(N*N*3);
   const used=new Uint8Array(N*N);
   for(const dir of DIRS){
@@ -1098,6 +1232,7 @@ function buildVoxelModel(key,masks,maxDepth,opts){
       }
     }
   }
+  }
   const model={key,occ,voxels,faceCount,
     maskCount:ms.length,derivedSide:ms.some(m=>m.derived),
     extents:{w:maxX-minX+1,d:maxZ-minZ+1,h:maxY-minY+1},
@@ -1116,25 +1251,28 @@ function buildVoxelModel(key,masks,maxDepth,opts){
   return model;
 }
 function model8(base){ // 8方向組：正面/左前/左側/左後/背面/右後/右側/右前
+  // round23 八圖全用：7/8投票堆疊＋45°切角面逐面對應對角精靈
   const masks=[];for(let k=0;k<8;k++)masks.push({sprite:base+k,phi:k*Math.PI/4});
-  return buildVoxelModel("m8_"+base,masks);
+  return buildVoxelModel("m8v23_"+base,masks,0,{minVotes:7,chamfer:true});
 }
 function model4(sprites){ // 4方向組（受傷 rotate=2）：[正面,左側,背面,右側]
   const phis=[0,Math.PI/2,Math.PI,-Math.PI/2];
-  return buildVoxelModel("m4_"+sprites.join("_"),
-    sprites.map((s,i)=>({sprite:s,phi:phis[i]})));
+  return buildVoxelModel("m4v23_"+sprites.join("_"),
+    sprites.map((s,i)=>({sprite:s,phi:phis[i]})),0,{minVotes:3,chamfer:true});
 }
 function modelSingle(si,depth){ // 單方向：正面+鏡像背面+推導左右側面（derived）
   // round9 深度約束保留：屍體高度不退步（死亡幀高度由正面剪影決定）。
   const bb=spriteBBoxCached(si),w=bb.maxX-bb.minX+1,h=bb.maxY-bb.minY+1;
   const d=depth||clamp(Math.min(Math.round(w*0.4),Math.max(8,Math.round(h*0.9))),8,30);
-  const key="m1s_"+si+"_"+d;
+  const key="m1sv23_"+si+"_"+d;
   // D33 快取命中先回傳，不先算 sideMask 引數（每幀熱點根因）
   if(modelCache[key])return buildVoxelModel(key,[]);
+  // round23 Boss/幽靈/射擊/死亡原版只有單方向精靈（rotate=0 proven），
+  // 不自創8方向；加45°切角面改善側面稜角，切角色取次近推導面（derived）
   return buildVoxelModel(key,[
     {sprite:si,phi:0},
     {sprite:si,phi:Math.PI,flip:true,derived:true},
-    sideMask(si,1,d),sideMask(si,-1,d)],d);
+    sideMask(si,1,d),sideMask(si,-1,d)],d,{chamfer:true});
 }
 // 靜態物件/道具/掉落物（原版單方向精靈）：正面+鏡像背面+推導側面。
 // 深度依物件型態推導（derived 呈現層）：扁平物（血窪/骨頭/鑰匙/食物）
@@ -1185,6 +1323,59 @@ function modelIoU(model,si,phi){
     if(a&&b)inter++;if(a||b)union++;
   }
   return union?inter/union:0;
+}
+
+// 八角度相似度量化（round23，測試用）：正交投影實際網格三角形，
+// 逐角度與原版精靈比剪影 IoU 與顏色 MAE（0=完全相同）。需 keepVerts 模型。
+function modelViewStats(model,base){
+  if(!model||!model.verts)return null;
+  const v=model.verts,out=[];
+  for(let k=0;k<8;k++){
+    const phi=k*Math.PI/4,c=Math.cos(phi),s=Math.sin(phi);
+    const img=new Float32Array(64*64*3),best=new Float32Array(64*64).fill(-1e9);
+    for(let t=0;t<v.length;t+=18){
+      const P=[];
+      for(let j=0;j<3;j++){
+        const X=v[t+j*6],Y=v[t+j*6+1],Z=v[t+j*6+2];
+        P.push([32+X*c-Z*s,64-Y,X*s+Z*c,
+                v[t+j*6+3]*255,v[t+j*6+4]*255,v[t+j*6+5]*255]);
+      }
+      const minU=Math.max(0,Math.floor(Math.min(P[0][0],P[1][0],P[2][0]))),
+            maxU=Math.min(63,Math.ceil(Math.max(P[0][0],P[1][0],P[2][0]))),
+            minY=Math.max(0,Math.floor(Math.min(P[0][1],P[1][1],P[2][1]))),
+            maxY=Math.min(63,Math.ceil(Math.max(P[0][1],P[1][1],P[2][1])));
+      const den=(P[1][1]-P[2][1])*(P[0][0]-P[2][0])+
+                (P[2][0]-P[1][0])*(P[0][1]-P[2][1]);
+      if(Math.abs(den)<1e-9)continue;
+      for(let y=minY;y<=maxY;y++)for(let u=minU;u<=maxU;u++){
+        const px=u+0.5,py=y+0.5;
+        const w0=((P[1][1]-P[2][1])*(px-P[2][0])+
+                  (P[2][0]-P[1][0])*(py-P[2][1]))/den;
+        const w1=((P[2][1]-P[0][1])*(px-P[2][0])+
+                  (P[0][0]-P[2][0])*(py-P[2][1]))/den;
+        const w2=1-w0-w1;
+        if(w0<-0.001||w1<-0.001||w2<-0.001)continue;
+        const depth=w0*P[0][2]+w1*P[1][2]+w2*P[2][2],gi=y*64+u;
+        if(depth<=best[gi])continue;
+        best[gi]=depth;
+        for(let ch=0;ch<3;ch++)
+          img[gi*3+ch]=w0*P[0][3+ch]+w1*P[1][3+ch]+w2*P[2][3+ch];
+      }
+    }
+    const spr=S.sprites[base+k];
+    let inter=0,union=0,mae=0,both=0;
+    for(let i=0;i<4096;i++){
+      const r=best[i]>-1e8,b=spr&&spr.idx[i]>=0;
+      if(r&&b){inter++;both++;
+        const pal=S.palette[spr.idx[i]];
+        mae+=(Math.abs(img[i*3]-pal[0])+Math.abs(img[i*3+1]-pal[1])+
+              Math.abs(img[i*3+2]-pal[2]))/3;}
+      if(r||b)union++;
+    }
+    out.push({iou:union?+(inter/union).toFixed(3):0,
+              mae:both?+(mae/both).toFixed(1):0});
+  }
+  return out;
 }
 
 // ---------- 真3D命中幾何（使用者規格：命中重新寫）----------
@@ -6332,7 +6523,7 @@ window.__WOLF_GAME__={G,P,S,UI,ASSETS,loadLevel,newGame,startLevel,exitLevel,
   handleFunctionKey,canSaveNow,inTransition,stopAllSfx,QUIT_MSGS,CONTROL_ACTIONS,
   storageAvailable,saveSlotsInfo,startDemo,finishDemo,loadHighScores,insertHighScore,qualifiesHighScore,saveChecksum,soundPriority,JUKEBOX,MUSIC_UNUSED,setEpisodeEnd,setGameOver,confirmTextEntry,cancelTextEntry,doorInFront,applyPickup,accumulateEpisodeTotals,update,updateDemo,
   computeLayout,saveGame,loadGame,touchLookFactor,doorAABB,updateAttack,clearAttack,fireWeapon,findPath,exitDemo,
-  touchButtons,escButton,inEscButton,nearestTouchButton,joyAnalog,toggleMinimap,applyMliCheat,checkMliCheat,cheatItems,applyCheat,drawCheatMenu,minimapGeom,minimapProject,drawMinimap,MINIMAP_RANGE,switchWeapon,cycleWeapon,switchPrevWeapon,modelStatic,modelIoU,playerHeight,adjustSetting,clearInputs,clearConfirms,autoPauseOnHide,TOUCH,
+  touchButtons,escButton,inEscButton,nearestTouchButton,joyAnalog,toggleMinimap,applyMliCheat,checkMliCheat,cheatItems,applyCheat,drawCheatMenu,minimapGeom,minimapProject,drawMinimap,MINIMAP_RANGE,switchWeapon,cycleWeapon,switchPrevWeapon,modelStatic,modelIoU,modelViewStats,buildVoxelModel,playerHeight,adjustSetting,clearInputs,clearConfirms,autoPauseOnHide,TOUCH,
   KEY_ACTIONS,KEY_DEFAULTS,get KEYBINDS(){return KEYBINDS;},bindKey,resetKeybinds,actionDown,keyLabel,controlLines,requestMouseLock,HELD_CODES,HELD_MOUSE,
   MUSIC,MUSIC_NAMES,LEVEL_SONGS,parseIMF,decodeAllMusic,startMusic,stopMusic,Opl2,ImfPlayer,
   updateMusic,desiredMusic,musicRMS,
