@@ -49,10 +49,10 @@ function expertHTML(kind,lines,mode){
   var title=f[2]+(mode===1?((kind==="market"||kind==="hr")?"  ~6":" ~6"):"");
   var body='<div class="v136-expert" data-v148-expert="'+kind+'" data-v148-mode="'+mode+'" style="position:relative;width:'+f[0]+'px;height:'+f[1]+'px;max-width:100%">'+
     '<div style="position:absolute;left:'+ex[0]+'px;top:'+ex[1]+'px;width:'+ex[2]+'px;height:122px;border:1px inset #d4d0c8;box-sizing:border-box;overflow:hidden">'+
-    '<span style="display:block;margin:1px 0 0 1px">'+(typeof expertIcon==="function"?expertIcon((typeof EXPERT_ICON!=="undefined"&&EXPERT_ICON[kind])||"exp-research",ex[5]):"")+"</span></div>"+btns+
-    '<div role="region" aria-label="專家建議內容" style="position:absolute;left:'+ex[3]+'px;top:'+ex[4]+'px;width:'+f[4]+'px;height:'+f[5]+'px;max-width:calc(100% - 8px);box-sizing:border-box">'+
+    '<span class="v152-portrait" style="width:'+ex[5]+'px;height:120px">'+(typeof expertIcon==="function"?expertIcon((typeof EXPERT_ICON!=="undefined"&&EXPERT_ICON[kind])||"exp-research",ex[5]):"")+"</span></div>"+btns+/*v152肖像margin移除:bevel邊框1px即原版+1偏移,寬不再縮1;100寬肖像高強制120裁切(TImage非Stretch)*/
+    '<div role="region" aria-label="專家建議內容" style="position:absolute;left:'+ex[3]+'px;top:'+ex[4]+'px;width:'+f[4]+'px;height:'+f[5]+'px;box-sizing:border-box">'/*v152底圖寬回原版f[4],移除max-width縮小*/+
     ((typeof csbtnImg==="function"&&csbtnImg(183,"","position:absolute;left:0;top:0;width:100%;height:100%"))||"")+
-    lines.map(function(t,i){return '<p style="position:absolute;left:'+(ex[6]-ex[3])+'px;top:'+(ex[7]-ex[4]+i*24)+'px;margin:0;font-size:13px;line-height:1.3;white-space:nowrap">'+escV(t)+"</p>";}).join("")+
+    lines.map(function(t,i){return '<p style="position:absolute;left:'+(ex[6]-ex[3])+'px;top:'+(ex[7]-ex[4]+i*24)+'px;margin:0;font-size:13px;line-height:13px;max-height:24px;overflow:hidden;max-width:'+(f[4]-(ex[6]-ex[3])-10)+'px;white-space:normal;word-break:break-all" title="'+escV(t)+'">'+escV(t)+"</p>";}).join("")/*v152 A-51長行限寬換行不溢出窗外(HTML適配),行高13同原版Label高*/+
     "</div></div>";
   return {title:title,body:body,w:f[0],h:f[1],baseTitle:f[2]};
 }
@@ -85,7 +85,7 @@ function showExpertSpeechV148(kind,tips,opts){
     if(!document.querySelector('[data-v148-expert="'+kind+'"]')){document.removeEventListener("keydown",escKey,true);return;}
     e.preventDefault();e.stopPropagation();done(false);
   }
-  var html=(typeof dfmBox==="function")?dfmBox(built.w,built.h,built.title,built.body,"v136-tile"):built.body;
+  var html=(typeof dfmBox==="function")?dfmBox(built.w,built.h,built.title,built.body,"v136-tile v152-speech"):built.body;/*v152說話窗專屬類client padding0,不改全域dfmBox(E組)*/
   if(opts.nonModal&&typeof showWindow==="function"){
     var cls=EXPERT_CLS[kind]||"TSellProTalk";
     if(typeof isWindowOpen==="function"&&isWindowOpen(cls))return false; /* 已開跳過不置前 */
@@ -757,13 +757,13 @@ if(typeof showLayoutAccess==="function"){
   showLayoutAccess=function(){
     var r=_origLayoutAccess.apply(this,arguments);
     var list=$v("#laList"),name=$v("#laName"),del=$v("#laDel");
-    if(list&&list.selectedIndex<0&&list.options.length)
-      list.selectedIndex=arguments[0]==="save"?list.options.length-1:0;
+    /*v152 B-06 laList改div清單:選取列以aria-selected標記*/
+    var selRow=function(){return list?list.querySelector('[data-la-idx][aria-selected="true"]'):null;};
     var sync=function(){
-      var has=list&&+list.value>=0&&list.options[list.selectedIndex]&&!list.options[list.selectedIndex].disabled;
+      var row=selRow(),has=!!row;
       if(del)del.disabled=!has;
-      if(list&&name&&list.options[list.selectedIndex]&&document.activeElement!==name)
-        name.value=list.options[list.selectedIndex].textContent;
+      if(row&&name&&document.activeElement!==name)
+        name.value=row.textContent;
     };
     if(list)list.addEventListener("click",function(){setTimeout(sync,0);});
     sync();

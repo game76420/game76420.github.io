@@ -157,3 +157,135 @@ body.v131-layout-mode .sedit-title{font-size:max(13px,2cqw);padding:.45cqw .85cq
 .hire-role input[type=radio],.tran-role input[type=radio]{width:13px!important;height:13px!important;flex:none;margin:0}
 .hire-role>span,.tran-role>span{white-space:nowrap}
 .dfm89-radiolab{font-family:"MingLiU","PMingLiU","細明體",serif;margin:0!important;padding:0;box-sizing:border-box;white-space:nowrap}
+
+/*v152 AC座標修正專屬類(HTML適配明標):說話九窗/手刻原版座標畫布不吃全域.dfm94-client padding:6px,避免底圖縮小12px與肖像偏移;不改全域dfmBox機制(E組)*/
+.dfm94-box.v152-nopad>.dfm94-client,.dfm94-box.v152-speech>.dfm94-client{padding:0;overflow:hidden}
+.dfm94-box.v152-nopad .dfm-box-close,.dfm94-box.v152-speech .dfm-box-close{min-height:17px;height:17px}
+.v152-portrait{display:block;overflow:hidden}
+.v152-portrait>img,.v152-portrait>svg{width:105px!important;height:120px!important;object-fit:fill;display:block}
+/*A-02圖鈕40x40內圖被1px邊框裁切:原版TImage無邊框,僅AC三窗去邊框;UpDown鈕min-width24超出20寬容器*/
+[data-dfm88="mancontrol"] .dfm88-imgbtn,[data-dfm88="mediapro"] .dfm88-imgbtn,[data-dfm88="attack"] .dfm88-imgbtn{border:0;padding:0}
+[data-dfm88="mancontrol"] .dfm88-updown button{min-width:0;width:20px}
+/*v152手機直式大窗等比縮放(HTML適配):473/395寬窗在390視寬不裁右欄*/
+@media(max-width:500px){.dfm94-box.v152-fit473{min-height:0!important}.dfm94-box.v152-fit473 .dfm94-client{height:244px}.dfm94-box.v152-fit473 .dfm94-client>div{width:467px!important;max-width:none;transform:scale(.8);transform-origin:top left}}
+@media(max-width:400px){.dfm94-box.v152-fit473 .dfm94-client{height:232px}.dfm94-box.v152-fit473 .dfm94-client>div{transform:scale(.76)}}
+@media(max-width:360px){.dfm94-box.v152-fit473 .dfm94-client{height:220px}.dfm94-box.v152-fit473 .dfm94-client>div{transform:scale(.72)}}
+@media(max-width:410px){.dfm94-box.v152-fit395{min-height:0!important}.dfm94-box.v152-fit395 .dfm94-client{height:485px}.dfm94-box.v152-fit395 .dfm94-client>div{width:389px!important;max-width:none;transform:scale(.95);transform-origin:top left}}
+/*v152 B組座標修正(限定範圍,不改全域規則)*/
+/*B-01/B-04 Warehouse/SetCargo清單列高13=ItemHeight,字級12使字形入列不重疊*/
+.v136-whrow,.v136-prrow{height:13px!important;min-height:13px!important;line-height:13px!important;font-size:12px!important;padding:0 4px!important;border-bottom:0!important;overflow:hidden}
+@media(pointer:coarse){.v136-whrow,.v136-prrow{height:13px!important;min-height:13px!important}}
+/*B-05 SetCargo UpDown glyph不裁切*/
+[data-dfm88="setcargo"] .dfm88-updown button{min-width:0!important;width:18px;padding:0!important;font-size:6px!important;line-height:1!important;overflow:hidden!important}
+/*B-06/B-07/B-08 SAccess:client padding歸零不縮放,圖鈕40x40不撐寬,清單列13*/
+.form-saccess .dfm94-client{padding:0!important;overflow:hidden}
+.form-saccess #laOk,.form-saccess #laCancel,.form-saccess #laDel{min-width:0!important;min-height:0!important;padding:0!important}
+#laList [role="option"]{min-height:0!important}
+/*B-10 SEdit標題列高19=bsDialog,stage不溢出*/
+#layoutBar.sedit-frame .sedit-title{height:19px!important;line-height:19px!important;padding:0 6px!important;font-size:13px!important;box-sizing:border-box;overflow:hidden;white-space:nowrap}
+#layoutBar.sedit-frame{overflow:hidden!important}
+.sedit-stage{overflow:hidden}
+/*B-11 CargoList列高13等比(13/709=1.834cqw),字級12等比*/
+.sedit-stage #furnSel{font-size:1.69cqw!important;line-height:1.834cqw!important;padding:0!important}
+.sedit-stage #furnSel .furn-row{height:1.834cqw;line-height:1.834cqw;white-space:nowrap;overflow:hidden;padding:0 2px;cursor:pointer}
+.sedit-stage #furnSel .furn-row.sel{background:#000080;color:#fff}
+/*B-12 手機直式維持等比字級,不放大至重疊(HTML適配等比縮放)*/
+@media (max-width:480px){.sedit-stage>*{font-size:1.85cqw!important}.sedit-stage input,.sedit-stage select{font-size:1.85cqw!important}.sedit-stage #furnSel{font-size:1.69cqw!important}}
+/*B-18~22 TranMan手刻/client padding歸零;B-27 ShowCargoState;B-31 Step*/
+.form-tranman .dfm94-client,.form-showcargostate .dfm94-client,.form-step .dfm94-client{padding:0!important;overflow:hidden}
+.form-tranman,.form-showcargostate,.form-step{min-height:0!important}
+.form-tranman .tran-role,.form-tranman .tran-roles legend{background:transparent}
+/*B-23/B-24 Employ圖鈕40高,捲軸15高(總寬20+129=149?原版ScrollBar20,272,129x15,◀15+input99+▶15=129)*/
+.form-employ #candHire,.form-employ #candClose{min-height:0!important;min-width:0!important}
+.form-employ #candScroll{height:15px!important;min-height:0!important}
+.form-employ #candPrev,.form-employ #candNext{min-height:0!important;min-width:0!important}
+/*B-28 ShowConstruct bsToolWindow標題列高13*/
+[data-d94-title="TShowConstruct"]{height:13px!important;line-height:13px!important;font-size:11px!important;min-height:0!important}
+[data-d94-title="TShowConstruct"] button{height:13px!important;min-height:0!important;min-width:0!important;padding:0 4px!important;line-height:13px!important}
+/*B-30 StoreList列高13 nowrap不折行;ShowCargoState DFM列高20*/
+[data-dfm89-form="TStoreList"] .dfm89-list>div{height:13px!important;min-height:0!important;line-height:13px!important;font-size:12px!important;white-space:nowrap!important;overflow:hidden!important;padding:0 2px}
+[data-dfm89-form="TShowCargoState"] .dfm89-list>div{height:20px!important;min-height:0!important;line-height:20px!important;white-space:nowrap!important;overflow:hidden!important;padding:0 2px}
+/*B-14 LevelCheck Memo行高*/
+[data-dfm89-form="TLevelCheck"] [data-dfm89="Memo1"]{line-height:1.3!important}
+[data-dfm88="setcargo"] .dfm88-updown button::after{inset:0!important}
+.form-tranman select{height:21px!important;min-height:0!important;font-size:13px!important;padding:0!important}
+.form-tranman .tran-roles{height:97px!important}
+.form-tranman .tran-role{height:19px!important;min-height:0!important;line-height:19px!important}
+#overlayBox .form-tranman select{height:21px!important;min-height:0!important;box-sizing:border-box!important}
+#overlayBox .form-tranman .tran-roles{height:97px!important;box-sizing:border-box!important}
+#overlayBox .form-tranman .tran-role{height:19px!important;min-height:0!important}
+/*v152 D組座標修正(HTML適配明標):D-06經典主畫面切換鈕顯示(原被display:none不可達);D-07經典模式隱藏SVG主chrome防雙工具列(店內子工具列保留);D-10選地窗1000->812收斂;D-11選連鎖直式寬fit窗內+min-height空白收合;D-12比大小標題高32/253對齊DFM89版、店型圖框去padding/border貼合161x112*/
+#menubar #btnMdi90{display:inline-block}
+body.d152-classic #chrome .d152-mainchrome{display:none}
+.cs-win[data-win="TMDIChild"]{width:min(812px,96vw)}
+.form-choice-store{min-height:0}
+.form-choice-store.is-locked{width:min(650px,calc(100vw - 20px))}
+.form-choice-store.is-expanded{width:min(810px,calc(100vw - 20px))}
+.cst-title{height:12.65%;line-height:1;display:flex;align-items:center}
+.cst-img{padding:0;border:0;min-height:0}
+#choiceStoreTypeBox{max-width:100%}
+.cs-win[data-win="TChoiceStore"]{padding:5px}/*v152 D-11橫式383>382差1px收合*/
+/*v152 E組 全域視窗機制(audit_v152/audit_E_overlay.md E1-E17;HTML適配明標,原版尺寸/邊框依DFM證據)
+  E4標題統一回外框公式:bsDialog19/bsToolWindow13/bsNone無標題,overlay/winLayer/coarse一致;
+  粗指標觸控命中區改::after擴張不佔版面(適配),標題不再48/32放大使外框公式三尺寸成立。*/
+.dfm88-title,.dfm94-box .dfm94-title,#overlay .dfm94-box .dfm94-title,.cs-win .dfm94-box .dfm94-title{height:19px!important;line-height:19px!important;font-size:13px!important;padding:0 22px 0 4px!important;box-sizing:border-box}
+.dfm88-title.dfm94-title-tool{height:13px!important;line-height:13px!important;font-size:11px!important;padding-right:19px!important}
+.dfm94-box.dfm94-bsToolWindow .dfm94-title{height:13px!important;line-height:13px!important;font-size:11px!important;padding-right:19px!important}
+.choice-store-title,#overlay .form-choice-store>h2.choice-store-title,#choiceStoreTypeBox>h2{height:19px!important;line-height:19px!important;min-height:19px!important;margin:0!important;padding:0 4px!important;font-size:13px!important;box-sizing:border-box}
+/*E5 ✕幾何貼齊標題列(保留與否待裁決,只修幾何):16x14@right2,top2;tool 14x11;命中區::after擴至約44*/
+.dfm94-close,.dfm-box-close{min-width:0!important;min-height:0!important;width:16px!important;height:14px!important;line-height:12px!important;padding:0!important;margin:2px 2px 0 0!important;box-sizing:border-box;position:relative;z-index:7}
+.dfm-box-close{position:absolute!important;right:2px;top:2px;margin:0!important}
+.dfm94-bsToolWindow .dfm94-close,.dfm94-bsToolWindow .dfm-box-close{width:14px!important;height:11px!important;line-height:9px!important;margin-top:1px!important;top:1px}
+.dfm94-close::after,.dfm-box-close::after{content:"";position:absolute;left:-14px;right:-14px;top:-15px;bottom:-15px}
+/*E6 bsNone:無標題不加高,✕絕對定位右上不佔高,canvas不下移*/
+.dfm94-wrap:has(>.dfm94-close-none)>.dfm88-canvas{margin-top:0!important}
+.dfm94-close-none{position:absolute!important;top:2px!important;right:2px!important;float:none!important;margin:0!important;width:14px!important;height:12px!important;line-height:10px!important;z-index:7}
+/*E1/E3/E9 dfm94-client解除dvh !important上限(double shrink根因):高度由自然內容+zoom fit決定;
+  padding6為手刻chrome自加,DFM Client內無此padding,移除使內容座標貼齊Client*/
+.dfm94-box>.dfm94-client{max-height:none!important;padding:0;overflow:visible}
+.dfm94-box{overflow:visible}
+.dfm94-box>div:first-child{position:sticky;top:0;z-index:6}
+/*E7 最小化高隨標題:bsDialog 19+邊框6=25,bsToolWindow 13+4=17,✕同列可見*/
+.cs-win.cs-win-min{max-height:25px!important}
+.cs-win.cs-win-min:has(.dfm94-bsToolWindow){max-height:17px!important}
+.cs-win.cs-win-min .dfm-box-close,.cs-win.cs-win-min .dfm94-close{visibility:visible}
+/*E16 cs-win上限與winmgr avail(inner-8)同源*/
+.cs-win{max-width:calc(100vw - 8px);max-height:calc(100dvh - 8px)}
+/*E10 TSetupForm canvas高回DFM Client 375(0x359824),外框206x400;dfm90覆寫234屬跨組,此處CSS還原不改dfm90*/
+.dfm88-canvas[data-dfm89-form="TSetupForm"]{height:375px!important}
+/*E12 手刻窗標題可見:hand-win-title比照標題列19px sticky;結局等內容h2直接顯示*/
+#overlayBox>h2{display:block}
+#overlay .hand-win-title{display:block;height:19px;line-height:19px;font-size:13px;font-weight:700;background:#000080;color:#fff;margin:0;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:sticky;top:0;z-index:6}
+.form-event-index,.form-festival,.form-special,.form-ads{background:#d4d0c8;border:3px outset #fff;box-sizing:border-box}
+.form-event-index{width:min(940px,96vw);padding:0 8px 8px}
+.form-event-index .hand-win-title,.form-festival .hand-win-title,.form-special .hand-win-title,.form-ads .hand-win-title{margin:0 -8px 6px}
+.form-festival{padding:0 8px 8px}.form-special,.form-ads{padding:0 8px 8px}
+/*E12 存檔槽:固定寬min(420px,94vw),按鈕文字換行不橫捲,列距收緊橫式完整可見(適配)*/
+.slot-picker{width:min(420px,94vw);background:#d4d0c8;border:3px outset #fff;box-sizing:border-box;padding:0 8px 8px}
+.slot-picker .hand-win-title{margin:0 -8px 6px}
+.slot-picker p{margin:6px 0}
+.slot-picker button[data-save-slot]{width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+/*E13 toast overlay開時移左上,不蓋窗底確認鈕(適配)*/
+body:has(#overlay:not([aria-hidden="true"])) #msgToast{top:calc(52px + env(safe-area-inset-top));bottom:auto;left:max(8px,env(safe-area-inset-left));transform:none;max-width:min(72vw,380px)}
+/*E13 子選單flyout浮出(適配):不佔主選單高度*/
+.v132-menu-sub.v132-menu-flyout{position:fixed;z-index:1201;min-width:190px;max-width:min(280px,94vw);margin:0;padding:3px;background:#f4f1ea;border:1px solid #8a8578;box-shadow:2px 3px 8px rgba(0,0,0,.35);overflow:auto}
+/*E14 atkSel專用class,不再吃.set-check全域min-height/margin/input放大;glyph13,列高由40圖決定*/
+.atk-check{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;margin:0!important;min-height:0!important;cursor:pointer}
+.atk-check input[type=radio]{width:13px!important;height:13px!important;flex:none;margin:0}
+/*E15 選商店:鎖定欄完全不佔位;外框646x357(鎖定Client640+6/332+25,適配)/展開806x357*/
+.choice-store-stage .is-hidden-col{display:none!important}
+.cs-win[data-win="TChoiceStore"],.cs-win[data-win="TChoiceStoreType"]{padding:0;background:transparent}
+.form-choice-store{padding:0!important;border:3px outset #fff!important;box-shadow:none!important;overflow:visible!important;max-height:none!important}
+.form-choice-store.is-locked{width:min(646px,98vw)}
+.form-choice-store.is-expanded{width:min(806px,98vw)}
+#choiceStoreTypeBox{border:3px outset #fff;box-sizing:border-box}
+/*E17 zoom bar浮動右下不佔窗高(適配);coarse鈕44命中保留*/
+#overlayBox{position:relative}
+.dfm-zoom-bar{position:fixed!important;right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));left:auto!important;top:auto!important;z-index:60;width:fit-content;margin:0;padding:2px;border:1px solid #808080;box-shadow:2px 2px 0 rgba(0,0,0,.35)}
+/*E11 clone不另加邊框擠壓內容*/
+.modal-stack-clone{border:0!important;box-sizing:border-box}
+/*v152 E5修正:DFM標題✕在流內float,padding-right只留2使✕貼右;文字ellipsis改heading span,標題overflow visible使命中區不被裁*/
+.dfm88-title{padding-right:2px!important;overflow:visible!important}
+.dfm88-title>span[role="heading"]{display:inline-block;max-width:calc(100% - 42px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
+.dfm94-close::after,.dfm-box-close::after{left:-26px;right:-2px;top:-15px;bottom:-15px}
+.dfm88-title.dfm94-title-tool{padding-right:2px!important}

@@ -81,7 +81,7 @@ if(typeof confirmOverlay==="function"){
   var t=String(text||"");
   if(t.indexOf("您確定嗎?")===0&&t.indexOf("這樣會把原本的店員解雇!")>0&&typeof showExpertSpeech==="function"){
    return showExpertSpeech("hr",["您確定嗎?","這樣會把原本的店員解雇!",""],
-    {mode:0,rawLines:true,force:true,onOk:onOk,onCancel:onCancel});
+    {mode:0,rawLines:true,force:true,nested:!!(document.querySelector("#overlay")&&document.querySelector("#overlay").style.display==="flex"),onOk:onOk,onCancel:onCancel});/*v152 E11解雇確認巢狀同框,底層不消失*/
   }
   return _origConfirm.apply(this,arguments);
  };

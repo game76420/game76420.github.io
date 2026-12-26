@@ -52,26 +52,41 @@ function _winRenumber(){
   var _activeCls=_winModalOpen()?null:topWindowCls();
   _winReg.forEach(function(r,cls){r.el.classList.toggle("cs-win-inactive",cls!==_activeCls);});
 }
-function _winFit(r){
-  /* HTML 適配：寬於視窗的 DFM 表單等比縮小（下限 45%），再寬則窗內捲動，無死路。 */
+function _winFit(r,availW,availH){
+  /* v152 E1/E2/E3/E8/E15/E16 HTML適配:等比縮小塞入avail(預設視口-8,與.cs-win max同源),
+     不放大、zoom無0.35下限(tile小格亦完整,標題/✕不出格);dfmBox/dfm94-wrap/自組根(data-dfm-client)皆fit。
+     client max-height由CSS解除!important(E1 double shrink根因),此處再以important保險。 */
   try{
-    var root=r.el.querySelector(":scope > .dfm94-wrap, :scope > .dfm94-box");
+    var root=r.el.querySelector(":scope > .dfm94-wrap, :scope > .dfm94-box, :scope > [data-dfm-client]")||r.el.firstElementChild;
     if(!root)return;
-    root.style.zoom="";root.style.maxHeight="";root.style.minHeight="";var _client0=root.querySelector(":scope > .dfm94-client");if(_client0)_client0.style.maxHeight="";if(!(root.dataset&&root.dataset.dfmW))root.style.width="";
-    var natural=Math.max(root.scrollWidth||0,root.offsetWidth||0);
-    var naturalH=Math.max(root.scrollHeight||0,root.offsetHeight||0);
-    /*dfmBox width:min(w+6,98vw)會遮蔽自然寬,改以DFM client尺寸+外框(w+6/h+25)為準*/
-    if(root.dataset&&root.dataset.dfmW){natural=Math.max(natural,(+root.dataset.dfmW||0)+6);naturalH=Math.max(naturalH,(+root.dataset.dfmH||0)+25);}
-    var avail=Math.max(200,window.innerWidth-16);
-    var availH=Math.max(160,window.innerHeight-16);
-    /*v150 人事窗整齊:等比縮放同時看寬高(HTML適配明標),避免底部被切/靠捲軸找內容;
-      原版bsDialog窗無捲軸(TEmploy_StoreMan 166x402@0x2e36c0/TManControl 654x415@0x3192b8)*/
-    if((natural>avail||naturalH>availH)&&"zoom" in root.style){
-      var z=Math.min(avail/natural,availH/naturalH);
-      root.style.width=natural+"px";root.style.zoom=String(Math.max(0.35,Math.round(z*1000)/1000));
-      /*v151 HTML適配:zoom已等比塞入視口,dfmBox的94dvh min/max-height與client max-height在zoom座標系內會再縮一次(double shrink)裁掉底部(橫式午班下半/用餐區整列被裁);zoom時解除dvh上限,自然高為準*/
-      root.style.minHeight=naturalH+"px";root.style.maxHeight="none";var _client=root.querySelector(":scope > .dfm94-client");if(_client)_client.style.maxHeight="none";
+    root.style.zoom="";root.style.maxHeight="none";root.style.minHeight="";
+    var client=root.querySelector(":scope > .dfm94-client");
+    if(client)client.style.setProperty("max-height","none","important");
+    var tool=root.classList.contains("dfm94-bsToolWindow");
+    var naturalW=0,naturalH=0;
+    if(root.dataset&&root.dataset.dfmW){ /* dfmBox:Client+外框(dialog+6/+25,tool+4/+17) */
+      naturalW=(+root.dataset.dfmW||0)+(tool?4:6);
+      naturalH=(+root.dataset.dfmH||0)+(tool?17:25);
+      root.style.width=naturalW+"px";
+      /* 流式內容高/寬超過Client時以自然內容為準完整可見(E3),不橫捲不裁底 */
+      naturalW=Math.max(naturalW,root.scrollWidth||0,client?client.scrollWidth+6:0);
+      naturalH=Math.max(naturalH,root.scrollHeight||0);
+      root.style.width=naturalW+"px";root.style.minHeight=naturalH+"px";
+      var _laW=root.querySelector("#laScaleWrap"),_laI=root.querySelector("#laScaleInner");
+      if(_laW&&_laI){_laI.style.transform="scale(1)";_laW.style.height="274px";naturalH=Math.max(naturalH,root.scrollHeight||0);root.style.minHeight=naturalH+"px";}
+    }else if(root.dataset&&root.dataset.dfmClient&&!/dfm94-wrap/.test(root.className)){
+      var m=/^(\d+)x(\d+)$/.exec(root.dataset.dfmClient);
+      if(m){naturalW=+m[1]+6;naturalH=+m[2]+25;root.style.width=naturalW+"px";root.style.minHeight=naturalH+"px";
+        naturalH=Math.max(naturalH,root.scrollHeight||0);root.style.minHeight=naturalH+"px";}
     }
+    if(!naturalW){naturalW=Math.max(root.scrollWidth||0,root.offsetWidth||0);naturalH=Math.max(root.scrollHeight||0,root.offsetHeight||0);}
+    if(!(naturalW>0)||!(naturalH>0))return;
+    r._naturalW=naturalW;r._naturalH=naturalH;
+    var avail=Math.max(80,availW||window.innerWidth-8);
+    var availH2=Math.max(60,availH||window.innerHeight-8);
+    var z=Math.min(1,avail/naturalW,availH2/naturalH);
+    r._zoom=z;
+    if(z<0.999&&"zoom" in root.style)root.style.zoom=String(Math.max(0.05,Math.round(z*1000)/1000));
   }catch(e){}
 }
 function _winClamp(r){
@@ -98,8 +113,9 @@ function _winDefaultPos(cls,el){
     left=Math.round(vw*442/936);top=Math.min(189,Math.max(4,vh-120));
   }else if(cls==="TStoreList"){ /* poDesigned L500/T376 */
     left=Math.round(vw*500/936);top=Math.min(376,Math.max(4,vh-h-12));
-  }else{ /* poScreenCenter/poDesktopCenter 置中＋cascade 偏移（HTML 適配，MDI Cascade 語意承接） */
-    left=(vw-w)/2+cascade-36;top=(vh-h)/2+cascade-36;
+  }else{ /* poScreenCenter/poDesktopCenter 置中;v152 E16單窗不偏移,多窗才cascade偏移(HTML適配) */
+    var off=_winReg.size>1?cascade:0;
+    left=(vw-w)/2+off;top=(vh-h)/2+off;
   }
   return{left:left,top:top};
 }
@@ -200,6 +216,11 @@ function showWindow(cls,html,opts){
   el.style.left=Math.round(pos.left)+"px";
   el.style.top=Math.round(pos.top)+"px";
   _winClamp(r);
+  /*v152 E8 開窗後以最終高重clamp(StoreList提示列等動態插入後底不出視口);使用者已拖曳則不搶位置*/
+  (function(rr){var px=rr.el.style.left,py=rr.el.style.top;
+    var again=function(){if(_winReg.get(rr.cls)===rr&&rr.el.style.left===px&&rr.el.style.top===py){_winClamp(rr);px=rr.el.style.left;py=rr.el.style.top;}};
+    if(window.requestAnimationFrame)requestAnimationFrame(again);
+    setTimeout(again,120);setTimeout(again,400);})(r);
   _winRenumber();
   if(cls==="TStretchForm"){try{if(typeof _syncStretchOpen==="function")_syncStretchOpen();}catch(e){}}
   return focusWindow(cls,opts);
@@ -414,11 +435,11 @@ function _modalCloneCurrent(){
   var r=box.getBoundingClientRect();if(!r.width)return;
   var clone=document.createElement("div");clone.className="modal-stack-clone cs-win-inactive";clone.inert=true;/*v148 D1 巢狀模態下層clone標題inactive*/
   clone.style.left=Math.max(4,r.left-28)+"px";clone.style.top=Math.max(4,r.top-28)+"px";
-  clone.style.width=r.width+"px";clone.style.height=r.height+"px";
+  clone.style.width=r.width+"px";clone.style.height=r.height+"px";clone.style.border="0";clone.style.boxSizing="border-box";/*v152 E11 clone不另加邊框擠壓內容裁切*/
   var inner=box.cloneNode(true);inner.removeAttribute("id");
   inner.querySelectorAll("[id]").forEach(function(e){e.removeAttribute("id");});
   inner.querySelectorAll("button,input,select,textarea,a").forEach(function(e){e.disabled=true;e.tabIndex=-1;});
-  inner.style.transform="";inner.style.margin="0";
+  inner.style.transform="";inner.style.margin="0";inner.style.width="100%";inner.style.height="100%";inner.style.boxSizing="border-box";inner.style.overflow="hidden";inner.style.maxHeight="none";
   clone.appendChild(inner);_modalStackLayer().appendChild(clone);_modalClones.push(clone);
 }
 function _modalClonePop(){var c=_modalClones.pop();if(c&&c.parentNode)c.parentNode.removeChild(c);}
@@ -450,7 +471,7 @@ function _modalCloneClear(){while(_modalClones.length)_modalClonePop();}
 })();
 function _winRestoreTileMaxW(r){if(r._tileMaxW!=null){r.el.style.maxWidth=r._tileMaxW;r._tileMaxW=null;}}/*v148 D6*/
 function cascadeWindows(){
-  var i=0;_winReg.forEach(function(r){r.el.classList.remove("cs-win-min");_winRestoreTileMaxW(r);
+  var i=0;_winReg.forEach(function(r){r.el.classList.remove("cs-win-min");_winRestoreTileMaxW(r);_winFit(r);/*v152 E2 cascade離開tile還原視口zoom*/
     r.el.style.left=(24+i*28)+"px";r.el.style.top=(48+i*28)+"px";_winClamp(r);r.seq=++_winSeq;i++;});
   _winRenumber();
 }
@@ -461,8 +482,10 @@ function tileWindows(){
   var cw=Math.floor(window.innerWidth/cols),ch=Math.floor((window.innerHeight-40)/rows);
   wins.forEach(function(r,i){r.el.classList.remove("cs-win-min");
     if(r._tileMaxW==null)r._tileMaxW=r.el.style.maxWidth||"";/*v148 D6 tile前保存原maxWidth*/
+    /*v152 E2 tile依格子重算zoom,標題尾與✕完整在格內不出視口(HTML適配)*/
+    _winFit(r,cw-8,ch-8);
     r.el.style.left=(4+(i%cols)*cw)+"px";r.el.style.top=(44+Math.floor(i/cols)*ch)+"px";
-    r.el.style.maxWidth=(cw-8)+"px";_winClamp(r);});
+    r.el.style.maxWidth=(cw-8)+"px";});
   _winRenumber();
 }
 function minimizeAllWindows(){_winReg.forEach(function(r,cls){if(CS_WIN_MINIMIZABLE[cls])r.el.classList.add("cs-win-min");});}/*v148 D4 全部最小化僅biMinimize資格窗*/
@@ -486,7 +509,9 @@ document.addEventListener("click",function(e){
   else if(label==="全部關閉")act=function(){closeAllWindows({silent:false,only:{TStretchForm:1,TMDIChild:1,TInStore:1}});};/*v148 D5 Close All 0x4273d0僅MDI子窗+TStretchForm,不關一般對話窗*/
   if(!act)return;
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-  var panel=item.closest(".v132-menu-panel");if(panel)panel.remove();
+  var panel=item.closest(".v132-menu-panel");
+  /*v152 視窗選單攔截後清ui選單狀態,否則openBtn殘留使下次點視窗選單誤判toggle關閉打不開*/
+  if(typeof window._v132CloseMenu==="function")window._v132CloseMenu(false);else if(panel)panel.remove();
   document.querySelectorAll("#menubar .dead-menu[aria-expanded=\"true\"]").forEach(function(b){b.setAttribute("aria-expanded","false");});
   act();
 },true);
