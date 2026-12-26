@@ -28,6 +28,8 @@ const G={
   message:"", messageT:0, redFlash:0, goldFlash:0,
   menuReturn:"menu", menuMessage:"", menuMessageT:0,
   demo:false, levelSettled:false, // B05 結算後禁止存檔刷分
+  cheatReturn:"menu", cheatMode:"main", debugMode:false, // round21 密技子選單/除錯模式
+  slowMotion:false, borderColor:null, extraVbl:0,
   inGame:false, quickSlot:0, // C08 是否在遊戲中 / C03 快速存檔槽
   stats:{kills:0,killTotal:0,treasure:0,treasureTotal:0,secrets:0,secretTotal:0},
   lastIntermission:null,
@@ -2982,7 +2984,7 @@ const MAIN_MENU=[ // 原版順序（exe 0x241b2 起字串表 proven），文字�
   {id:"load",zh:"讀取遊戲"},{id:"save",zh:"儲存遊戲"},{id:"view",zh:"畫面"},
   {id:"scores",zh:"查看分數"},{id:"help",zh:"說明"},
   {id:"demo",zh:"返回示範"},
-  {id:"cheat",zh:"密技（MLI）"}, // round20 操作層追加（原版選單無此項，效果依 MLI 證據）
+  {id:"cheat",zh:"密技"}, // round21 密技子選單入口（MLI 移入子選單）
   {id:"quit",zh:"離開"},
 ];
 function menuBg(titlePic){
@@ -3108,7 +3110,7 @@ function drawMainMenu(){
   const titleY=box.by+lh+(lh?24:30);
   menuText("主選單",W/2,titleY,clamp(H*0.04,19,32),"#ffcf54","center",true);
   const items=MAIN_MENU.map(m=>({...m,
-    disabled:(m.id==="save"&&!canSaveNow())||(m.id==="cheat"&&!G.inGame)})); // C08/round20 未開局密技不可用
+    disabled:(m.id==="save"&&!canSaveNow())})); // round21 密技子選單未開局可進、需遊戲項停用
   const top=titleY+24,bottom=box.by+box.bh-112; // 預留返回鈕+訊息列（round20 11項）
   if(H<520&&!UI.portrait){
     // 手機橫版：雙欄（5+4），每項觸控高 >=44
@@ -3366,7 +3368,7 @@ function controlLines(){
    ["上一把武器",L("prevWeapon")+"／滾輪切換"],
    ["暫停",L("pause")],
    ["小地圖雷達",L("minimap")+" 開／關（操作設定亦可）"],
-   ["MLI 密技","選單「密技（MLI）」或 M＋L＋I 同時按（全滿，分數歸零）"],
+   ["密技","選單「密技」子選單點選；MLI 或除錯 Tab 組合鍵"],
    ["選單","↑↓選擇 Enter確定 Esc返回"],
    ["手機觸控",""],
    ["移動","左虛擬搖桿（推到底加速）"],
@@ -3483,7 +3485,7 @@ function drawPause(){
     {id:"load",zh:"讀取遊戲"},{id:"sound",zh:"音效："+(G.soundOn?"開":"關")},
     {id:"music",zh:"背景音樂："+(G.musicOn?"開":"關")},
     {id:"control",zh:"操作設定"},
-    {id:"cheat",zh:"密技（MLI）"}, // round20 手機也能用
+    {id:"cheat",zh:"密技"}, // round21 密技子選單（手機也能用）
     {id:"menu",zh:"回主選單"},{id:"end",zh:"結束遊戲"}];
   const top=by+64,bottom=by+bh-112; // round20 9項預留訊息列
   if(H<520&&!UI.portrait){
@@ -3664,7 +3666,7 @@ function applyMliCheat(){
     P.weapon=3;P.chosenWeapon=3;} // GiveWeapon(3) proven 語意
   P.ammo=Math.min(99,P.ammo+6); // GiveWeapon 內 GiveAmmo(6)，上限 99
   showMessage("密技：血量100%、彈藥99、雙鑰匙！分數歸零");
-  if(G.screen==="pause"||G.screen==="menu")
+  if(["pause","menu","cheat"].includes(G.screen))
     setMenuMessage("密技已啟動：血量100%、彈藥99、雙鑰匙，分數歸零");
   uiSigCache="";
 }
@@ -3681,6 +3683,150 @@ function checkMliCheat(){
     if(G.msgQueue)G.msgQueue=G.msgQueue.filter(m=>!m.startsWith("小地圖："));}
   applyMliCheat();
   return true;
+}
+
+// ---------- round21 密技子選單（原版除錯密技 proven，exe 靜態反組譯）----------
+// 除錯開啟：CheckKeys 0x10074 起 LShift(sc0x2a)+Alt(sc0x38)+Backspace(sc0x0e)
+//   同時按且 CheckParm("goobers")（DG 0x13a6）成立 → 訊息 DG 0x13ae、
+//   [0x9c08]=1（debugmode）。HTML 無命令列參數，改三鍵直接開啟（操作層等效，揭露）。
+// DebugKeys file 0x111f7（CheckKeys 0x102da：Tab sc0x0f 且 debugmode 才呼叫），
+// Keyboard 基底 DG 0x9363，逐項 cmp 位址見 ROUND21_REPORT 證據表。
+// 此版 WL6 查無 Tab+N 穿牆、Tab+O 俯視地圖、Tab+D、Tab+L，不實作不自創。
+const VGA16=["#000000","#0000aa","#00aa00","#00aaaa","#aa0000","#aa00aa",
+  "#aa5500","#aaaaaa","#555555","#5555ff","#55ff55","#55ffff","#ff5555",
+  "#ff55ff","#ffff55","#ffffff"];
+function cheatItems(){
+  if(G.cheatMode==="warp")return Array.from({length:10},(_,i)=>(
+    {id:"warp"+(i+1),zh:"跳到第 "+(i+1)+" 層",
+     desc:"原版 Tab+W：Warp to which level(1-10)，同集數內跳層"}));
+  if(G.cheatMode==="border")return VGA16.map((c,i)=>(
+    {id:"border"+i,zh:"邊框顏色 "+i+(G.borderColor===i?"（目前）":""),
+     desc:"原版 Tab+B：Border color (0-15)"}));
+  if(G.cheatMode==="vbl")return Array.from({length:9},(_,i)=>(
+    {id:"vbl"+i,zh:"額外延遲 "+i+(G.extraVbl===i?"（目前）":""),
+     desc:"原版 Tab+V：Add how many extra VBLs(0-8)，畫面更新變慢"}));
+  const inG=G.inGame&&!P.dead&&!G.demo;
+  const dis=!inG;
+  return [
+   {id:"mli",zh:"全滿密技（MLI）",disabled:dis,
+    desc:"血量100、彈藥99、雙鑰匙、鏈炮，分數歸零（M+L+I）"},
+   {id:"god",zh:"無敵："+(P.god?"開":"關")+"（Tab+G）",disabled:dis,
+    desc:"原版 God mode ON/OFF，不受傷害"},
+   {id:"items",zh:"補給（Tab+I）",disabled:dis,
+    desc:"原版 Free items!：+100000分、血補滿、武器升級、彈藥+50"},
+   {id:"hurt",zh:"自傷 16（Tab+H）",disabled:dis,
+    desc:"原版 TakeDamage(16)（最易難度除以4）"},
+   {id:"end",zh:"直接過關（Tab+E）",disabled:dis,
+    desc:"原版 playstate=ex_completed，進結算"},
+   {id:"warp",zh:"跳關（Tab+W）",disabled:dis,
+    desc:"點進去選第 1–10 層（同集數）"},
+   {id:"slow",zh:"慢動作："+(G.slowMotion?"開":"關")+"（Tab+S）",disabled:dis,
+    desc:"原版 Slow motion ON/OFF，遊戲速度減半"},
+   {id:"pos",zh:"顯示座標（Tab+F）",disabled:dis,
+    desc:"原版顯示 X / Y / A（角度）"},
+   {id:"count",zh:"物件統計（Tab+C）",disabled:dis,
+    desc:"原版統計靜態物、門、角色數量"},
+   {id:"memory",zh:"記憶體（Tab+M）",disabled:dis,
+    desc:"原版 Memory Usage（HTML 顯示可用資訊）"},
+   {id:"border",zh:"邊框顏色（Tab+B）",
+    desc:"點進去選 0–15 號顏色"},
+   {id:"vbl",zh:"額外延遲（Tab+V）",
+    desc:"點進去選 0–8，畫面更新變慢"},
+   {id:"cache",zh:"快取清單（Tab+T）",disabled:dis,
+    desc:"原版列出快取頁（牆/精靈/音效）"},
+   {id:"extra",zh:"額外好康（Tab+X）",
+    desc:"原版 Extra stuff!（僅顯示訊息，無實際效果）"},
+   {id:"dpause",zh:"除錯暫停（Tab+P）",disabled:dis,
+    desc:"原版暫停等待 Enter（HTML 進暫停選單）"},
+   {id:"dquit",zh:"快速離開（Tab+Q）",disabled:dis,
+    desc:"原版直接結束程式（HTML 回標題畫面）"},
+  ];
+}
+function cheatMsg(t){
+  if(G.screen==="cheat"||G.screen==="pause"||G.screen==="menu")
+    setMenuMessage(t);
+  showMessage(t);uiSigCache="";
+}
+function applyCheat(id){
+  const inG=G.inGame&&!P.dead&&!G.demo;
+  const needGame=["mli","god","items","hurt","end","warp","slow","pos",
+    "count","memory","cache","dpause","dquit"];
+  if(id.startsWith("warp")&&id.length>4){
+    if(!inG){cheatMsg("尚未開始遊戲，無法使用密技");return;}
+    const floor=+id.slice(4);
+    G.cheatMode="main";
+    startLevel(G.episode*10+floor-1); // mapon=floor-1、playstate=3 proven
+    showMessage("密技：跳到第 "+floor+" 層");return;
+  }
+  if(id.startsWith("border")&&id.length>6){
+    G.borderColor=+id.slice(6);G.cheatMode="main";
+    cheatMsg("邊框顏色："+G.borderColor);return;
+  }
+  if(id.startsWith("vbl")&&id.length>3){
+    G.extraVbl=+id.slice(3);G.cheatMode="main";
+    cheatMsg("額外延遲："+G.extraVbl);return;
+  }
+  if(needGame.includes(id)&&!inG){
+    cheatMsg("尚未開始遊戲，無法使用密技");return;}
+  switch(id){
+   case "mli":applyMliCheat();break;
+   case "god":P.god=!P.god;
+     cheatMsg("無敵："+(P.god?"開":"關"));break;
+   case "items": // 0x1137a Tab+I：GivePoints(100000)、HealSelf(99)、
+     // bestweapon<3 時 GiveWeapon(best+1)、ammo+=50 上限99
+     addScore(100000);P.health=Math.min(100,P.health+99);
+     if(P.bestWeapon<3){P.prevWeapon=P.weapon;P.bestWeapon++;
+       P.weapon=P.bestWeapon;P.chosenWeapon=P.bestWeapon;}
+     P.ammo=Math.min(99,P.ammo+50);
+     cheatMsg("補給！+100000分、血補滿、彈藥+50");break;
+   case "hurt":damagePlayer(16,"debug"); // 0x1135f Tab+H TakeDamage(16,0)
+     cheatMsg("自傷 16，血量 "+P.health);break;
+   case "end":G.screen="game";exitLevel(false);break; // playstate=1
+   case "warp":G.cheatMode="warp";G.menuIndex=0;uiSigCache="";break;
+   case "slow":G.slowMotion=!G.slowMotion;
+     cheatMsg("慢動作："+(G.slowMotion?"開":"關"));break;
+   case "pos":{const a=Math.round(((P.yaw*180/Math.PI)%360+360)%360);
+     cheatMsg("X:"+P.x.toFixed(2)+" Y:"+P.z.toFixed(2)+" A:"+a+"°");break;}
+   case "count":{const L=G.level;
+     cheatMsg("靜態物 "+(L.statics?L.statics.length:0)+"、門 "+
+       (L.doors?L.doors.length:0)+"、敵人 "+L.enemies.length+
+       "（存活 "+L.enemies.filter(e=>e.state!=="dead").length+"）");break;}
+   case "memory":{const m=performance.memory;
+     cheatMsg(m?("JS 記憶體 "+Math.round(m.usedJSHeapSize/1048576)+
+       " / "+Math.round(m.jsHeapSizeLimit/1048576)+" MB")
+       :"此瀏覽器不提供記憶體資訊");break;}
+   case "border":G.cheatMode="border";G.menuIndex=G.borderColor||0;
+     uiSigCache="";break;
+   case "vbl":G.cheatMode="vbl";G.menuIndex=G.extraVbl||0;
+     uiSigCache="";break;
+   case "cache":cheatMsg("牆貼圖 "+S.walls.length+"、精靈 "+
+     S.sprites.length+"、UI圖 "+S.pics.filter(x=>x.idx).length+
+     "、音效 "+S.digi.length);break;
+   case "extra":cheatMsg("額外好康！（原版僅訊息）");break;
+   case "dpause":G.screen="pause";G.menuIndex=0;clearInputs();break;
+   case "dquit":doEndGame();break;
+  }
+  uiSigCache="";
+}
+function drawCheatMenu(){
+  const box=menuBg(null);const {W,H}=UI;
+  const title=G.cheatMode==="warp"?"密技：跳關":
+    G.cheatMode==="border"?"密技：邊框顏色":
+    G.cheatMode==="vbl"?"密技：額外延遲":"密技";
+  menuText(title,W/2,box.by+32,clamp(H*0.045,21,34),"#ffcf54","center",true);
+  const items=cheatItems();
+  const top=box.by+56,bottom=box.by+box.bh-118;
+  const cols=2,rows=Math.ceil(items.length/cols);
+  const lineH=Math.min(46,(bottom-top)/rows);
+  drawMenuItems(items,G.menuIndex,box.bx+64,top+lineH/2,lineH,
+    Math.min(21,lineH*0.55),{cols,colW:(box.bw-56)/2});
+  const sel=items[G.menuIndex];
+  if(sel&&sel.desc)menuText(sel.desc,W/2,box.by+box.bh-84,
+    fitSize(sel.desc,box.bw-40,16),"#9a9a9a","center");
+  drawBackButton(box,"← 返回");
+  menuText(UI.touch?"點選密技":"↑↓←→ 選擇　Enter 確定　Esc 返回",
+    box.bx+box.bw-16,box.by+box.bh-36,14,"#9a9a9a","right");
+  drawMenuMessage(box);
 }
 function minimapGeom(){ // 左上圓形雷達；手機放 ESC 鈕下方同側不擋搖桿/按鈕
   const sf=UI.safe||{t:0,r:0,b:0,l:0};
@@ -3987,7 +4133,7 @@ function newGame(episode,difficulty){
   G.inGame=true;G.confirmNew=false;MUSIC.manual=false; // C08/C36
   resetEpisodeTotals();
   P.health=100;P.ammo=8;P.score=0;P.lives=3;P.nextLifeAt=40000;
-  P.weapon=1;P.bestWeapon=1;P.chosenWeapon=1;P.prevWeapon=0;P.crouch=false;P.crouchT=0;P.crouchTouch=false;P.eye=EYE_STAND;P.keys=0;P.dead=false;clearAttack();
+  P.weapon=1;P.bestWeapon=1;P.chosenWeapon=1;P.prevWeapon=0;P.god=false;G.slowMotion=false;P.crouch=false;P.crouchT=0;P.crouchTouch=false;P.eye=EYE_STAND;P.keys=0;P.dead=false;clearAttack();
   startLevel(episode*10);G.oldScore=0;
 }
 function clearInputs(){ // D3 全清（暫停/恢復/橫幅結束不暴衝）
@@ -4679,9 +4825,8 @@ function menuActivate(){
       if(G.confirmQuit)doQuit();
       else{G.confirmQuit=QUIT_MSGS[Math.floor(Math.random()*QUIT_MSGS.length)];
         G.confirmAt=G.time;uiSigCache="";}}
-    else if(id==="cheat"){ // round20 選單密技（操作層追加，效果原版 MLI）
-      if(G.inGame&&!P.dead&&!G.demo)applyMliCheat();
-      else setMenuMessage("尚未開始遊戲，無法使用密技");}
+    else if(id==="cheat"){G.cheatReturn="menu";G.cheatMode="main";
+      G.screen="cheat";G.menuIndex=0;} // round21 密技子選單
     else if(id==="demo")startDemo(G.demoCounter||0,true); // C29 回 attract 輪播
     return;
   }
@@ -4732,9 +4877,8 @@ function menuActivate(){
     else if(id==="music"){G.musicOn=!G.musicOn;saveSettings();
       if(!G.musicOn)stopMusic();else updateMusic();}
     else if(id==="control"){G.menuReturn="pause";G.screen="control";G.menuIndex=0;} // A7
-    else if(id==="cheat"){ // round20 暫停選單密技，手機點選即觸發
-      if(!P.dead&&!G.demo)applyMliCheat();
-      else setMenuMessage("目前狀態無法使用密技");}
+    else if(id==="cheat"){G.cheatReturn="pause";G.cheatMode="main";
+      G.screen="cheat";G.menuIndex=0;} // round21 密技子選單
     else if(id==="menu"){clearConfirms();G.screen="menu";G.menuIndex=0;}
     else if(id==="end"){ // C06 原版文句（exe 0x3b4ff）Y/N，再按一次亦可
       if(G.confirmEnd)doEndGame();
@@ -4742,6 +4886,8 @@ function menuActivate(){
         setMenuMessage("確定要結束目前的遊戲嗎？（Y 或 N）");}}
     return;
   }
+  if(scr==="cheat"){const it=cheatItems()[G.menuIndex];
+    if(it){sfx("menuSelect");applyCheat(it.id);}return;}
   if(scr==="keybind"){
     if(G.menuIndex>=KEY_ACTIONS.length){resetKeybinds();
       setMenuMessage("已回復 CS 預設按鍵");}
@@ -4783,6 +4929,11 @@ function menuBack(){
     G.screen="pause";G.menuIndex=0;G.suppressLockPause=true;G.pauseDirty=true;
     clearInputs(); // D3 進暫停清輸入
     document.exitPointerLock&&document.exitPointerLock();return;}
+  if(scr==="cheat"){
+    if(G.cheatMode!=="main"){G.cheatMode="main";G.menuIndex=0;
+      uiSigCache="";return;}
+    G.screen=G.cheatReturn||"menu";
+    G.menuIndex=G.screen==="pause"?6:9;return;}
   if(scr==="pause"){clearInputs();G.screen="game";return;} // D3
   if(scr==="menu"){G.screen="title";return;}
   if(scr==="difficulty"){G.screen="episode";G.menuIndex=G.episode||0;return;}
@@ -4809,7 +4960,7 @@ function menuBack(){
 function clearConfirms(){G.confirmSave=null;G.confirmEnd=false;G.confirmAt=0;
   G.confirmQuit=null;G.confirmNew=false;G.pendingLoad=null;} // D11/C06/C07/C16
 function menuMove(d){
-  const counts={menu:MAIN_MENU.length,episode:6,difficulty:4,pause:9,save:10,load:10,sound:3,jukebox:18,control:CONTROL_ACTIONS.length,keybind:KEY_ACTIONS.length+1}; // C10
+  const counts={menu:MAIN_MENU.length,episode:6,difficulty:4,pause:9,save:10,load:10,sound:3,jukebox:18,control:CONTROL_ACTIONS.length,keybind:KEY_ACTIONS.length+1,cheat:cheatItems().length}; // C10/round21
   const n=counts[G.screen];if(!n)return;
   clearConfirms(); // D11 切換選項即失效
   G.menuIndex=(G.menuIndex+d+n)%n;sfx("menuMove");
@@ -4951,13 +5102,29 @@ window.addEventListener("keydown",e=>{
     G.quickSlot=G.menuIndex;saveSettings();
     setMenuMessage("已設存檔 "+(G.menuIndex+1)+" 為快速存檔槽（F8/F9）");
     uiSigCache="";return;}
-  if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();
+  if([" ","arrowup","arrowdown","arrowleft","arrowright","tab"].includes(k))e.preventDefault();
   if(G.screen==="game"){
     if(G.demo){ // D10 純修飾鍵不退出示範
       if(["shift","control","alt","meta"].includes(k))return;
       exitDemo();return;}
     if(e.code===KEYBINDS.pause||k==="escape"){menuBack();return;}
     if(G.getPsychedT>0)return; // D2 橫幅期間遊戲輸入不洩漏
+    // round21 除錯開啟 LShift+Alt+Backspace（原版另需 -goobers 參數，HTML 等效）
+    if(HELD_CODES.has("ShiftLeft")&&HELD_CODES.has("AltLeft")&&
+       e.code==="Backspace"){e.preventDefault();
+      if(!G.debugMode){G.debugMode=true;
+        showMessage("除錯密技已開啟（Tab+字母）");}return;}
+    if(G.debugMode&&HELD_CODES.has("Tab")&&e.code.startsWith("Key")){
+      const map={KeyB:"border",KeyC:"count",KeyE:"end",KeyF:"pos",
+        KeyG:"god",KeyH:"hurt",KeyI:"items",KeyM:"memory",KeyP:"dpause",
+        KeyQ:"dquit",KeyS:"slow",KeyT:"cache",KeyV:"vbl",KeyW:"warp",
+        KeyX:"extra"};
+      const id=map[e.code];
+      if(id){e.preventDefault();
+        if(id==="warp"||id==="border"||id==="vbl"){
+          G.cheatReturn="pause";G.screen="cheat";applyCheat(id);}
+        else applyCheat(id);
+        return;}}
     if(checkMliCheat())return; // round20 M+L+I 密技（選單/暫停不在此分支不觸發）
     if(e.code===KEYBINDS.use)useAction();
     for(let w=0;w<4;w++)if(e.code===KEYBINDS["weapon"+(w+1)])switchWeapon(w);
@@ -5451,6 +5618,8 @@ function updateDemo(dt){
     finishDemo("bj");return;}
 }
 function update(dt){
+  if(G.slowMotion&&G.screen==="game")dt*=0.5; // round21 Tab+S
+  if(G.extraVbl>0&&G.screen==="game")dt/=1+G.extraVbl; // round21 Tab+V 等效
   G.prevPX=P.x;G.prevPZ=P.z; // B5 插值前狀態
   G.time+=dt;
   // A6 attract：標題畫面 timeout 0x41a/70≈15秒後輪播下一支 demo
@@ -5585,6 +5754,8 @@ function uiSignature(){
   if(["control","keybind","controls"].includes(G.screen))
     parts.push(JSON.stringify(KEYBINDS),G.bindingAction||"");
   if(G.screen==="jukebox")parts.push(MUSIC.current);
+  if(G.screen==="cheat")parts.push(G.cheatMode,P.god?1:0,G.slowMotion?1:0,
+    G.borderColor,G.extraVbl,P.health,P.ammo,P.score);
   parts.push(G.level?1:0,G.levelSettled?1:0);
   if(G.screen!=="game")parts.push(cursorPic()); // D26 游標相位不致遊戲中每0.5秒重繪
   if(G.lastIntermission)parts.push(G.lastIntermission.timeText,
@@ -5610,6 +5781,7 @@ function drawScreen(){
   else if(scr==="episode")drawEpisodeMenu();
   else if(scr==="difficulty")drawDifficultyMenu();
   else if(scr==="pause")drawPause();
+  else if(scr==="cheat")drawCheatMenu();
   else if(scr==="intermission")drawIntermission();
   else if(scr==="episodeEnd"){
     const t=G.episodeTotals||{time:0,levels:Array(8).fill(null)};
@@ -5694,6 +5866,8 @@ function drawScreen(){
       c.strokeStyle="#a80000";c.lineWidth=3;c.strokeRect(bx,by,bw,bh);
       menuText("準備戰鬥！",UI.W/2,by+bh/2,bh*0.52,"#ffcf54","center",true);
     }
+    if(G.borderColor!=null){c.strokeStyle=VGA16[G.borderColor];
+      c.lineWidth=8;c.strokeRect(4,4,UI.W-8,UI.H-8);} // round21 Tab+B
     if(G.demo){ // C31 標籤避觸控 ESC 區並註明退出方式
       const lab="示範模式（按任意鍵返回）";
       menuText(lab,UI.touch?UI.W/2+70:UI.W/2,26,
@@ -5785,7 +5959,7 @@ window.__WOLF_GAME__={G,P,S,UI,ASSETS,loadLevel,newGame,startLevel,exitLevel,
   handleFunctionKey,canSaveNow,inTransition,stopAllSfx,QUIT_MSGS,CONTROL_ACTIONS,
   storageAvailable,saveSlotsInfo,startDemo,finishDemo,loadHighScores,insertHighScore,qualifiesHighScore,saveChecksum,soundPriority,JUKEBOX,MUSIC_UNUSED,setEpisodeEnd,setGameOver,confirmTextEntry,cancelTextEntry,doorInFront,applyPickup,accumulateEpisodeTotals,update,updateDemo,
   computeLayout,saveGame,loadGame,touchLookFactor,doorAABB,updateAttack,clearAttack,fireWeapon,findPath,exitDemo,
-  touchButtons,escButton,inEscButton,nearestTouchButton,joyAnalog,toggleMinimap,applyMliCheat,checkMliCheat,minimapGeom,minimapProject,drawMinimap,MINIMAP_RANGE,switchWeapon,cycleWeapon,switchPrevWeapon,modelStatic,modelIoU,playerHeight,adjustSetting,clearInputs,clearConfirms,autoPauseOnHide,TOUCH,
+  touchButtons,escButton,inEscButton,nearestTouchButton,joyAnalog,toggleMinimap,applyMliCheat,checkMliCheat,cheatItems,applyCheat,drawCheatMenu,minimapGeom,minimapProject,drawMinimap,MINIMAP_RANGE,switchWeapon,cycleWeapon,switchPrevWeapon,modelStatic,modelIoU,playerHeight,adjustSetting,clearInputs,clearConfirms,autoPauseOnHide,TOUCH,
   KEY_ACTIONS,KEY_DEFAULTS,get KEYBINDS(){return KEYBINDS;},bindKey,resetKeybinds,actionDown,keyLabel,controlLines,requestMouseLock,HELD_CODES,HELD_MOUSE,
   MUSIC,MUSIC_NAMES,LEVEL_SONGS,parseIMF,decodeAllMusic,startMusic,stopMusic,Opl2,ImfPlayer,
   updateMusic,desiredMusic,musicRMS,
