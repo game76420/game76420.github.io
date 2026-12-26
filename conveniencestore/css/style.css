@@ -289,3 +289,9 @@ body:has(#overlay:not([aria-hidden="true"])) #msgToast{top:calc(52px + env(safe-
 .dfm88-title>span[role="heading"]{display:inline-block;max-width:calc(100% - 42px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
 .dfm94-close::after,.dfm-box-close::after{left:-26px;right:-2px;top:-15px;bottom:-15px}
 .dfm88-title.dfm94-title-tool{padding-right:2px!important}
+
+/*v153 B19/B20 DFM crHandPoint:TSAccess ListBox1/TSEdit CargoList/StoreList StoreListBox與TSEdit ComboBox2*/
+#laList,[data-dfm89="ListBox1"],[data-dfm89="CargoList"],[data-dfm89="StoreListBox"]{cursor:pointer}
+#floorSel,[data-dfm89="ComboBox2"]{cursor:pointer}
+/*v153 D Cursor:原版Win32標題列為預設箭頭,非move;拖曳功能不變*/
+.dfm88-title,.dfm94-title,.cs-win .choice-store-title,.cs-win #choiceStoreTypeBox>h2{cursor:default}

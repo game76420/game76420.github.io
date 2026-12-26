@@ -97,7 +97,7 @@ if(typeof showRecruitArrival==="function"){
   safe(function(){tab="staff";renderAll();});
   safe(function(){
    var at=typeof numStrict==="function"?numStrict(G&&G._candExpireAt):null;
-   if(at!=null&&at>0&&typeof recruitNowH==="function"&&at<recruitNowH()+2)G._candExpireAt=recruitNowH()+2;
+   /*v153 E04 不延長應徵者效期0x4840a0*/
   });
   safe(function(){playSound("OH");});
   var ok=typeof showExpertSpeech==="function"&&showExpertSpeech("hr",

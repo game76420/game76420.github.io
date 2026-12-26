@@ -89,16 +89,23 @@ function _winFit(r,availW,availH){
     if(z<0.999&&"zoom" in root.style)root.style.zoom=String(Math.max(0.05,Math.round(z*1000)/1000));
   }catch(e){}
 }
-function _winClamp(r){
+function _winClamp(r,userDrag){
   var el=r.el,vw=window.innerWidth,vh=window.innerHeight;
   var w=el.offsetWidth||0,h=el.offsetHeight||0;
   var left=parseFloat(el.style.left)||0,top=parseFloat(el.style.top)||0;
+  if(userDrag){
+    /*v153 D 拖曳邊界:原版top-level對話窗可部分拖出畫面(Win32),僅保留標題列40px可達;
+      開窗/resize/cascade仍完整入鏡(HTML適配,手機不溢出)*/
+    left=Math.max(-(w-40),Math.min(left,vw-40));
+    top=Math.max(0,Math.min(top,vh-24));
+  }else{
   /*HTML適配:窄於視口的窗完整入鏡(手機右緣不溢出),寬窗靠窗內捲動*/
   if(w<=vw-8)left=Math.max(4,Math.min(left,vw-w-4));
   else left=Math.max(4,Math.min(left,Math.max(4,vw-80)));
   /*v150 窗高放得下時完整入鏡(底部不切),放不下才保留標題可達*/
   if(h<=vh-8)top=Math.max(4,Math.min(top,vh-h-4));
   else top=Math.max(4,Math.min(top,Math.max(4,vh-40)));
+  }
   el.style.left=Math.round(left)+"px";
   el.style.top=Math.round(top)+"px";
 }
@@ -107,13 +114,19 @@ function _winDefaultPos(cls,el){
   var w=el.offsetWidth||300,h=el.offsetHeight||200;
   var cascade=(_winReg.size%5)*18;
   var left,top;
-  if(cls==="TStep"){ /* poDesigned Left837/Top97 固定右側與編輯器並存 */
-    left=vw-w-12;top=Math.min(84,Math.max(4,vh-h-12));
-  }else if(cls==="TEmploy_StoreMan"){ /* poDesigned L442/T189（936 寬主視窗比例） */
-    left=Math.round(vw*442/936);top=Math.min(189,Math.max(4,vh-120));
-  }else if(cls==="TStoreList"){ /* poDesigned L500/T376 */
-    left=Math.round(vw*500/936);top=Math.min(376,Math.max(4,vh-h-12));
-  }else{ /* poScreenCenter/poDesktopCenter 置中;v152 E16單窗不偏移,多窗才cascade偏移(HTML適配) */
+  /*v153 D Position:poDesigned依DFM Left/Top對936x574主視窗等比(HTML適配縮放+clamp);
+    poDesktopCenter置中於主視窗(stage)矩形,poScreenCenter置中於視口,兩者區分*/
+  var _designed={TStep:[837,97],TEmploy_StoreMan:[442,189],TStoreList:[500,376]}[cls];
+  var _pos=(typeof d94ChromeOf==="function")?d94ChromeOf(cls).position:null;
+  if(_designed){
+    left=Math.round(vw*_designed[0]/936);top=Math.round(vh*_designed[1]/574);
+  }else if(_pos==="poDesktopCenter"){
+    var _stage=document.querySelector("#stage");
+    var _r=_stage?_stage.getBoundingClientRect():null;
+    var off2=_winReg.size>1?cascade:0;
+    if(_r&&_r.width>0){left=_r.left+(_r.width-w)/2+off2;top=_r.top+(_r.height-h)/2+off2;}
+    else{left=(vw-w)/2+off2;top=(vh-h)/2+off2;}
+  }else{ /* poScreenCenter 置中;v152 E16單窗不偏移,多窗才cascade偏移(HTML適配) */
     var off=_winReg.size>1?cascade:0;
     left=(vw-w)/2+off;top=(vh-h)/2+off;
   }
@@ -129,7 +142,8 @@ function focusWindow(cls,opts){
     var target=null;
     if(opts&&opts.focusEl&&r.el.contains(opts.focusEl))target=opts.focusEl;
     if(!target){
-      var cands=r.el.querySelectorAll("input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled]):not(.dfm94-close):not(.dfm-box-close),[tabindex=\"0\"]");
+      /*v153 D Tab:標題列非DFM控件不在TabOrder,首焦點跳過標題列取首個控件*/
+      var cands=r.el.querySelectorAll("input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled]):not(.dfm94-close):not(.dfm-box-close),[tabindex=\"0\"]:not(.dfm88-title):not(.dfm94-title)");
       for(var i=0;i<cands.length;i++){
         if(cands[i].getClientRects&&cands[i].getClientRects().length){target=cands[i];break;}
       }
@@ -276,7 +290,7 @@ document.addEventListener("pointerdown",function(e){
     if(pid!=null&&ev.pointerId!==pid)return;
     win.style.left=Math.round(ox+ev.clientX-sx)+"px";
     win.style.top=Math.round(oy+ev.clientY-sy)+"px";
-    _winClamp(r);
+    _winClamp(r,true);
   };
   var up=function(ev){
     if(ev&&pid!=null&&ev.pointerId!==pid)return;
@@ -313,7 +327,7 @@ document.addEventListener("keydown",function(e){
       e.preventDefault();
       win.style.left=Math.round((parseFloat(win.style.left)||0)+d[0])+"px";
       win.style.top=Math.round((parseFloat(win.style.top)||0)+d[1])+"px";
-      _winClamp(r0);
+      _winClamp(r0,true);
       return;
     }
     if(e.key==="Home"){

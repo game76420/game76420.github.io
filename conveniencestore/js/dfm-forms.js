@@ -1,6 +1,7 @@
 const DFM88_FORMS={mancontrol:{cls:"TManControl",caption:"人事室專家",w:654,h:415},mediapro:{cls:"TMediaPro",caption:"傳播媒體專家",w:633,h:370},moneycontrol:{cls:"TMoneyControl",caption:"會計室專家",w:626,h:511},attack:{cls:"TAttackForm",caption:"絕地任務",w:376,h:393},warehouse:{cls:"TWareHouseSet",caption:"這裏是倉庫啦~",w:587,h:311},setcargo:{cls:"TSetCargo",caption:"商品價格設定",w:613,h:289},};function d88pos(x,y,w,h){return`position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;box-sizing:border-box`;}
-function d88lab(x,y,w,h,text,extra){return`<span class="dfm88-lab" title="${escUI(text)}" style="${d88pos(x,y,w,h)};min-width:${w}px;max-width:${w}px;flex:none;padding:0${extra||""}">${escUI(text)}</span>`;}/*v152 B-02 標籤固定DFM寬不縮寬*/
-function d88fld(x,y,w,h,text,id,extra){return`<span class="dfm88-fld" title="${escUI(text)}" ${id?`id="${id}"`:""} style="${d88pos(x,y,w,h)};padding:0${extra||""}">${escUI(text)}</span>`;}
+/*v153 D Hint:TLabel/TStaticText DFM無Hint/ShowHint,標籤與欄位不掛title tooltip(aria文字保留於內容)*/
+function d88lab(x,y,w,h,text,extra){return`<span class="dfm88-lab" style="${d88pos(x,y,w,h)};min-width:${w}px;max-width:${w}px;flex:none;padding:0${extra||""}">${escUI(text)}</span>`;}/*v152 B-02 標籤固定DFM寬不縮寬*/
+function d88fld(x,y,w,h,text,id,extra){return`<span class="dfm88-fld" ${id?`id="${id}"`:""} style="${d88pos(x,y,w,h)};padding:0${extra||""}">${escUI(text)}</span>`;}
 function d88bevel(x,y,w,h){return`<span class="dfm88-bevel" style="${d88pos(x,y,w,h)};border:1px inset #d4d0c8"></span>`;}/*v147 C21 bsLowered預設,raised由d98覆寫*/
 function d88bar(x,y,w,h,v,max,label){const _mx=Number.isFinite(+max)&&+max>0?+max:100,_v=clamp(Number.isFinite(+v)?+v:0,0,_mx),pct=clamp(_v/_mx*100,0,100);return`<span class="dfm88-bar" title="${Math.round(_v)}" style="${d88pos(x,y,w,h)}" role="progressbar"/*v150x1 H21進度條Hint=數值Position FormShow 0x4be532起*/${label?`aria-label="${escUI(label)}"`:""} aria-valuemin="0" aria-valuemax="${_mx}" aria-valuenow="${Math.round(_v)}" aria-valuetext="${Math.round(_v)} / ${_mx}（${Math.round(pct)}%）"><i style="width:${pct}%"></i></span>`;}
 function d88imgBtn(x,y,w,h,hint,attrs,inner){const _kb=0;return`<button type="button" tabindex="${_kb}" class="dfm88-imgbtn" style="${d88pos(x,y,w,h)}" title="${escUI(hint)}" aria-label="${escUI(hint)}" ${attrs||""}>${inner||escUI(hint)}</button>`;}
@@ -39,7 +40,7 @@ const _vals=_hist.map(v=>Math.trunc(finNum(v)));
 const _k=_vals.map(v=>Math.trunc(v/1000));/*v147 C14 /1000取整縮放*/
 const _mn=Math.min(0,..._k),_mx=Math.max(1,..._k),_rg=Math.max(1,_mx-_mn);
 const _pts=_k.map((v,i)=>`${(10+i*290/11).toFixed(1)},${(80-(v-_mn)/_rg*70).toFixed(1)}`).join(" ");
-const _wallIdx=64+Math.floor(Math.random()*5);/*v147 C14 壁紙csbtn64+rand%5平鋪*/
+const _wallIdx=64+(typeof csRand==="function"?csRand()%5:Math.floor(Math.random()*5))/*v153 B07 rand%5*/;/*v147 C14 壁紙csbtn64+rand%5平鋪*/
 const _wall=(typeof origSrc==="function")?origSrc("btn",_wallIdx):null;
 let h="";h+=d88bevel(9,10,102,122)+d88expert(10,11,100,120,"exp-account");h+=d88bevel(121,8,257,129);
 h+=d88lab(131,21,74,17,"分      店");
@@ -94,3 +95,126 @@ return _d88HideOrig();};const _d88ShowOrig=(typeof showOverlay==="function")?sho
 return _d88ShowOrig(html,nested,keep);};document.addEventListener("pointerdown",e=>{if(e.button!==0)return;const _ov=$("#overlay");if(!_ov||_ov.style.display!=="flex"||e.target!==_ov)return;const _cur=_d88TopKey();if(_cur!=="warehouse"&&_cur!=="setcargo")return;const _nestedReturn=(typeof _overlayStack!=="undefined"&&Array.isArray(_overlayStack)&&_overlayStack.length>0);if(_cur==="warehouse"&&_nestedReturn){hideOverlay();if(typeof msg==="function")msg("已返回上一層視窗，進貨暫存保留（按倉庫「確定」入倉或「取消」退款）。");return;}
 const _paid=_cur==="warehouse"?_d91WhPaid:0,_hadSnap=_cur==="setcargo"&&!!_d88CargoSnap;hideOverlay();if(_cur==="warehouse"){if(typeof renderAll==="function")renderAll();if(typeof msg==="function")msg(_paid?`已取消進貨暫存，退款 ${fmt(_paid)} 元。`:"已關閉倉庫。");}
 else{if(typeof renderTab==="function")renderTab();if(_hadSnap&&typeof msg==="function")msg("已取消，售價還原開啟前設定。");}});
+
+/*v153 D ManControl Image2-5旗標+MoneyControl Image1旗標(靜態證據,原版exe未執行):
+  ManControl肖像MouseDown Image2 0x4be918/Image3 0x4bea50/Image4 0x4beb68/Image5 0x4bec80:
+  左鍵(cl==0)且Main+0x6a89(IAmSuperMan秘技0x46fa81)才計數,計數器form+0x4bc/4be/4c0/4c2,
+  第6下歸零開TTestForm2(類別ref 0x659478)ShowModal,員工等級byte(store+0xde95/ded1/df0d/df49)
+  傳入form+0x2d0,關閉後寫回並更新ClassText(+0x45c/464/46c/318)。
+  TTestForm2 DFM off0x38e4ec L344/T207 client231x40 caption改等級囉! bsDialog BorderIcons[] poDesigned;
+  ClassText 8,8,94x28 TabOrder0;Button1 OK 152,8,75x25 TabOrder1 Click0x4e08e4 Close;
+  UpDown1 101,7,20x30 TabOrder2 Click0x4e094c:上+1上限10,下-1下限1(>0才減);FormShow0x4e08ec顯示等級。
+  MoneyControl Image1Click 0x4f14a0:Main+0x6a8c(IHaveNoMoney 0x46f784)才計數form+0x30d,第6下開
+  TTestForm1(0x6532a8)ShowModal,計數歸零0x4f1540。TTestForm1 DFM off0x38e118 L332/T409 234x46
+  caption改錢要趁現在...;Button1 OK 152,8 TabOrder0;MoneyText 8,8,94x28 TabOrder1;UpDown1 101,7,20x30;
+  FormShow0x4cf0e4讀目前店現金;UpDown0x4cf184依Main+0xd1240難度:0→±10000,1/2→±1000000直接改現金;
+  FormClose0x4cf9f4差額入帳(HTML現金即G.cash,適配:直接改G.cash並重繪)。難度byte與G.difficulty對應為推定明標。*/
+var _d153ManCnt={manager:0,late:0,early:0,mid:0};
+var _d153MoneyCnt=0;
+function _d153PlaceDesigned(cls,L,T){
+  var box=document.querySelector("#overlayBox");if(!box)return;
+  var place=function(){
+    if(!box.isConnected||!box.querySelector('[data-d153-form="'+cls+'"]')){window.removeEventListener("resize",place);return;}
+    box.style.transform="";var r=box.getBoundingClientRect();
+    var dx=Math.max(4,Math.min(window.innerWidth*L/936,Math.max(4,window.innerWidth-r.width-4)))-r.left;
+    var dy=Math.max(4,Math.min(window.innerHeight*T/574,Math.max(4,window.innerHeight-r.height-4)))-r.top;
+    box.style.transform="translate("+Math.round(dx)+"px,"+Math.round(dy)+"px)";
+  };
+  place();window.addEventListener("resize",place);
+}
+function _d153TestFormHTML(cls,caption,value){
+  var inner='<span class="dfm88-fld" data-d153-value="1" style="'+d88pos(8,8,94,28)+';font-size:16px;line-height:28px;text-align:left;padding:0 2px">'+escUI(value)+'</span>'
+    +'<span class="dfm88-updown" style="'+d88pos(101,7,20,30)+'" role="spinbutton" tabindex="0" data-d153-spin="1" aria-label="'+escUI(caption)+'數值" aria-valuenow="'+escUI(value)+'">'
+    +'<button type="button" tabindex="-1" data-d153-up="1" aria-label="增加">▲</button>'
+    +'<button type="button" tabindex="-1" data-d153-up="-1" aria-label="減少">▼</button></span>'
+    +'<button type="button" class="dfm89-btn" data-d153-ok="1" style="'+d88pos(152,8,75,25)+';font-size:13px">OK</button>';
+  return d94ChromeWrap(cls,caption,231,40,inner,'data-d153-form="'+cls+'" data-dfm-caption="'+escUI(caption)+'"',false);
+}
+function _d153OpenTestForm2(role){
+  var s=store();if(!s||!s.staff||!s.staff[role])return;
+  var p=s.staff[role];
+  var lv=Math.max(1,Math.min(10,Math.trunc(+p.level)||1));
+  var nested=!!(document.querySelector("#overlay")&&document.querySelector("#overlay").style.display==="flex");
+  showOverlay(_d153TestFormHTML("TTestForm2","改等級囉!",lv),nested);
+  _d153PlaceDesigned("TTestForm2",344,207);
+  var valEl=document.querySelector('[data-d153-form="TTestForm2"] [data-d153-value]');
+  var spin=document.querySelector('[data-d153-form="TTestForm2"] [data-d153-spin]');
+  var setLv=function(n){lv=Math.max(1,Math.min(10,n));if(valEl)valEl.textContent=String(lv);if(spin)spin.setAttribute("aria-valuenow",String(lv));};
+  document.querySelectorAll('[data-d153-form="TTestForm2"] [data-d153-up]').forEach(function(b){
+    b.onclick=function(){setLv(lv+(+b.getAttribute("data-d153-up")));};
+  });
+  if(spin)spin.onkeydown=function(e){
+    if(e.key==="ArrowUp"){e.preventDefault();setLv(lv+1);}
+    else if(e.key==="ArrowDown"){e.preventDefault();setLv(lv-1);}
+  };
+  var ok=document.querySelector('[data-d153-form="TTestForm2"] [data-d153-ok]');
+  if(ok){ok.focus({preventScroll:true});ok.onclick=function(){
+    p.level=lv;/*寫回員工等級byte(0x4bed19等),ClassText同步*/
+    hideOverlay();
+    var fld=document.querySelector('[data-d153-class="'+role+'"]');
+    if(fld)fld.textContent=String(lv);
+    if(typeof renderTab==="function")renderTab();
+  };}
+}
+function _d153OpenTestForm1(){
+  var nested=!!(document.querySelector("#overlay")&&document.querySelector("#overlay").style.display==="flex");
+  showOverlay(_d153TestFormHTML("TTestForm1","改錢要趁現在...",Math.trunc(+G.cash||0)),nested);
+  _d153PlaceDesigned("TTestForm1",332,409);
+  var valEl=document.querySelector('[data-d153-form="TTestForm1"] [data-d153-value]');
+  var spin=document.querySelector('[data-d153-form="TTestForm1"] [data-d153-spin]');
+  var step=(+G.difficulty===0)?10000:1000000;/*Main+0xd1240:0→1萬,1/2→100萬(0x4cf1e9/0x4cf49d/0x4cf751)*/
+  var apply=function(d){
+    G.cash=Math.trunc(+G.cash||0)+d*step;
+    if(valEl)valEl.textContent=String(Math.trunc(G.cash));
+    if(spin)spin.setAttribute("aria-valuenow",String(Math.trunc(G.cash)));
+  };
+  document.querySelectorAll('[data-d153-form="TTestForm1"] [data-d153-up]').forEach(function(b){
+    b.onclick=function(){apply(+b.getAttribute("data-d153-up"));};
+  });
+  if(spin)spin.onkeydown=function(e){
+    if(e.key==="ArrowUp"){e.preventDefault();apply(1);}
+    else if(e.key==="ArrowDown"){e.preventDefault();apply(-1);}
+  };
+  var ok=document.querySelector('[data-d153-form="TTestForm1"] [data-d153-ok]');
+  if(ok){ok.focus({preventScroll:true});ok.onclick=function(){
+    hideOverlay();
+    if(typeof draw==="function")draw();
+    if(typeof renderTab==="function")renderTab();
+    var fld=document.querySelector("[data-d153-cash]");
+    if(fld)fld.textContent="金額: "+Math.trunc(+G.cash||0)+"元";
+  };}
+}
+var _d153OpenMan0=openManControl88;
+openManControl88=function(opts){
+  _d153OpenMan0(opts);
+  var can=document.querySelector('[data-dfm88="mancontrol"]');if(!can)return;
+  var roles=["manager","late","early","mid"];
+  var ports=can.querySelectorAll(".dfm88-portrait");
+  /*ports[0]=專家肖像,ports[1..4]=Image2..5員工肖像(128/261/396/532,47,105x120)*/
+  var classFlds=[].filter.call(can.querySelectorAll(".dfm88-fld"),function(f){return f.style.top==="187px";});
+  roles.forEach(function(role,i){
+    if(classFlds[i])classFlds[i].setAttribute("data-d153-class",role);
+    var el=ports[i+1];if(!el)return;
+    el.setAttribute("data-d153-portrait",role);
+    el.onmousedown=function(e){
+      if(e.button!==0)return;/*mbLeft only*/
+      if(!(G&&G.cheatFlags&&G.cheatFlags.superMan))return;/*Main+0x6a89*/
+      _d153ManCnt[role]++;
+      if(_d153ManCnt[role]>=6){_d153ManCnt[role]=0;_d153OpenTestForm2(role);}
+    };
+  });
+};
+var _d153OpenMoney0=openMoneyControl88;
+openMoneyControl88=function(){
+  _d153OpenMoney0();
+  var can=document.querySelector('[data-dfm88="moneycontrol"]');if(!can)return;
+  var el=can.querySelector(".dfm88-portrait");if(!el)return;
+  el.setAttribute("data-d153-money-img","Image1");
+  var cashFld=[].filter.call(can.querySelectorAll(".dfm88-fld"),function(f){return f.style.left==="469px"&&f.style.top==="20px";})[0];
+  if(cashFld)cashFld.setAttribute("data-d153-cash","1");
+  el.onclick=function(){
+    if(!(G&&G.cheatFlags&&G.cheatFlags.noMoney))return;/*Main+0x6a8c,未開旗標不計數*/
+    _d153MoneyCnt++;
+    if(_d153MoneyCnt>=6){_d153MoneyCnt=0;_d153OpenTestForm1();}
+  };
+};

@@ -821,3 +821,27 @@ if(typeof endDay==="function"){
   };
 }
 })();
+
+/*v153 D MoneyControl Image1旗標綁定(v148版openMoneyControl88取代dfm-forms版,故在此包裝):
+  Image1Click 0x4f14a0 Main+0x6a8c(IHaveNoMoney)計數form+0x30d,第6下開TTestForm1,見dfm-forms.js _d153OpenTestForm1*/
+if(typeof openMoneyControl88==="function"&&typeof _d153OpenTestForm1==="function"){
+  var _d153Money148=openMoneyControl88;
+  openMoneyControl88=function(){
+    var r=_d153Money148.apply(this,arguments);
+    try{
+      var can=document.querySelector('[data-dfm88="moneycontrol"]');
+      var el=can?can.querySelector(".dfm88-portrait"):null;
+      if(el){
+        el.setAttribute("data-d153-money-img","Image1");
+        el.onclick=function(){
+          if(!(typeof G!=="undefined"&&G&&G.cheatFlags&&G.cheatFlags.noMoney))return;
+          _d153MoneyCnt++;
+          if(_d153MoneyCnt>=6){_d153MoneyCnt=0;_d153OpenTestForm1();}
+        };
+      }
+      var cashFld=can?[].filter.call(can.querySelectorAll(".dfm88-fld"),function(f){return f.style.left==="469px"&&f.style.top==="20px";})[0]:null;
+      if(cashFld)cashFld.setAttribute("data-d153-cash","1");
+    }catch(e){}
+    return r;
+  };
+}
