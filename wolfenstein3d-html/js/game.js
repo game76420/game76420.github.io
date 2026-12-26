@@ -961,7 +961,9 @@ function buildVoxelModel(key,masks,maxDepth,opts){
   }
   const occ=new Uint8Array(64*64*64);
   let minX=64,maxX=-1,minY=64,maxY=-1,minZ=64,maxZ=-1,voxels=0;
-  for(let y=0;y<64;y++)for(let iz=0;iz<64;iz++)for(let ix=0;ix<64;ix++){
+  // round14：靜態物件底部地面陰影列不堆體素（陰影被堆成實心黑/灰板根因）
+  const trimBot=(opts&&opts.trimBottomRows)||0;
+  for(let y=0;y<64-trimBot;y++)for(let iz=0;iz<64;iz++)for(let ix=0;ix<64;ix++){
     if(maxDepth&&Math.abs(iz-31.5)>maxDepth/2)continue;
     let ok=true;
     for(const m of ms){const u=m.uMap[iz*64+ix];
@@ -971,22 +973,35 @@ function buildVoxelModel(key,masks,maxDepth,opts){
     if(ix<minX)minX=ix;if(ix>maxX)maxX=ix;if(y<minY)minY=y;if(y>maxY)maxY=y;
     if(iz<minZ)minZ=iz;if(iz>maxZ)maxZ=iz;
   }
-  function sampleColor(phi,ix,y,iz){
+  function sampleColor(dir,ix,y,iz){
+    const phi=dir.phi;
     let best=null,bd=1e9;
     for(const m of ms){const d=Math.abs(angNorm(phi-m.phi));if(d<bd){bd=d;best=m;}}
     const u=clamp(best.uMap[iz*64+ix],0,63);
+    const spr=S.sprites[best.sprite];
+    const px=(uu,yy)=>spr?spr.idx[yy*64+(best.flip?63-uu:uu)]:-1;
     let idx=-1;
-    if(best.colorMap)idx=best.colorMap[y*64+u];
-    if(idx<0&&S.sprites[best.sprite])
-      idx=S.sprites[best.sprite].idx[y*64+(best.flip?63-u:u)];
-    if(idx<0&&S.sprites[best.sprite]){ // 交集外取樣 fallback：同列最近不透明
-      const row=S.sprites[best.sprite].idx;
-      for(let r=1;r<64&&idx<0;r++){
-        if(u-r>=0)idx=row[y*64+(best.flip?63-(u-r):u-r)];
-        if(idx<0&&u+r<64)idx=row[y*64+(best.flip?63-(u+r):u+r)];
+    // round14 頂/底面：取該欄最上/最下不透明像素色（表面色），
+    // 舊版取頂列輪廓/空白列，fallback 同列最近把黑輪廓塗滿整個頂面成黑板
+    if(dir.axis===1&&spr){
+      if(dir.sign>0){for(let yy=0;yy<64&&idx<0;yy++)idx=px(u,yy);}
+      else{for(let yy=63;yy>=0&&idx<0;yy--)idx=px(u,yy);}
+    }
+    if(idx<0&&best.colorMap)idx=best.colorMap[y*64+u];
+    if(idx<0)idx=px(u,y);
+    if(idx<0&&spr){ // 交集外取樣 fallback：2D 最近不透明（舊版只找同列，
+      // 整列空白時 idx=-1 落到 palette[0] 純黑，地面黑板根因之一）
+      outer:for(let r=1;r<64;r++){
+        for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+          if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
+          const uu=u+dx,yy=y+dy;
+          if(uu<0||uu>63||yy<0||yy>63)continue;
+          idx=px(uu,yy);if(idx>=0)break outer;
+        }
       }
     }
-    return S.palette[Math.max(0,idx)];
+    if(idx<0)idx=0; // 精靈全透明才可能走到，保留防呆
+    return S.palette[idx];
   }
   // Greedy 合併面（round11 效能）：同平面同色相鄰體素面合併為矩形，
   // 靜態物件改體素後面數仍受控，手機旋轉不退步。座標：ix/iy/iz 體素格，
@@ -1041,7 +1056,7 @@ function buildVoxelModel(key,masks,maxDepth,opts){
               ny=iy+(dir.axis===1?dir.sign:0),
               nz=iz+(dir.axis===2?dir.sign:0);
         if(isOcc(nx,ny,nz))continue;
-        const p=sampleColor(dir.phi,ix*STEP+(STEP>>1),63-(iy*STEP+(STEP>>1)),iz*STEP+(STEP>>1));
+        const p=sampleColor(dir,ix*STEP+(STEP>>1),63-(iy*STEP+(STEP>>1)),iz*STEP+(STEP>>1));
         const r=Math.min(1,p[0]/255*dir.sh),g=Math.min(1,p[1]/255*dir.sh),
               b=Math.min(1,p[2]/255*dir.sh);
         const gi=v*N+u;
@@ -1109,19 +1124,42 @@ function modelSingle(si,depth){ // 單方向：正面+鏡像背面+推導左右�
 // 靜態物件/道具/掉落物（原版單方向精靈）：正面+鏡像背面+推導側面。
 // 深度依物件型態推導（derived 呈現層）：扁平物（血窪/骨頭/鑰匙/食物）
 // 薄、家具/桶/燈柱厚、旗/柵欄/藤蔓薄板。keepVerts 供合併幾何。
-const STATIC_FLAT_DEPTH={41:8,46:10,48:8,49:8,17:12,6:20,16:20,4:26,19:26};
+const STATIC_FLAT_DEPTH={41:8,46:8,48:8,49:8,17:10,6:14,16:14,4:18,19:18};
+// round14 底部地面陰影列偵測：原版精靈底部寬幅暗灰陰影列若堆體素，
+// 會變成地面實心黑/灰厚板（使用者回報）。只裁連續底部列（最多4列），
+// 條件：寬幅、絕大多數暗中性色；物件本體彩色/亮色列不受影響。
+function staticShadowRows(si){
+  const spr=S.sprites[si];if(!spr)return 0;
+  const bb=spriteBBoxCached(si),w=bb.maxX-bb.minX+1;
+  let trim=0;
+  for(let y=63;y>=60&&y>bb.minY+2;y--){
+    let opaque=0,dark=0,x0=64,x1=-1;
+    for(let x=0;x<64;x++){
+      const idx=spr.idx[y*64+x];if(idx<0)continue;
+      opaque++;if(x<x0)x0=x;if(x>x1)x1=x;
+      const c=S.palette[idx],mx=Math.max(c[0],c[1],c[2]),mn=Math.min(c[0],c[1],c[2]);
+      if(mx<110&&mx-mn<14)dark++;
+    }
+    if(opaque>=16&&(x1-x0+1)>=w*0.6&&dark/opaque>0.75)trim++;
+    else break;
+  }
+  return trim;
+}
 function modelStatic(si){
   const bb=spriteBBoxCached(si),w=bb.maxX-bb.minX+1,h=bb.maxY-bb.minY+1;
   let d=STATIC_FLAT_DEPTH[si];
-  if(d==null)d=h<=15?clamp(Math.round(w*0.5),6,28)
-                     :clamp(Math.round(w*0.8),10,42);
-  const key="mst_"+si+"_"+d;
+  // round14 深度收斂：舊版 w*0.8（上限42）使床/井/桌變滿格厚板
+  if(d==null)d=h<=15?clamp(Math.round(w*0.35),5,18)
+                     :clamp(Math.round(w*0.45),8,24);
+  const trim=staticShadowRows(si);
+  const key="mst14_"+si+"_"+d+"_"+trim;
   if(modelCache[key])return buildVoxelModel(key,[]); // D33 快取先行
   return buildVoxelModel(key,[
     {sprite:si,phi:0},
     {sprite:si,phi:Math.PI,flip:true,derived:true},
     sideMask(si,1,d),sideMask(si,-1,d)],d,
-    {keepVerts:true,step:2,shadeSet:[1,.9,.94,.94,1,.6]}); // D07 flatShade
+    {keepVerts:true,step:2,shadeSet:[1,.9,.94,.94,1,.6],
+     trimBottomRows:trim}); // D07 flatShade
 }
 // 模型剪影 IoU（量化用）：投影模型佔據與各方向精靈剪影比對
 function modelIoU(model,si,phi){
@@ -1692,9 +1730,10 @@ function buildStaticVoxelVerts(){
     const f=staticFacing(L,st);
     const fx=Math.sin(f),fz=-Math.cos(f),lx=-Math.cos(f),lz=-Math.sin(f);
     const mv=m.verts;
+    const yBase=(m.bbox.minY<=6?m.bbox.minY:0); // round14 貼地不浮空
     for(let i=0;i<mv.length;i+=6){
       const X=mv[i],Y=mv[i+1],Z=mv[i+2];
-      verts.push(st.x+(lx*X+fx*Z)/64,Y/64,st.z+(lz*X+fz*Z)/64,
+      verts.push(st.x+(lx*X+fx*Z)/64,(Y-yBase)/64,st.z+(lz*X+fz*Z)/64,
                  mv[i+3],mv[i+4],mv[i+5]);
     }
   }
@@ -1742,7 +1781,9 @@ function drawVoxelProps(mvp){
   };
   for(const dr of L.drops||[]){
     if(dr.taken)continue;
-    draw(modelStatic(dr.sprite),dr.x,dr.z,dr.facing??Math.PI,1,0,1); // D21
+    const dm=modelStatic(dr.sprite);
+    draw(dm,dr.x,dr.z,dr.facing??Math.PI,1,
+      -(dm.bbox.minY<=6?dm.bbox.minY:0)/64,1); // D21+round14貼地
   }
   for(const pr of L.projectiles||[]){
     const facing=Math.atan2(pr.dx||0,-(pr.dz||0));
