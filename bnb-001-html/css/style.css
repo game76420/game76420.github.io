@@ -1233,3 +1233,27 @@ body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif}
 /* R50 D ShopImg Lucci數字幀19-28原生10x14(1.25x1.75cqw),Cash幀9-18原生15x20維持2.5cqw高;持有數字同Lucci幀須cqw縮放 */
 .shop-item .shop-price-lucci img{width:1.25cqw;height:1.75cqw}
 .shop-item .shop-owned img{width:1.25cqw;height:1.75cqw;vertical-align:-.35cqw}
+
+/* ===== R51 熱修:滑動方向控制被當文字選取(FB內建瀏覽器特別明顯) =====
+   根因:fixed50 只有 .touch-btn/.touch-page-btn 本身 user-select:none,
+   body/#wrap/#touch/#joystick/.screen 等容器與畫面文字皆 auto,
+   且全站無 -webkit-touch-callout。FB in-app webview 長按/滑動跨出
+   按鈕即選取文字+跳長按選單,瀏覽器接管手勢送 pointercancel,
+   搖桿 resetJoy 後方向控制中斷。手機控制防選取屬 HTML 適配修正,
+   非原版規則(原版為 Windows 程式無此問題),揭露。
+   修法:全遊戲畫面禁選取/禁 callout/禁拖曳;帳密/聊天/房名等
+   輸入框保留可選取編輯;選圖清單保留 pan-y 上下捲。 */
+html,body,#wrap,#wrap *{
+  -webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none}
+#wrap input,#wrap textarea,#wrap [contenteditable]{
+  -webkit-user-select:text;user-select:text;
+  -webkit-touch-callout:default}
+#wrap img,#wrap canvas{-webkit-user-drag:none;user-drag:none}
+#touch,#joystick,#joystick-knob,#touch-game,#touch-main,#touch-right,
+#touch-actions,#touch-p2,#touch-pages,
+.touch-btn,.touch-page-btn,.tsm-sort,.tsm-ok,.tsm-cancel{
+  touch-action:none}
+.tsm-list{touch-action:pan-y;overscroll-behavior:contain}
+#dlg-list{touch-action:pan-y;overscroll-behavior:contain}
+.screen{touch-action:none}

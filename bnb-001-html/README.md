@@ -2,10 +2,10 @@
 
 網頁直接玩：https://game76420.github.io/bnb-001-html/
 
-目前版本：第五十輪 fixed50（反編譯查證 111 項實質修正，不自己創造規則）。
-Ledger 442 項全 PASS（實質修正 111／驗證 331），205 張地圖。
+目前版本：第五十一輪 fixed51（滑動控制被當文字選取修正，FB 內建瀏覽器直接點開即新版）。
+Ledger 2936 項全 PASS（實質修正 13／驗證 2923，誠實分計），205 張地圖。
 
-下載完整版 `bnb_all_in_one_rerun_round50.zip`，解壓後雙擊 `index.html` 即可玩（勿在壓縮檔內直接點開）。
-SHA-256：`652a013f13a27c26ff7b79daabb847d05a5a1cd14e62d0a4c9f323635ec397b5`
+下載完整版 `bnb_all_in_one_rerun_round51.zip`，解壓後雙擊 `index.html` 即可玩（勿在壓縮檔內直接點開）。
+SHA-256：`ec8d1d35ae98cb969aab54d092a32b23b4538d535e4f03d4d937398e1eb0f36b`
 
-本輪：UI 狀態幀證據鏈修正、玩法掉落池與定時模型、AI／地圖 footprint 與可推箱系統、商店／資料名稱與尺寸修正；無證據者不自創規則，明細見 `ROUND50_REPORT.md`。
+本輪：全域防文字選取＋防長按 callout＋防拖曳＋JS 事件守衛，輸入框保留可編輯、選圖清單保留上下捲；滑方向控制不再被瀏覽器選取文字吃掉。明細見 `ROUND51_REPORT.md`。

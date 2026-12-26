@@ -7156,6 +7156,26 @@
     if (dlgOpen && !(ev.target.closest && ev.target.closest('#dlg-overlay'))) {
       ev.stopPropagation(); ev.preventDefault(); }
   }, true);
+  /* R51 熱修:FB內建瀏覽器滑動方向控制被當文字選取。
+     CSS已全域禁選取/callout;JS再擋 selectstart/dragstart/contextmenu
+     (長按選單),輸入框除外,避免瀏覽器接管手勢送pointercancel斷控制。
+     HTML適配修正,非原版規則,揭露。 */
+  function r51Editable(t) {
+    return !!(t && t.closest &&
+      t.closest('input,textarea,[contenteditable]'));
+  }
+  ['selectstart', 'dragstart', 'contextmenu'].forEach(function (type) {
+    document.addEventListener(type, function (ev) {
+      if (r51Editable(ev.target)) return;
+      ev.preventDefault();
+    }, { capture: true, passive: false });
+  });
+  document.addEventListener('selectionchange', function () {
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || sel.isCollapsed) return;
+    if (r51Editable(sel.anchorNode && sel.anchorNode.parentElement)) return;
+    try { sel.removeAllRanges(); } catch (e) {}
+  });
   /* 豎版大按鈕多點觸控：pointerId 追蹤，方向與放球可同時按 */
   var touchPointers = {};
   function bindTouch(el, down, up) {
