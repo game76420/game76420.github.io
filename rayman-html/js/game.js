@@ -6,7 +6,20 @@
 const{D,drawAnim,drawAnimBox,drawBray,drawText,textWidth,tileAtlas,blockAt,vigCanvas,stateOf,getDES,drawSpriteRaw,spriteOfRef,bumpPaletteVersion}=window.RAY;
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');
 ctx.imageSmoothingEnabled=false;
-const VW=320,VH=200;
+const VW=320,VH=200; // original logic viewport; wide screens extend scene horizontally (round15 user presentation)
+let viewW=VW,viewExtra=0,viewHalf=0;
+function resizeView(){
+  const w=innerWidth||VW,h=innerHeight||VH;
+  let target=VW;
+  if(w/h>VW/VH)target=Math.round(VH*w/h);
+  target=Math.max(VW,Math.min(960,target));
+  if(target!==viewW){viewW=target;viewExtra=viewW-VW;viewHalf=Math.floor(viewExtra/2);cv.width=viewW;cv.height=VH;}
+  const scale=Math.min(w/viewW,h/VH);
+  cv.style.width=(viewW*scale)+'px';cv.style.height=(VH*scale)+'px';
+}
+addEventListener('resize',resizeView);
+addEventListener('orientationchange',()=>setTimeout(resizeView,50));
+if(window.visualViewport)visualViewport.addEventListener('resize',resizeView);
 const menuPal=D.levels[0].palettes[0];
 let screen='title',menuSel=0,levelSel=0,creditY=0,tick=0;
 // moteur.c horloges(1): horloge[i]=(horloge[i]+1)%i, map_time++ per logic
@@ -594,7 +607,7 @@ function bindButton(id,key){
 if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
 cv.addEventListener('pointerdown',e=>{
   const r=cv.getBoundingClientRect();
-  tapAt((e.clientX-r.left)/r.width*VW,(e.clientY-r.top)/r.height*VH);
+  tapAt((e.clientX-r.left)/r.width*viewW-viewHalf,(e.clientY-r.top)/r.height*VH);
 });
 function onRelease(k){
   if(k==='jump'&&screen==='game'){player.jumpHeld=false; // r11-48 button_released: helico 2->3 on release (RAY_IN_THE_AIR increments), else 1
@@ -1571,14 +1584,14 @@ function inActionZone(o){ // moteur.c in_action_zone: origin screen coords
   if(o.flags&F.KeepActive){
     if(o.type===150&&sko&&sko.there)return true;
     if([94,143].includes(o.type))return true;
-    if(o.type===10)return ((sx+283)&0xffff)<727;
-    if(o.type===157)return ((sx+283)&0xffff)<783;
+    if(o.type===10)return ((sx+283+viewHalf)&0xffff)<727+viewExtra;
+    if(o.type===157)return ((sx+283+viewHalf)&0xffff)<783+viewExtra;
     if(o.type===220||o.type===219){const stn=objects.find(q=>q.type===220);
-      if(o.type===220&&sy+zdy>-50&&((sx+283)&0xffff)<783&&stn&&stn.hp===0){stn.hp=10;setObjState(stn,2,4);}
+      if(o.type===220&&sy+zdy>-50&&((sx+283+viewHalf)&0xffff)<783+viewExtra&&stn&&stn.hp===0){stn.hp=10;setObjState(stn,2,4);}
       return !!(stn&&stn.hp!==0);}
   }
   if(o.active){zdx+=60;zdy+=60;}
-  if(sx<-284-zdx||sx>zdx+444||sy<-144-zdy||sy>zdy+304)return false;
+  if(sx<-284-zdx-viewHalf||sx>zdx+444+viewHalf||sy<-144-zdy||sy>zdy+304)return false;
   if(o.y+o.offsetBY<-30||o.y>level.h*16+30)return false;
   if(o.x+o.offsetBX*2<0||o.x>level.w*16)return false;
   if(o.type===150&&sko)sko.there=true; // IsBossThere set on zone entry
@@ -1586,7 +1599,7 @@ function inActionZone(o){ // moteur.c in_action_zone: origin screen coords
 function updateObject(o){
   if(!o.alive||!o.spawned){
     if(!o.alive&&!o.pool&&!o.dormant&&![58,82,95,133,142,161,2,42,164,99].includes(o.type)
-       &&Math.abs(o.homeX+o.offsetBX-cam.x-160)>560)reinitObject(o); // REINIT when far (r11o-6)
+       &&Math.abs(o.homeX+o.offsetBX-cam.x-160)>560+viewHalf)reinitObject(o); // REINIT when far (r11o-6)
     return;}
   if(o.type===164||o.type===158)return; // door/swapper handled elsewhere
   const c=objCenter(o);
@@ -2095,7 +2108,7 @@ function updateObject(o){
     }else if(bt===10&&(o.flags&F.DieInWater)&&!(o.flags&F.Always))defeatObject(o,true);
   }
   if((t===13||t===151)&&o.spawned&&(isSolidPx(c.x,c.y)||isSolidPx(c.x,c.y+10)))despawn(o); // balle hits wall/floor
-  if((o.flags&F.KillOutside)&&o.pool&&Math.abs(c.x-player.x)>560)despawn(o);
+  if((o.flags&F.KillOutside)&&o.pool&&Math.abs(c.x-player.x)>560+viewHalf)despawn(o);
   if(o.y>level.h*16+160&&o.pool)despawn(o);
   // effect pools auto-despawn after animation
   if(t===79&&o.spawned&&isSolidPx(c.x,c.y+6)){despawn(o);} // 57
@@ -2155,9 +2168,9 @@ function updateEau(o,c){ // DO_EAU_QUI_MONTE/ACTIVE_L_EAU per segment (r13 O29)
   if(o.y<cam.y+120)o.y=cam.y+120; // all worlds clamp
 }
 function eauWrap(o){const sx=o.x-cam.x+8;
-  if(sx<-166){o.x+=505;setObjState(o,0,(o.sub+1)%4);
+  if(sx<-166-viewHalf){o.x+=505+viewExtra;setObjState(o,0,(o.sub+1)%4);
     if(level.world===5){o.y=o.homeY=o.homeY-5;}}
-  else if(sx>366){o.x-=505;setObjState(o,0,(o.sub+3)%4);
+  else if(sx>366+viewHalf){o.x-=505+viewExtra;setObjState(o,0,(o.sub+3)%4);
     if(level.world===5){o.y=o.homeY=o.homeY+5;}}}
 let scrollSpeedX=0,scrollSpeedY=0;
 function updateAutoScroll(){ // DO_AUTO_SCROLL (r11o-52)
@@ -3725,7 +3738,7 @@ function updateWeather(oldCam){ // do_flocons(xmap,ymap,xmap_old,ymap_old)
   for(const f of flocons){
     if(!f.active)continue;
     f.x+=dx;f.y+=dy;
-    const x0=invProj(f.depth,0,160),x320=invProj(f.depth,320,160);
+    const x0=invProj(f.depth,-viewHalf,160),x320=invProj(f.depth,320+viewHalf,160);
     const y0=invProj(f.depth,0,170),y200=invProj(f.depth,200,170);
     if(f.x>x320)f.x=x0;else if(f.x<x0)f.x=x320;
     if(f.y>y200)f.y=y0;else if(f.y<y0)f.y=y200;
@@ -3745,11 +3758,11 @@ function drawFlocons(behind){
     if(!f.active)continue;
     if(behind?f.band<3:f.band>=3)continue;
     const proj=projOf(f.depth);
-    const sx=(160-((proj*160)>>8))+((f.x*proj)>>8);
+    const sx=viewHalf+(160-((proj*160)>>8))+((f.x*proj)>>8);
     const sy=(170-((proj*170)>>8))+((f.y*proj)>>8);
     const sz=stampSize[bandStamp[f.band]];
     // flocon_clipping(0,194,4,316), stamp upper-left test + fits screen
-    if(sx<4||sx>316||sy<0||sy>194||sx+sz>320||sy+sz>200)continue;
+    if(sx<4||sx>viewW-4||sy<0||sy>194||sx+sz>viewW||sy+sz>200)continue;
     for(const[ox,oy,ci]of stamps[bandStamp[f.band]]){
       const c=palette[ci];if(!c)continue;
       ctx.fillStyle='rgb('+c[0]+','+c[1]+','+c[2]+')';
@@ -3799,14 +3812,14 @@ function updateLuciole(){ // DO_LUCIOLE (DO_MOTEUR, gele0)
 }
 function drawLuciole(){ // Display_and_free_luciole + aff_luciole(radius-4): outside circle black
   if(!luc)return;
-  const cx=Math.round(luc.x),cy=Math.round(luc.y),r=Math.max(0,luc.radius-4);
+  const cx=Math.round(luc.x)+viewHalf,cy=Math.round(luc.y),r=Math.max(0,luc.radius-4);
   ctx.fillStyle='#000';
   for(let y=0;y<VH;y++){
     const dy=y-cy;
-    if(Math.abs(dy)>r){ctx.fillRect(0,y,VW,1);continue;}
+    if(Math.abs(dy)>r){ctx.fillRect(0,y,viewW,1);continue;}
     const inner=Math.floor(Math.sqrt(r*r-dy*dy));
     if(cx-inner>0)ctx.fillRect(0,y,cx-inner,1);
-    if(cx+inner<VW)ctx.fillRect(cx+inner,y,VW-(cx+inner),1);
+    if(cx+inner<viewW)ctx.fillRect(cx+inner,y,viewW-(cx+inner),1);
   }
   luc.oldX=luc.x;luc.oldY=luc.y;
 }
@@ -3817,47 +3830,78 @@ function drawPlayer(){
   const[main,sub]=RAY_STATES2[curAnimName]||RAY_STATES2.idle;
   const st=stateOf(1,0,main,sub);if(!st)return;
   // object box origin: anchor (80,78) = feet centre of the collision box
-  const objX=Math.round(p.x+p.w/2-80)-cam.x+8,objY=Math.round(p.y+p.h-78)-cam.y; // screen_x +8
+  const objX=Math.round(p.x+p.w/2-80)-cam.x+8+viewHalf,objY=Math.round(p.y+p.h-78)-cam.y; // screen_x +8
   drawAnimBox(ctx,1,1,st.anim,p.animFrame,objX,objY,80,palette,'lv'+levelIdx+'p'+palIdx,p.dir>0,{scale:p.scale||0,projCenter:[objX+80,objY+78]});
   if(fist){
     const subMap={1:2,3:4,5:6,8:9,10:11,12:13};
     const fst=stateOf(1,2,5,fist.returning?(subMap[fist.initSub]||2):(fist.initSub||1)); // 31 fist_U_turn
     const fdes=getDES(1,4);const fframes=fdes.des.anims[fst.anim].frames;
     drawAnimBox(ctx,level.world,4,fst.anim,(fist.frame||0)%fframes,
-      Math.round(fist.x-60)-cam.x+8,Math.round(fist.y-40)-cam.y,60,palette,'lv'+levelIdx+'p'+palIdx,fist.dir>0); // r11-30/38
+      Math.round(fist.x-60)-cam.x+8+viewHalf,Math.round(fist.y-40)-cam.y,60,palette,'lv'+levelIdx+'p'+palIdx,fist.dir>0); // r11-30/38
   }
   // no charge bar in original; charge shown by fist animation
 }
+function drawWrappedBgRow(vig,srcY,destY,h,off){
+  let srcX=((off-viewHalf)%vig.w+vig.w)%vig.w,destX=0;
+  while(destX<viewW){
+    const w=Math.min(viewW-destX,vig.w-srcX);
+    ctx.drawImage(vig.cv,srcX,srcY,w,h,destX,destY,w,h);
+    destX+=w;srcX=0;
+  }
+}
+function drawVigExtended(vig){
+  if(!vig)return;
+  // mirror alternate copies so menu vignettes extend seamlessly
+  const n0=-Math.ceil(viewHalf/vig.w),n1=Math.ceil((viewW-viewHalf)/vig.w);
+  for(let n=n0;n<n1;n++){
+    const x=viewHalf+n*vig.w;
+    if(n%2===0)ctx.drawImage(vig.cv,x,0);
+    else{ctx.save();ctx.translate(x+vig.w,0);ctx.scale(-1,1);
+      ctx.drawImage(vig.cv,0,0);ctx.restore();}
+  }
+}
 function drawBackground(){
-  ctx.fillStyle='#000';ctx.fillRect(0,0,VW,VH);
+  ctx.fillStyle='#000';ctx.fillRect(0,0,viewW,VH);
   if(!settings.background)return; // BackgroundOn off: black (pcmain.c)
   const vig=vigCanvas(level.vig,palette,'lv'+levelIdx+'p'+palIdx);
   if(!vig)return;
   const def=bandeDef();
   const info=bandeOffsets(def);
-  if(!info){ctx.drawImage(vig.cv,0,0);return;}
+  if(!info){drawVigExtended(vig);return;}
   const v68=v68For(def);
   if(info.heat){ // per-row bande, screen row r = source row r+v68, x wrap extent
     for(let y=0;y<VH;y++){
       const srcY=y+v68;if(srcY>=vig.h)continue;
-      const off=info.rows[srcY]||0;
-      const w1=Math.min(VW,vig.w-off);
-      ctx.drawImage(vig.cv,off,srcY,w1,1,0,y,w1,1);
-      if(w1<VW)ctx.drawImage(vig.cv,0,srcY,VW-w1,1,w1,y,VW-w1,1);
+      drawWrappedBgRow(vig,srcY,y,1,info.rows[srcY]||0);
     }
     return;
   }
-  if(info.type===1){ // vertical bands (columns), source y wraps by scroll_offset
-    let x0=0;
-    def.bands.forEach((band,bi)=>{
-      const len=band[0];
-      if(x0<VW&&len>0){
-        const w=Math.min(len,VW-x0,vig.w-x0),off=info.offsets[bi];
-        if(w>0)for(let y=-off;y<VH;y+=vig.h)
-          ctx.drawImage(vig.cv,x0,0,w,vig.h,x0,y,w,vig.h);
+  if(info.type===1){ // vertical bands (columns); extension mirrors the
+    // 320-wide bande composition (type1 images do not tile horizontally;
+    // repeating bande total length left black columns / misaligned seams)
+    const offsets=[];let acc0=0;
+    def.bands.forEach(b=>{offsets.push(acc0);acc0+=b[0];});
+    let destX=0;
+    while(destX<viewW){
+      const origX=destX-viewHalf;
+      const r=((origX%640)+640)%640;
+      const flip=r>=VW;
+      const m=flip?639-r:r;
+      let bi=0;
+      while(bi<def.bands.length-1&&m>=offsets[bi]+def.bands[bi][0])bi++;
+      const bandStart=offsets[bi],bandEnd=bandStart+def.bands[bi][0];
+      let w=flip?(m-bandStart+1):(Math.min(bandEnd,VW)-m);
+      w=Math.min(w,viewW-destX);
+      if(w<=0){destX++;continue;}
+      const srcX=flip?(m-w+1):m;
+      const off=info.offsets[bi];
+      for(let y=-off;y<VH;y+=vig.h){
+        if(!flip)ctx.drawImage(vig.cv,srcX,0,w,vig.h,destX,y,w,vig.h);
+        else{ctx.save();ctx.translate(destX+w,0);ctx.scale(-1,1);
+          ctx.drawImage(vig.cv,srcX,0,w,vig.h,0,y,w,vig.h);ctx.restore();}
       }
-      x0+=len;
-    });
+      destX+=w;
+    }
   }else{ // type0: dest row = bande offset-v68 (Display_Back_Screen), clip h1..h2
     let offset=0;
     def.bands.forEach((band,bi)=>{
@@ -3866,10 +3910,7 @@ function drawBackground(){
       const copyY1=Math.max(0,v34),copyY2=Math.min(VH,v36);
       if(copyY1<copyY2&&len!==0){
         const srcY=copyY1-v34+offset; // = copyY1+v68
-        const hgt=copyY2-copyY1;
-        const w1=Math.min(VW,vig.w-off);
-        ctx.drawImage(vig.cv,off,srcY,w1,hgt,0,copyY1,w1,hgt);
-        if(w1<VW)ctx.drawImage(vig.cv,0,srcY,VW-w1,hgt,w1,copyY1,VW-w1,hgt);
+        drawWrappedBgRow(vig,srcY,copyY1,copyY2-copyY1,off);
       }
       offset+=len;
     });
@@ -3892,15 +3933,14 @@ function drawScrollSprites(front){
       let y=sy-off;
       if(y>200)y-=vig.h;
       const copies=[y];if(y+vig.h<200)copies.push(y+vig.h);
-      for(const yy of copies)
-        drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,sx,yy,palette,palId,{mode:'diff'});
+      for(const yy of copies)for(const shift of[-320,0,320])
+        drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,sx+viewHalf+shift,yy,palette,palId,{mode:'diff'});
     }else{
       let x=sx-off;
       if(x>320)x-=vig.w;
       const y=isFront?2*(level.h*16-200-cam.y)+200-64:sy-v68;
-      const copies=[x];if(x+vig.w<320)copies.push(x+vig.w);
-      for(const xx of copies)
-        drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,xx,y,palette,palId,{mode:'diff'});
+      for(let xx=x+viewHalf-vig.w;xx<viewW;xx+=vig.w)
+        if(xx>-vig.w)drawSpriteRaw(ctx,level.world,level.scroll_sprites,i+1,xx,y,palette,palId,{mode:'diff'});
     }
   });
 }
@@ -3936,8 +3976,8 @@ function drawGrpStars(){ // display_grp_stars: ray main7 grapin, Bresenham star 
     const star=grpStars[i];star.timer++;
     if(star.timer>star.length){const r=myRand(7);star.timer=0;star.length=myRand(5);star.dist=r;star.idx=r;}
     const inX=ox+(dx-ox)*i/steps,inY=oy+(dy-oy)*i/steps;
-    const drawX=Math.round(star.dist+(inX-cam.x)-8),drawY=Math.round(star.dist+(inY-cam.y));
-    if(drawX>0&&drawX<320&&drawY>0&&drawY<200)
+    const drawX=Math.round(star.dist+(inX-cam.x)-8)+viewHalf,drawY=Math.round(star.dist+(inY-cam.y));
+    if(drawX>0&&drawX<viewW&&drawY>0&&drawY<200)
       drawSpriteRaw(ctx,level.world,4,sprTab[star.idx],drawX,drawY,palette,'lv'+levelIdx+'p'+palIdx,{});
   }
 }
@@ -3948,7 +3988,7 @@ function drawPixGerbes(){ // display_pix_gerbes: after objects, 1px, colour by s
     const ci=spdY>127?88:(it.unk1&127)+((spdY>>5)+4);
     const c=palette[ci];if(!c)continue;
     ctx.fillStyle='rgb('+c[0]+','+c[1]+','+c[2]+')';
-    ctx.fillRect(it.x>>6,it.y>>6,1,1);
+    ctx.fillRect((it.x>>6)+viewHalf,it.y>>6,1,1);
   }
 }
 function drawBossBar(){
@@ -3969,13 +4009,15 @@ function drawLevel(){
   drawScrollSprites(false);
   drawFlocons(true);
   const atlas=tileAtlas(level,palIdx,palette);
-  const bx0=Math.max(0,Math.floor((cam.x-8)/16)),bx1=Math.min(level.w-1,Math.floor((cam.x-8+VW)/16));
+  const bx0=Math.floor((cam.x-8-viewHalf)/16),bx1=Math.floor((cam.x-8+VW+viewHalf)/16);
   const by0=Math.max(0,Math.floor(cam.y/16)),by1=Math.min(level.h-1,Math.floor((cam.y+VH)/16));
   for(let by=by0;by<=by1;by++)for(let bx=bx0;bx<=bx1;bx++){
-    const b=blockAt(level,bx,by);
+    // round15 scene extension: outside map repeat nearest edge tile column
+    // over the parallax background (presentation only, no rule change)
+    const b=blockAt(level,Math.max(0,Math.min(level.w-1,bx)),by);
     const bi=level.tilemap[b.tile];if(bi<0)continue;
     ctx.drawImage(atlas,(bi%32)*16,Math.floor(bi/32)*16,16,16,
-      Math.round(bx*16-cam.x+8),Math.round(by*16-cam.y),16,16);
+      Math.round(bx*16-cam.x+8)+viewHalf,Math.round(by*16-cam.y),16,16);
   }
   drawGrpStars();
   const visible=objects.filter(o=>o.alive&&o.spawned&&displayPrio(o)>0&&o.active);
@@ -3986,7 +4028,7 @@ function drawLevel(){
     if(!bossDrawn&&displayPrio(o)<=1){drawBossBar();bossDrawn=true;} // prio2 done, prio1 not yet
     if(!o.state)continue;
     drawAnimBox(ctx,level.world,o.des,o.state.anim,o.frame,
-      Math.round(o.x)-cam.x+8,Math.round(o.y)-cam.y,o.offsetBX,palette,'lv'+levelIdx+'p'+palIdx,o.flip);
+      Math.round(o.x)-cam.x+8+viewHalf,Math.round(o.y)-cam.y,o.offsetBX,palette,'lv'+levelIdx+'p'+palIdx,o.flip);
   }
   if(!playerDrawn)drawPlayer();
   if(!bossDrawn)drawBossBar();
@@ -3998,10 +4040,10 @@ function drawLevel(){
 }
 function drawDisplayTime(){if(!bonusMap||leftTime===-2)return; // display_time, bonus only (absent in demo)
   const palId='lv'+levelIdx+'p'+palIdx;
-  drawText(ctx,'/time/',250,178,palette,palId,2,5);
-  drawText(ctx,''+Math.max(0,Math.ceil(leftTime/60)),300,178,palette,palId,2,5);
-  if(mapTime<=100&&horloge[8]<4)drawText(ctx,'/'+Math.max(0,10-tings)+' tings to get/',160,60,palette,palId,2,1);
-  else if(mapTime>120&&mapTime<=160)drawText(ctx,'/go !/',160,60,palette,palId,2,1);}
+  drawText(ctx,'/time/',250+viewExtra,178,palette,palId,2,5);
+  drawText(ctx,''+Math.max(0,Math.ceil(leftTime/60)),300+viewExtra,178,palette,palId,2,5);
+  if(mapTime<=100&&horloge[8]<4)drawText(ctx,'/'+Math.max(0,10-tings)+' tings to get/',160+viewHalf,60,palette,palId,2,1);
+  else if(mapTime>120&&mapTime<=160)drawText(ctx,'/go !/',160+viewHalf,60,palette,palId,2,1);}
 function drawClings(palId){
   // DISPLAY_CLING: source object animation, clipped 0..100
   for(const kind of Object.keys(clings)){
@@ -4028,7 +4070,7 @@ function drawHUD(){
     ctx.fillStyle='#000';
     const clingOld=Object.keys(clings).length>0;
     ctx.fillRect(13,0,clingOld?85:77,clingOld?65:35);
-    ctx.fillRect(241,4,68,23);
+    ctx.fillRect(241+viewExtra,4,68,23);
   }
   const spr=(i,x,y)=>drawSpriteRaw(ctx,1,2,i,x,y,palette,palId,{flipped:true});
   if(leftTime===-2){
@@ -4042,9 +4084,9 @@ function drawHUD(){
       spr(17+hp1,35,27);
       if(player.maxHp===4)spr(20+hp0,59,27);
     }
-    spr(56,244,5);
+    spr(56,244+viewExtra,5);
     const tg=Math.max(0,Math.min(99,tings));
-    spr(28+Math.floor(tg/10),276,5);spr(28+(tg%10),290,5);
+    spr(28+Math.floor(tg/10),276+viewExtra,5);spr(28+(tg%10),290+viewExtra,5);
   }else{ // timed bonus: wiz only, bottom-left (Bloc_lim_W1+14, Bloc_lim_H2-32)
     spr(56,18,168);
     const tg=Math.max(0,Math.min(99,tings));
@@ -4072,12 +4114,14 @@ function drawMsgBox(pal,palId){if(!msgBox)return;
 function drawTitle(){
   // General menu background resource 13 not in export; vig1 stand-in (unresolved asset).
   const vig=vigCanvas(1,D.vignettes[1].pal,'vig1own');
-  if(vig)ctx.drawImage(vig.cv,0,0);
+  drawVigExtended(vig);
+  ctx.save();ctx.translate(viewHalf,0);
   TITLE_MENU.forEach((m,i)=>plasmaText(m,160,TITLE_Y[i],menuPal,'menu',1,i===menuSel,0));
-  drawConfirm(menuPal,'menu');
+  drawConfirm(menuPal,'menu');ctx.restore();
 }
 function drawSaves(){
-  const vig=vigCanvas(1,D.vignettes[1].pal,'vig1own');if(vig)ctx.drawImage(vig.cv,0,0);
+  const vig=vigCanvas(1,D.vignettes[1].pal,'vig1own');drawVigExtended(vig);
+  ctx.save();ctx.translate(viewHalf,0);
   drawText(ctx,'/choose a game/',160,28,menuPal,'menu',1,0);
   const slots=loadSaveSlots();
   slots.forEach((s,i)=>{const y=62+i*36;
@@ -4089,13 +4133,14 @@ function drawSaves(){
   if(saveCopyFrom>=0)drawText(ctx,'/copy from '+(saveCopyFrom+1)+'/',160,158,menuPal,'menu',2,1);
   [['/copy/',53],['/erase/',159],['/start/',265]].forEach((a,i)=>
     plasmaText(a[0],a[1],185,menuPal,'menu',1,i===saveAction,5));
-  drawConfirm(menuPal,'menu');
+  drawConfirm(menuPal,'menu');ctx.restore();
 }
 function drawOptions(){
   if(optionsInGame&&level)drawLevel(); // CadreTrans over frozen game (approx)
-  else{const vig=vigCanvas(12,D.vignettes[12].pal,'vig12own');if(vig)ctx.drawImage(vig.cv,0,0);}
+  else{const vig=vigCanvas(12,D.vignettes[12].pal,'vig12own');drawVigExtended(vig);}
   const pal=optionsInGame?palette:D.vignettes[12].pal;
   const palId=optionsInGame?'lv'+levelIdx+'p'+palIdx:'vig12';
+  ctx.save();ctx.translate(viewHalf,0);
   if(optionsInGame){ctx.fillStyle='rgba(0,0,30,.62)';ctx.fillRect(55,18,210,168);}
   drawText(ctx,'/options/',160,31,pal,palId,1,1);
   optionRows().forEach((r,i)=>{const y=56+i*19,exitI=optionRows().length-1;
@@ -4106,25 +4151,28 @@ function drawOptions(){
       const vol=pendingOpt?pendingOpt.volume:sndVolume18;
       for(let v=0;v<vol;v++)drawText(ctx,'|',130+v*4,y,pal,palId,2,v<7?5:v<14?3:1);}
     else plasmaText(r[0],160,y,pal,palId,2,i===menuSel,5);});
-  drawConfirm(pal,palId);drawMsgBox(pal,palId);
+  drawConfirm(pal,palId);drawMsgBox(pal,palId);ctx.restore();
 }
 function drawGraphics(){
   if(optionsInGame&&level)drawLevel();
-  else{const vig=vigCanvas(12,D.vignettes[12].pal,'vig12own');if(vig)ctx.drawImage(vig.cv,0,0);}
+  else{const vig=vigCanvas(12,D.vignettes[12].pal,'vig12own');drawVigExtended(vig);}
   const pal=optionsInGame?palette:D.vignettes[12].pal;
   const palId=optionsInGame?'lv'+levelIdx+'p'+palIdx:'vig12';
+  ctx.save();ctx.translate(viewHalf,0);
   if(optionsInGame){ctx.fillStyle='rgba(0,0,30,.62)';ctx.fillRect(35,18,250,168);}
   drawText(ctx,'/graphics details/',160,31,pal,palId,1,1);
   GFX_ROWS.forEach((r,i)=>{const y=56+i*19;
     if(i===6)plasmaText(r,160,y,pal,palId,2,i===menuSel,3);
     else{plasmaText(r,120,y,pal,palId,2,i===menuSel,5);
       drawText(ctx,gfxValue(i),245,y,pal,palId,2,i===menuSel?1:5);}});
+  ctx.restore();
 }
 function drawKeys(){
   if(optionsInGame&&level)drawLevel();
-  else{const vig=vigCanvas(12,D.vignettes[12].pal,'vig12own');if(vig)ctx.drawImage(vig.cv,0,0);}
+  else{const vig=vigCanvas(12,D.vignettes[12].pal,'vig12own');drawVigExtended(vig);}
   const pal=optionsInGame?palette:D.vignettes[12].pal;
   const palId=optionsInGame?'lv'+levelIdx+'p'+palIdx:'vig12';
+  ctx.save();ctx.translate(viewHalf,0);
   if(optionsInGame){ctx.fillStyle='rgba(0,0,30,.62)';ctx.fillRect(45,14,230,176);}
   drawText(ctx,'/setup keys/',160,28,pal,palId,1,1);
   KEY_ROWS.forEach((r,i)=>{const y=50+i*16;
@@ -4132,17 +4180,20 @@ function drawKeys(){
     drawText(ctx,keyCapture===r[1]?'?':KEY_BINDINGS[r[1]],215,y,pal,palId,2,i===menuSel?1:5);});
   plasmaText('/default keys/',160,50+7*16,pal,palId,2,menuSel===7,5);
   plasmaText('/exit/',160,50+8*16,pal,palId,2,menuSel===8,3);
-  drawMsgBox(pal,palId);
+  drawMsgBox(pal,palId);ctx.restore();
 }
 function drawCredits(){ // DISPLAY_CREDITS_MENU 8 vignette groups; text/vignettes not exported (unresolved)
-  ctx.fillStyle='#0a0a2e';ctx.fillRect(0,0,VW,VH);
-  const vig=vigCanvas(5,D.vignettes[5].pal,'ubi');if(vig)ctx.drawImage(vig.cv,0,0);
+  ctx.fillStyle='#0a0a2e';ctx.fillRect(0,0,viewW,VH);
+  const vig=vigCanvas(5,D.vignettes[5].pal,'ubi');drawVigExtended(vig);
+  ctx.save();ctx.translate(viewHalf,0);
   drawText(ctx,'/credits/',160,60,menuPal,'menu',1,1);
   drawText(ctx,'group '+(creditVig+1)+' of 8',160,100,menuPal,'menu',2,5);
   drawText(ctx,'/vignette not in demo export/',160,128,menuPal,'menu',2,5);
+  ctx.restore();
 }
 function drawLevels(){ // non-original select (world map assets absent); user-requested entry retained
-  const vig=vigCanvas(1,D.vignettes[1].pal,'vig1own');if(vig)ctx.drawImage(vig.cv,0,0);
+  const vig=vigCanvas(1,D.vignettes[1].pal,'vig1own');drawVigExtended(vig);
+  ctx.save();ctx.translate(viewHalf,0);
   drawText(ctx,'/start/',160,24,menuPal,'menu',1,1);
   D.levels.forEach((lv,i)=>{const y=48+i*16;
     if(i===levelSel)drawText(ctx,'?',14,y,menuPal,'menu',2,1);
@@ -4151,22 +4202,25 @@ function drawLevels(){ // non-original select (world map assets absent); user-re
   const y=48+D.levels.length*16;
   if(levelSel===D.levels.length)drawText(ctx,'?',14,y,menuPal,'menu',2,1);
   drawText(ctx,'back',30,y,menuPal,'menu',2,3);
+  ctx.restore();
 }
 function drawPause(){drawOptions();} // legacy alias: pause is in-game options
 function drawComplete(){drawLevel();} // legacy alias: no complete screen (S12)
 function drawContinue(){
-  ctx.fillStyle='#100';ctx.fillRect(0,0,VW,VH);
-  drawBray(ctx,4,brayFrame(4,1,50),-40,-20,menuPal,false);
+  ctx.fillStyle='#100';ctx.fillRect(0,0,viewW,VH);
+  drawBray(ctx,4,brayFrame(4,1,50),-40+viewHalf,-20,menuPal,false);
+  ctx.save();ctx.translate(viewHalf,0);
   if(continueState&&continueState.phase==='over'){
     drawText(ctx,'/game over/',160,150,menuPal,'menu',0,5);
   }else{
     drawText(ctx,'/continue ?/',160,120,menuPal,'menu',1,1);
     drawText(ctx,''+(continueState?continueState.t:0),160,150,menuPal,'menu',1,5);
     drawText(ctx,'continues '+continues,160,178,menuPal,'menu',2,5);}
+  ctx.restore();
 }
 function drawGameOver(){drawContinue();}
-function drawExited(){ctx.fillStyle='#000';ctx.fillRect(0,0,VW,VH);
-  drawText(ctx,'/the end/',160,100,menuPal,'menu',1,5);} // browser adaptation of exit to DOS
+function drawExited(){ctx.fillStyle='#000';ctx.fillRect(0,0,viewW,VH);
+  drawText(ctx,'/the end/',160+viewHalf,100,menuPal,'menu',1,5);} // browser adaptation of exit to DOS
 // ---------- fixed-timestep loop (60 Hz logic, display-rate independent) ----------
 let lastTs=0,acc=0;
 function menuRepeatStep(){ // TestCompteur/TestButtonReleased: delay12, repeat every6, max100
@@ -4239,7 +4293,7 @@ function frame(ts){
   let n=0;
   while(acc>=STEP&&n<8){step();acc-=STEP;n++;} // catch-up cap 8; dropped steps = adaptation (S31)
   if(n===8)acc=0;
-  ctx.clearRect(0,0,VW,VH);
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,viewW,VH);
   if(screen==='title')drawTitle();
   else if(screen==='saves')drawSaves();
   else if(screen==='options')drawOptions();
@@ -4253,12 +4307,13 @@ function frame(ts){
   else if(screen==='continue'||screen==='gameover')drawContinue();
   else if(screen==='exited')drawExited();
 }
+resizeView();
 requestAnimationFrame(frame);
 buildSettingsPanel();
 window.__ray={get screen(){return screen;},startLevel,onPress,PHYS,PHYS_DEFS,cheat,togglePanel,
   get panelOpen(){return panelOpen;},
   get player(){return player;},get level(){return level;},keys,
-  get objects(){return objects;},get cam(){return cam;},get fist(){return fist;},
+  get objects(){return objects;},get cam(){return cam;},get view(){return{viewW,viewExtra,viewHalf,canvasW:cv.width,canvasH:cv.height};},resizeView,get fist(){return fist;},
   get sndLog(){return sndLog;},playSound,evts,get cling(){return cling;},get gele(){return gele;},hurtPlayer,finishCling,startCling,
   get stats(){const st=rayState(curAnimName);return{lives,tings,cages,cagesTotal,palIdx,levelIdx,anim:curAnimName,animIdx:st?st.anim:-1,frame:player.animFrame};},setAnim,
   setScreen(s){screen=s;},get menuSel(){return menuSel;},get continues(){return continues;},

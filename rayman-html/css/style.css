@@ -1,7 +1,7 @@
-/* Round 10 layout: no frames anywhere, everything scaled up proportionally.
-   Game canvas is 320x200 (8:5); it is contain-fitted to the full viewport
-   with pure CSS (dvw/dvh), so resize / rotation recalculates instantly.
-   Touch controls are translucent overlays, never a console shell. */
+/* Round 15 layout: no frames; vertical logic height stays 200 and wide
+   viewports extend the visible scene horizontally (JS sets canvas width
+   from aspect ratio, CSS size fills the viewport). Portrait keeps the
+   original 320x200 view at maximum width. Touch controls are overlays. */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:#000;color:#eef;
  font-family:"Microsoft JhengHei","PingFang TC",sans-serif}
@@ -16,9 +16,8 @@ body.gamepage #wrap,body.gamepage #console,body.gamepage #stage{
 body.gamepage #stage{position:relative;display:flex;align-items:center;
  justify-content:center;overflow:hidden;touch-action:none}
 canvas#game{display:block;flex:none;border:0;background:#000;touch-action:none;
- /* contain-max for 320x200: as wide/tall as the viewport allows, never distorted */
- width:min(100vw,160vh);height:min(100vh,62.5vw);
- width:min(100dvw,160dvh);height:min(100dvh,62.5dvw);
+ /* JS resizeView sets exact px size for the dynamic view width */
+ width:100vw;height:62.5vw;width:100dvw;height:62.5dvw;
  image-rendering:pixelated}
 /* portrait: canvas at maximum width, pinned to the top; controls use the
    empty area below it */
