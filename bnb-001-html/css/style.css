@@ -1662,3 +1662,25 @@ canvas#game{will-change:transform}
    只借掌機排列法,無遊戲機造型。 */
 #joystick::before{content:'';position:absolute;inset:-14px;border-radius:50%}
 #joystick-knob{will-change:transform}
+
+/* ===== R63 熱修:橫版水球按鍵與搖桿同高(使用者:我說的是橫版的) =====
+   僅 pointer:coarse + landscape,豎版與桌機不動。
+   R62 橫版右欄道具在上、水球在下整串靠底,水球中心比搖桿
+   中心低約53px(844x390)。R63:右欄改只占中列(與搖桿同列),
+   欄高=搖桿高、水球在欄內垂直置中,故水球中心與搖桿中心
+   同高;道具鈕改絕對定位在欄上方,不再把水球往下推。
+   只借掌機排列法,無遊戲機造型。手機排列屬 HTML 適配,
+   非原版規則,揭露。搖桿順滑(R62)不變。 */
+@media (pointer:coarse) and (orientation:landscape){
+  #wrap:has(#touch-game:not(.hidden)){
+    grid-template-areas:"pause stage ." "left stage right" "left stage actions"}
+  #wrap:has(#touch-game:not(.hidden)) #touch-right{
+    align-self:center;position:relative;
+    height:min(17vw,34dvh);justify-content:center;
+    padding-bottom:0;
+    /* 搖桿跨中列+動作列置中,右欄只占中列,中心差=動作列高/2 */
+    transform:translateY(calc((min(9vw,15dvh) + 1.5vh)/2))}
+  #wrap:has(#touch-game:not(.hidden)) .touch-item{
+    position:absolute;left:50%;bottom:calc(100% + .8vh);
+    transform:translateX(-50%)}
+}

@@ -1917,21 +1917,56 @@
       }
       return moved;
     };
+    /* R63 十字路口轉彎改善(使用者:都要剛好走到定位才能轉彎):
+     * 原版轉角輔助0x48d080/0x48d270往通側對齊(證據R23§4),
+     * 本版舊snap只往目前格中心靠:過了路口中心就被拉回目前格
+     * 中心,該行/列前方是牆角時永遠轉不過去(實測過衝44px
+     * 按上5秒卡住)。改:對齊目標選前方通暢行/列中最近的格
+     * 中心(+-2格內,gridAt=0且Passable旗標允許),偏移>4px
+     * (碰撞半徑16,走廊淨空4)時輔助速率2倍主速(HTML適配
+     * 揭露:原版輔助量<=剩餘距離,2倍為使用者要求改善手感),
+     * 仍逐子步過blockedAt不穿牆。提早/過晚按轉彎皆自動滑向
+     * 路口中心再轉,不必剛好定位。 */
+    var tx63 = cx, ty63 = cy;
+    if (d[1] !== 0) {
+      var gy63 = Math.floor(e.y / TILE), best63 = 1e9;
+      for (var gx63 = Math.floor(e.x / TILE) - 2;
+           gx63 <= Math.floor(e.x / TILE) + 2; gx63++) {
+        if (gridAt(gx63, gy63 + d[1]) !== 0) continue;
+        if (!passStepOk49(gx63, gy63, gx63, gy63 + d[1])) continue;
+        var cc63 = gx63 * TILE + 20;
+        if (Math.abs(cc63 - e.x) < best63) { best63 = Math.abs(cc63 - e.x); tx63 = cc63; }
+      }
+    } else {
+      var gx63b = Math.floor(e.x / TILE), best63b = 1e9;
+      for (var gy63b = Math.floor(e.y / TILE) - 2;
+           gy63b <= Math.floor(e.y / TILE) + 2; gy63b++) {
+        if (gridAt(gx63b + d[0], gy63b) !== 0) continue;
+        if (!passStepOk49(gx63b, gy63b, gx63b + d[0], gy63b)) continue;
+        var cc63b = gy63b * TILE + 20;
+        if (Math.abs(cc63b - e.y) < best63b) { best63b = Math.abs(cc63b - e.y); ty63 = cc63b; }
+      }
+    }
+    var rate63 = function (off) { return Math.abs(off) > 4 ? sp * 2 : sp; };
     if (d[0] !== 0) { /* R14 吸附逐幀靠攏不瞬移穿牆角 */
-      var dySnap = Math.sign(cy - e.y) * Math.min(sp, Math.abs(cy - e.y)) /* R24 S1 輔助量<=剩餘距離 Fx0x48d080 */;
+      var dySnap = Math.sign(ty63 - e.y) *
+        Math.min(rate63(ty63 - e.y), Math.abs(ty63 - e.y));
       if (dySnap) tryMove23(0, dySnap);
     } else {
-      var dxSnap = Math.sign(cx - e.x) * Math.min(sp, Math.abs(cx - e.x)) /* R24 S1 */;
+      var dxSnap = Math.sign(tx63 - e.x) *
+        Math.min(rate63(tx63 - e.x), Math.abs(tx63 - e.x));
       if (dxSnap) tryMove23(dxSnap, 0);
     }
     if (tryMove23(d[0] * sp, d[1] * sp)) { e.moving = true; }
     else {
-      /* 貼牆滑行：往格中心靠攏，避免 AI 卡在轉角 */
-      if (d[0] !== 0 && Math.abs(e.y - cy) > 2) {
-        var sy = e.y + Math.sign(cy - e.y) * Math.min(sp, Math.abs(cy - e.y));
+      /* 貼牆滑行：往通暢行/列中心靠攏，避免卡在轉角 */
+      if (d[0] !== 0 && Math.abs(e.y - ty63) > 2) {
+        var sy = e.y + Math.sign(ty63 - e.y) *
+          Math.min(rate63(ty63 - e.y), Math.abs(ty63 - e.y));
         if (!blockedAt(e, e.x, sy)) { e.y = sy; e.moving = true; }
-      } else if (d[1] !== 0 && Math.abs(e.x - cx) > 2) {
-        var sx = e.x + Math.sign(cx - e.x) * Math.min(sp, Math.abs(cx - e.x));
+      } else if (d[1] !== 0 && Math.abs(e.x - tx63) > 2) {
+        var sx = e.x + Math.sign(tx63 - e.x) *
+          Math.min(rate63(tx63 - e.x), Math.abs(tx63 - e.x));
         if (!blockedAt(e, sx, e.y)) { e.x = sx; e.moving = true; }
       }
     }
@@ -3387,6 +3422,20 @@
      * 「水球/道具/人物不被下方屋頂切」(LAYER_ORDER_EVIDENCE:
      * Fx CGameMap::Draw 0x4139c0 分段、static Draw 0x49c940 只畫
      * 閃爍,主圖非逐列繪製)。實際繪製點見 drawMidLayer40。 */
+        /* R63 公墓04五房子穿牆續查(使用者影片):R62只補人物隱藏,
+     * 水球放進房子十字通道仍畫在屋頂上(影片左下/右下房子屋頂
+     * 藍水球),水柱/飛鏢/陷阱/口香糖同理。原版證據R25§3.3:
+     * 水球Draw 0x4830b0、水柱0x494440、飛鏢0x47dd60、陷阱
+     * 0x47dea0、口香糖0x47de00皆查所在格passable tile
+     * (0x412ce0取格驗類別3),valid時跳過繪製,與人物0x48fa80
+     * 同一套躲藏機制。空中水球屬晚期層不隱藏。已燒毀deco
+     * 不隱藏(valid對應推定,同R62)。 */
+    function passableCell63(gx, gy) {
+      var c = mapData && mapData.grid && mapData.grid[gy] &&
+        mapData.grid[gy][gx];
+      return !!(c && c.object && /_Passable\/|_Passble\//.test(c.object) &&
+        !burnedDeco52[gx + ',' + gy]);
+    }
     function drawFootprint25(fp) {
       var dirCap = fp.dir[0].toUpperCase() + fp.dir.slice(1);
       var sprite = fp.kind === 'sand' ? 'Game/KartSand_' + dirCap + '00'
@@ -3400,6 +3449,7 @@
     }
     /* 水柱：原版 Bomb/Fire00 影格（Flame/Flame 定義），依方向取影格組 */
     function drawSplashTile25(s, t) {
+        if (passableCell63(t.x, t.y)) return; /* R63 水柱進passable格隱藏 */
         /* Flame/Flame OT 50 動畫：FireC<威力>/Fire<LURD><距離> 影格序（每幀1 tick） */
         var idx = flameFrameIndex(s, t);
         if (idx < 0) return; /* R37 該格動畫已結束 */
@@ -3412,6 +3462,8 @@
         }
     }
     function drawDart25(d) {
+      if (passableCell63(Math.floor(d.x / TILE),
+          Math.floor(d.y / TILE))) return; /* R63 飛鏢進passable格隱藏(格換算推定) */
       var idx = { left: 0, up: 1, right: 2, down: 3 }[d.dir];
       /* 推定補幀 Shadow 007：飛鏢小影 */
       var dsh = frameImage('Shadow/Shadow', 7);
@@ -3435,6 +3487,8 @@
       if (img) ctx.drawImage(img, it.gx * TILE, it.gy * TILE - 27);
     }
     function drawHazard25(h) {
+      if ((h.kind === 'trap' || h.kind === 'bond') &&
+          passableCell63(h.gx, h.gy)) return; /* R63 陷阱/口香糖進passable格隱藏 */
       var sprite = h.kind === 'banana' ? 'Item/BananaGround'
         : h.kind === 'bond' ? 'Item/BondGround'
         : h.kind === 'pin' ? 'Item/PushpinGround' : 'Item/TrapGround';
@@ -3450,6 +3504,8 @@
       if (img) drawSprite(img, h.gx * TILE + 20, (h.gy + 1) * TILE, 40); /* R52 B 危害地面原生寬40(frames.json) */
     }
     function drawBalloon25(b) {
+      if (!(b.airT > 0 && b.airTo) &&
+          passableCell63(b.gx, b.gy)) return; /* R63 地面水球進passable格隱藏,不畫屋頂上 */
       /* 推定補幀 Shadow：遙控011 方影、空心008 小影、滑動004-006 輪替、一般010 圓影 */
       var bshF = b.remote ? 11 : b.hollow ? 8 : b.slide
         ? [4, 5, 6][Math.floor(elapsed * 10) % 3] : 10;
