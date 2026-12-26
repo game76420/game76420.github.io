@@ -1,0 +1,37 @@
+category,item,result
+實質修正,橫版844 build=fixed58 playing,PASS
+實質修正,橫版844 畫面置中 stageCx=422 vpCx=422,PASS
+實質修正,橫版844 左方向 joy.right=159<=stage.x=186,PASS
+實質修正,橫版844 右水球 balloon.x=699>=stage.right=658,PASS
+驗證,橫版844 暫停不擋畫面不重疊控制,PASS
+驗證,橫版刻意點暫停 state=paused（首次tap未觸發，pause_debug.js複測paused/再點playing）,PASS
+驗證,橫版點畫面繼續 state=playing,PASS
+驗證,橫版844 JS錯誤=0 404=0,PASS
+實質修正,橫版915 build=fixed58 playing,PASS
+實質修正,橫版915 畫面置中 stageCx=457 vpCx=457.5,PASS
+實質修正,橫版915 左方向 joy.right=171<=stage.x=201,PASS
+實質修正,橫版915 右水球 balloon.x=759>=stage.right=714,PASS
+驗證,橫版915 暫停不擋畫面不重疊控制,PASS
+驗證,橫版915 JS錯誤=0 404=0,PASS
+實質修正,豎版390 畫面置中 stageCx=195 vpCx=195,PASS
+實質修正,豎版390 左方向右水球 joyCx=101 balloonCx=291,PASS
+驗證,豎版390 暫停舞台下方不擋畫面不重疊,PASS
+驗證,豎版刻意點暫停 state=paused,PASS
+驗證,豎版點畫面繼續 state=playing,PASS
+驗證,豎版滑入/滑出放開不誤觸 playing/playing,PASS
+驗證,豎版390 JS錯誤=0 404=0,PASS
+實質修正,豎版360 畫面置中 stageCx=180 vpCx=180,PASS
+實質修正,豎版360 左方向右水球 joyCx=94 balloonCx=268,PASS
+驗證,豎版360 暫停舞台下方不擋畫面不重疊,PASS
+驗證,豎版360 JS錯誤=0 404=0,PASS
+驗證,205地圖載入 205/205,PASS
+驗證,AI第1場 Cemetery01 到結算 47.1s(20s後加速),PASS
+驗證,AI第2場 Forest04 到結算 40.6s(20s後加速),PASS
+驗證,AI第3場 Dessert05 到結算 58.3s(20s後加速),PASS
+驗證,AI第4場 Factory06 到結算 50.9s(20s後加速),PASS
+驗證,AI第5場 Cemetery05 到結算 53.8s(20s後加速),PASS
+驗證,AI第6場 Ice09 到結算 53.2s(20s後加速),PASS
+驗證,AI第7場 Dessert00 到結算 43.7s(20s後加速),PASS
+驗證,AI第8場 Ice09 到結算 49.5s(20s後加速),PASS
+驗證,桌機 JS錯誤=0 404=0,PASS
+驗證,file:// 解壓雙擊桌機到結算+豎版排列 errs0 FILE PASS,PASS

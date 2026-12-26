@@ -1413,3 +1413,70 @@ canvas#game{will-change:transform}
   #btn-pause-touch{width:min(18vw,120px);min-width:84px;
     height:38px;min-height:38px;font-size:15px}
 }
+
+/* ===== R58 熱修:畫面中間/左方向/右水球(掌機排列,不做遊戲機造型) =====
+   使用者裁決:類似 GBA/PSP 排列——畫面置中、左邊方向、右邊
+   放水球;但不要設計遊戲機造型(無外殼/裝飾邊框)。
+   橫版:三欄 grid,左欄搖桿、中央舞台、右欄道具/水球/動作,
+   暫停右欄上方遠離拇指。豎版:舞台置中於上,下方左搖桿、
+   右道具/水球/動作,暫停維持 R57 舞台右下方(EXIT 下方)。
+   僅遊戲頁(touch-game 顯示時)套用;其他頁大按鈕排版不變。
+   手機排列屬 HTML 適配,非原版規則,揭露。 */
+@media (pointer:coarse) and (orientation:landscape){
+  #wrap:has(#touch-game:not(.hidden)){
+    display:grid;height:100dvh;width:100vw;
+    grid-template-columns:minmax(104px,1fr) auto minmax(104px,1fr);
+    grid-template-rows:auto 1fr auto;
+    grid-template-areas:"pause stage right" "left stage right" "left stage actions";
+    align-items:center;justify-items:center;
+    padding-left:env(safe-area-inset-left);
+    padding-right:env(safe-area-inset-right)}
+  #wrap:has(#touch-game:not(.hidden)) .screen{
+    grid-area:stage;align-self:center;justify-self:center;margin:0;
+    width:calc(min(calc(100dvh*4/3),56vw)*var(--zoom-comp,1))}
+  #wrap:has(#touch-game:not(.hidden)) #touch,
+  #wrap:has(#touch-game:not(.hidden)) #touch-game,
+  #wrap:has(#touch-game:not(.hidden)) #touch-main{display:contents}
+  #wrap:has(#touch-game:not(.hidden)) #touch-pages,
+  #wrap:has(#touch-game:not(.hidden)) #touch-selmap{display:none}
+  #wrap:has(#touch-game:not(.hidden)) #joystick{
+    grid-area:left;align-self:center;justify-self:center;
+    width:min(17vw,34dvh);height:min(17vw,34dvh)}
+  #wrap:has(#touch-game:not(.hidden)) #touch-right{
+    grid-area:right;align-self:end;justify-self:center;
+    flex-direction:column;gap:1.5vh;padding-bottom:1vh}
+  #wrap:has(#touch-game:not(.hidden)) .touch-balloon{
+    width:min(15vw,27dvh);height:min(15vw,27dvh)}
+  #wrap:has(#touch-game:not(.hidden)) .touch-item{
+    width:min(15vw,27dvh);height:min(9vw,15dvh)}
+  #wrap:has(#touch-game:not(.hidden)) #touch-actions{
+    grid-area:actions;align-self:start;justify-self:center;
+    grid-template-columns:repeat(3,minmax(0,1fr));gap:1vw;
+    width:min(21vw,190px);margin:0;padding-bottom:1.5vh}
+  #wrap:has(#touch-game:not(.hidden)) #touch-actions .touch-btn{
+    height:min(9vw,15dvh);min-height:40px;font-size:14px}
+  #wrap:has(#touch-game:not(.hidden)) #touch-topbar{
+    grid-area:pause;justify-self:end;align-self:start;
+    padding:1vh 1vw 0 0}
+  #wrap:has(#touch-game:not(.hidden)) #touch-p2{
+    grid-area:left;align-self:end;justify-self:center}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  /* 舞台水平置中;控制區左方向/右水球動作(GBA 豎版等價排列) */
+  .screen{margin-left:auto;margin-right:auto}
+  #touch-game{display:grid;flex:1;min-height:0;
+    grid-template-columns:1fr 1fr;
+    grid-template-rows:auto 1fr auto;
+    grid-template-areas:"pause pause" "left right" "left actions";
+    align-items:center;justify-items:center;column-gap:3vw}
+  #touch-game.hidden{display:none!important}
+  #touch-main{display:contents}
+  #touch-topbar{grid-area:pause;justify-self:end;width:100%}
+  #joystick{grid-area:left;align-self:center;justify-self:center}
+  #touch-right{grid-area:right;align-self:end;justify-self:center}
+  #touch-actions{grid-area:actions;align-self:start;justify-self:center;
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:2vw;
+    width:100%;margin-top:2vw}
+  #touch-actions .touch-btn{height:min(15vw,7.5dvh);min-height:48px}
+  #touch-p2{grid-area:left;align-self:end}
+}
