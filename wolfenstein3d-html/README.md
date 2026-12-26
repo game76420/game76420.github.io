@@ -1,4 +1,4 @@
-# Wolfenstein 3D HTML 重製（第二十一輪）
+# Wolfenstein 3D HTML 重製（第二十二輪）
 
 經典 Wolfenstein 3D 以真 3D 方式 HTML 重製：原版 60 張地圖直接長出 3D 空間，人物用正面／背面／側面多角度像素堆疊，遊戲內容（地圖、敵人、道具、武器、數值、流程）依原版反編譯證據還原，選單改繁體中文。
 
@@ -25,9 +25,9 @@
 
 ## 離線遊玩
 
-下載 `wolfenstein3d_round21_game.zip`，解壓後雙擊 `game/index.html` 即可玩（不要在壓縮檔內直接點開）。資料夾結構：`css/`、`js/`、`image/`、`sound/`。
+下載 `wolfenstein3d_round22_game.zip`，解壓後雙擊 `game/index.html` 即可玩（不要在壓縮檔內直接點開）。資料夾結構：`css/`、`js/`、`image/`、`sound/`。
 
-- zip 大小：21,874,938 bytes
-- zip SHA-256：`e0dace4f6f207f1ea2db7a2b5a12c06a4e5f36887c3c47a92295290ca8720744`
+- zip 大小：22,581,331 bytes
+- zip SHA-256：`b4de1bdf900a7d2c30146d3f3cce2c5d9db18fadfb9d05c4f4fb0c0d74b6f887`
 
-第二十一輪：選單新增「密技」子選單，MLI 與原版除錯密技（無敵、補給、跳關、直接過關、慢動作等 16 項）逐項反編譯查證後可點選使用，手機也能用。
+第二十二輪：142 項實質修正（逐項反編譯查證、不自創規則），含六集結尾文字、結算逐項計數、Help 41 頁、credits attract、存讀檔/高分、玩法/AI/音效/HUD 全面稽核；使用者指定追加功能（真 3D、多角度堆疊、CS 操作、繁中選單、小地圖、密技子選單、手機橫豎版）全部保留。

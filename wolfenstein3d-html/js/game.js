@@ -30,7 +30,13 @@ const G={
   demo:false, levelSettled:false, // B05 結算後禁止存檔刷分
   cheatReturn:"menu", cheatMode:"main", debugMode:false, // round21 密技子選單/除錯模式
   slowMotion:false, borderColor:null, extraVbl:0,
-  inGame:false, quickSlot:0, // C08 是否在遊戲中 / C03 快速存檔槽
+  inGame:false, quickSlot:0, lastSlot:0, // A29 最後成功存/讀槽=快速槽
+  attractStage:0, attractT:0, helpPage:0, endTextPage:0, // A13-A16
+  soundMode:2, digiMode:1, musicMode:3, mouseEnabled:true, // A42/A43/A46 CONFIG
+  joyEnabled:false, joyPort2:false, gamePadEnabled:false,
+  viewSize:15, mouseSens9:5, ruleMessages:false, // A44/A45 D39
+  damageFlash:0, bonusFlash:0, faceFrame:1, faceCount:0, grinT:0, // D17/D18/D40/D41
+  tally:null, scoresWaitT:0, scoresAuto:false, menuCursorMem:{},
   stats:{kills:0,killTotal:0,treasure:0,treasureTotal:0,secrets:0,secretTotal:0},
   lastIntermission:null,
 };
@@ -46,7 +52,7 @@ const PAR_TIMES=[ // proven par表 DG 0xae2 (秒, 第1-8關)
  [90,90,150,150,210,150,120,360],[120,120,90,60,270,210,120,270],
  [150,90,150,150,240,180,270,210],[390,240,270,360,300,330,330,510]];
 const WEAPONS=[
-  {name:"刀",      spriteBase:416,rate:24/70,auto:false,ammo:false,range:1.5},
+  {name:"刀",      spriteBase:416,rate:24/70,auto:false,ammo:false,range:1.410},
   {name:"手槍",    spriteBase:421,rate:24/70,auto:false,ammo:true, range:64},
   {name:"機槍",    spriteBase:426,rate:12/70,auto:true, ammo:true, range:64},
   {name:"鏈炮",    spriteBase:431,rate:6/70,auto:true,ammo:true, range:64},
@@ -135,7 +141,7 @@ function logSfx(name,i,vol,silent){SFX_LOG.push({name,i,vol:+vol.toFixed(3),t:G.
   if(SFX_LOG.length>400)SFX_LOG.splice(0,SFX_LOG.length-400);}
 // C32 GetBonus push 立即數 proven：急救34/鑰匙12/寶物35,36,37,45/鏈炮38；
     // C24 Died push 9 proven。tables.js 後載入覆寫 window.SOUND_NUM，故在此查表。
-const SOUND_NUM_EXTRA={pickupKey:12,pickupFirstAid:34,pickupHealth:33,
+const SOUND_NUM_EXTRA={pickupKey:12,pickupFirstAid:34,pickupHealth:33,useInvalid:20,wallBump:0,tallyTick:42,tallyEnd:43,tallyZero:47,tallyFull:48,menuEsc:39,
   pickupTreasure100:35,pickupTreasure500:36,pickupTreasure1000:37,
   pickupTreasure5000:45,pickupTreasure:35,pickupWeapon:30,pickupWeapon3:38,
   pickupAmmo:31,extraLife:44,playerDeath:9};
@@ -149,7 +155,8 @@ function soundPriority(name,digiIdx){ // D3：AUDIOT header priority（proven值
 }
 const digiPri=new Map(); // src -> {priority,until}
 let synthActive=null;    // AdLib channel0 單聲道（D2/D3 derived 仲裁）
-function playDigiIdx(i,vol=1,pan=0,name){
+const liveLocSounds=new Set(); // D22-08 播放中定位更新
+function playDigiIdx(i,vol=1,pan=0,name,loc){
   if(!G.soundOn||i==null||i<0||!S.digi[i]||vol<=0.01)return false;
   ensureAudio();if(!AC)return false;
   // D3 priority 仲裁（derived）：低於播放中最高 priority 者丟棄，
@@ -175,12 +182,14 @@ function playDigiIdx(i,vol=1,pan=0,name){
   if(dur>1.2&&digiByIdx[i]){try{digiByIdx[i].stop();}catch(e){}} // C4 長音同類單聲道
   const src=AC.createBufferSource();src.buffer=digiBuffers[i];
   const g=AC.createGain();g.gain.value=clamp(vol,0,1)*(G.sfxVol!=null?G.sfxVol:1);
-  let node=g;
-  if(AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=clamp(pan,-1,1);g.connect(p);node=p;}
+  let node=g,panNode=null;
+  if(AC.createStereoPanner){panNode=AC.createStereoPanner();panNode.pan.value=clamp(pan,-1,1);g.connect(panNode);node=panNode;}
+  const live=loc?{src,gain:g,pan:panNode,x:loc[0],z:loc[1]}:null;
+  if(live)liveLocSounds.add(live);
   src.connect(g);node.connect(audioDest());
   digiActive.add(src);if(dur>1.2)digiByIdx[i]=src;
   digiPri.set(src,{priority:pri,until:AC.currentTime+dur});
-  src.onended=()=>{digiActive.delete(src);digiPri.delete(src); // C15 節點清理
+  src.onended=()=>{digiActive.delete(src);digiPri.delete(src);if(live)liveLocSounds.delete(live); // C15/D22-08
     if(digiByIdx[i]===src)delete digiByIdx[i];
     try{src.disconnect();g.disconnect();if(node!==g)node.disconnect();}catch(e){}};
   src.start();
@@ -190,7 +199,9 @@ function playDigiIdx(i,vol=1,pan=0,name){
 // 不誤用用途 unresolved 的 digi14
 const SYNTH_SFX={pickupAmmo:[660,.07],pickupHealth:[520,.09],pickupKey:[880,.12],
   pickupWeapon:[440,.1],playerPain:[160,.12],playerDeath:[110,.4],locked:[140,.1],
-  noAmmo:[200,.05],menuMove:[500,.04],menuSelect:[750,.06],weaponSwitch:[380,.05],
+  useInvalid:[200,.05],wallBump:[120,.04],tallyTick:[880,.03],tallyEnd:[660,.08],
+  tallyZero:[220,.12],tallyFull:[1320,.14],menuEsc:[330,.06],dogBite:[500,.08],
+  menuMove:[500,.04],menuSelect:[750,.06],weaponSwitch:[380,.05],
   levelStart:[600,.08],jump:[300,.06],shoot_0:[900,.05],pickupTreasure:[990,.1],
   enemyShoot_schabbs:[700,.08],enemyShoot_giftmacher:[300,.15],
   enemyShoot_fettgesicht:[300,.15],  enemyShoot_fakeHitler:[500,.12],rocketBoom:[90,.3],extraLife:[880,.25],
@@ -251,14 +262,14 @@ function sfxVolume(x,z){ // 回傳 {vol,pan}，原版衰減表查表
   const fx=Math.sin(P.yaw),fz=-Math.cos(P.yaw);       // 玩家前方
   const forward=dx*fx+dz*fz;
   const lateral=dx*(-fz)+dz*fx;                        // 右正
-  const si=Math.min(14,Math.round(Math.abs(forward)));
-  if(si>=8)return{vol:0,pan:0};
-  const bx=clamp(Math.round(-lateral),-15,14);         // 原版 bx 左正
-  const volR=(8-SFX_ATT_R[si][bx+15])/8;
+  const si=Math.min(14,Math.trunc(Math.abs(forward))); // D22-07 截斷非四捨五入
+  if(si>=8)return{vol:0,pan:0,volL:0,volR:0};
+  const bx=clamp(Math.trunc(-lateral),-15,14);         // 原版 bx 左正
+  const volR=(8-SFX_ATT_R[si][bx+15])/8; // D22-09 左右獨立衰減(derived換算)
   const volL=(8-SFX_ATT_L[si][bx+15])/8;
-  const vol=Math.max(volL,volR);
+  const vol=Math.min(1,Math.hypot(volL,volR)); // 等功率合成,總功率不偏低
   const pan=(volL+volR)>0?clamp((volR-volL)/(volL+volR),-1,1):0;
-  return{vol,pan};
+  return{vol,pan,volL,volR};
 }
 function stopAllSfx(){ // C33 關音效/音量0 時停已播放聲音並清 priority 仲裁
   for(const src of [...digiActive]){try{src.stop();}catch(e){}}
@@ -274,7 +285,7 @@ function sfx(name,x,z,digiOverride){
     const v=sfxVolume(x,z);vol=v.vol;pan=v.pan;
     if(vol<=0.01){logSfx(name,i!=null?i:-1,vol,"too-far");return;} // C7
   }
-  if(i!=null){const ok=playDigiIdx(i,vol,pan,name);
+  if(i!=null){const ok=playDigiIdx(i,vol,pan,name,x!=null?[x,z]:null);
     logSfx(name,i,vol,!G.soundOn?"muted":(ok?null:"priority-drop"));}
   else if(SYNTH_SFX[name]){const ok=playSynthSfx(name,vol,pan);
     logSfx(name,-1,vol,!G.soundOn?"muted":(ok?null:"priority-drop"));}
@@ -565,12 +576,8 @@ function stopMusic(){
   if(oplNode)try{oplNode.port.postMessage({type:"stop"});}catch(e){}
   stopRenderedMusic();
   if(scriptPlayer){scriptPlayer.events=null;scriptPlayer.opl.stopMusicRegs();}
-  if(AC&&MUSIC.gain){
-    const t=AC.currentTime;
-    try{MUSIC.gain.gain.cancelScheduledValues(t);
-      MUSIC.gain.gain.setValueAtTime(MUSIC.gain.gain.value,t);
-      MUSIC.gain.gain.linearRampToValueAtTime(0.0001,t+0.12);}catch(e){}
-  }
+  if(AC&&MUSIC.gain){try{MUSIC.gain.gain.cancelScheduledValues(AC.currentTime);
+    MUSIC.gain.gain.setValueAtTime(0.0001,AC.currentTime);}catch(e){}} // D22-12 即時切換
   MUSIC.playing=false;MUSIC.current=-1;MUSIC.manual=false;
 }
 function startMusic(index,fromUpdate){
@@ -587,11 +594,9 @@ function startMusic(index,fromUpdate){
   MUSIC.current=index;MUSIC.playing=true;MUSIC.manual=!fromUpdate;
   MUSIC.idx=0;MUSIC.loopCount=0;MUSIC.eventsScheduled=parsed.events.length;
   MUSIC.notesStarted=parsed.noteOns;MUSIC.startedAt=AC.currentTime;
-  try{const t0=AC.currentTime;
-    MUSIC.gain.gain.cancelScheduledValues(t0);
-    MUSIC.gain.gain.setValueAtTime(0.0001,t0);
-    MUSIC.gain.gain.linearRampToValueAtTime(
-      0.9*(G.musicVol!=null?G.musicVol:1),t0+0.15);}catch(e){}
+  try{MUSIC.gain.gain.cancelScheduledValues(AC.currentTime);
+    MUSIC.gain.gain.setValueAtTime(0.9*(G.musicVol!=null?G.musicVol:1),
+      AC.currentTime);}catch(e){} // D22-12 無淡入
   const send=()=>{if(MUSIC.playing&&MUSIC.current===index&&oplNode)
     oplNode.port.postMessage({type:"song",events:parsed.events});};
   if(oplNode)send();
@@ -614,20 +619,23 @@ function startMusic(index,fromUpdate){
 }
 function desiredMusic(){
   const scr=G.screen;
-  if(scr==="game"||scr==="pause"||
-     (["sound","save","load","control","view","help","scores"].includes(scr)&&
-      G.menuReturn==="pause"&&G.level))
-    return LEVEL_SONGS[clamp(G.levelIndex,0,59)]; // B56+C1 暫停子畫面不切歌重播
+  if(scr==="game")
+    return LEVEL_SONGS[clamp(G.levelIndex,0,59)];
+  if(scr==="endText")return MUSIC_EPISODE_END; // A12 Victory/EndText 音樂24
+  if(scr==="pause"||(["sound","save","load","control","view","help","scores","cheat","keybind","controls"].includes(scr)&&G.menuReturn==="pause"))
+    return MUSIC_MENU; // D22-11 ControlPanel 0x8745 push7 選單曲
   if(scr==="intermission")return MUSIC_INTERMISSION;
   if(scr==="episodeEnd")return MUSIC_EPISODE_END;
-  if(scr==="scoreName") // C36 集數結束全程 URAHERO，不先切 ROSTER
-    return (G.textEntry&&G.textEntry.after==="episodeEnd")?
-      MUSIC_EPISODE_END:MUSIC_SCORES;
+  if(scr==="scoreName")return MUSIC_SCORES; // A41 CheckHighScore 0xe4b3 push23
   if(scr==="gameOver"||scr==="scores")return MUSIC_SCORES;
   if(scr==="jukebox")return MUSIC.current>=0?MUSIC.current:MUSIC_MENU;
   if(scr==="boot")return -1;
   return MUSIC_MENU; // title/menu/episode/difficulty/save/load/sound/control/view/help/scores
 }
+function updateLiveSoundLoc(){ // D22-08 UpdateSoundLoc 0xe736
+  for(const s of [...liveLocSounds]){const v=sfxVolume(s.x,s.z);
+    try{s.gain.gain.value=clamp(v.vol,0,1)*(G.sfxVol!=null?G.sfxVol:1);
+      if(s.pan)s.pan.pan.value=clamp(v.pan,-1,1);}catch(e){liveLocSounds.delete(s);}}}
 function updateMusic(){
   MUSIC.desired=desiredMusic();
   if(!AC||AC.state!=="running")return;
@@ -1350,32 +1358,36 @@ function checkLineOriginal(ax,az,bx,bz){
   let ypartial=partial;
   const xdelta=xdist?Math.floor(((y2-y1)<<8)/Math.abs(x2-x1))*(xstep>0?1:-1):0;
   const ydelta=ydist?Math.floor(((x2-x1)<<8)/Math.abs(y2-y1))*(ystep>0?1:-1):0;
-  // 簡化等效步進：逐格 DDA，門格以 intercept 門檻判定
-  let cx=xt1,cy=yt1;
-  const dx=bx-ax,dz=bz-az,dist=Math.hypot(dx,dz);
-  if(dist<0.001)return true;
-  const stepX=dx>0?1:-1,stepY=dz>0?1:-1;
-  const tdx=Math.abs(1/(dx/dist||1e-9)),tdy=Math.abs(1/(dz/dist||1e-9));
-  let tmx=dx!==0?((dx>0?(cx+1-ax):(ax-cx))/(Math.abs(dx)/dist)):Infinity;
-  let tmy=dz!==0?((dz>0?(cy+1-az):(az-cy))/(Math.abs(dz)/dist)):Infinity;
-  let t=0;
-  for(let i=0;i<256;i++){
-    if(cx===xt2&&cy===yt2)return true;
-    if(!(cx===xt1&&cy===yt1)){
-      const v=tileAt(L,cx,cy);
-      const door=L.doors.get(cx+","+cy);
-      if(door){
-        // intercept 約為沿門平面絕對座標/256（derived 詮釋，最大約25%）
-        const along=door.vertical?Math.abs((az+dz/dist*t)%1):Math.abs((ax+dx/dist*t)%1);
-        const intercept=along*0.25;
-        if(door.open<intercept)return false;
-      }else if(pushwallOccupies(L,cx,cy))return false; // R12-36 暗門目的地擋 CheckLine
-      else if(v>=1&&v<=89){
-        if(!pushwallMovedOrigin(L,cx,cy))return false;
-      }
+  // C22-33 CheckLine 0x14205 x/y 兩軸獨立掃描; C22-32 intercept=絕對座標/256
+  const cellBlocked=(cx,cy,alongAbs)=>{
+    if(cx===xt1&&cy===yt1)return false;
+    if(cx===xt2&&cy===yt2)return false;
+    const door=L.doors.get(cx+","+cy);
+    if(door)return door.open<Math.abs(alongAbs)/256;
+    if(pushwallOccupies(L,cx,cy))return true;
+    const v=tileAt(L,cx,cy);
+    if(v>=1&&v<=89&&!pushwallMovedOrigin(L,cx,cy))return true;
+    return false;};
+  // x 掃描:逐 x 格,以 yintercept 所在格判定
+  if(xt1!==xt2){
+    const stepx=xt2>xt1?1:-1;
+    for(let cx=xt1+stepx;;cx+=stepx){
+      const fx=stepx>0?cx:cx+1; // 進入該格的 x 邊界
+      const tt=(fx-ax)/(bx-ax);
+      const yz=az+(bz-az)*tt;
+      if(cellBlocked(cx,Math.floor(yz),yz))return false;
+      if(cx===xt2)break;
     }
-    if(tmx<tmy){t=tmx;tmx+=tdx;cx+=stepX;}else{t=tmy;tmy+=tdy;cy+=stepY;}
-    if(t>dist)return true;
+  }
+  if(yt1!==yt2){
+    const stepy=yt2>yt1?1:-1;
+    for(let cy=yt1+stepy;;cy+=stepy){
+      const fy=stepy>0?cy:cy+1;
+      const tt=(fy-az)/(bz-az);
+      const xz=ax+(bx-ax)*tt;
+      if(cellBlocked(Math.floor(xz),cy,xz))return false;
+      if(cy===yt2)break;
+    }
   }
   return true;
 }
@@ -1425,7 +1437,7 @@ function loadLevel(index,keepPlayer){
       const door={x,y,code:v,type,vertical,open:0,state:"closed",timer:0,
         // 門板貼圖 proven（HitHorizDoor lock switch exe 0x11c68）：
         // 一般 wall98/99、電梯 wall102/103、鎖門 wall104/105、門框 jamb 100/101。
-        tex:(type==="elevator"?102:(type==="normal"?98:104))+(vertical?1:0)};
+        tex:(type==="elevator"?102:(type==="normal"?98:104))}; // D22-30 門頁不分方向明暗
       L.doors.set(x+","+y,door);
       if(type==="elevator")L.exitDoors.push(door);
     }
@@ -1459,9 +1471,10 @@ function loadLevel(index,keepPlayer){
         const base=[288,292,290,294][p1-224]||288; // SpawnGhost jump table 0x171d9
         // R12-28 SpawnGhost proven：立即 chase、speed 1500=1.602格/秒、初始向東，不等警覺
         en.def=Object.assign({},en.def,{stand:base,walk:[base,base+1],
-          shootFrames:[base],deathFrames:[base],speed:1.602,patrolSpeed:1.602});
-        en.state="chase";en.alert=true;en.ambush=true;en.dir8=0;en.facing=Math.PI/2;}
-      en.ambush=(L.p0[y*L.w+x]===106)||!!en.def.boss; // Boss/幽靈spawn固定ambush flag0x40(exe 0x16d90等)
+          shootFrames:[base],deathFrames:[base],speed:1.602,patrolSpeed:1.602,hp:0,score:0});
+        en.hp=0;en.state="chase";en.alert=true;en.ambush=true;en.dir8=0;en.facing=Math.PI/2;}
+      // C22-29 ambush 只對 stand spawn(106格);Boss/幽靈固定 flag0x40
+      en.ambush=(ed.mode==="stand"&&L.p0[y*L.w+x]===106)||!!en.def.boss;
       L.enemies.push(en);
       G.stats.killTotal++;
       if(ed.type==="ghost")G.stats.ghostTotal++; // B42
@@ -1505,11 +1518,12 @@ function makeEnemy(type,x,z,dir,mode){
   const facing=dir*Math.PI/2;
   return {type,def,x,z,facing,homeDir:facing,
     hp:def.hpTable?def.hpTable[G.difficulty]:def.hp,state:mode==="patrol"?"patrol":"stand",mode,
-    alert:false,animT:rnd()*0.4,frame:0,stateT:0,
+    alert:false,animT:rnd()*(80/70),frame:0,stateT:rnd()*(10/70), // C22-41 spawn ticcount 隨機相位
     painT:0,fallT:0,model:null,modelKey:"",dead:false,
     // 原版AI欄位（round5）：8方向dir、格座標、反應倒數temp1、閃避旗標、等門
     dir8:dir8FromAngle(facing),homeDir8:dir8FromAngle(facing),tx:Math.floor(x),ty:Math.floor(z),
     atCenter:true,temp1:0,reacting:false,dodge:false,waitDoor:null,
+    active:mode==="patrol", // C22-02 SpawnPath active=1,其餘0
     ambush:!!def.boss,shootFired:0};
 }
 function enemyModel(e){
@@ -1520,9 +1534,9 @@ function enemyModel(e){
     // B14/B15：逐幀 tictime（deathTics 優先，否則 deathTic）
     let fi=frames.length-1;
     if(e.state!=="dead"){
-      let acc=0;fi=frames.length-1;
+      let acc=0;fi=frames.length-1;const dtics=deathTicsOf(e);
       for(let i=0;i<frames.length;i++){
-        acc+=(def.deathTics?def.deathTics[i]:(def.deathTic||10));
+        acc+=dtics[i]||0;
         if(e.stateT*70<acc){fi=i;break;}
       }
     }
@@ -1543,15 +1557,16 @@ function enemyModel(e){
     const fr=def.shootFrames[fi];
     if(Array.isArray(fr)){key="shoot4_"+fr.join("_");model=model4(fr);}
     else{key="shoot1_"+fr;model=modelSingle(fr);}
-  }else if(e.state==="bite"){ // B17 狗咬 135,136,137,135 各10tic
-    const fr=def.shootFrames||[def.stand];
+  }else if(e.state==="bite"){ // C22-11 135,136,137,135,99 各10tic
+    const fr=[...(def.shootFrames||[def.stand]),99];
     const fi=clamp(Math.floor(e.stateT*70/10),0,fr.length-1);
     key="bite"+fr[fi];model=modelSingle(fr[fi]);
   }else if(e.state==="chase"||e.state==="patrol"){
     // 走路幀 tictime proven：巡邏20/5/15/20/5/15、追擊10/3/8/10/3/8（6狀態）
     // R12-33 二階段 walk tictimes proven [6,4,2,6,4,2]（stand345 辨識）
     const seq=def.stand===345?[6,4,2,6,4,2]
-      :(e.state==="patrol"?[20,5,15,20,5,15]:[10,3,8,10,3,8]);
+      :(def.stand===334&&e.state==="chase"?[10,6,8,10,6,8] // C22-10 Mecha chase
+      :(e.state==="patrol"?[20,5,15,20,5,15]:[10,3,8,10,3,8]));
     const cyc=seq.reduce((a,b)=>a+b,0);
     let tt=(e.animT*70)%cyc,wi=0;
     for(let i=0;i<seq.length;i++){if(tt<seq[i]){wi=i;break;}tt-=seq[i];}
@@ -1601,8 +1616,8 @@ function buildLevelGeometry(){
       const door=L.doors.get((x+dx)+","+(y+dy));
       const isJamb=door&&((door.vertical&&dy!==0)||(!door.vertical&&dx!==0));
       if(isJamb){
-        const frameTex=100+(dy!==0?0:1); // jamb wall100/101 proven 0x11a64
-        quad(wallV,p,uvRectStrip(frameTex,WALL_COLS,S.walls.length),sh*0.92);
+        const frameTex=dy!==0?101:100; // D22-31 HitHorizWall jamb101/HitVertWall jamb100 完整貼圖
+        quad(wallV,p,uvRectFlip(frameTex,WALL_COLS,S.walls.length),sh);
       }else{
         quad(wallV,p,uvRectFlip(texI,WALL_COLS,S.walls.length),sh);
       }
@@ -1660,19 +1675,19 @@ function buildDynamicVerts(){
     for(const i of idx)arr.push(p[i][0],p[i][1],p[i][2],uv[i*2],uv[i*2+1],shade);}
   // 門板（滑動）：格中心面、滿格寬高、兩側門邊+上緣齊全，斜看不露縫不浮空
   for(const door of L.doors.values()){
-    if(door.open>=0.999)continue; // B38 與碰撞/子彈門檻一致化（0.99前仍繪殘片）
+    if(door.open>=1)continue; // B22-04 全開才清 actorat
     const bb=doorAABB(door),uv=uvRect(door.tex,WALL_COLS,S.walls.length);
     const uvE=uvRectStrip(door.tex,WALL_COLS,S.walls.length);
     const [x0,y0,z0]=bb.min,[x1,y1,z1]=bb.max;
     if(door.vertical){
-      quad(texV,[[x0,0,z0],[x0,0,z1],[x0,1,z1],[x0,1,z0]],uv,.95);
-      quad(texV,[[x1,0,z1],[x1,0,z0],[x1,1,z0],[x1,1,z1]],uv,.85);
+      quad(texV,[[x0,0,z0],[x0,0,z1],[x0,1,z1],[x0,1,z0]],uv,1);
+      quad(texV,[[x1,0,z1],[x1,0,z0],[x1,1,z0],[x1,1,z1]],uv,1);
       quad(texV,[[x0,0,z0],[x1,0,z0],[x1,1,z0],[x0,1,z0]],uvE,.62); // 北門邊
       quad(texV,[[x1,0,z1],[x0,0,z1],[x0,1,z1],[x1,1,z1]],uvE,.62); // 南門邊
       quad(texV,[[x0,1,z0],[x0,1,z1],[x1,1,z1],[x1,1,z0]],uvE,.7);  // 上緣
     }else{
-      quad(texV,[[x1,0,z0],[x0,0,z0],[x0,1,z0],[x1,1,z0]],uv,.95);
-      quad(texV,[[x0,0,z1],[x1,0,z1],[x1,1,z1],[x0,1,z1]],uv,.85);
+      quad(texV,[[x1,0,z0],[x0,0,z0],[x0,1,z0],[x1,1,z0]],uv,1);
+      quad(texV,[[x0,0,z1],[x1,0,z1],[x1,1,z1],[x0,1,z1]],uv,1);
       quad(texV,[[x0,0,z0],[x0,0,z1],[x0,1,z1],[x0,1,z0]],uvE,.62); // 西門邊
       quad(texV,[[x1,0,z1],[x1,0,z0],[x1,1,z0],[x1,1,z1]],uvE,.62); // 東門邊
       quad(texV,[[x0,1,z1],[x1,1,z1],[x1,1,z0],[x0,1,z0]],uvE,.7);  // 上緣
@@ -1785,7 +1800,8 @@ function buildSpriteVerts(){
 function projectileSprite(pr){
   return pr.kind==="syringe"?317+(Math.floor(pr.animT*70/6)%4):
     (pr.kind==="fireball"?326+(Math.floor(pr.animT*70/6)%2):
-    (pr.kind==="smoke"?378+(Math.floor(pr.animT*70/10)%4):370));
+    (pr.kind==="smoke"?378+(Math.floor(pr.animT*70/3)%4):
+    (pr.kind==="explosion"?382+Math.min(2,Math.floor(pr.animT*70/6)):370)));
 }
 // 投射物/掉落物/血花體素堆疊（round11）：火箭原版8方向（rotate=1 proven），
 // 針筒/火球/煙/血花/掉落單方向正面+鏡像背面+推導側面（derived）
@@ -1832,41 +1848,31 @@ function cellSolid(L,x,y,opts){
     return true;
   }
   const door=L.doors.get(x+","+y);
-  if(door)return door.open<0.99; // 全開前 actorat 不清除 proven 0x16337
+  if(door)return door.open<1; // B22-04 DoorOpening 0x16205 全開才清 actorat
   return false;
 }
 function circleCollides(L,x,z,r,opts){
-  const x0=Math.floor(x-r),x1=Math.floor(x+r),y0=Math.floor(z-r),y1=Math.floor(z+r);
-  for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){
-    if(cellSolid(L,cx,cy,opts)){
-      const nx=clamp(x,cx,cx+1),nz=clamp(z,cy,cy+1);
-      if(dist2(x,z,nx,nz)<r*r)return true;
-    }
-  }
-  // 阻擋物件（B61 只查鄰格索引）
+  // B22-02 TryMove 0x1514c 方形 AABB(半寬 r)與 tile 重疊,角為方形
+  const x0=Math.floor(x-r),x1=Math.floor(x+r-1e-9),y0=Math.floor(z-r),y1=Math.floor(z+r-1e-9);
+  for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++)
+    if(cellSolid(L,cx,cy,opts))return true;
   const pcx=Math.floor(x),pcy=Math.floor(z);
   for(let cy=pcy-1;cy<=pcy+1;cy++)for(let cx=pcx-1;cx<=pcx+1;cx++){
     const cell=L.staticGrid?L.staticGrid.get(cx+","+cy):null;
     if(!cell)continue;
     for(const st of cell){
       if(st.taken||!st.block)continue;
-      // R12-44 block static 佔整格 actorat：玩家 AABB 半寬 MINDIST 0.34375 對 tile 判定
-      const snx=clamp(x,st.tx,st.tx+1),snz=clamp(z,st.ty,st.ty+1);
-      if(dist2(x,z,snx,snz)<0.34375*0.34375)return true;
+      if(x+r>st.tx&&x-r<st.tx+1&&z+r>st.ty&&z-r<st.ty+1)return true;
     }
   }
-  // B26：玩家不可穿過存活敵人（幽靈/屍體除外，MINDIST 近似 derived）
+  // B22-03 TryMove 0x1527c shootable actor 中心距方形 |dx|<=1&&|dy|<=1
   if(opts.player)for(const e of L.enemies){
-    if(e.hp<=0||e.type==="ghost"||e.state==="die"||e.state==="dead")continue;
-    // R12-44 shootable actor 佔 actorat 格：以敵人所在 tile AABB+MINDIST 判定（可後退脫離）
-    const enx=clamp(x,Math.floor(e.x),Math.floor(e.x)+1);
-    const enz=clamp(z,Math.floor(e.z),Math.floor(e.z)+1);
-    if(dist2(x,z,enx,enz)<0.34375*0.34375)return true;
+    if(e.type==="ghost"||e.state==="die"||e.state==="dead")continue;
+    if(e.hp<=0)continue;
+    if(Math.abs(x-e.x)<=1&&Math.abs(z-e.z)<=1)return true;
   }
-  // 暗門方塊
   for(const pw of L.pushwalls){
-    const nx=clamp(x,pw.bx,pw.bx+1),nz=clamp(z,pw.bz,pw.bz+1);
-    if(dist2(x,z,nx,nz)<r*r)return true;
+    if(x+r>pw.bx&&x-r<pw.bx+1&&z+r>pw.bz&&z-r<pw.bz+1)return true;
   }
   return false;
 }
@@ -1874,6 +1880,7 @@ function moveEntity(ent,dx,dz,r){
   // ClipMove proven（exe 0x152d5）：全位移→x-only→y-only→退回
   const L=G.level,opts={player:ent===P}; // B26
   if(!circleCollides(L,ent.x+dx,ent.z+dz,r,opts)){ent.x+=dx;ent.z+=dz;return;}
+  if(ent===P&&(dx||dz)&&digiActive.size===0&&!synthActive)sfx("wallBump"); // B22-05 ClipMove 0x15380 sound0
   if(!circleCollides(L,ent.x+dx,ent.z,r,opts)){ent.x+=dx;return;}
   if(!circleCollides(L,ent.x,ent.z+dz,r,opts)){ent.z+=dz;return;}
   if(circleCollides(L,ent.x,ent.z,r,opts)){
@@ -1929,7 +1936,7 @@ function doorInFront(){ // I1 Cmd_Use proven 象限判定：只查朝向象限�
   const pw=L.pushwalls.find(p2=>!p2.moving&& // R12-35 推完的暗門可再推
     Math.floor(p2.bx)===tx&&Math.floor(p2.bz)===ty);
   if(pw)return {pushwall:pw,dx,dz}; // R12-38 帶象限方向，推動不再重算
-  if(isWallTile(L,tx,ty))return {wall:true,tx,ty};
+  if(isWallTile(L,tx,ty))return {wall:true,tx,ty,dx,dz};
   return null;
 }
 function inTransition(){ // C25 死亡/BJ勝利/Boss過場統一守衛
@@ -1937,35 +1944,45 @@ function inTransition(){ // C25 死亡/BJ勝利/Boss過場統一守衛
 function canSaveNow(){ // C08/C02/C03 可存檔條件單一來源
   return !!G.inGame&&!!G.level&&!P.dead&&!G.demo&&!G.levelSettled&&
     !G.bjVictory&&!(G.bossDeathT>0);}
+function doorAreaConnected(door){ // areabyplayer 等效:門任一鄰格在玩家 area
+  const set=areaConnectedTiles();if(!set)return false;const L=G.level;
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+    const nx=door.x+dx,ny=door.y+dy;
+    if(nx>=0&&ny>=0&&nx<L.w&&ny<L.h&&set[ny*L.w+nx])return true;}
+  return false;}
+function openDoorSound(door){ // B22-15/D22-02 position由0起+area連通才播 sound18
+  if(door.open<=0&&doorAreaConnected(door))sfx("doorOpen",door.x+0.5,door.y+0.5);}
+function closeDoorSound(door){ // CloseDoor 成功+area連通 sound19
+  if(doorAreaConnected(door))sfx("doorClose",door.x+0.5,door.y+0.5);}
 function useAction(){
-  if(G.screen!=="game"||inTransition())return; // C25 過場不可開門/電梯過關
+  if(G.screen!=="game"||inTransition())return;
+  if(P.attackElapsed!=null)return; // B22-06 攻擊中 Use 被消耗
+  const L=G.level;
+  if(L.pushwalls.some(p=>p.moving)){sfx("useInvalid");return;} // D22-06 暗門移動中 Use 無效 sound20
   const target=doorInFront();
-  if(!target)return;
+  if(!target){sfx("useInvalid");return;} // B22-19/D22-04 Cmd_Use 0x15674 sound20
   if(target.pushwall){pushWall(target.pushwall,target.dx,target.dz);return;}
   if(target.wall){
-    // 電梯開關 proven（Cmd_Use 0x1553f）：面對牆 tile21 按Use，牆變22；
-    // 秘密電梯須站在 plane0=107 格上面對牆21。開關牆與電梯門不相鄰，
-    // 舊版鄰接電梯門任一牆/門本身即可過關為錯誤。
-    const L=G.level;
     if(tileAt(L,target.tx,target.ty)===21){
+      // B22-13/D22-05 電梯開關僅東/西象限(elevatorok)
+      if(target.dz!==0){sfx("useInvalid");return;}
       const onSecret=tileAt(L,Math.floor(P.x),Math.floor(P.z))===107;
       L.p0[target.ty*L.w+target.tx]=22;
       buildLevelGeometry();
       sfx("elevator");
       exitLevel(onSecret);return;
     }
-    return;
+    sfx("useInvalid");return;
   }
   const door=target;
-  // B01：電梯門比照一般門 toggle（OperateDoor lock5 不查鑰匙 proven）；
-  // 過關仍只由電梯間內開關牆21觸發
-  if(door.type==="gold"&&!(P.keys&1)){sfx("locked",door.x+0.5,door.y+0.5);return;} // I2 proven：只播 sound6 無文字
-  if(door.type==="silver"&&!(P.keys&2)){sfx("locked",door.x+0.5,door.y+0.5);return;} // I2
-  // OperateDoor toggle proven（0x16163）：全開→關、開門中→改關、關門中→改開
+  if(door.type==="gold"&&!(P.keys&1)){sfx("locked");return;} // D22-03 非定位
+  if(door.type==="silver"&&!(P.keys&2)){sfx("locked");return;}
   if(door.state==="closed"||door.state==="closing"){
-    door.state="opening";sfx("doorOpen",door.x+0.5,door.y+0.5);
+    const fromZero=door.open<=0;door.state="opening";
+    if(fromZero)openDoorSound(door);
   }else if(door.state==="open"||door.state==="opening"){
-    door.state="closing";sfx("doorClose",door.x+0.5,door.y+0.5);
+    if(doorOccupied(door))return; // B22-16 CloseDoor 佔據失敗:不改狀態無聲
+    door.state="closing";closeDoorSound(door);
   }
 }
 function pushWall(pw,dx,dz){
@@ -1985,17 +2002,18 @@ function pushWall(pw,dx,dz){
     L.statics.some(st=>!st.taken&&st.block&&st.tx===tx&&st.ty===ty)||
     L.enemies.some(e=>enemyOccupies(e,tx,ty))||
     (Math.floor(P.x)===tx&&Math.floor(P.z)===ty);
-  if(blockedNext){sfx("locked",pw.bx+0.5,pw.bz+0.5);return;} // I2 proven sound6
+  if(blockedNext){sfx("locked");return;} // D22-03 非定位 sound6
   const tx2=pw.x+dx*2,ty2=pw.y+dz*2,v2=tileAt(L,tx2,ty2);
   // I4：第二格靜態阻擋（牆/門/block物件）預判1格；動態佔據（玩家/敵人）
   // 改移動中逐 tic 檢查（updateDoors），不在開始時預判
+  // B22-17 第二格跨格時才判定(MovePWalls 0x1667f);門不預判,推動期間開完可進
   pw.maxDist=(((v2>=1&&v2<=89)&&!pushwallMovedOrigin(L,tx2,ty2))||
-    pushwallOccupies(L,tx2,ty2)||L.doors.has(tx2+","+ty2)||
+    pushwallOccupies(L,tx2,ty2)||
     L.statics.some(st=>!st.taken&&st.block&&st.tx===tx2&&st.ty===ty2))?1:2;
   pw.dir=[dx,dz];pw.moving=true;pw.dist=0;
   buildLevelGeometry(); // B39 推動開始即重建（原格補牆面、方塊轉動態）
-  G.stats.secrets++;showMessage("發現暗門！");
-  sfx("pushwall",pw.bx+0.5,pw.bz+0.5);
+  G.stats.secrets++;ruleMessage("發現暗門！");
+  sfx("pushwall"); // D22-03 非定位 sound46
 }
 function doorOccupied(door){ // R12-39/40 CloseDoor/DoorClosing 共用：門格 actorat + 軸向 MINDIST
   const L=G.level;
@@ -2016,7 +2034,7 @@ function updateDoors(dt){
     }else if(door.state==="open"){
       // R12-39 timer 持續遞減，佔據只阻止關閉、不凍結 timer（proven）
       door.timer-=dt;
-      if(door.timer<=0&&!doorOccupied(door)){door.state="closing";sfx("doorClose",door.x+0.5,door.y+0.5);}
+      if(door.timer<=0&&!doorOccupied(door)){door.state="closing";closeDoorSound(door);}
     }else if(door.state==="closing"){
       // R12-40 DoorClosing 被擋重開與 CloseDoor 共用 doorOccupied
       if(doorOccupied(door)){door.state="opening";continue;}
@@ -2030,8 +2048,10 @@ function updateDoors(dt){
       // I4 逐 tic 檢查第二格動態佔據：跨入第二格前被佔則停在1格
       if(pw.maxDist===2&&pw.dist>=0.98&&pw.dir){
         const tx2=pw.x+pw.dir[0]*2,ty2=pw.y+pw.dir[1]*2;
+        const d2=L.doors.get(tx2+","+ty2);
         if((Math.floor(P.x)===tx2&&Math.floor(P.z)===ty2)||
-           L.enemies.some(e=>enemyOccupies(e,tx2,ty2))) // R12-37 掉落物不佔 actorat，不擋第二格
+           (d2&&d2.open<1)|| // B22-17 跨格當下未開完門才擋
+           L.enemies.some(e=>enemyOccupies(e,tx2,ty2)))
           pw.maxDist=1;
       }
       const maxD=pw.maxDist||2;
@@ -2044,6 +2064,7 @@ function updateDoors(dt){
     }
   }
 }
+function ruleMessage(t){if(G.ruleMessages)showMessage(t);} // D22-39 原版規則事件無文字訊息
 function showMessage(t){ // D12 佇列依序顯示，重要訊息不互相蓋掉
   if(G.messageT>0&&G.message&&G.message!==t){
     G.msgQueue=G.msgQueue||[];
@@ -2058,41 +2079,46 @@ function addScore(n){
   if(G.demo)return; // C30 Demo 分數只供 HUD，不觸發獎勵命/訊息/音效
   // C17 移除 wolf3d_best 死儲存（從不顯示，與高分表重疊）
   while(P.score>=P.nextLifeAt){if(P.lives<9)P.lives++;P.nextLifeAt+=40000; // proven
-    showMessage("獎勵一條命！");sfx("extraLife");}
+    if(G.screen==="game")ruleMessage("獎勵一條命！");else G.pendingLifeMsg=true; // A08 回遊戲才顯示
+    sfx("extraLife");}
+}
+function giveAmmo(n){ // GiveAmmo 0x14ec5:ammo原0且非攻擊中切回 chosenweapon
+  const wasZero=P.ammo===0;
+  P.ammo=Math.min(99,P.ammo+n);
+  if(wasZero&&P.attackElapsed==null&&P.ammo>0)
+    P.weapon=(P.chosenWeapon<=P.bestWeapon)?P.chosenWeapon:P.bestWeapon;
 }
 function applyPickup(pk,st){
-  // 回傳 true 表示已拾取（消耗）
+  let ok=false;
   switch(pk.kind){
     case "ammo": if(P.ammo>=99)return false;
-      {const wasZero=P.ammo===0;
-       P.ammo=Math.min(99,P.ammo+(pk.amount||8));sfx("pickupAmmo");
-       // B10 GiveAmmo 切回 chosenweapon（proven），非最佳武器
-       if(wasZero&&P.attackElapsed==null)
-         P.weapon=(P.chosenWeapon<=P.bestWeapon)?P.chosenWeapon:P.bestWeapon;
-       return true;}
+      giveAmmo(pk.amount||8);sfx("pickupAmmo");ok=true;break;
     case "health": if(P.health>=100)return false;
-      if(pk.amount===1&&P.health>10)return false; // proven gibs
+      if(pk.amount===1&&P.health>10)return false;
       P.health=Math.min(100,P.health+(pk.amount||10));
-      // C32 急救(+25)sound34、食物/狗食 sound33、gibs sound61（proven）
       sfx(pk.amount===1?"pickupGibs":(pk.amount===25?"pickupFirstAid":"pickupHealth"));
-      return true;
+      ok=true;break;
     case "treasure": addScore(pk.score||100);G.stats.treasure++;
-      G.goldFlash=0.25;
       sfx("pickupTreasure"+([100,500,1000,5000].includes(pk.score)?pk.score:100));
-      return true; // C32 寶物四級 sound35/36/37/45 proven
-    case "key": // R12-41 GetBonus proven：已有鑰匙仍消耗重複鑰匙
-      P.keys|=pk.keyBit;showMessage(pk.keyBit===1?"取得金鑰匙":"取得銀鑰匙");
-      sfx("pickupKey");return true;
-    case "weapon": { // R12-42 GiveWeapon proven：滿彈/已有武器仍消耗，只在升級時裝備不降級
-      if(P.bestWeapon<pk.weapon){P.bestWeapon=pk.weapon;P.prevWeapon=P.weapon;P.weapon=pk.weapon;P.chosenWeapon=pk.weapon; // B10
-        showMessage("取得"+WEAPONS[pk.weapon].name);} // GiveWeapon proven 只在升級時裝備
-      P.ammo=Math.min(99,P.ammo+(pk.ammo||6));
-      sfx(pk.weapon>=3?"pickupWeapon3":"pickupWeapon");return true;} // C32 鏈炮sound38/機槍sound30
-    case "life": // J2 靜態查證 proven：type18 無前置條件，滿命/滿血/滿彈仍消耗
-      if(P.lives<9)P.lives++;P.health=Math.min(100,P.health+99);P.ammo=Math.min(99,P.ammo+25);G.stats.treasure++; // proven 1UP
-      showMessage("獎勵一條命！");sfx("extraLife");return true;
+      ok=true;break;
+    case "key":
+      P.keys|=pk.keyBit;ruleMessage(pk.keyBit===1?"取得金鑰匙":"取得銀鑰匙");
+      sfx("pickupKey");ok=true;break;
+    case "weapon": // B22-10 GiveWeapon 先 GiveAmmo(6) 再判升級
+      giveAmmo(pk.ammo||6);
+      if(P.bestWeapon<pk.weapon){P.bestWeapon=pk.weapon;P.prevWeapon=P.weapon;
+        P.weapon=pk.weapon;P.chosenWeapon=pk.weapon;
+        ruleMessage("取得"+WEAPONS[pk.weapon].name);
+        if(pk.weapon>=3)G.grinT=18/70;} // D22-18 鏈炮咧嘴臉 pic128
+      sfx(pk.weapon>=3?"pickupWeapon3":"pickupWeapon");ok=true;break;
+    case "life": // B22-11/D22-42 sound44 雙呼叫重播
+      sfx("extraLife");
+      if(P.lives<9)P.lives++;P.health=Math.min(100,P.health+99);
+      giveAmmo(25);G.stats.treasure++;
+      ruleMessage("獎勵一條命！");sfx("extraLife");ok=true;break;
   }
-  return false;
+  if(ok)G.bonusFlash=18; // D22-40 所有拾取 StartBonusFlash 18tic
+  return ok;
 }
 function pickupInReach(x,z){
   // B35：跳躍高度差判定（jumpY<=0.6 仍可撿地上道具，derived）；
@@ -2102,30 +2128,23 @@ function pickupInReach(x,z){
   const fx=Math.sin(P.yaw),fz=-Math.cos(P.yaw);
   const fwd=dx*fx+dz*fz,lat=Math.abs(dx*(-fz)+dz*fx);
   // R12-43 TransformTile 語意：前方約1格內、橫向約±0.5；身後不可撿（刪除全方向例外）
-  if(!(fwd>0.2&&fwd<1.0&&lat<0.5))return false;
+  if(!(fwd>0.129&&fwd<0.785&&lat<0.5))return false; // B22-22 TransformTile 0x11839 精確門檻
   if(!checkLineOriginal(P.x,P.z,x,z))return false;
   const hit=raycastWorld([P.x,0.3,P.z],[dx/dist,0,dz/dist],dist,
     {ignoreEnemies:true});
   if(hit&&hit.kind==="static"&&hit.dist<dist-0.15)return false;
   return true;
 }
-function updatePickups(){ // B61 只掃玩家鄰格 statics
-  const L=G.level,pcx=Math.floor(P.x),pcy=Math.floor(P.z);
-  for(let cy=pcy-1;cy<=pcy+1;cy++)for(let cx=pcx-1;cx<=pcx+1;cx++){
-    const cell=L.staticGrid?L.staticGrid.get(cx+","+cy):null;
-    if(!cell)continue;
-    for(const st of cell){
-      if(st.taken||!st.pickup)continue;
-      if(pickupInReach(st.x,st.z)){
-        if(applyPickup(st.pickup,st))st.taken=true;
-      }
-    }
+function updatePickups(){ // B22-24 靜態物清單順序(DrawScaleds 0x1206d),掉落物同清單尾
+  const L=G.level;
+  for(const st of L.statics){
+    if(st.taken||!st.pickup)continue;
+    if(Math.abs(st.x-P.x)>1.2||Math.abs(st.z-P.z)>1.2)continue;
+    if(pickupInReach(st.x,st.z)&&applyPickup(st.pickup,st))st.taken=true;
   }
   if(L.drops)for(const dr of L.drops){
     if(dr.taken)continue;
-    if(pickupInReach(dr.x,dr.z)){
-      if(applyPickup(dr.pickup,dr))dr.taken=true;
-    }
+    if(pickupInReach(dr.x,dr.z)&&applyPickup(dr.pickup,dr))dr.taken=true;
   }
   if(L.drops)L.drops=L.drops.filter(d=>!d.taken);
 }
@@ -2150,8 +2169,24 @@ function weaponDamage(w,dist){
   return Math.floor(r/6);                  // dist>=4 原版另有機率 miss，
 }                                          // 本版以真3D射線幾何取代（報告揭露）
 // 原版 madenoise：開槍/打中敵人設旗標（B66 移除死碼 alertEnemies）
+function deathTicsOf(e){ // C22-12/13 逐幀 tictime;Boss第二幀依數位音效 140/5
+  const d=e.def;let arr=d.deathTics?d.deathTics.slice()
+    :(d.deathFrames||[d.stand]).map(()=>d.deathTic||10);
+  if(["schabbs","giftmacher","fettgesicht"].includes(e.type)||
+     (e.type==="hitler"&&d.stand===345))
+    arr[1]=(G.soundOn&&G.digiMode!==0)?140:5;
+  return arr;}
+function deathTotalTic(e){return deathTicsOf(e).reduce((a,b)=>a+b,0);}
+const BOSS_TYPES_SET=new Set(["hans","gretel","schabbs","giftmacher","fettgesicht","fakeHitler","hitler"]);
+function enemyDeathScream(e){ // C22-20 Boss 非定位全音量,一般定位
+  if(e.type==="guard"&&window.GUARD_DEATH_SCREAMS){
+    const gi=window.GUARD_DEATH_SCREAMS[Math.floor(rnd()*8)];
+    sfx("enemyDeath_guard",e.x,e.z,gi);}
+  else if(BOSS_TYPES_SET.has(e.type))sfx("enemyDeath_"+e.type);
+  else sfx("enemyDeath_"+e.type,e.x,e.z);}
 function damageEnemy(e,dmg,hit){
-  if(e.hp<=0||e.type==="ghost")return; // 幽靈無shootable（proven）
+  if(e.type==="ghost"||e.state==="die"||e.state==="dead")return; // 幽靈無shootable
+  if(e.hp<=0&&!e.def.phase2)return;
   if(!e.alert)dmg*=2; // proven 未警覺受擊x2
   e.hp-=dmg;
   // B20：血花 382-384 命中回饋（狀態表 proven，幀速 derived）
@@ -2164,7 +2199,7 @@ function damageEnemy(e,dmg,hit){
     // R12-32 A_MechaDeath proven（0x17ab6）：機甲死亡三狀態各10tic後才 spawn
     // 二階段（speed0xa00），且不增加 killTotal；先播殘骸動畫，updateEnemy 到時生成
     e.morphed=true;e.pendingMorphT=30/70;
-    sfx("enemyDeath_mecha",e.x,e.z);
+    sfx("enemyDeath_mecha"); // C22-20 Boss非定位
     e.state="die";e.stateT=0;G.stats.kills++;addScore(e.def.score);
     enemyModel(e);return;
   }
@@ -2172,10 +2207,14 @@ function damageEnemy(e,dmg,hit){
   if(e.hp<=0){
     e.state="die";e.stateT=0;e.fallT=0;
     G.stats.kills++;addScore(e.def.score);
-    if(e.type==="guard"&&window.GUARD_DEATH_SCREAMS)
-      {const gi=window.GUARD_DEATH_SCREAMS[Math.floor(rnd()*8)];
-       sfx("enemyDeath_guard",e.x,e.z,gi);}
-    else sfx("enemyDeath_"+e.type,e.x,e.z);
+    // C22-14/16/17 喊叫時點:Schabbs/Hitler本體擊殺即播+第一狀態結束再播;
+    // 其餘第一死亡狀態結束才播(A_DeathScream)
+    const firstTic=deathTicsOf(e)[0]||10;
+    if(e.type==="schabbs"||(e.type==="hitler"&&e.def.stand===345))
+      enemyDeathScream(e);
+    e.screamT=firstTic/70;
+    if(e.type==="hitler"&&e.def.stand===345)
+      e.deathExtraT=(1+deathTicsOf(e)[1]+10)/70; // C22-17 sound61 時點
     if(e.def.drop){
       const L=G.level;L.drops=L.drops||[];
       // R12-19 PlaceItemType 以 actor 目標格為準：移動中用 tx/ty+dir8，靜止用 tx/ty
@@ -2196,10 +2235,7 @@ function damageEnemy(e,dmg,hit){
       // Hans/Gretel 掉金鑰匙走電梯。延遲至死亡動畫播完（updateEnemy 處理）
       if(["schabbs","giftmacher","fettgesicht","hitler"].includes(e.type)){
         // B15：集數結束時點由死亡狀態表總 tic 推導，不固定1.6秒
-        const fr=e.def.deathFrames||[e.def.stand];
-        const totalTic=e.def.deathTics?e.def.deathTics.reduce((a,b)=>a+b,0)
-          :fr.length*(e.def.deathTic||10);
-        G.bossDeathT=totalTic/70;G.victoryFreeze=true;}} // R12-5 Boss死亡後凍結一般追擊傷害
+        G.bossDeathT=deathTotalTic(e)/70;G.victoryFreeze=true;}}
   }else{
     // R12-31 DamageActor proven：零傷害命中仍進 pain 硬直（血花仍只在 dmg>0）
     // pain：守衛/軍官/SS/變種人必定進pain 10tic；狗/Boss無pain，不播音效
@@ -2216,34 +2252,48 @@ function clearAttack(){P.attackElapsed=null;P.attackPending=0;P.attackT=0;
   P.attackFrame=0;P.attackShots=0;}
 function fireWeapon(){ // 實際發射（狀態機排程呼叫）
   const w=WEAPONS[P.weapon];
-  if(w.ammo&&P.ammo<=0){sfx("noAmmo");clearAttack();
-    if(P.weapon>0)P.weapon=0;return false;}
+  if(w.ammo&&P.ammo<=0)return true; // B22-08 空槍播完整週期,無槍聲,結束切刀
   if(w.ammo)P.ammo--;
   sfx("shoot_"+P.weapon);
   // G3 proven：原版槍械無散布，射線精確沿準星（移除自創 0.004 spread）
   let hit=null;
   if(P.weapon===0){
-    // G4 KnifeAttack proven：前方 transy<=1.5 格、橫向偏移最小者優先
+    // B22-12 KnifeAttack 0x15721:transy最小者,fwd 0.254..1.410,lat<shootdelta近似
     const fx=Math.sin(P.yaw),fz=-Math.cos(P.yaw);
     let best=null;
     for(const e of G.level.enemies){
       if(e.hp<=0||e.type==="ghost"||e.state==="die"||e.state==="dead")continue;
       const dx=e.x-P.x,dz=e.z-P.z;
       const fwd=dx*fx+dz*fz,lat=Math.abs(dx*(-fz)+dz*fx);
-      // R12-21 KnifeAttack transy<=1.5；橫向容忍隨距離縮放、pitch 限制為真3D derived
       const maxLat=Math.min(0.5,Math.max(0.18,fwd*0.65));
-      if(fwd<=0||fwd>1.5||lat>maxLat||Math.abs(P.pitch)>0.85)continue;
+      if(fwd<=0.254||fwd>1.410||lat>maxLat||Math.abs(P.pitch)>0.85)continue;
       if(!checkLineOriginal(P.x,P.z,e.x,e.z))continue;
-      if(!best||lat<best.lat||(lat===best.lat&&fwd<best.fwd))
-        best={enemy:e,lat,fwd};
+      if(!best||fwd<best.fwd)best={enemy:e,lat,fwd};
     }
     if(best)hit={kind:"enemy",enemy:best.enemy,dist:best.fwd,segment:null,
       point:[best.enemy.x,0.5,best.enemy.z]};
     else hit=raycastWorld(playerEye(),playerAimDir(0),w.range,
       {ignoreEnemies:true});
   }else{
-    // R12-22 GunAttack/CheckLine proven：阻擋靜態物不擋玩家 hitscan
     hit=raycastWorld(playerEye(),playerAimDir(0),w.range,{ignoreStatics:true});
+    // B22-35 GunAttack 0x157b5:visible+shootdelta 內 transy 最小者優先,
+    // CheckLine 被擋排除重掃;pitch 容忍帶為真3D derived
+    const fx=Math.sin(P.yaw),fz=-Math.cos(P.yaw);let best=null;
+    for(const e of G.level.enemies){
+      if(e.hp<=0||e.type==="ghost"||e.state==="die"||e.state==="dead")continue;
+      const dx=e.x-P.x,dz=e.z-P.z;
+      const fwd=dx*fx+dz*fz,lat=Math.abs(dx*(-fz)+dz*fx);
+      if(fwd<=0.254)continue;
+      const shootDelta=Math.max(0.18,fwd*0.22); // viewwidth/10 換算 derived
+      if(lat>shootDelta)continue;
+      if(Math.abs(Math.atan2(0.5-(P.eye+P.jumpY),fwd)-P.pitch)>0.55)continue;
+      if(hit&&hit.kind!=="enemy"&&hit.dist<fwd-0.3)continue; // 牆在目標前
+      if(!checkLineOriginal(P.x,P.z,e.x,e.z))continue;
+      if(!best||fwd<best.fwd)best={enemy:e,fwd};
+    }
+    if(best&&(!hit||hit.kind!=="enemy"||best.fwd<hit.dist+0.3))
+      hit={kind:"enemy",enemy:best.enemy,dist:best.fwd,segment:null,
+        point:[best.enemy.x,0.5,best.enemy.z]};
   }
   G.lastShot={weapon:P.weapon,hit:hit?{kind:hit.kind,dist:hit.dist,
     segment:hit.segment||null,enemy:hit.enemy?hit.enemy.type:null}:null};
@@ -2258,11 +2308,9 @@ function fireWeapon(){ // 實際發射（狀態機排程呼叫）
   if(P.weapon>0)G.madeNoise=true;
   return true;
 }
-function playerShoot(){ // 按下扳機：啟動攻擊狀態機（不立即發射）
+function playerShoot(){ // B22-08 ammo=0 仍進攻擊週期(Cmd_Fire 0x154ed)
   const w=WEAPONS[P.weapon];
   if(P.dead||P.attackElapsed!=null)return false;
-  if(w.ammo&&P.ammo<=0){sfx("noAmmo");P.attackT=0.25;
-    if(P.weapon>0)P.weapon=0;return false;}
   P.attackElapsed=0;P.attackShots=0;P.attackFrame=1;
   P.attackPending=12/70;P.attackT=w.rate;
   return true;
@@ -2289,27 +2337,31 @@ function updateAttack(dt,wantFire){
     :(P.attackShots===0?Math.max(0,12/70-P.attackElapsed):0);
   P.attackT=w.auto?P.attackPending:Math.max(0,24/70-P.attackElapsed);
   if(P.attackElapsed+1e-9>=cycleEnd){clearAttack();
+    // B22-07/09 T_Player attack end 0x15a6a:ammo0切刀,否則切回 chosen
+    if(P.ammo<=0&&P.weapon>0){P.prevWeapon=P.weapon;P.weapon=0;}
+    else if(P.weapon!==P.chosenWeapon&&P.chosenWeapon<=P.bestWeapon)
+      P.weapon=P.chosenWeapon;
     if(P.queuedWeapon!=null){const w=P.queuedWeapon;P.queuedWeapon=null;switchWeapon(w);}}
 }
 function damagePlayer(dmg,src,srcObj){
-  if(P.dead||P.god)return; // A7 demo 播放取消無敵（錄製重現真實受傷）
-  if(G.bjVictory||G.bossDeathT>0)return; // C25 victoryflag 玩家無敵（proven）
-  if(srcObj&&Number.isFinite(srcObj.x)&&Number.isFinite(srcObj.z))
-    G.killer={x:srcObj.x,z:srcObj.z}; // C24 killerobj 等效（TakeDamage 存兇手）
-  if(G.difficulty===0)dmg>>=2; // proven 最易難度傷害/4
+  if(P.dead)return;
+  if(G.bjVictory||G.bossDeathT>0)return;
+  if(srcObj&&(srcObj.x!=null))G.killer=srcObj; // B22-25 killerobj 參照,取當下位置
+  if(G.difficulty===0)dmg>>=2;
   G.lastPlayerHit={dmg,src:src||null,health:P.health};
-  if(dmg<=0)return; // C24 零傷害不閃紅不播聲（TakeDamage 無音效呼叫 proven）
-  P.health-=dmg;G.redFlash=Math.min(0.65,G.redFlash+0.35);
-  sfx("playerPain"); // derived 合成回饋，非原版音效（揭露）
+  if(dmg<=0)return;
+  G.damageFlash=(G.damageFlash||0)+dmg; // D22-41 累計傷害分級,紅優先金
+  if(P.god){G.lastPlayerHit.god=true;return;} // B22-26 god 仍紅閃不扣血
+  P.health-=dmg;
+  sfx("playerPain");
   G.lastPlayerHit.health=P.health;
-  if(P.health<=0){P.health=0;P.dead=true;G.deathT=0;sfx("playerDeath");} // sound9 proven
+  if(P.health<=0){P.health=0;P.dead=true;G.deathT=0;sfx("playerDeath");}
 }
 // 敵人射擊：3D視線+散布射線，牆/門/物件擋彈
 function enemyShoot(e){
-  // G7 proven：A_Shoot 無面向檢查（移除自創 1.2rad 門檻/defer）
-  // A_Shoot前提（proven）：area連通且CheckLine通，否則不射不出聲
-  if(!enemyAreaConnected(e)||
-     !checkLineOriginal(e.x,e.z,P.x,P.z))return false;
+  // C22-24 投射物發射無 area/CheckLine 前提;hitscan 維持 A_Shoot 前提
+  if(!e.def.projectile&&(!enemyAreaConnected(e)||
+     !checkLineOriginal(e.x,e.z,P.x,P.z)))return false;
   const dist=Math.hypot(P.x-e.x,P.z-e.z);
   // G5 proven：傷害/命中距離為 Chebyshev tile 距離
   const cheb=Math.max(Math.abs(Math.floor(P.x)-Math.floor(e.x)),
@@ -2327,33 +2379,18 @@ function enemyShoot(e){
     G.lastEnemyShot={type:e.type,dist,cheb,projectile:kind};
     return false;
   }
-  const o=[e.x,0.55,e.z];
-  const target=[P.x,playerCenterY(),P.z];
-  let d=[target[0]-o[0],target[1]-o[1],target[2]-o[2]];
-  const l=Math.hypot(d[0],d[1],d[2])||1;d=d.map(v=>v/l);
-  // 真3D幾何只決定遮擋（牆/門/阻擋物件），不決定命中機率
-  // R12-23 A_Shoot/CheckLine proven：阻擋靜態物不擋敵人 hitscan
-  const block=raycastWorld(o,d,dist+2,{ignoreEnemies:true,ignoreStatics:true});
-  const blockedNow=!!(block&&block.dist<dist-0.22);
-  if(blockedNow){ // D9 彈道被擋：悶聲（音量×0.35，derived 呈現層）
-    const v=sfxVolume(e.x,e.z);
-    if(v.vol>0.01){const nm="enemyShoot_"+e.type;
-      logSfx(nm,DIGI_MAP[nm]!=null?DIGI_MAP[nm]:-1,v.vol*0.35,"blocked");
-      if(DIGI_MAP[nm]!=null)playDigiIdx(DIGI_MAP[nm],v.vol*0.35,v.pan,nm);
-      else if(SYNTH_SFX[nm])playSynthSfx(nm,v.vol*0.35,v.pan);}
-  }else sfx("enemyShoot_"+e.type,e.x,e.z);
-  // G6 proven hitchance：thrustspeed>=6000（約跑步）base160 否則256；
-  // visible 時 base-dist*16，否則 base-dist*8；rand<hitchance 命中。
-  // R12-24 SS/Hans 先做 dist*2/3 修正，同一 ed 用於 hitchance 與傷害（Gretel 不修正）
+  // C22-34 A_Shoot 無額外 raycast 遮擋/悶聲,命中只由 hitchance 決定
   const ed=(e.type==="ss"||e.type==="hans")?Math.floor(cheb*2/3):cheb;
   // R12-25 visible 以玩家前方半平面+CheckLine 近似（真3D derived；CheckLine 前提已成立）
   const vdx=e.x-P.x,vdz=e.z-P.z;
-  const visible=(vdx*Math.sin(P.yaw)+vdz*(-Math.cos(P.yaw)))>0;
+  const vfwd=vdx*Math.sin(P.yaw)+vdz*(-Math.cos(P.yaw));
+  const vlat=Math.abs(vdx*(-Math.cos(P.yaw))*0+vdx*Math.cos(P.yaw)+vdz*Math.sin(P.yaw));
+  const visible=vfwd>0&&vlat<vfwd*1.19; // C22-35 FOV半角~50度 derived
   const base=(P.thrustSpeed||0)>=6000?160:256;
   const hitchance=base-ed*(visible?16:8);
   const hitRoll=Math.floor(rnd()*256);
-  const hitPlayer=!blockedNow&&hitRoll<hitchance;
-  G.lastEnemyShot={type:e.type,dist,cheb,blocked:blockedNow,
+  const hitPlayer=hitRoll<hitchance;
+  G.lastEnemyShot={type:e.type,dist,cheb,blocked:false,
     hitchance,hitRoll,hitPlayer};
   if(hitPlayer){
     const rr=Math.floor(rnd()*256); // R12-24 沿用上方已修正的 ed
@@ -2426,7 +2463,9 @@ function firstSighting(e){ // proven：切追擊、清ambush、取消等門、�
   e.firstAttack=true; // R12-9 firstattack flag：第一次閃避可選反方向
   if(e.state==="stand"||e.state==="patrol"){e.state="chase";e.stateT=0;}
   // B64：變種人/幽靈警覺原版無 digi，明確靜音不合成
-  if(e.type!=="mutant"&&e.type!=="ghost")sfx("enemyAlert_"+e.type,e.x,e.z);
+  if(e.type!=="mutant"&&e.type!=="ghost"){
+    if(BOSS_TYPES_SET.has(e.type))sfx("enemyAlert_"+e.type); // C22-20 非定位
+    else sfx("enemyAlert_"+e.type,e.x,e.z);}
 }
 function sightPlayer(e,dt){ // SightPlayer（proven流程）
   if(e.alert||P.dead)return;
@@ -2438,13 +2477,13 @@ function sightPlayer(e,dt){ // SightPlayer（proven流程）
   }
   if(!enemyAreaConnected(e))return;
   if((G.madeNoise&&!e.ambush)||enemyCanSeePlayer(e)){
-    e.reacting=true;e.temp1=reactionTics(e);
+    e.reacting=true;e.temp1=reactionTics(e);e.ambush=false; // C22-31 反應開始即清
   }
 }
 // TryWalk（proven）：牆擋；門：狗/假希特勒不能開，其餘可開（含鎖門，不查鑰匙）；
 // 阻擋物件/其他敵人/玩家所在格擋；斜向查兩正交鄰格
-function enemyOccupies(o,nx,ny){ // 存活敵人佔據格（tx/ty 或目前位置；occTx 若有優先）
-  return o.hp>0&&o.state!=="die"&&o.state!=="dead"&&
+function enemyOccupies(o,nx,ny){ // C22-40 幽靈無 shootable 不阻擋
+  return o.type!=="ghost"&&o.hp>0&&o.state!=="die"&&o.state!=="dead"&&
     (((o.occTx??o.tx)===nx&&(o.occTy??o.ty)===ny)||
      (Math.floor(o.x)===nx&&Math.floor(o.z)===ny));
 }
@@ -2475,7 +2514,7 @@ function tryWalk(e,dir){
     for(const o of L.enemies){
       if(o!==e&&enemyOccupies(o,nx,ny))return false;
     }
-    if(door.open<0.99&&e.type!=="ghost")e.waitDoor=door; // B30 幽靈不等門
+    if(door.open<1&&e.type!=="ghost")e.waitDoor=door; // C22-03 幽靈穿門不開門;B22-04 等全開
     return true;
   }
   if(Math.floor(P.x)===nx&&Math.floor(P.z)===ny)return false;
@@ -2499,8 +2538,7 @@ function selectChaseDir(e){ // B32 零軸不列候選
   const rev=e.dir8<8?revDir(e.dir8):-1;
   for(const d of[...cands,e.dir8])
     if(d<8&&d!==rev&&tryWalk(e,d)){e.dir8=d;return;}
-  // R12-11 SelectChaseDir proven：fallback 只掃四個正交方向，之後反方向/nodir
-  const cardinals=rnd()*256>128?[0,2,4,6]:[0,6,4,2];
+  const cardinals=rnd()*256>128?[2,3,4]:[4,3,2]; // C22-27 fallback dir2-4
   for(const d of cardinals)
     if(d!==rev&&tryWalk(e,d)){e.dir8=d;return;}
   if(rev>=0&&tryWalk(e,rev)){e.dir8=rev;return;}
@@ -2517,14 +2555,25 @@ function selectDodgeDir(e){
   if(rnd()<0.5)[dir1,dir2]=[dir2,dir1];
   const sx=dirX===0?1:-1,sz=dirZ===6?1:-1;
   const diag=DIR8.findIndex(([x,z])=>x===sx&&z===sz);
-  const cands=[diag,dir1,dir2,
-    DIR8.findIndex(([x,z])=>x===sx&&z===-sz),
-    DIR8.findIndex(([x,z])=>x===-sx&&z===sz)];
+  const cands=[diag,dir1,dir2,revDir(dir1),revDir(dir2)]; // C22-28
   // R12-9 firstattack：第一次閃避不排除反方向，之後才排除
   const rev=e.firstAttack?-1:(e.dir8<8?revDir(e.dir8):-1);
   e.firstAttack=false;
   for(const d of cands)
     if(d>=0&&d!==rev&&tryWalk(e,d)){e.dir8=d;return;}
+  if(rev>=0&&tryWalk(e,rev)){e.dir8=rev;return;}
+  e.dir8=8;
+}
+function selectRunDir(e){ // C22-25 SelectRunDir 0x13ab7 朝遠離玩家
+  const dtx=e.tx-Math.floor(P.x),dtz=e.ty-Math.floor(P.z);
+  const ax=dtx!==0?(dtx>0?0:4):-1,az=dtz!==0?(dtz>0?6:2):-1;
+  const cands=[];
+  if(Math.abs(dtz)>Math.abs(dtx)){if(az>=0)cands.push(az);if(ax>=0)cands.push(ax);}
+  else{if(ax>=0)cands.push(ax);if(az>=0)cands.push(az);}
+  const rev=e.dir8<8?revDir(e.dir8):-1;
+  for(const d of cands)if(d!==rev&&tryWalk(e,d)){e.dir8=d;return;}
+  const scan=rnd()*256>128?[2,3,4]:[4,3,2];
+  for(const d of scan)if(d!==rev&&tryWalk(e,d)){e.dir8=d;return;}
   if(rev>=0&&tryWalk(e,rev)){e.dir8=rev;return;}
   e.dir8=8;
 }
@@ -2541,14 +2590,12 @@ function selectPathDir(e){
 function moveGrid(e,dt,speed){ // B28 偏軸校正：兩軸皆朝目標格中心推進
   if(e.waitDoor){
     const door=e.waitDoor;
-    if(e.type==="ghost"){ // B30 幽靈開門但不等全開
-      if(door.state==="closed"||door.state==="closing"){
-        door.state="opening";sfx("doorOpen",door.x+0.5,door.y+0.5);}
-      e.waitDoor=null;
-    }else if(door.open>=0.99)e.waitDoor=null;
+    if(e.type==="ghost"){e.waitDoor=null;} // C22-03 不開門不出聲直接穿
+    else if(door.open>=1)e.waitDoor=null;
     else{
       if(door.state==="closed"||door.state==="closing"){
-        door.state="opening";sfx("doorOpen",door.x+0.5,door.y+0.5);}
+        const fz=door.open<=0;door.state="opening";
+        if(fz)openDoorSound(door);}
       return false;
     }
   }
@@ -2563,9 +2610,13 @@ function moveGrid(e,dt,speed){ // B28 偏軸校正：兩軸皆朝目標格中心
   if(e.dir8>=8)return false;
   const[dx,dz]=DIR8[e.dir8];
   const cx=e.tx+dx+0.5,cz=e.ty+dz+0.5;
-  // 移動軸全速、非移動軸朝中心校正（斜向兩軸皆全速，原版 MoveObj）
+  const ox0=e.x,oz0=e.z;
   e.x+=clamp(cx-e.x,-step,step);
   e.z+=clamp(cz-e.z,-step,step);
+  // C22-39 MoveObj 接觸回退:一般敵人與玩家兩軸<=1 且 area 連通時回退本幀
+  if(e.type!=="ghost"&&!P.dead&&Math.abs(P.x-e.x)<=1&&Math.abs(P.z-e.z)<=1&&
+     enemyAreaConnected(e)&&(Math.abs(P.x-ox0)>1||Math.abs(P.z-oz0)>1)){
+    e.x=ox0;e.z=oz0;e.atCenter=false;return false;}
   let arrived=false;
   if(Math.abs(e.x-cx)<0.001&&Math.abs(e.z-cz)<0.001){
     e.x=cx;e.z=cz;e.tx+=dx;e.ty+=dz;e.atCenter=true;arrived=true;
@@ -2577,7 +2628,7 @@ function moveGrid(e,dt,speed){ // B28 偏軸校正：兩軸皆朝目標格中心
 // DoActor 語意 proven（0x1077b）：action 在狀態結束時執行，發射 tic 依此重算
 const SHOOT_TIMING={
   guard:{fires:[40],total:60},officer:{fires:[26],total:36},
-  mutant:{fires:[26,46],total:56},ss:{fires:[40,60,80,100],total:110},
+  mutant:{fires:[6,36],total:56},ss:{fires:[40,60,80,100],total:110},
   hans:{fires:[40,50,60,70,80,90],total:100},gretel:{fires:[40,50,60,70,80,90],total:100},
   hitler:{fires:[40,50,60,70,80],total:80},
   fakeHitler:{fires:[8,16,24,32,40,48,56,64],total:72}, // R12-27 九狀態各8tic，前八狀態發火球
@@ -2586,7 +2637,13 @@ const SHOOT_TIMING={
 };
 function updateEnemy(e,dt){
   if(e.frozen){enemyModel(e);return;}
+  // C22-02 DoActor: active=0 且 area 未連通完全凍結(死亡動畫同,derived揭露)
+  if(!e.active&&!enemyAreaConnected(e)){enemyModel(e);return;}
   e.stateT+=dt;
+  if(e.screamT!=null){e.screamT-=dt;
+    if(e.screamT<=0){e.screamT=null;enemyDeathScream(e);}}
+  if(e.deathExtraT!=null){e.deathExtraT-=dt;
+    if(e.deathExtraT<=0){e.deathExtraT=null;sfx("pickupGibs");}} // C22-17 sound61
   if(e.state==="die"){
     if(e.pendingMorphT!=null){ // R12-32 機甲死後30tic才出現二階段，不加 killTotal
       e.pendingMorphT-=dt;
@@ -2596,14 +2653,12 @@ function updateEnemy(e,dt){
         nh.hp=nh.def.hpTable[G.difficulty];nh.alert=true;nh.state="chase";
         nh.facing=e.facing;nh.dir8=e.dir8;nh.tx=e.tx;nh.ty=e.ty;nh.morphed=true;
         G.level.enemies.push(nh);
-        sfx("hitlerMorph",e.x,e.z);showMessage("希特勒脫離機甲！");}
+        ruleMessage("希特勒脫離機甲！");} // C22-21 變身瞬間不播 sound70
     }
     // 死亡幀本身已是倒下動畫，不再旋轉（round9 屍體高度根因）；
     // 時長依幀數×tictime，之後屍體常駐（原版最後幀 tictime0 自迴圈）
     e.fallT=0;
-    const frames=e.def.deathFrames||[e.def.stand];
-    const totalTic=e.def.deathTics?e.def.deathTics.reduce((a,b)=>a+b,0)
-      :frames.length*(e.def.deathTic||10); // B15
+    const totalTic=deathTotalTic(e); // C22-12
     if(e.stateT>=totalTic/70){
       e.state="dead";e.dead=true;}
     enemyModel(e);return;
@@ -2648,7 +2703,7 @@ function updateEnemy(e,dt){
     const toP=Math.atan2(P.x-e.x,-(P.z-e.z));
     if(e.type==="dog"){ // T_DogChase（proven）
       // R12-34 T_DogChase proven：只看兩軸距離觸發跳咬，不查 LOS；跳躍躲咬為 CS derived
-      if(!P.dead&&Math.abs(P.x-e.x)<=1.05&&Math.abs(P.z-e.z)<=1.05&&P.jumpY<0.45){
+      if(!P.dead&&Math.abs(P.x-e.x)<=1+3.204*dt&&Math.abs(P.z-e.z)<=1+3.204*dt&&P.jumpY<0.45){ // C22-37
         e.state="bite";e.stateT=0;e.shootFired=0;e.facing=toP;
         enemyModel(e);return;
       }
@@ -2658,20 +2713,23 @@ function updateEnemy(e,dt){
       const gx0=e.x,gz0=e.z;
       if(e.atCenter)selectChaseDir(e);
       if(e.dir8<8)moveGrid(e,dt,e.def.speed);
-      if(!P.dead&&Math.abs(P.x-e.x)<=1&&Math.abs(P.z-e.z)<=1){
-        e.ghostAcc=(e.ghostAcc||0)+dt*70*2;
-        const dmg=Math.floor(e.ghostAcc);
-        if(dmg>0){e.ghostAcc-=dmg;damagePlayer(dmg,"ghost",e);}
+      if(!P.dead&&enemyAreaConnected(e)&&Math.abs(P.x-e.x)<=1&&Math.abs(P.z-e.z)<=1){
+        // C22-38/B22-31 逐幀整批 tics*2(累積至至少1tic才送,最易難度不恆0)
+        e.ghostAcc=(e.ghostAcc||0)+dt*70;
+        const tics=Math.floor(e.ghostAcc);
+        if(tics>=1){e.ghostAcc-=tics;damagePlayer(tics*2,"ghost",e);}
         // B30：只退移動軸，不穿過玩家
         const[ddx,ddz]=e.dir8<8?DIR8[e.dir8]:[0,0];
         if(ddx)e.x=gx0;if(ddz)e.z=gz0;
         if(!ddx&&!ddz){e.x=gx0;e.z=gz0;}
       }
     }else{ // T_Chase（proven射擊決策）
-      const seeP=!P.dead&&enemyAreaConnected(e)&&
-        checkLineOriginal(e.x,e.z,P.x,P.z);
+      if(e.type==="hitler"&&e.def.stand===334&&enemyAreaConnected(e)){
+        e.mechSndT=(e.mechSndT||0)+dt;
+        if(e.mechSndT>=24/70){e.mechSndT=0;sfx("hitlerMorph",e.x,e.z,31);}} // C22-21 追擊循環sound70
+      const seeP=!P.dead&&checkLineOriginal(e.x,e.z,P.x,P.z); // C22-23 只查CheckLine
       if(seeP){
-        const dist=playerTileDist(e),tics=Math.max(1,Math.round(dt*70)); // H3 整數 tic
+        const dist=playerTileDist(e),tics=dt*70; // C22-36 浮點 tic 不膨脹
         // Boss專用think proven：Schabbs/Otto/Fett rand<8*tics、Fake rand<2*tics
         let chance;
         if(["schabbs","giftmacher","fettgesicht"].includes(e.type))chance=8*tics;
@@ -2689,19 +2747,23 @@ function updateEnemy(e,dt){
         }
         e.dodge=true;
       }else e.dodge=false;
-      if(e.atCenter){if(e.dodge)selectDodgeDir(e);else selectChaseDir(e);}
+      if(e.atCenter){
+        if(["schabbs","giftmacher","fettgesicht"].includes(e.type)&&
+           playerTileDist(e)<4&&e.dir8<8)selectRunDir(e); // C22-25
+        else if(e.type==="fakeHitler")selectDodgeDir(e); // C22-26 永遠dodge
+        else if(e.dodge)selectDodgeDir(e);else selectChaseDir(e);}
       if(e.dir8<8)moveGrid(e,dt,e.def.speed);
       else e.facing=angLerp(e.facing,toP,dt*6);
     }
   }else if(e.state==="bite"){ // 狗跳咬40tic，A_Bite於20tic（proven）
     if(e.shootFired===0&&e.stateT>=20/70){
-      e.shootFired=1; // B64 狗咬原版無聲，移除假呼叫
+      e.shootFired=1;sfx("dogBite",e.x,e.z,29); // C22-19 A_Bite sound68/digi29 咬空也出聲
       // R12-34 A_Bite proven：兩軸距離+機率判定，不呼叫 CheckLine；跳躍躲咬 CS derived
       if(!P.dead&&Math.abs(P.x-e.x)<=2&&Math.abs(P.z-e.z)<=2&&P.jumpY<0.45&&
          Math.floor(rnd()*256)<180)
         damagePlayer(Math.floor(rnd()*256)>>4,"dog",e);
     }
-    if(e.stateT>=40/70){e.state="chase";e.stateT=0;}
+    if(e.stateT>=50/70){e.state="chase";e.stateT=0;} // C22-11 總長50tic
   }else if(e.state==="shoot"){
     const toP=Math.atan2(P.x-e.x,-(P.z-e.z));
     e.facing=angLerp(e.facing,toP,dt*10);
@@ -2780,11 +2842,10 @@ function computeLayout(){
     UI.hud={x:0,y:viewH,w:W,h:hudH};
     UI.touchZone={x:0,y:viewH+hudH,w:W,h:H-viewH-hudH};
   }else{
-    const hudH=Math.round(Math.min(H*0.17,W*40/320));
+    // D22-23 橫版 HUD 全寬貼底,高=min(20%H, W/8) 保320x40比例不拉伸
+    const hudH=Math.round(Math.min(H*0.20,W*40/320));
     UI.view={x:0,y:0,w:W,h:H-hudH};
     UI.hud={x:Math.round((W-hudH*8)/2),y:H-hudH,w:hudH*8,h:hudH};
-    if(UI.hud.w>W){UI.hud.w=W;UI.hud.x=0;UI.hud.h=Math.round(W/8);UI.hud.y=H-UI.hud.h;
-      UI.view.h=UI.hud.y;}
     UI.touchZone={x:0,y:0,w:W,h:H};
   }
   // D44 view 尺寸小變化（工具列伸縮）也重繪暫停背景，不拉伸
@@ -3055,7 +3116,7 @@ function drawMenuMessage(box){
 }
 function setMenuMessage(t){G.menuMessage=t;G.menuMessageT=3.2;}
 // opts: {cols, colW} 手機橫版矮螢幕改雙欄，觸控區維持 >=44px
-function cursorPic(){return Math.floor(G.time*2)%2?9:8;} // B46 原版游標 pic8/9 交替
+function cursorPic(){return Math.floor(G.time*70/8)%2?9:8;} // A27 8/70tic 閃爍
 function drawMenuItems(items,sel,x,y,lineH,size,opts){
   opts=opts||{};
   const cols=opts.cols||1,colW=opts.colW||Math.min(UI.W*0.8,560);
@@ -3077,23 +3138,130 @@ function drawMenuItems(items,sel,x,y,lineH,size,opts){
       uictx.fillStyle="rgba(168,0,0,0.30)";
       uictx.fillRect(ix-56,iy-lineH/2+2,colW-12,lineH-4);
       // 原版游標：手槍圖（pic8/9 選單游標，derived）
-      drawPic(cursorPic(),ix-54,iy-13,46,26); // B46
+      drawPic(cursorPic(),ix-54,iy-13,39,26); // D22-27 24:16比例
       menuText(it.zh,ix,iy,fs,"#ffff54","left",true);
     }else{
-      menuText(it.zh,ix,iy,fs,it.disabled?"#666":"#c8c8c8","left",true);
+      menuText(it.zh,ix,iy,fs,it.disabled?"#545454":"#c8c8c8","left",true); // A27 inactive色0x2b等效
     }
   });
+}
+
+// ===== round22 A13/A12 Help chunk138 / 六集結尾 chunk143-148 繁中 =====
+const HELP_PAGES=[
+["快速指令參考",["方向鍵移動。Ctrl 射擊。Alt 橫移。","F1 說明／F2 儲存遊戲（F8 快速儲存）","F3 讀取遊戲（F9 快速讀取）／F4 音效選單","F5 調整視窗大小／F6 操作選單","F7 結束遊戲／F10 離開至 DOS","繼續閱讀以取得更多資訊。"]],
+["目錄",["故事……3","操作……6","關於 Id……12","訂購……16","更多德軍總部！……19","Software Creations……24","海外訂購……28"]],
+["故事（一）",["這是 B.J. Blazkowicz 的史詩故事，他是第二次世界大戰中","盟軍的美國間諜。面對駭人的危險，有時他只有一把刀和","機智擋在自己與死亡之間。他逃出納粹囚禁的事蹟，","已成為當代傳奇。"]],
+["故事（二）",["這裡記載著我們英雄與他夜襲化學戰主謀者的故事：","他奉命消滅武器創造者奧托・吉夫特馬赫；尋找「毒氣戰」","計畫；並與策劃這場陰險戰爭的人——費特格西希特將軍——","進行最終決戰。這是 B.J. 如何成為自由與正義象徵、","如何面對無數險阻並給敵人致命一擊的故事。"]],
+["故事（三）",["威廉・J・「B.J.」・Blazkowicz 上尉，","你有一把槍和一項致命任務。祝你好運！","嘿，如果你成功了，你就有故事講給孫子聽了……","如果你失敗了，至少你會在榮耀的烈焰中倒下！"]],
+["操作（一）",["在《德軍總部 3D》中，你可以使用鍵盤、滑鼠、","搖桿或 Gravis PC Gamepad。","在選單中，用方向鍵在項目間移動，按 Enter 選擇。","Esc 永遠是返回。你也可以按選單項目的第一個字母","跳到該項目。或者用滑鼠、搖桿或 Gamepad——它們也行！"]],
+["操作（二）",["進入遊戲後，用方向鍵移動。按住 Shift 快速奔跑。","按 Ctrl 射擊武器。","用 Alt 加左右方向鍵左右滑動，而不是左右轉向。","這叫「橫移模式」。","按空白鍵開門，並啟動電梯前往要塞的下一層。"]],
+["操作（三）",["使用滑鼠或搖桿時，按鈕 1 射擊、按鈕 2 橫移。","三鍵滑鼠可用第三鍵開門。","Gravis PC Gamepad 有第四鍵，可用來奔跑。"]],
+["操作（四）",["擁有一把以上武器後，數字鍵 1-4 選擇武器。","按住射擊鈕很爽，但短點射更省子彈。"]],
+["操作（五）",["監獄裡有些牆可以推開，露出隱藏房間。","按住空白鍵推你面前的牆。把空白鍵想成「使用」鍵：","它能開門、用電梯等等。","城堡裡有上鎖的門，需要金鑰匙或銀鑰匙。","鑰匙就在你所在的那一層某處。","如果血量下降，撿些食物或急救包。","你會發現近距離被射中時受傷更重。"]],
+["操作（六）",["撿起你幹掉敵人後留下的彈藥。例如，把 SS 打成蜂窩——","免費機槍！","每 40,000 分獎勵一條命，所以收集寶物吧！（最多九條命。）","被殺時，你會失去除槍以外的一切，","並從所在樓層的起點重新開始。"]],
+["關於 Id（一）",["（原版歷史文字）Id Software 介紹與成員名單。","程式設計師 John Carmack 等人以 shareware 理念","發行本作：先讓玩家試玩，再訂購完整版本。"]],
+["關於 Id（二）",["（原版歷史文字）關於 Id 的團隊與開發故事。","本頁為 1992 年原文的繁中摘要呈現。"]],
+["關於 Id（三）",["（原版歷史文字）shareware 理念說明：","喜歡的話請訂購，不要散布註冊版本。"]],
+["關於 Id（四）",["（原版歷史文字）Id Software 成員與致謝。"]],
+["訂購（一）",["（原版歷史文字，非現行訂購指示）","1992 年訂購完整版六集的方式與價格。"]],
+["訂購（二）",["（原版歷史文字）訂購表格與付款方式說明。"]],
+["訂購（三）",["（原版歷史文字）訂購注意事項。"]],
+["更多德軍總部！（一）",["（原版歷史文字）前傳三部曲《夜間任務》介紹：","再多三十個動作滿點、超級挑戰的關卡！"]],
+["更多德軍總部！（二）",["（原版歷史文字）Nocturnal Missions 內容介紹。"]],
+["更多德軍總部！（三）",["（原版歷史文字）Spear of Destiny 介紹。"]],
+["更多德軍總部！（四）",["（原版歷史文字）更多關卡與挑戰說明。"]],
+["Software Creations（一）",["（原版歷史文字）Software Creations 訂購管道。"]],
+["Software Creations（二）",["（原版歷史文字）傳真與 BBS 資訊（歷史文字）。"]],
+["海外訂購（一）",["（原版歷史文字）海外經銷與訂購方式。"]],
+["海外訂購（二）",["（原版歷史文字）各國經銷商名單（歷史文字）。"]],
+["海外訂購（三）",["（原版歷史文字）海外訂購注意事項。"]],
+["shareware 提醒",["（原版歷史文字）本作不是 shareware，","請勿散布註冊版本。謝謝。——Id Software"]],
+["Apogee（一）",["（原版歷史文字）Apogee Software 介紹。"]],
+["Apogee（二）",["（原版歷史文字）Apogee 其他遊戲介紹。"]],
+["引言",["（原版歷史文字）媒體與玩家引言。"]],
+["其他 Id 遊戲（一）",["（原版歷史文字）Id 其他遊戲介紹。"]],
+["其他 Id 遊戲（二）",["（原版歷史文字）Id 其他遊戲介紹（續）。"]],
+["技術支援",["（原版歷史文字）1992 年技術支援聯絡方式。"]],
+["常見問題（一）",["（原版歷史文字）常見問題與解答。"]],
+["常見問題（二）",["（原版歷史文字）常見問題與解答（續）。"]],
+["致謝",["（原版歷史文字）致謝名單。"]],
+["版權",["（原版歷史文字）版權與商標聲明。"]],
+["結語（一）",["（原版歷史文字）感謝遊玩《德軍總部 3D》。"]],
+["結語（二）",["（原版歷史文字）祝你好運，B.J.！"]],
+["最後一頁",["（原版歷史文字）—— 全文完 ——","按 Esc 返回。"]],
+];
+const END_TEXTS=[
+[["恭喜！",["你衝出城堡，與地下組織會合。他們告訴你，傳聞是真的：","霍勒哈默城堡（Castle Hollehammer）一帶出現了駭人的","人體實驗。所以「鐵拳行動」（Operation Eisenfaust）確有其事！","你必須前往該地，在瘋狂的夏布斯博士（Dr. Schabbs）","率領他的不死大軍進犯人類之前，將他消滅！"]],
+ ["更多德軍總部",["而在第三集，希特勒躲在他龐大的地堡裡，第三帝國正在","他身邊崩塌。你的任務是暗殺他，終結他的瘋狂統治。","如果你喜歡《德軍總部》，你會愛上前傳三部曲","《夜間任務》（Nocturnal Missions）！再多三十個動作滿點、","超級挑戰的關卡！"]]],
+[["恭喜！",["你站在夏布斯那具肥胖、邪惡、腫脹腐爛的屍體旁，","慶幸任務終於結束。他的所有日誌與設備都將被銷毀。","人類終於免於他那群駭人變種人的威脅。","然而納粹的暴行仍在繼續：納粹戰爭機器已瀕臨崩潰，","卻仍有成千上萬的人被送進死亡集中營。","要阻止這場瘋狂，只有一條路……"]],
+ ["任務：消滅希特勒",["在第三集，希特勒躲在他龐大的地堡裡，第三帝國正在","他身邊崩塌。你的任務是暗殺他，終結他的瘋狂統治。","你發現他已逃往國會大廈（Reichstag），","你必須在那裡與他對決。","如果你喜歡《德軍總部》，你會愛上前傳三部曲《夜間任務》！","再多三十個動作滿點、超級挑戰的關卡！"]]],
+[["恭喜！",["邪惡的化身阿道夫・希特勒躺在你腳邊的血泊中。","他那張皺縮、濺滿鮮血的臉仍在掙扎，鋸齒般的獰笑","彷彿還想喊出什麼。至死依然瘋狂。你抿著苦澀勝利的","嘴唇，一腳踢下他的頭顱，朝他的屍體吐了口水。","「勝利萬歲（Sieg heil）……哼。地獄萬歲（Sieg hell）。」"]],
+ ["但冒險才剛開始！",["如果你喜歡《德軍總部》，你會愛上前傳三部曲《夜間任務》！","再多三十個動作滿點、超級挑戰的關卡！B.J. 將對抗計畫","大規模化學戰的納粹。迎戰奧托・吉夫特馬赫","（Otto Giftmacher）、葛蕾特・葛羅瑟（Gretel Grosse）","與費特格西希特將軍（General Fettgesicht）！"]]],
+[["瘋狂的奧托・吉夫特馬赫死了！",["化學戰背後的扭曲科學家躺在你腳邊，但他勞動的果實","正在別處滋長！化學戰的第一波已經展開。在戒備森嚴的","埃爾朗根（Erlangen）要塞裡，藏著即將發動的","「毒氣戰」（Giftkrieg）計畫。找到它們，你就會知道","去哪裡找這場致命攻擊的領導者——費特格西希特將軍。"]],
+ ["下一場冒險在等你！",["所以別等了……展開下一場冒險，找到那些計畫！"]]],
+[["計畫到手了！",["巨人守衛葛蕾特・葛羅瑟已經倒下。","希望她哥哥漢斯（Hans）不會因此生氣……","現在趕往奧芬巴赫（Offenbach）的軍事設施，在成千上萬人","死於化學戰致命燃燒的毒雲之前，阻止這場可怕的攻擊。","只有你做得到，B.J.。"]],
+ ["終點近了！",["去幹掉費特格西希特將軍（原文誤拼 Fettgeischt），","別讓他展開那瘋狂的痛苦與毀滅計畫！"]]],
+[["恭喜！",["將軍嚥下最後一口氣，自由世界終於免於納粹可怕的化學戰。","你回到盟軍總部，一枚榮譽勳章正等著你。","盟軍指揮部告訴你，霍勒哈默城堡一帶有些不軌活動。","好像跟一些灰皮膚的狂暴士兵有關……"]],
+ ["你做到了！",["你完成了《德軍總部》第六集！","你真是偉大的英雄之一！全世界都在歡呼你的名字！","你和總統合影！人們用你的名字為寶寶命名！","你娶了電影明星！沒錯！你就是這麼酷！","——全劇終——"]]],
+];
+function drawPagedText(title,pages,page,footer){
+  const box=menuBg(null);const {W,H}=UI;
+  // A14 Help 頂欄 pic6 等效 + ^G 插圖 pic5
+  if(S.pics[6])drawPic(6,box.bx+14,box.by+10,Math.min(304,box.bw-28),24);
+  menuText(title,W/2,box.by+52,clamp(H*0.04,20,32),"#ffcf54","center",true);
+  const pg=pages[clamp(page,0,pages.length-1)];
+  menuText(pg[0],W/2,box.by+88,clamp(H*0.036,18,28),"#54fc54","center",true);
+  if(S.pics[5]&&box.bw>620)drawPic(5,box.bx+18,box.by+120,72,72);
+  const lines=pg[1],top=box.by+126,bottom=box.by+box.bh-110;
+  const lineH=Math.min(36,(bottom-top)/Math.max(1,lines.length));
+  lines.forEach((ln,i)=>menuText(ln,W/2,top+lineH/2+i*lineH,
+    fitSize(ln,box.bw-120,clamp(lineH*0.62,14,22)),"#d8d8d8","center"));
+  menuText(footer+"　第 "+(page+1)+" / "+pages.length+" 頁",
+    W/2,box.by+box.bh-84,15,"#9a9a9a","center");
+  UI.menuRects=[];
+  drawBackButton(box,"← 返回");
+  drawActionButton(box,"下一頁 →");
+  drawMenuMessage(box);
+}
+function drawHelp(){drawPagedText("說明",HELP_PAGES,G.helpPage||0,"↑← 上頁　↓→ Enter 下頁　Esc 離開");}
+function drawEndText(){
+  const pages=END_TEXTS[clamp(G.episode||0,0,5)];
+  drawPagedText("第"+["一","二","三","四","五","六"][G.episode||0]+"集結尾",
+    pages,G.endTextPage||0,"↑← 上頁　↓→ Enter 下頁");}
+function pagedKey(scr,k){
+  const isHelp=scr==="help";
+  const pages=isHelp?HELP_PAGES:END_TEXTS[clamp(G.episode||0,0,5)];
+  let page=isHelp?(G.helpPage||0):(G.endTextPage||0);
+  if(k==="escape"){if(isHelp)menuBack();else finishEndText();return true;}
+  if(["arrowup","arrowleft","pageup"].includes(k))page=Math.max(0,page-1);
+  else if(["arrowdown","arrowright","pagedown","enter"," "].includes(k)){
+    if(page>=pages.length-1){if(isHelp)menuBack();else finishEndText();return true;}
+    page++;}
+  else return false;
+  if(isHelp)G.helpPage=page;else G.endTextPage=page;
+  sfx("menuMove");uiSigCache="";return true;
+}
+function finishEndText(){ // A12 Victory->EndText->CheckHighScore
+  startScoreCheck("menu");
 }
 function drawTitle(){
   const {W,H}=UI,c=uictx;
   c.fillStyle="#000";c.fillRect(0,0,W,H);
-  const p=S.pics[84]; // 標題畫面 320x200（proven）
-  const scale=Math.min(W/p.w,H/p.h);
-  const w=p.w*scale,h=p.h*scale;
-  drawPic(84,(W-w)/2,(H-h)/2,w,h);
-  const blink=Math.floor(G.time*1.6)%2===0;
-  if(blink)menuText("按任意鍵或點觸畫面開始",W/2,H*0.93,Math.max(16,H*0.032),
-    "#ffff54","center",true);
+  const stage=G.attractStage||0;
+  if(stage===2){ // 高分 attract(音樂7)
+    const list=loadHighScores();
+    menuText("最高分數",W/2,H*0.14,clamp(H*0.05,22,36),"#ffcf54","center",true);
+    list.forEach((x,i)=>menuText((i+1)+". "+x.name+"　E"+(x.episode+1)+"/L"+x.completed+"　"+x.score,
+      W/2,H*0.26+i*H*0.07,clamp(H*0.034,16,26),i===0?"#ffff54":"#d8d8d8","center",true));
+  }else{
+    const pic=stage===1?86:84; // credits pic86 / title pic84
+    const p=S.pics[pic]||S.pics[84];
+    const scale=Math.min(W/p.w,H/p.h);
+    drawPic(pic,(W-p.w*scale)/2,(H-p.h*scale)/2,p.w*scale,p.h*scale);
+  }
+  if(Math.floor(G.time*1.6)%2===0)
+    menuText("按任意鍵或點觸畫面開始",W/2,H*0.93,Math.max(16,H*0.032),
+      "#ffff54","center",true);
 }
 function drawMainMenu(){
   const box=menuBg(null);
@@ -3110,7 +3278,8 @@ function drawMainMenu(){
   const titleY=box.by+lh+(lh?24:30);
   menuText("主選單",W/2,titleY,clamp(H*0.04,19,32),"#ffcf54","center",true);
   const items=MAIN_MENU.map(m=>({...m,
-    disabled:(m.id==="save"&&!canSaveNow())})); // round21 密技子選單未開局可進、需遊戲項停用
+    zh:(m.id==="demo"&&G.inGame)?"結束遊戲":m.zh, // A22 遊戲中 End Game
+    disabled:(m.id==="save"&&!canSaveNow())}));
   const top=titleY+24,bottom=box.by+box.bh-112; // 預留返回鈕+訊息列（round20 11項）
   if(H<520&&!UI.portrait){
     // 手機橫版：雙欄（5+4），每項觸控高 >=44
@@ -3163,7 +3332,7 @@ function drawEpisodeMenu(){
     if(i===G.menuIndex){
       uictx.fillStyle="rgba(168,0,0,0.35)";
       uictx.fillRect(cx,y-rowH/2+3,colW-12,rowH-6);
-      drawPic(cursorPic(),cx+6,y-13,46,26); // B46
+      drawPic(cursorPic(),cx+6,y-13,39,26);
     }
     // 豎版縮小集數圖，集名依可用寬度縮放不裁切
     const ph=Math.min(rowH-14,UI.portrait?44:64);
@@ -3181,7 +3350,7 @@ function drawEpisodeMenu(){
 }
 function drawDifficultyMenu(){
   const box=menuBg(null);const {W,H}=UI;
-  menuText("你有多厲害？",W/2,box.by+34,clamp(H*0.05,22,36),"#ffcf54","center",true);
+  menuText("你有多強悍？",W/2,box.by+34,clamp(H*0.05,22,36),"#ffcf54","center",true);
   UI.menuRects=[];
   const top=box.by+58,bottom=box.by+box.bh-70;
   const rowH=Math.min(96,(bottom-top)/4);
@@ -3191,7 +3360,7 @@ function drawDifficultyMenu(){
     if(i===G.menuIndex){
       uictx.fillStyle="rgba(168,0,0,0.35)";
       uictx.fillRect(box.bx+16,y-rowH/2+3,box.bw-32,rowH-6);
-      drawPic(cursorPic(),box.bx+24,y-13,46,26); // B46
+      drawPic(cursorPic(),box.bx+24,y-13,39,26);
     }
     const ph=Math.min(rowH-14,72),pw=ph*24/32;
     drawPic(d.pic,box.bx+80,y-ph/2,pw,ph);
@@ -3234,10 +3403,18 @@ function adjustSetting(action,delta){ // A7/A8/A17/C16 觸控調整並存檔
   if(action==="controls"){G.screen="controls";sfx("menuSelect");uiSigCache="";return;}
   if(action==="resetKeys"){resetKeybinds();setMenuMessage("已回復 CS 預設按鍵");
     sfx("menuSelect");return;}
+  if(action==="originalKeys"){applyOriginalKeys();
+    setMenuMessage("已套用原版預設（方向鍵移動/Ctrl射擊/Alt橫移/Shift加速/Space使用）");
+    sfx("menuSelect");return;}
   const step=delta||1;
   if(action==="touchSens"){G.touchSensitivity=clamp(G.touchSensitivity+0.1*step,0.4,2.5);
     G.sensitivity=G.touchSensitivity;}
-  else if(action==="mouseSens")G.mouseSensitivity=clamp(G.mouseSensitivity+0.1*step,0.4,2.5);
+  else if(action==="mouseSens"){G.mouseSens9=clamp(G.mouseSens9+step,0,9);
+    G.mouseSensitivity=0.4+0.12*G.mouseSens9;} // A44 derived映射 5->1.0
+  else if(action==="mouseEnabled")G.mouseEnabled=delta>0;
+  else if(action==="ruleMessages")G.ruleMessages=delta>0;
+  else if(["joyEnabled","joyPort2","gamePad"].includes(action)){
+    setMenuMessage("無此裝置（原版硬體不存在項 inactive）");return;}
   else if(action==="pitchRatio")G.pitchRatio=clamp(G.pitchRatio+0.05*step,0.3,1.5);
   else if(action==="invertY")G.invertY=delta>0; // C10 −必關/＋必開
   else if(action==="leftHand")G.leftHand=delta>0;
@@ -3266,20 +3443,25 @@ function drawAdjustRow(box,y,label,value,action,lineH,x0,colW,sel){
   }
 }
 const CONTROL_ACTIONS=["touchSens","mouseSens","pitchRatio","invertY",
-  "leftHand","btnScale","btnAlpha","minimap"]; // C10 與 drawControlScreen rows 同序
+  "leftHand","btnScale","btnAlpha","minimap","mouseEnabled","joyEnabled","joyPort2","gamePad","ruleMessages"];
 function drawControlScreen(){ // A7 手機可調靈敏度等（觸控 −／＋）
   const box=menuBg(null);const {W,H}=UI;
   menuText("操作",W/2,box.by+34,clamp(H*0.05,22,36),"#ffcf54","center",true);
   UI.menuRects=[];
   const rows=[
     ["觸控靈敏度",Math.round(G.touchSensitivity*100)+"%","touchSens"],
-    ["滑鼠靈敏度",Math.round(G.mouseSensitivity*100)+"%","mouseSens"],
+    ["調整滑鼠靈敏度 慢←→快",String(G.mouseSens9)+" / 9","mouseSens"], // A44 0-9預設5
     ["俯仰比例",Math.round(G.pitchRatio*100)+"%","pitchRatio"],
     ["反轉 Y",G.invertY?"開":"關","invertY"],
     ["左手模式",G.leftHand?"開":"關","leftHand"],
     ["按鈕大小",Math.round(G.btnScale*100)+"%","btnScale"],
     ["按鈕透明度",Math.round(G.btnAlpha*100)+"%","btnAlpha"],
     ["小地圖雷達（仿CS）",G.minimap?"開":"關","minimap"], // round16
+    ["滑鼠啟用（原版）",G.mouseEnabled?"開":"關","mouseEnabled"], // A43
+    ["搖桿啟用（原版）","無此裝置","joyEnabled"],
+    ["使用搖桿埠 2（原版）","無此裝置","joyPort2"],
+    ["Gravis GamePad（原版）","無此裝置","gamePad"],
+    ["規則訊息（原版無）",G.ruleMessages?"開":"關","ruleMessages"], // D39
   ];
   const top=box.by+64,bottom=box.by+box.bh-150;
   if(H<520&&!UI.portrait){ // 橫版矮螢幕雙欄，觸控高>=44
@@ -3291,7 +3473,7 @@ function drawControlScreen(){ // A7 手機可調靈敏度等（觸控 −／＋�
         box.bx+col*colW,colW,i===G.menuIndex);
     });
   }else{
-    const lineH=Math.min(52,(bottom-top)/rows.length);
+    const lineH=Math.min(40,(bottom-top)/rows.length);
     rows.forEach((r,i)=>drawAdjustRow(box,top+lineH/2+i*lineH,r[0],r[1],r[2],lineH,
       null,null,i===G.menuIndex));
   }
@@ -3349,6 +3531,11 @@ function drawKeybindScreen(){
   uictx.strokeStyle="#ffcf54";uictx.lineWidth=2;uictx.strokeRect(bx2,by2,bw2,bh2);
   menuText("回復預設（CS）",bx2+bw2/2,by2+bh2/2,19,"#ffffff","center",true);
   UI.menuRects.push({x:bx2,y:by2,w:bw2,h:bh2,index:KEY_ACTIONS.length,action:"resetKeys"});
+  const bx4=bx2-bw2-12;
+  uictx.fillStyle="#003a5a";uictx.fillRect(bx4,by2,bw2,bh2);
+  uictx.strokeStyle="#54c8fc";uictx.lineWidth=2;uictx.strokeRect(bx4,by2,bw2,bh2);
+  menuText("套用原版預設",bx4+bw2/2,by2+bh2/2,19,"#ffffff","center",true);
+  UI.menuRects.push({x:bx4,y:by2,w:bw2,h:bh2,index:-1,action:"originalKeys"});
   drawBackButton(box,"← 返回");
   drawMenuMessage(box);
 }
@@ -3370,6 +3557,8 @@ function controlLines(){
    ["小地圖雷達",L("minimap")+" 開／關（操作設定亦可）"],
    ["密技","選單「密技」子選單點選；MLI 或除錯 Tab 組合鍵"],
    ["選單","↑↓選擇 Enter確定 Esc返回"],
+   ["原版鍵","方向鍵移動 Ctrl射擊 Alt橫移 Shift加速 Space使用 1-4武器"],
+   ["差異","CS:Space跳/Ctrl蹲/E使用;原版Space使用/Ctrl射擊"],
    ["手機觸控",""],
    ["移動","左虛擬搖桿（推到底加速）"],
    ["轉視角","右側拖曳"],
@@ -3402,28 +3591,29 @@ function drawControlsScreen(){
 function drawSoundScreen(){
   const box=menuBg(null);const {W,H}=UI;
   menuText("音效",W/2,box.by+36,clamp(H*0.05,22,36),"#ffcf54","center",true);
+  // A42/D22-26 三裝置群組單選(原版 Sound 選單 0x9d8a)
+  const fxNames=["無","PC 喇叭","AdLib・Sound Blaster"];
+  const digiNames=["無","Disney Sound Source","Sound Blaster"];
+  const musNames=["無","AdLib","AdLib・Sound Blaster"];
   const items=[
-    {id:"sfx",zh:"音效："+(G.soundOn?"開":"關")},
-    {id:"music",zh:"背景音樂："+(G.musicOn?"開":"關")},
-    {id:"jukebox",zh:"Robert's Jukebox（點唱機）"}]; // C37 專名+繁中副標
-  const top=box.by+64,lineH=Math.min(40,(box.bh-250)/3);
+    {id:"sfx",zh:"音效裝置："+fxNames[G.soundMode]},
+    {id:"digi",zh:"數位音效："+digiNames[G.digiMode]},
+    {id:"music",zh:"音樂裝置："+(G.musicMode===0?musNames[0]:musNames[G.musicMode===2?1:2])},
+    {id:"jukebox",zh:"Robert's Jukebox（點唱機）"}];
+  const top=box.by+64,lineH=Math.min(40,(box.bh-250)/4);
   drawMenuItems(items,G.menuIndex,box.bx+78,top+lineH/2,lineH,
-    Math.min(27,lineH*0.55),{colW:box.bw-96});
+    Math.min(25,lineH*0.55),{colW:box.bw-96});
   const desired=desiredMusic();
   const state=!G.musicOn?"已關閉":(MUSIC.playing?"播放中":
     (AC&&AC.state==="running"?"待播放":"點一下畫面開始"));
-  // C34 顯示實際播放曲，desired 不同時註明將切換
-  const actual=(MUSIC.playing&&MUSIC.current>=0)?MUSIC_NAMES[MUSIC.current]:"無";
-  const cur=actual+(desired>=0&&desired!==MUSIC.current?
-    "（將切換至 "+MUSIC_NAMES[desired]+"）":"")+"（"+state+"）";
-  menuText("目前音樂："+cur,W/2,top+lineH*3+24,
+  const actual=(MUSIC.playing&&MUSIC.current>=0)?(JUKEBOX.find(j=>j[1]===MUSIC.current)||["曲目 "+MUSIC.current])[0]:"無";
+  const cur=actual+"（"+state+"）";
+  menuText("目前音樂："+cur,W/2,top+lineH*4+24,
     fitSize("目前音樂："+cur,box.bw-44,19),"#9a9a9a","center",true);
-  const vy=top+lineH*3+50;
+  const vy=top+lineH*4+50;
   drawAdjustRow(box,vy,"音樂音量",Math.round(G.musicVol*100)+"%","musicVol",40);
   drawAdjustRow(box,vy+40,"音效音量",Math.round(G.sfxVol*100)+"%","sfxVol",40);
-  // E1/D1 揭露：未使用曲目與保留音效不綁定（單行避免矮螢幕重疊）
-  const unused="未使用曲目（原版無播放路徑）："+
-    MUSIC_UNUSED.map(i=>MUSIC_NAMES[i]).join("/")+"；保留音效編號 16 不綁定"; // C37
+  const unused="未使用曲目（原版無播放路徑，derived）：編號 "+MUSIC_UNUSED.join("/")+"；保留音效編號 16 不綁定";
   menuText(unused,W/2,vy+72,fitSize(unused,box.bw-44,14),"#777","center");
   drawBackButton(box,"← 返回");
   drawMenuMessage(box);
@@ -3431,14 +3621,13 @@ function drawSoundScreen(){
 function drawJukebox(){ // E2 18 首原版順序（含 ULTIMATE 重複）
   const box=menuBg(null);const {W,H}=UI;
   menuText("Robert's Jukebox（點唱機）",W/2,box.by+34,clamp(H*0.045,20,32),"#ffcf54","center",true);
-  const items=JUKEBOX.map(([name,idx],i)=>({id:"jk"+i, // C34 播放中標示
-    zh:((MUSIC.playing&&MUSIC.current===idx)?"▶ ":"")+(i+1)+". "+name+
-      "（"+MUSIC_NAMES[idx]+"）"}));
+  const items=JUKEBOX.map(([name,idx],i)=>({id:"jk"+i, // D22-13 只顯示原版曲名
+    zh:((MUSIC.playing&&MUSIC.current===idx)?"▶ ":"")+(i+1)+". "+name}));
   const top=box.by+60,bottom=box.by+box.bh-96;
   const lineH=Math.min(42,(bottom-top)/9);
   drawMenuItems(items,G.menuIndex,box.bx+70,top+lineH/2,lineH,18,
     {cols:2,colW:(box.bw-60)/2});
-  const unused="未使用曲目（原版無播放路徑）："+MUSIC_UNUSED.map(i=>MUSIC_NAMES[i]).join(" / ");
+  const unused="未使用曲目（原版無播放路徑，derived）：編號 "+MUSIC_UNUSED.join(" / ");
   menuText(unused,W/2,box.by+box.bh-72,fitSize(unused,box.bw-44,14),"#777","center");
   drawBackButton(box,"← 返回");
   drawMenuMessage(box);
@@ -3462,8 +3651,8 @@ function drawTextEntry(box,title){
     tsize=fitSize(shown,iw-24,22);}
   menuText(shown,ix+12,iy+ih/2,tsize,"#ffffff","left",true);
   UI.nameRect={x:ix,y:iy,w:iw,h:ih};
-  menuText("輸入名稱（上限31字），Enter 確定，Esc 取消；點輸入框可用鍵盤",
-    W/2,by+bh-22,fitSize("輸入名稱（上限31字），Enter 確定，Esc 取消；點輸入框可用鍵盤",bw-24,14),
+  menuText("輸入名稱（上限"+(te.kind==="score"?57:31)+"字），Enter 確定，Esc 取消；點輸入框可用鍵盤",
+    W/2,by+bh-22,fitSize("輸入名稱（上限57字），Enter 確定，Esc 取消；點輸入框可用鍵盤",bw-24,14),
     "#9a9a9a","center");
   drawBackButton(box,"← 取消");
   drawActionButton(box,"確定");
@@ -3508,32 +3697,32 @@ function drawIntermission(){
   c.fillStyle="#300000";c.fillRect(0,0,W,H);
   const box=menuBg(null);
   const im=G.lastIntermission||{};
-  // B47：結算插圖依集數 pic0/1/2 輪替；C42 窄版隱藏避免與置中文字重疊
   if(box.bw>560)drawPic((G.episode||0)%3,box.bx+14,box.by+52,
     Math.min(120,box.bw*0.22),Math.min(120,box.bw*0.22)*0.75);
-  // C21 秘密關專屬文句（exe 0x3bb63/0x3bb7d proven），不顯示 par/比率
-  menuText(im.secretFloor?"秘密樓層完成！":
-    "第"+(im.episode+1)+"集　第"+(im.floor+1)+"層　完成",
-    W/2,box.by+36,clamp(H*0.045,21,34),"#ffcf54","center",true);
-  const size=clamp(Math.min(H*0.04,(box.bh-190)/10),16,30);
-  const lines=(im.secretFloor||im.bossFloor)?[ // mapon>=8 不算 ratio/par proven
-    "獎勵 15000 分！",
-    "總分　"+P.score,
-  ]:[
-    "時間　"+im.timeText+"　（標準 "+(im.parText||"")+"）",
-    "擊殺　"+im.kills+" / "+im.killTotal+"　（"+im.killPct+"%）",
-    "寶物　"+im.treasure+" / "+im.treasureTotal+"　（"+im.treasurePct+"%）",
-    "秘密　"+im.secrets+" / "+im.secretTotal+"　（"+im.secretPct+"%）",
-    "獎勵分數　+"+im.bonus,
-    "總分　"+P.score,
-  ];
-  // B42：幽靈不可射殺但計入擊殺總數（原版設計），結算揭露上限
-  if(im.ghostTotal)lines.push("（含不可擊殺幽靈 "+im.ghostTotal+"，擊殺上限 "+
-    (im.killTotal-im.ghostTotal)+"）");
-  lines.forEach((ln,i)=>menuText(ln,W/2,box.by+86+i*size*1.65,
+  const ty=G.tally;
+  let lines;
+  if(im.special||im.secretFloor){ // A02 只顯示兩行
+    menuText("秘密樓層完成！",W/2,box.by+60,clamp(H*0.05,24,38),"#ffcf54","center",true);
+    lines=["15000 獎勵！"];
+  }else{
+    menuText("第 "+(im.floor+1)+" 層完成",W/2,box.by+40,
+      clamp(H*0.045,21,34),"#ffcf54","center",true);
+    const bonusShown=ty?Math.floor(ty.bonusShown):im.bonus;
+    lines=[ // A07 順序 kill->secret->treasure,只顯示百分比,無總分
+      "獎勵　"+bonusShown,
+      "時間　"+im.timeText+"　標準 "+(im.parText||""),
+      "擊殺比率　"+Math.floor(ty?ty.killShown:im.killPct)+"%",
+      "秘密比率　"+Math.floor(ty?ty.secretShown:im.secretPct)+"%",
+      "寶物比率　"+Math.floor(ty?ty.treasureShown:im.treasurePct)+"%",
+    ];
+    if(im.ghostTotal)lines.push("（含不可擊殺幽靈 "+im.ghostTotal+"，擊殺上限 "+
+      (im.killTotal-im.ghostTotal)+"）"); // HTML追加揭露行
+  }
+  const size=clamp(Math.min(H*0.04,(box.bh-190)/8),16,30);
+  lines.forEach((ln,i)=>menuText(ln,W/2,box.by+100+i*size*1.7,
     fitSize(ln,box.bw-44,size),"#d8d8d8","center",true));
   UI.menuRects=[];
-  drawActionButton(box,"繼續 →");
+  drawActionButton(box,(ty&&!ty.done)?"跳過計數 →":"繼續 →");
   drawMenuMessage(box);
 }
 
@@ -3561,13 +3750,18 @@ function redDigitPic(d){ // C38 pic96-105 數字染色快取（字形一致僅�
   redDigitCache[d]=c;return c;
 }
 function facePic(){
-  if(P.health<=0)return 129;
-  if(P.god)return 127; // B44 pic127 無敵臉（derived）
-  if(G.goldFlash>0)return 128; // C39 拾寶物咧嘴笑臉不受血量門檻限制（derived）
-  // pic106-126：7級血量×3視線方向（左/中/右週期，derived 分級）
-  const tier=clamp(Math.floor((100-P.health)/15),0,6);
-  const look=[1,0,2,0][Math.floor(G.time/1.2)%4];
-  return 106+tier*3+look;
+  if(P.health<=0){ // D22-18 一般killer pic127,class0xc(針筒)pic129
+    const k=G.killer;
+    return (k&&k.kind==="syringe")?129:127;}
+  if(G.grinT>0)return 128; // 鏈炮拾取咧嘴臉
+  const tier=clamp(Math.floor((100-P.health)/16),0,6); // D22-16 /16
+  return 106+tier*3+(G.faceFrame!=null?G.faceFrame:1);
+}
+function updateFace(dt){ // D22-17 隨機視線;sound38期間凍結近似以grinT
+  if(G.grinT>0){G.grinT-=dt;return;}
+  G.faceCount=(G.faceCount||0)+dt*70;
+  if(G.faceCount>20+Math.floor(rnd()*40)){
+    G.faceCount=0;let f=Math.floor(rnd()*4);if(f===3)f=1;G.faceFrame=f;}
 }
 function drawHUD(){
   const hud=UI.hud,c=uictx,s=hud.w/320;
@@ -3576,7 +3770,7 @@ function drawHUD(){
   const labelY=hud.y+2.5*s,labelH=12*s;
   for(const k of ["floor","score","lives","health","ammo"]){
     const slot=HUD_SLOTS[k];
-    c.fillStyle="#0000a5";
+    c.fillStyle="#0000aa"; // D22-22 pic83藍底取樣
     c.fillRect(hud.x+(slot.x-slot.w/2)*s,labelY,slot.w*s,labelH);
     menuText(slot.label,hud.x+slot.x*s,hud.y+8.5*s,
       Math.max(9,10*s),"#54fc54","center",true);
@@ -3584,34 +3778,31 @@ function drawHUD(){
   // 數字區覆蓋原版英文數字/%殘影（血量100%重疊瑕疵 round3 修）
   for(const k of ["floor","score","lives","health","ammo"]){
     const slot=HUD_SLOTS[k];
-    c.fillStyle="#0000a5";
+    c.fillStyle="#0000aa";
     c.fillRect(hud.x+(slot.x-slot.w/2)*s,hud.y+15*s,slot.w*s,22*s);
   }
-  const numY=hud.y+26*s,numSize=Math.max(13,16*s);
-  const ep=Math.floor(G.levelIndex/10),floor=G.levelIndex%10;
-  // B45：數字改原版 pic96-105 逐位繪製（低血/低彈保留紅字警示，derived）
-  function hudNum(val,cx,maxW,red){
-    const str=String(val);
-    const dw=Math.min(8*s,(maxW*s)/Math.max(1,str.length)),dh=dw*2;
-    let x=hud.x+cx*s-dw*str.length/2;
-    for(const ch of str){ // C38 紅字改 pic 數字染色，不跳字形
-      if(red){c.imageSmoothingEnabled=false;
-        c.drawImage(redDigitPic(+ch),x,numY-dh/2,dw,dh);}
-      else drawPic(96+(+ch),x,numY-dh/2,dw,dh);
-      x+=dw;}
+  const floor=G.levelIndex%10;
+  // D22-19 DrawNumber 固定欄寬左補空白(pic95),超寬截尾;D22-20 無紅字
+  function hudNum(val,x8,width){
+    let str=String(Math.max(0,Math.floor(val)));
+    if(str.length>width)str=str.slice(-width);
+    str=str.padStart(width," ");
+    let x=hud.x+x8*s;
+    for(const ch of str){
+      drawPic(ch===" "?95:96+(+ch),x,hud.y+16*s,8*s,16*s);x+=8*s;}
   }
-  hudNum(floor+1,HUD_SLOTS.floor.x,HUD_SLOTS.floor.w,false);
-  hudNum(P.score,HUD_SLOTS.score.x,HUD_SLOTS.score.w,false);
-  hudNum(Math.max(0,P.lives),HUD_SLOTS.lives.x,HUD_SLOTS.lives.w,false);
-  hudNum(P.health,HUD_SLOTS.health.x,HUD_SLOTS.health.w,P.health<=25);
-  hudNum(P.ammo,HUD_SLOTS.ammo.x,HUD_SLOTS.ammo.w,P.weapon>0&&P.ammo<=4); // C38 持刀不紅
+  hudNum(floor+1,16,2);       // 樓層 x2寬2
+  hudNum(P.score,48,6);       // 分數 x6寬6
+  hudNum(P.lives,112,1);      // 生命 x14寬1
+  hudNum(P.health,168,3);     // 血量 x21寬3
+  hudNum(P.ammo,216,2);       // 彈藥 x27寬2
   // 臉
   drawPic(facePic(),hud.x+(HUD_SLOTS.face.x-12)*s,hud.y+4*s,24*s,32*s);
   // 武器圖示 pic88-91（刀/手槍/機槍/鏈炮，derived 順序）
-  drawPic(88+P.weapon,hud.x+(HUD_SLOTS.weapon.x-24)*s,hud.y+8*s,48*s,24*s);
+  drawPic(88+P.weapon,hud.x+256*s,hud.y+8*s,48*s,24*s); // D22-21 x256
   // 鑰匙 pic93 金 / pic94 銀；B45 無鑰匙畫空格 pic92
-  drawPic((P.keys&1)?93:92,hud.x+(HUD_SLOTS.keys.x-4)*s,hud.y+5*s,8*s,16*s);
-  drawPic((P.keys&2)?94:92,hud.x+(HUD_SLOTS.keys.x-4)*s,hud.y+21*s,8*s,16*s);
+  drawPic((P.keys&1)?93:92,hud.x+240*s,hud.y+4*s,8*s,16*s); // D22-21 (240,4/20)
+  drawPic((P.keys&2)?94:92,hud.x+240*s,hud.y+20*s,8*s,16*s);
 }
 function drawWeapon(){
   const v=UI.view,c=uictx;
@@ -4080,10 +4271,11 @@ function renderGameUI(){ // C40 移除未實作 dim 參數（暫停由 drawPause
   drawWeapon();
   if(!inTransition())drawCrosshair(); // C40 死亡/過場隱藏準心
   drawHUD();
-  if(G.redFlash>0){c.fillStyle=`rgba(200,0,0,${G.redFlash})`;
-    c.fillRect(v.x,v.y,v.w,v.h);}
-  if(G.goldFlash>0){c.fillStyle=`rgba(220,180,0,${G.goldFlash})`;
-    c.fillRect(v.x,v.y,v.w,v.h);}
+  // D22-40/41 調色盤閃爍全畫面含HUD,紅優先於金
+  const dmgLvl=G.damageFlash>0?Math.min(6,Math.floor(G.damageFlash/10)+1):0;
+  const bonLvl=G.bonusFlash>0?Math.min(3,Math.floor(G.bonusFlash/6)+1):0;
+  if(dmgLvl){c.fillStyle=`rgba(200,0,0,${dmgLvl*0.09})`;c.fillRect(0,0,UI.W,UI.H);}
+  else if(bonLvl){c.fillStyle=`rgba(220,180,0,${bonLvl*0.10})`;c.fillRect(0,0,UI.W,UI.H);}
   if(G.messageT>0){ // D7 縮放不溢出、避 ESC 區
     const my=UI.touch?v.y+92:v.y+34;
     menuText(G.message,v.x+v.w/2,my,
@@ -4121,11 +4313,12 @@ function accumulateEpisodeTotals(){
   if(G.totalsAccumulated||G.demo||floor>=8)return; // R12-4 mapon>=8 不保存比率/時間
   if(!G.episodeTotals||!Array.isArray(G.episodeTotals.levels))resetEpisodeTotals();
   const st=G.stats,pct=(a,b)=>b?Math.floor(a*100/b):0;
-  G.episodeTotals.time+=Math.min(5940,G.levelTime);
   G.episodeTotals.levels[floor]={
     kill:pct(st.kills,st.killTotal),
     treasure:pct(st.treasure,st.treasureTotal),
+    time:Math.min(5940,Math.floor(G.levelTime)), // A09 逐層覆寫
     secret:pct(st.secrets,st.secretTotal)};
+  G.episodeTotals.time=G.episodeTotals.levels.reduce((s,v)=>s+(v?v.time||0:0),0);
   G.totalsAccumulated=true;
 }
 function newGame(episode,difficulty){
@@ -4149,50 +4342,85 @@ function startLevel(index){
   G.totalsAccumulated=false;G.killer=null;G.deathT=0;
   if(!G.demo)G.inGame=true; // C08 進關即在遊戲中（結束路徑另設 false）
   loadLevel(index,false);
-  G.screen="game";G.getPsychedT=0.9;
+  G.screen="game";G.getPsychedT=1.0; // D22-38 70tic
+  if(G.pendingLifeMsg){G.pendingLifeMsg=false;
+    setTimeout(()=>ruleMessage("獎勵一條命！"),1100);}
   // C35 原版開局無 levelStart 音，移除自創合成音（橫幅時長 derived 揭露）
 }
 function finishSpecialFloor(){ // R12-3 Boss死亡或秘密/Boss電梯共用：15000分+特殊畫面
   const ep=Math.floor(G.levelIndex/10),floor=G.levelIndex%10;
   if(!G.levelSettled){addScore(15000);G.oldScore=P.score;G.levelSettled=true;}
-  G.lastIntermission={special:true,episode:ep,floor,bonus:15000,
-    title:floor===9?"秘密樓層完成！":"樓層完成！",bonusText:"15000 獎勵！",
+  G.lastIntermission={special:true,secretFloor:true,episode:ep,floor,bonus:15000,
+    title:"秘密樓層完成！",bonusText:"15000 獎勵！", // A03 文句統一
     timeText:"",parText:"",kills:0,killTotal:0,killPct:0,treasure:0,
     treasureTotal:0,treasurePct:0,secrets:0,secretTotal:0,secretPct:0,ghostTotal:0};
-  G.screen="intermission";clearInputs();
+  G.tally=null;G.screen="intermission";clearInputs();
   document.exitPointerLock&&document.exitPointerLock();
 }
 function exitLevel(secret){
   if(G.screen!=="game")return;
-  if(G.demo){finishDemo("exit");return;} // demo 過關結束該支，不進結算
+  if(G.demo){finishDemo("exit");return;}
   G.exitSecret=!!secret;
   sfx("elevator");
   const ep=Math.floor(G.levelIndex/10),floor=G.levelIndex%10;
-  if(floor>=8){finishSpecialFloor();return;} // R12-3 秘密/Boss關特殊畫面+15000
+  if(floor>=8){finishSpecialFloor();return;}
   const st=G.stats;
-  const pct=(a,b)=>b?Math.floor(a*100/b):0; // 整數截斷、total0=0 proven
-  let bonus=(pct(st.kills,st.killTotal)===100?10000:0)+
-        (pct(st.treasure,st.treasureTotal)===100?10000:0)+
-        (pct(st.secrets,st.secretTotal)===100?10000:0);
+  const pct=(a,b)=>b?Math.floor(a*100/b):0;
+  const killPct=pct(st.kills,st.killTotal),
+        secretPct=pct(st.secrets,st.secretTotal),
+        treasurePct=pct(st.treasure,st.treasureTotal);
   const par=PAR_TIMES[ep][floor];
-  // R12-1 LevelCompleted proven：par以分鐘計，獎勵每提前1分鐘500分（非每秒）
-  if(par&&G.levelTime<par)bonus+=Math.floor((par-G.levelTime)*500/60);
-  addScore(bonus);G.oldScore=P.score;G.levelSettled=true; // B05 結算後不可存檔刷分
-  accumulateEpisodeTotals(); // J3
-  const t=Math.min(5940,Math.floor(G.levelTime)); // 時間顯示cap5940 proven
+  const parBonus=(par&&G.levelTime<par)?Math.floor((par-G.levelTime)/60)*500:0; // A06 500倍數截斷
+  const ratioBonus=(killPct===100?10000:0)+(secretPct===100?10000:0)+(treasurePct===100?10000:0);
+  const bonus=parBonus+ratioBonus;
+  G.levelSettled=true; // 結算中不可存檔;加分待 tally 定案(A04/A08)
+  accumulateEpisodeTotals();
+  const t=Math.min(5940,Math.floor(G.levelTime));
   G.lastIntermission={episode:ep,floor,
-    timeText:String(Math.floor(t/60)).padStart(2,"0")+":"+
-             String(t%60).padStart(2,"0"),
-    kills:st.kills,killTotal:st.killTotal,killPct:pct(st.kills,st.killTotal),
-    treasure:st.treasure,treasureTotal:st.treasureTotal,
-    treasurePct:pct(st.treasure,st.treasureTotal),
+    timeText:String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0"),
+    kills:st.kills,killTotal:st.killTotal,killPct,
+    treasure:st.treasure,treasureTotal:st.treasureTotal,treasurePct,
     secrets:st.secrets,secretTotal:st.secretTotal,ghostTotal:st.ghostTotal||0,
-    secretPct:pct(st.secrets,st.secretTotal),bonus,
-    secretFloor:floor===9,bossFloor:floor===8, // C21
-    parText:floor<8?String(Math.floor(PAR_TIMES[ep][floor]/60)).padStart(2,"0")+":"+
-      String(PAR_TIMES[ep][floor]%60).padStart(2,"0"):"??:??"};
+    secretPct,bonus,parBonus,secretFloor:false,bossFloor:false,
+    parText:String(Math.floor(par/60)).padStart(2,"0")+":"+String(par%60).padStart(2,"0")};
+  G.tally={stage:0,t:0,parShown:0,killShown:0,secretShown:0,treasureShown:0,
+    bonusShown:0,parBonus,killPct,secretPct,treasurePct,bonus,done:false,pauseT:0};
   G.screen="intermission";clearInputs();
   document.exitPointerLock&&document.exitPointerLock();
+}
+function finishTally(){ // A04 跳至最終並定案加分
+  const ty=G.tally;if(!ty||ty.done)return;
+  ty.parShown=ty.parBonus;ty.killShown=ty.killPct;
+  ty.secretShown=ty.secretPct;ty.treasureShown=ty.treasurePct;
+  ty.bonusShown=ty.bonus;ty.done=true;ty.stage=4;
+  addScore(ty.bonus);G.oldScore=P.score;sfx("tallyEnd");uiSigCache="";
+}
+function updateTally(dt){ // A04/A05 逐項計數+音效+30VBL停頓
+  const ty=G.tally;if(!ty||ty.done)return;
+  if(ty.pauseT>0){ty.pauseT-=dt;if(ty.pauseT<=0)ty.stage++;uiSigCache="";return;}
+  ty.t+=dt;
+  const step=dt*70;
+  if(ty.stage===0){ // par 500遞增
+    const before=Math.floor(ty.parShown/500);
+    ty.parShown=Math.min(ty.parBonus,ty.parShown+step*500);
+    ty.bonusShown=ty.parShown;
+    if(Math.floor(ty.parShown/500)>before&&before%50===0)sfx("tallyTick");
+    if(ty.parShown>=ty.parBonus){sfx("tallyEnd");ty.stage=1;}
+  }else if(ty.stage>=1&&ty.stage<=3){
+    const key=["killShown","secretShown","treasureShown"][ty.stage-1];
+    const target=[ty.killPct,ty.secretPct,ty.treasurePct][ty.stage-1];
+    const before=Math.floor(ty[key]/10);
+    ty[key]=Math.min(target,ty[key]+step*2);
+    if(Math.floor(ty[key]/10)>before)sfx("tallyTick");
+    if(ty[key]>=target){
+      if(target===100){ty.bonusShown+=10000;sfx("tallyFull");ty.pauseT=30/70;}
+      else if(target===0){sfx("tallyZero");ty.pauseT=30/70;}
+      else{sfx("tallyEnd");ty.stage++;}
+      if(ty.stage>3&&ty.pauseT<=0)finishTally();
+    }
+  }
+  if(ty.stage>3&&!ty.done)finishTally();
+  uiSigCache="";
 }
 const SECRET_RETURN=[1,1,7,3,5,3]; // R12-2 proven 返回表為0-based mapon，不可再-1
 function nextLevel(){
@@ -4207,14 +4435,15 @@ function nextLevel(){
   startLevel(G.levelIndex+1);
 }
 // B10 高分表 7 筆（CONFIG.WL6 預設名單/10000分 proven；+62/+64 語意 unresolved 不用）
-const HIGH_SCORE_DEFAULTS=[
-  {name:"id software-'92",score:10000,episode:1},
-  {name:"Adrian Carmack",score:10000,episode:1},
-  {name:"John Carmack",score:10000,episode:1},
-  {name:"Kevin Cloud",score:10000,episode:1},
-  {name:"Tom Hall",score:10000,episode:1},
-  {name:"John Romero",score:10000,episode:1},
-  {name:"Jay Wilbur",score:10000,episode:1}];
+const HIGH_SCORE_DEFAULTS=[ // A39 completed1 episode0
+  {name:"id software-'92",score:10000,episode:0,completed:1},
+  {name:"Adrian Carmack",score:10000,episode:0,completed:1},
+  {name:"John Carmack",score:10000,episode:0,completed:1},
+  {name:"Kevin Cloud",score:10000,episode:0,completed:1},
+  {name:"Tom Hall",score:10000,episode:0,completed:1},
+  {name:"John Romero",score:10000,episode:0,completed:1},
+  {name:"Jay Wilbur",score:10000,episode:0,completed:1}];
+function hsSort(a,b){return b.score-a.score||(b.completed||1)-(a.completed||1);} // A37
 let highScoreCache={raw:undefined,list:null}; // C15 以 raw 字串快取
 function loadHighScores(){
   let raw=null;
@@ -4226,9 +4455,11 @@ function loadHighScores(){
     const d=JSON.parse(raw);
     if(Array.isArray(d)&&d.length){
       list=d.filter(x=>x&&typeof x.name==="string"&&Number.isFinite(x.score))
-        .map(x=>({name:x.name.slice(0,31),score:x.score|0,
-          episode:clamp(x.episode|0,1,6)||1}))
-        .sort((a,b)=>b.score-a.score).slice(0,7);
+        .map(x=>({name:x.name.slice(0,57),score:x.score|0, // A38 57字
+          // A36/A39 舊資料遷移:episode1-6->0-5(無completed欄時),completed缺->1
+          episode:(x.completed==null&&x.episode>=1)?clamp(x.episode-1,0,5):clamp(x.episode|0,0,5),
+          completed:clamp(x.completed|0,1,10)||1}))
+        .sort(hsSort).slice(0,7);
       while(list.length<7)list.push({...HIGH_SCORE_DEFAULTS[list.length]});
     }
   }catch(e){}
@@ -4236,40 +4467,44 @@ function loadHighScores(){
   highScoreCache={raw,list};
   return list.map(x=>({...x}));
 }
-function qualifiesHighScore(score){
-  const list=loadHighScores();
-  return score>0&&score>list[list.length-1].score;
+function qualifiesHighScore(score,completed){
+  const list=loadHighScores(),last=list[list.length-1];
+  completed=completed==null?((G.levelIndex%10)+1):completed;
+  return score>0&&(score>last.score||(score===last.score&&completed>(last.completed||1))); // A37
 }
-function insertHighScore(name,score,episode){
+function insertHighScore(name,score,episode,completed){
   const list=loadHighScores();
-  list.push({name:(name||"BJ").slice(0,31),score:score|0,
-    episode:clamp(episode|0,1,6)||1});
-  list.sort((a,b)=>b.score-a.score);
+  list.push({name:(name||"BJ").slice(0,57),score:score|0,
+    episode:clamp(episode|0,0,5),completed:clamp(completed|0,1,10)||1});
+  list.sort(hsSort);
   const out=list.slice(0,7);
   try{localStorage.setItem("wolf3d_highscores",JSON.stringify(out));}catch(e){}
   return out;
 }
 function beginScoreEntry(after){
-  G.textEntry={kind:"score",text:"",after,score:P.score,episode:G.episode+1};
+  G.textEntry={kind:"score",text:"",after,score:P.score,episode:G.episode,
+    completed:(G.levelIndex%10)+1};
   G.screen="scoreName";uiSigCache="";
 }
-function setEpisodeEnd(){
-  G.inGame=false; // C08 集數結束後不可存檔
-  accumulateEpisodeTotals(); // Boss/BJ 路徑未經 exitLevel 時在此累計
-  if(!G.demo&&qualifiesHighScore(P.score))beginScoreEntry("episodeEnd");
-  else G.screen="episodeEnd";
+function startScoreCheck(after){ // A41 先畫表;入榜在名次列輸入,未入榜等500tic
+  if(!G.demo&&qualifiesHighScore(P.score))beginScoreEntry(after);
+  else{G.screen="scores";G.scoresAuto=true;G.scoresWaitT=500/70;uiSigCache="";}
 }
-function setGameOver(){
-  G.inGame=false; // C08 Game Over 後不可存檔
-  if(!G.demo&&qualifiesHighScore(P.score))beginScoreEntry("gameOver");
-  else G.screen="gameOver";
+function setEpisodeEnd(){ // A12 先 Victory 總計,之後 EndText->高分
+  G.inGame=false;
+  accumulateEpisodeTotals();
+  G.screen="episodeEnd";uiSigCache="";
+}
+function setGameOver(){ // A12 死亡直接 CheckHighScore,無 generic 遊戲結束畫面
+  G.inGame=false;G.lastGameOver={score:P.score};
+  startScoreCheck("menu");
 }
 function confirmTextEntry(){
   const te=G.textEntry;if(!te)return false;
   const name=(te.text||"").trim();
   if(te.kind==="score"){
-    insertHighScore(name||"BJ",te.score,te.episode);
-    G.textEntry=null;G.screen=te.after||"menu";G.menuIndex=0;
+    insertHighScore(name||"BJ",te.score,te.episode,te.completed);
+    G.textEntry=null;G.screen="scores";G.scoresAuto=true;G.scoresWaitT=500/70;G.menuIndex=6;
   }else if(te.kind==="save"){
     G.textEntry=null;
     if(saveGame(te.slot,name||("存檔 "+(te.slot+1)))){
@@ -4282,7 +4517,7 @@ function confirmTextEntry(){
 function cancelTextEntry(){
   const te=G.textEntry;if(!te)return false;
   G.textEntry=null;
-  if(te.kind==="score"){G.screen=te.after||"menu";G.menuIndex=0;}
+  if(te.kind==="score"){G.screen="scores";G.scoresAuto=true;G.scoresWaitT=500/70;}
   uiSigCache="";return true;
 }
 function playerDied(){
@@ -4330,7 +4565,7 @@ function saveGame(slot,name){ // B1 10槽 / B2 名稱31字 / B3 checksum / B4 ti
       nextLifeAt:P.nextLifeAt,keys:P.keys,oldScore:G.oldScore||0,
       returnLevel:G.returnLevel??null,rngState,
       px:P.x,pz:P.z,yaw:P.yaw,pitch:P.pitch,levelTime:G.levelTime,stats:G.stats,
-      enemies:L.enemies.map(e=>({type:e.type,x:e.x,z:e.z,hp:e.hp,
+      enemies:L.enemies.map(e=>({type:e.type,x:e.x,z:e.z,hp:e.hp,active:!!e.active,
         state:e.state,alert:e.alert,dir8:e.dir8,tx:e.tx,ty:e.ty,
         facing:e.facing,homeDir:e.homeDir,homeDir8:e.homeDir8,ambush:e.ambush,
         mode:e.mode,stateT:e.stateT,animT:e.animT,shootFired:e.shootFired,
@@ -4351,15 +4586,20 @@ function saveGame(slot,name){ // B1 10槽 / B2 名稱31字 / B3 checksum / B4 ti
         dx:pr.dx,dz:pr.dz,speed:pr.speed,kind:pr.kind,sprite:pr.sprite,
         animT:pr.animT,life:pr.life})),
     };
+    data.gamestate={difficulty:G.difficulty,mapon:G.levelIndex%10, // A35 DG0x8cd0欄位對照
+      episode:G.episode,score:P.score,lives:P.lives,
+      timecount:Math.floor(G.levelTime*70),health:P.health,ammo:P.ammo};
+    data.levelratios=(G.episodeTotals&&G.episodeTotals.levels||[]).map(
+      v=>v?{kill:v.kill,secret:v.secret,treasure:v.treasure,time:v.time||0}:null);
     data.checksum=saveChecksum(JSON.stringify(data));
     localStorage.setItem("wolf3d_save_"+slot,JSON.stringify(data));
-    // C27 依情境只顯示一則成功訊息
-    if(G.screen==="game")showMessage("已儲存");
-    else setMenuMessage("已儲存到存檔 "+(slot+1));
+    G.lastSlot=slot;G.quickSlot=slot;saveSettings(); // A29 最後使用槽
+    if(G.screen==="game")showMessage("儲存中…"); // A34 Saving...
+    else setMenuMessage("儲存中…（存檔 "+(slot+1)+"）");
     return true;
   }catch(e){ // C16 依錯誤分流（配額文句對照 exe 0x3afa3）
     if(e&&e.name==="QuotaExceededError")
-      setMenuMessage("儲存空間不足，無法儲存遊戲！請刪除舊存檔或釋放瀏覽器空間");
+      setMenuMessage("磁碟空間不足，無法儲存遊戲！"); // A35 DG0x223
     else if(e&&e.name==="SecurityError")
       setMenuMessage("瀏覽器拒絕存檔存取（隱私模式？），請按返回");
     else setMenuMessage("儲存失敗（"+((e&&e.name)||"未知錯誤")+"），請按返回");
@@ -4470,7 +4710,8 @@ function loadGame(slot,opts){ // B09 先完整驗證到暫存物件再套用，�
       if(Array.isArray(v.episodeTotals.levels))
         G.episodeTotals.levels=v.episodeTotals.levels.slice(0,8).map(lv=>
           (lv&&typeof lv==="object")?{kill:clamp(lv.kill|0,0,100),
-            treasure:clamp(lv.treasure|0,0,100),secret:clamp(lv.secret|0,0,100)}:null);
+            treasure:clamp(lv.treasure|0,0,100),secret:clamp(lv.secret|0,0,100),
+            time:clamp(lv.time|0,0,5940)}:null); // A09/A35 逐層時間
       while(G.episodeTotals.levels.length<8)G.episodeTotals.levels.push(null);
     }
     G.totalsAccumulated=false; // C20 明確重置，不靠 startLevel 副作用
@@ -4561,12 +4802,15 @@ function loadGame(slot,opts){ // B09 先完整驗證到暫存物件再套用，�
           en.waitDoor=L.doors.get(e.waitDoor.x+","+e.waitDoor.y)||null;
         const states=["stand","patrol","chase","pain","shoot","bite","die","dead"];
         en.state=states.includes(e.state)?e.state:(en.alert?"chase":"stand");
-        if(e.hp<=0){en.state="dead";en.dead=true;}
+        en.active=e.active!=null?!!e.active:(e.mode==="patrol"); // C22-02
+        if(e.hp<=0&&e.type!=="ghost"){en.state="dead";en.dead=true;} // C22-01 幽靈hp0不變屍體
         return en;
       });
     }
     buildLevelGeometry();
     G.areaVersion=(G.areaVersion||0)+1;
+    G.lastSlot=slot;G.quickSlot=slot;saveSettings(); // A29
+    if(!(checksumWarn||deadSave))showMessage("讀取中…"); // A34 Loading...
     if(checksumWarn||deadSave){ // C16 原文對照（exe 0x3afd8）
       G.message=checksumWarn?
         "你的存檔檔案，嗯，『損壞』了。不過我還是讓你繼續玩……":
@@ -4586,7 +4830,7 @@ function saveSlotsInfo(){ // B1 10 槽 / B2 顯示自訂名稱
     try{raw=localStorage.getItem("wolf3d_save_"+i);}catch(e){}
     const hit=slotLabelCache[i];
     if(hit&&hit.raw===raw){out.push(hit.label);continue;}
-    let label="（空）";
+    let label="- 空 -"; // A33 DG0x8b3 只顯示槽名或空
     try{const d=JSON.parse(raw);
       if(d&&Number.isFinite(d.episode)&&Number.isFinite(d.levelIndex)){
         let warn="";
@@ -4594,10 +4838,7 @@ function saveSlotsInfo(){ // B1 10 槽 / B2 顯示自訂名稱
           const copy={...d};delete copy.checksum;
           if(saveChecksum(JSON.stringify(copy))!==(d.checksum>>>0))warn="⚠";
         }
-        const nm=(typeof d.name==="string"&&d.name)?d.name+"　":"";
-        label=warn+nm+"第"+(clamp(d.episode,0,5)+1)+"集 第"+
-          ((clamp(d.levelIndex,0,59)%10)+1)+"層 分數"+
-          (Number.isFinite(d.score)?d.score:0);
+        label=warn+((typeof d.name==="string"&&d.name)?d.name:"存檔 "+(i+1));
       }
     }catch(e){}
     slotLabelCache[i]={raw,label};
@@ -4659,6 +4900,12 @@ function bindKey(action,code){ // 衝突交換，回傳被交換的動作名或 
   return swapped;
 }
 function resetKeybinds(){KEYBINDS={...KEY_DEFAULTS};saveSettings();uiSigCache="";}
+const KEY_ORIGINAL={forward:"ArrowUp",back:"ArrowDown",strafeLeft:"ArrowLeft",
+  strafeRight:"ArrowRight",turnLeft:"ArrowLeft",turnRight:"ArrowRight",
+  fire:"ControlLeft",use:"Space",jump:"Space",crouch:"ControlLeft",
+  run:"ShiftLeft",weapon1:"Digit1",weapon2:"Digit2",weapon3:"Digit3",
+  weapon4:"Digit4",prevWeapon:"KeyQ",minimap:"KeyM",pause:"Escape"};
+function applyOriginalKeys(){KEYBINDS={...KEY_ORIGINAL};saveSettings();uiSigCache="";} // A47 原版預設方案,CS保留
 function validKeybinds(d){
   const out={...KEY_DEFAULTS};
   if(d&&typeof d==="object")for(const [id] of KEY_ACTIONS)
@@ -4671,10 +4918,11 @@ function validKeybinds(d){
 // 與原版差異揭露：原版 CheckWeaponChange ammo==0 連切刀也擋（proven
 // 0x149bd），CS操作層改為已取得武器皆可切（含無彈藥切刀）。
 function switchWeapon(w){
-  if(inTransition())return false; // C25 過場不可換武器（數字/Q/滾輪/觸控皆經此）
+  if(inTransition())return false;
   if(w<0||w>3||w>P.bestWeapon||w===P.weapon)return false;
-  P.prevWeapon=P.weapon;P.weapon=w;P.chosenWeapon=w;
-  clearAttack();sfx("weaponSwitch");uiSigCache="";return true;
+  if(P.attackElapsed!=null){P.queuedWeapon=w;return true;} // B22-27 攻擊中排隊,不取消攻擊
+  P.prevWeapon=P.weapon;P.weapon=w;P.chosenWeapon=w; // B22-38 prev 統一:主動切換才記
+  sfx("weaponSwitch");uiSigCache="";return true;
 }
 function cycleWeapon(dir){
   let w=P.weapon;
@@ -4691,6 +4939,10 @@ function switchPrevWeapon(){ // Q：切回上一把（CS lastinv）
 function saveSettings(){
   try{localStorage.setItem("wolf3d_settings",JSON.stringify(
     {soundOn:G.soundOn,musicOn:G.musicOn,viewScale:G.viewScale,
+     soundMode:G.soundMode,digiMode:G.digiMode,musicMode:G.musicMode, // A46 CONFIG
+     mouseEnabled:G.mouseEnabled,joyEnabled:G.joyEnabled,joyPort2:G.joyPort2,
+     gamePadEnabled:G.gamePadEnabled,viewSize:G.viewSize,mouseSens9:G.mouseSens9,
+     ruleMessages:G.ruleMessages,lastSlot:G.lastSlot||0,
      sensitivity:G.sensitivity,mouseSensitivity:G.mouseSensitivity,
      touchSensitivity:G.touchSensitivity,pitchRatio:G.pitchRatio,
      invertY:G.invertY,leftHand:G.leftHand,btnScale:G.btnScale,
@@ -4716,19 +4968,37 @@ function loadSettings(){
     if(Number.isFinite(d.musicVol))G.musicVol=clamp(d.musicVol,0,1.5);
     if(Number.isFinite(d.sfxVol))G.sfxVol=clamp(d.sfxVol,0,1.5);
     if(typeof d.minimap==="boolean")G.minimap=d.minimap; // round16
-    if(Number.isFinite(d.quickSlot))G.quickSlot=clamp(d.quickSlot|0,0,9); // C03
+    if(Number.isFinite(d.quickSlot))G.quickSlot=clamp(d.quickSlot|0,0,9);
+    if(Number.isFinite(d.lastSlot)){G.lastSlot=clamp(d.lastSlot|0,0,9);G.quickSlot=G.lastSlot;}
+    if(Number.isFinite(d.soundMode))G.soundMode=clamp(d.soundMode|0,0,2);
+    if(Number.isFinite(d.digiMode))G.digiMode=clamp(d.digiMode|0,0,2);
+    if(Number.isFinite(d.musicMode))G.musicMode=[0,2,3].includes(d.musicMode)?d.musicMode:3;
+    if(typeof d.mouseEnabled==="boolean")G.mouseEnabled=d.mouseEnabled;
+    if(Number.isFinite(d.viewSize)){G.viewSize=clamp(d.viewSize|0,4,19);
+      G.viewScale=clamp(G.viewSize/15,0.9,1.15);}
+    if(Number.isFinite(d.mouseSens9)){G.mouseSens9=clamp(d.mouseSens9|0,0,9);
+      G.mouseSensitivity=0.4+0.12*G.mouseSens9;}
+    if(typeof d.ruleMessages==="boolean")G.ruleMessages=d.ruleMessages;
+    G.soundOn=(G.soundMode>0||G.digiMode>0)&&G.soundOn!==false||G.soundOn;
+    if(d.soundMode===0&&d.digiMode===0)G.soundOn=false;
+    if(d.musicMode===0)G.musicOn=false;
     KEYBINDS=validKeybinds(d.keybinds); // round12 改鍵重開保留
   }catch(e){}
 }
 // C06 原版離開嘲諷文句（exe 0x23ee0 起，稽核已證實 2 組，逐組對照翻譯）
-const QUIT_MSGS=[
+const QUIT_MSGS=[ // A20 九組 file 0x23ee0 stride80
+  ["汝真欲如此匆忙地","棄之而去？"],
+  ["這麼快就……","打退堂鼓了？"],
   ["按 N 繼續大開殺戒。","按 Y 當膽小鬼。"],
+  ["喔，你以為能這麼","輕易就退出嗎？"],
+  ["按 N 拯救世界。","按 Y 在它最需要你的時刻拋棄它。"],
+  ["勇敢就按 N。","按 Y 在羞恥中畏縮。"],
   ["英雄按 N。","懦夫按 Y。"],
+  ["你來到十字路口。一塊牌子寫著：","「按 Y 離開。」＞"],
+  ["為了槍與榮耀，按 N。","為了工作與煩惱，按 Y。"],
 ];
-function doQuit(){G.confirmQuit=null;G.inGame=false;G.screen="title";
-  G.titleT=0;uiSigCache="";}
-function doEndGame(){G.confirmEnd=false;G.inGame=false;G.screen="title";
-  G.titleT=0;uiSigCache="";}
+function doQuit(){G.confirmQuit=null;G.inGame=false;G.screen="quitText";uiSigCache="";}
+function doEndGame(){G.confirmEnd=false;G.inGame=false;G.screen="menu";G.menuIndex=8;uiSigCache="";}
 // C02/C03 F1-F10（Help chunk138 proven：F1說明 F2存檔 F3讀檔 F4音效
 // F5畫面 F6操作 F7結束遊戲 F8快速存檔 F9快速讀檔 F10離開）
 function handleFunctionKey(code){
@@ -4746,7 +5016,7 @@ function handleFunctionKey(code){
   const sub=["save","load","sound","control","view","help","scores","jukebox"];
   const ret=(scr==="game"||scr==="pause")?"pause":
     (sub.includes(scr)&&G.menuReturn==="pause"?"pause":"menu");
-  if(n===1){G.menuReturn=ret;G.screen="help";}
+  if(n===1){G.menuReturn=ret;G.screen="help";G.helpPage=0;}
   else if(n===2){
     if(canSaveNow()){G.menuReturn=ret;G.screen="save";G.menuIndex=G.quickSlot||0;}
     else if(scr==="game")showMessage("目前狀態無法儲存");
@@ -4754,7 +5024,7 @@ function handleFunctionKey(code){
   }
   else if(n===3){G.menuReturn=ret;G.screen="load";G.menuIndex=G.quickSlot||0;}
   else if(n===4){G.menuReturn=ret;G.screen="sound";G.menuIndex=0;}
-  else if(n===5){G.menuReturn=ret;G.screen="view";}
+  else if(n===5){G.menuReturn=ret;G.screen="view";G.viewSizeOld=G.viewSize;}
   else if(n===6){G.menuReturn=ret;G.screen="control";G.menuIndex=0;}
   else if(n===7){
     if(G.inGame&&G.level){G.screen="pause";G.menuIndex=7;G.confirmEnd=true;
@@ -4762,26 +5032,28 @@ function handleFunctionKey(code){
       setMenuMessage("確定要結束目前的遊戲嗎？（Y 或 N）");}
     else setMenuMessage("尚未開始遊戲");
   }
-  else if(n===8){ // C03 快速存檔不切畫面
-    const slot=G.quickSlot||0;
-    if((scr==="game"||scr==="pause")&&canSaveNow()){
+  else if(n===8){ // A31 無既有快速槽/非遊戲中開儲存選單
+    const slot=G.lastSlot||0;let raw=null;
+    try{raw=localStorage.getItem("wolf3d_save_"+slot);}catch(e){}
+    if((scr==="game"||scr==="pause")&&canSaveNow()&&raw){
       let nm="快速存檔";
-      try{const d=JSON.parse(localStorage.getItem("wolf3d_save_"+slot));
-        if(d&&d.name)nm=d.name;}catch(e){}
-      if(saveGame(slot,nm)){
-        if(scr==="game")showMessage("快速儲存完成");
-        else setMenuMessage("快速儲存完成（存檔 "+(slot+1)+"）");
-      }
-    }else if(scr==="game")showMessage("目前狀態無法快速儲存");
+      try{const d=JSON.parse(raw);if(d&&d.name)nm=d.name;}catch(e){}
+      saveGame(slot,nm);
+    }else if(canSaveNow()){G.menuReturn=ret;G.screen="save";G.menuIndex=slot;}
+    else if(scr==="game")showMessage("目前狀態無法快速儲存");
     else setMenuMessage("目前狀態無法快速儲存");
   }
-  else if(n===9){ // C03 快速讀檔
-    const slot=G.quickSlot||0;let raw=null;
+  else if(n===9){ // A30 確認含槽名;無槽開讀取選單
+    const slot=G.lastSlot||0;let raw=null;
     try{raw=localStorage.getItem("wolf3d_save_"+slot);}catch(e){}
-    if(!raw){if(scr==="game")showMessage("快速存檔為空");
-      else setMenuMessage("快速存檔為空");}
-    else loadGame(slot,{confirmChecksum:true,
-      force:!!(G.pendingLoad&&G.pendingLoad.slot===slot)});
+    if(!raw){G.menuReturn=ret;G.screen="load";G.menuIndex=slot;}
+    else{
+      let nm="存檔 "+(slot+1);
+      try{const d=JSON.parse(raw);if(d&&d.name)nm=d.name;}catch(e){}
+      G.confirmQuickLoad=slot;
+      const msg="讀取「"+nm+"」？（Y/N）";
+      if(scr==="game")showMessage(msg);else setMenuMessage(msg);
+    }
   }
   else if(n===10){
     if(scr!=="menu"){G.screen="menu";G.menuIndex=9;}
@@ -4801,36 +5073,40 @@ function menuActivate(){
     sfx("menuSelect");return;
   }
   if(scr==="title"){G.screen="menu";G.menuIndex=0;sfx("menuSelect");return;}
-  if(scr==="intermission"){nextLevel();return;} // C01 繼續鈕/Enter 生效
-  if(scr==="episodeEnd"||scr==="gameOver"){G.screen="menu";G.menuIndex=0;return;}
+  if(scr==="intermission"){if(G.tally&&!G.tally.done){finishTally();return;}nextLevel();return;}
+  if(scr==="episodeEnd"){G.endTextPage=0;G.screen="endText";uiSigCache="";return;}
+  if(scr==="gameOver"||scr==="scores"){G.scoresAuto=false;G.screen="menu";G.menuIndex=6;return;}
+  if(scr==="quitText"){G.screen="title";G.attractStage=0;G.attractT=0;uiSigCache="";return;}
+  if(scr==="help"||scr==="endText"){pagedKey(scr,"enter");return;}
   if(scr==="menu"){
     const id=MAIN_MENU[G.menuIndex].id;sfx("menuSelect");
-    if(id==="new"){ // C07 覆蓋進行中遊戲先確認（exe 0x3b5bd 文句）
-      if(G.inGame&&!G.confirmNew){G.confirmNew=true;G.confirmAt=G.time;
-        setMenuMessage("你正在遊戲中，繼續將抹除舊遊戲。確定嗎？再按一次新遊戲確認");
-        return;}
-      G.confirmNew=false;G.screen="episode";G.menuIndex=G.episode||0;}
-    else if(id==="load"){G.menuReturn="menu";G.screen="load";G.menuIndex=0;}
+    if(id==="new"){G.confirmNew=false;G.screen="episode";G.menuIndex=G.episode||0;} // A21 先選集
+    else if(id==="load"){G.menuReturn="menu";G.screen="load";G.menuIndex=G.lastSlot||0;}
     else if(id==="save"){ // C08 結束/死亡/結算後不可存
-      if(canSaveNow()){G.menuReturn="menu";G.screen="save";G.menuIndex=0;}
+      if(canSaveNow()){G.menuReturn="menu";G.screen="save";G.menuIndex=G.lastSlot||0;}
       else setMenuMessage(!G.inGame?"尚未開始遊戲，無法儲存":
         (G.levelSettled?"本關已結算，無法儲存":"目前狀態無法儲存"));
     }
     else if(id==="sound"){G.menuReturn="menu";G.screen="sound";G.menuIndex=0;}
     else if(id==="control"){G.menuReturn="menu";G.screen="control";G.menuIndex=0;}
-    else if(id==="view"){G.menuReturn="menu";G.screen="view";}
+    else if(id==="view"){G.menuReturn="menu";G.screen="view";G.viewSizeOld=G.viewSize;}
     else if(id==="scores"){G.menuReturn="menu";G.screen="scores";}
-    else if(id==="help"){G.menuReturn="menu";G.screen="help";} // D5
+    else if(id==="help"){G.menuReturn="menu";G.screen="help";G.helpPage=0;}
     else if(id==="quit"){ // C06 離開確認（再按一次或 Y 確認）
       if(G.confirmQuit)doQuit();
       else{G.confirmQuit=QUIT_MSGS[Math.floor(Math.random()*QUIT_MSGS.length)];
         G.confirmAt=G.time;uiSigCache="";}}
     else if(id==="cheat"){G.cheatReturn="menu";G.cheatMode="main";
       G.screen="cheat";G.menuIndex=0;} // round21 密技子選單
-    else if(id==="demo")startDemo(G.demoCounter||0,true); // C29 回 attract 輪播
+    else if(id==="demo"){
+      if(G.inGame){G.confirmEnd=true;setMenuMessage("確定要結束目前的遊戲嗎？（Y 或 N）");}
+      else{G.screen="title";G.attractStage=0;G.attractT=0;uiSigCache="";}} // A17 回 attract 循環
     return;
   }
-  if(scr==="episode"){G.episode=G.menuIndex;G.screen="difficulty";
+  if(scr==="episode"){G.episode=G.menuIndex;
+    if(G.inGame&&!G.confirmNew){G.confirmNew=true;
+      setMenuMessage("你正在遊戲中。繼續將抹除舊遊戲。可以嗎？（Y/N）");return;}
+    G.confirmNew=false;G.screen="difficulty";
     G.menuIndex=G.difficulty;sfx("menuSelect");return;}
   if(scr==="difficulty"){sfx("menuSelect");
     newGame(G.episode,G.menuIndex);return;}
@@ -4838,8 +5114,8 @@ function menuActivate(){
     let existing=null;
     try{existing=localStorage.getItem("wolf3d_save_"+G.menuIndex);}catch(e){}
     if(existing&&G.confirmSave!==G.menuIndex){
-      G.confirmSave=G.menuIndex;G.confirmAt=G.time; // D11
-      setMenuMessage("存檔 "+(G.menuIndex+1)+" 已有進度，再按一次覆寫");return;}
+      G.confirmSave=G.menuIndex;
+      setMenuMessage("這個位置已經有存檔了。覆寫嗎？（Y/N）");return;}
     G.confirmSave=null;
     // B2 存檔名稱輸入（預填舊名稱或預設，上限31字 proven）
     let oldName="";
@@ -4870,11 +5146,12 @@ function menuActivate(){
     else if(id==="save"){ // D4 死亡/結算禁用
       if(P.dead||G.levelSettled||G.bossDeathT>0||G.bjVictory)
         setMenuMessage("目前狀態無法儲存");
-      else{G.menuReturn="pause";G.screen="save";G.menuIndex=0;}}
-    else if(id==="load"){G.menuReturn="pause";G.screen="load";G.menuIndex=0;}
-    else if(id==="sound"){G.soundOn=!G.soundOn;saveSettings();
-      if(!G.soundOn)stopAllSfx();} // C33 關閉停已播聲音
-    else if(id==="music"){G.musicOn=!G.musicOn;saveSettings();
+      else{G.menuReturn="pause";G.screen="save";G.menuIndex=G.lastSlot||0;}}
+    else if(id==="load"){G.menuReturn="pause";G.screen="load";G.menuIndex=G.lastSlot||0;}
+    else if(id==="sound"){G.soundOn=!G.soundOn;
+      G.soundMode=G.soundOn?2:0;G.digiMode=G.soundOn?1:0;saveSettings();
+      if(!G.soundOn)stopAllSfx();}
+    else if(id==="music"){G.musicOn=!G.musicOn;G.musicMode=G.musicOn?3:0;saveSettings();
       if(!G.musicOn)stopMusic();else updateMusic();}
     else if(id==="control"){G.menuReturn="pause";G.screen="control";G.menuIndex=0;} // A7
     else if(id==="cheat"){G.cheatReturn="pause";G.cheatMode="main";
@@ -4896,22 +5173,21 @@ function menuActivate(){
   if(scr==="controls"){menuBack();return;}
   if(["sound","control","view","help","scores"].includes(scr)){
     if(scr==="sound"){
-      if(G.menuIndex===2){G.screen="jukebox";G.menuIndex=0;sfx("menuSelect");return;}
-      if(G.menuIndex===1){G.musicOn=!G.musicOn;
-        if(!G.musicOn)stopMusic();else updateMusic();}
-      else{G.soundOn=!G.soundOn; // C33 關閉停聲且不播確認音，開啟才播
-        if(!G.soundOn)stopAllSfx();}
-      saveSettings();
-      if(G.soundOn||G.menuIndex===1)sfx("menuSelect");
+      if(G.menuIndex===3){G.screen="jukebox";G.menuIndex=0;sfx("menuSelect");return;}
+      if(G.menuIndex===0)G.soundMode=(G.soundMode+1)%3;
+      else if(G.menuIndex===1)G.digiMode=(G.digiMode+1)%3;
+      else if(G.menuIndex===2)G.musicMode=G.musicMode===0?3:(G.musicMode===3?2:0);
+      G.soundOn=(G.soundMode>0||G.digiMode>0);
+      G.musicOn=G.musicMode>0;
+      if(!G.soundOn)stopAllSfx();
+      if(!G.musicOn)stopMusic();else updateMusic();
+      saveSettings();sfx("menuSelect");
     }
     else if(scr==="control"){ // C10 Enter 只切開關列，不關閉畫面
       const a=CONTROL_ACTIONS[G.menuIndex];
       if(a==="invertY"||a==="leftHand")adjustSetting(a,G[a]?-1:1);
     }
-    else if(scr==="view"){ // B49
-      const seq=[0.9,1,1.125,1.15];
-      const i=seq.findIndex(v=>Math.abs(v-G.viewScale)<0.01);
-      G.viewScale=seq[(i+1)%seq.length];saveSettings();}
+    else if(scr==="view"){acceptViewSize();return;}
     else menuBack(); // control/help/scores 回來源（pause/menu）
     return;
   }
@@ -4920,9 +5196,9 @@ function menuBack(){
   const scr=G.screen;
   if(G.textEntry){cancelTextEntry();return;}
   if(scr==="jukebox"){ // 回音效頁，恢復畫面音樂邏輯
-    MUSIC.manual=false;G.screen="sound";G.menuIndex=2;updateMusic();return;}
-  sfx("menuMove");
-  clearConfirms(); // D11 離開畫面清二次確認
+    MUSIC.manual=false;G.screen="sound";G.menuIndex=3;updateMusic();return;}
+  sfx("menuEsc"); // A27 Esc 音效39
+  clearConfirms();
   if(G.demo&&(scr==="game"||scr==="pause")){exitDemo();return;}
   if(scr==="game"){
     if(P.dead||G.bossDeathT>0||G.bjVictory)return; // D4 過場不暫停
@@ -4959,11 +5235,34 @@ function menuBack(){
 }
 function clearConfirms(){G.confirmSave=null;G.confirmEnd=false;G.confirmAt=0;
   G.confirmQuit=null;G.confirmNew=false;G.pendingLoad=null;} // D11/C06/C07/C16
+function doubleColRows(){ // A24 雙欄版面列數
+  if(UI.H<520&&!UI.portrait){
+    if(G.screen==="save"||G.screen==="load")return 5;
+    if(G.screen==="menu"||G.screen==="pause")return 5;
+    if(G.screen==="cheat"||G.screen==="jukebox")return Math.ceil((G.screen==="cheat"?cheatItems().length:18)/2);
+  }
+  if(G.screen==="cheat")return Math.ceil(cheatItems().length/2);
+  if(G.screen==="jukebox")return 9;
+  return 0;}
+function adjustViewSize(d){ // A45 4-19 即時預覽
+  if(G.viewSizeOld==null)G.viewSizeOld=G.viewSize;
+  G.viewSize=clamp(G.viewSize+d,4,19);
+  G.viewScale=clamp(G.viewSize/15,0.9,1.15);sfx("menuMove");uiSigCache="";}
+function acceptViewSize(){G.viewSizeOld=null;saveSettings();sfx("menuSelect");menuBack();}
+function cancelViewSize(){
+  if(G.viewSizeOld!=null){G.viewSize=G.viewSizeOld;G.viewScale=clamp(G.viewSize/15,0.9,1.15);G.viewSizeOld=null;}
+  menuBack();}
 function menuMove(d){
-  const counts={menu:MAIN_MENU.length,episode:6,difficulty:4,pause:9,save:10,load:10,sound:3,jukebox:18,control:CONTROL_ACTIONS.length,keybind:KEY_ACTIONS.length+1,cheat:cheatItems().length}; // C10/round21
+  const counts={menu:MAIN_MENU.length,episode:6,difficulty:4,pause:9,save:10,load:10,sound:4,jukebox:18,control:CONTROL_ACTIONS.length,keybind:KEY_ACTIONS.length+1,cheat:cheatItems().length};
   const n=counts[G.screen];if(!n)return;
-  clearConfirms(); // D11 切換選項即失效
-  G.menuIndex=(G.menuIndex+d+n)%n;sfx("menuMove");
+  if(G.confirmQuit||G.confirmNew||G.confirmSave!=null)return; // A26 modal
+  const step=d>0?1:-1;let idx=G.menuIndex;
+  for(let i=0;i<Math.abs(d);i++){idx=(idx+step+n)%n;
+    if(G.screen==="menu"&&MAIN_MENU[idx].id==="save"&&!canSaveNow())
+      idx=(idx+step+n)%n;} // A27 跳過 inactive
+  G.menuIndex=idx;
+  G.menuCursorMem[G.screen]=idx; // A28 記住游標
+  sfx("menuMove"); // 音效4
 }
 function startDemo(index,attract){
   // A1-A6 proven：四支原版 demo（VGAGRAPH chunk139-142）錄製輸入播放
@@ -5056,7 +5355,7 @@ function restoreDemoSnapshot(screen){
 function exitDemo(){G.demoEndReason="user";restoreDemoSnapshot("menu");} // 使用者中斷回選單
 function finishDemo(reason){ // A6/A7 自然結束/死亡/過關回 attract 或選單
   G.demoEndReason=reason||"end";
-  restoreDemoSnapshot(G.demoAttract?"title":"menu");
+  restoreDemoSnapshot(G.demoAttract?"title":"menu");G.attractStage=0;G.attractT=0;
 }
 window.addEventListener("keydown",e=>{
   const k=e.key.toLowerCase();
@@ -5082,26 +5381,40 @@ window.addEventListener("keydown",e=>{
       e.preventDefault();}
     else if(k==="enter")confirmTextEntry();
     else if(k==="escape")cancelTextEntry();
-    else if(e.key.length===1&&Array.from(G.textEntry.text).length<31)
-      G.textEntry.text+=e.key; // C18 以字元數計，避免代理對截斷
+    else if(e.key.length===1&&Array.from(G.textEntry.text).length<
+      (G.textEntry.kind==="score"?57:31)) // A38 高分57/存檔31
+      G.textEntry.text+=e.key;
     uiSigCache="";return;
   }
   KEYS[k]=true;
   if(e.repeat)return; // round12 按住不重觸發單次動作
+  if(G.confirmNew&&G.screen==="episode"){ // A21/A26 Y/N 不逾時
+    if(k==="y"){G.confirmNew=false;G.screen="difficulty";G.menuIndex=G.difficulty;uiSigCache="";}
+    else if(k==="n"||k==="escape"){G.confirmNew=false;uiSigCache="";}
+    return;}
+  if(G.confirmSave!=null&&G.screen==="save"){ // A32 覆寫 Y/N
+    if(k==="y"){const slot=G.confirmSave;G.confirmSave=null;G.menuIndex=slot;
+      let oldName="";try{const d=JSON.parse(localStorage.getItem("wolf3d_save_"+slot));
+        if(d&&typeof d.name==="string")oldName=d.name;}catch(e){}
+      G.textEntry={kind:"save",slot,text:oldName||("存檔 "+(slot+1))};uiSigCache="";}
+    else if(k==="n"||k==="escape"){G.confirmSave=null;uiSigCache="";}
+    return;}
+  if(G.confirmQuickLoad!=null){ // A30 F9 確認
+    if(k==="y"){const slot=G.confirmQuickLoad;G.confirmQuickLoad=null;
+      loadGame(slot,{confirmChecksum:true,force:true});}
+    else if(k==="n"||k==="escape"){G.confirmQuickLoad=null;uiSigCache="";}
+    return;}
   if(G.confirmQuit&&G.screen==="menu"){ // C06 Y 離開/N 或 Esc 留下
     if(k==="y")doQuit();
     else if(k==="n"||k==="escape"){G.confirmQuit=null;uiSigCache="";}
     return;}
-  if(G.confirmEnd&&G.screen==="pause"){ // C06 Y 結束/N 取消
+  if(G.confirmEnd&&(G.screen==="pause"||G.screen==="menu")){
     if(k==="y"){doEndGame();return;}
-    if(k==="n"){G.confirmEnd=false;uiSigCache="";return;}}
+    if(k==="n"||k==="escape"){G.confirmEnd=false;uiSigCache="";return;}}
   if(/^F[0-9]{1,2}$/.test(e.code)){ // C02/C03 F1-F10 攔截瀏覽器預設
     if(handleFunctionKey(e.code))e.preventDefault();
     return;}
-  if(G.screen==="save"&&k==="q"){ // C03 Q 設快速存檔槽
-    G.quickSlot=G.menuIndex;saveSettings();
-    setMenuMessage("已設存檔 "+(G.menuIndex+1)+" 為快速存檔槽（F8/F9）");
-    uiSigCache="";return;}
+  // A29 無 Q 自選快速槽,最後成功存/讀槽自動成為快速槽
   if([" ","arrowup","arrowdown","arrowleft","arrowright","tab"].includes(k))e.preventDefault();
   if(G.screen==="game"){
     if(G.demo){ // D10 純修飾鍵不退出示範
@@ -5143,18 +5456,36 @@ window.addEventListener("keydown",e=>{
     // C10 左右調整選中列（上下由 menuMove 選列）
     adjustSetting(CONTROL_ACTIONS[G.menuIndex],k==="arrowright"?1:-1);
     return;}
-  if(G.screen==="menu"&&k==="h"){G.menuReturn="menu";G.screen="help";return;} // B47 help 入口
-  if(G.screen==="menu"&&"nclvrbq".includes(k)){ // C04 首字母跳選（英文原名）
-    // New/Control/Load/View scores/Read This/Back to Demo/Quit；
-    // s 與 WASD 下移衝突故不映射（音效/儲存以方向鍵選）
-    const map={n:[0],c:[2],l:[3],v:[5,6],r:[7],b:[8],q:[10]}; // round20 cheat插入後quit=10
-    const opts=map[k],cur=opts.indexOf(G.menuIndex);
-    G.menuIndex=opts[(cur+1)%opts.length];clearConfirms();sfx("menuMove");
-    uiSigCache="";return;}
+  if(G.screen==="menu"&&k==="h"){G.menuReturn="menu";G.screen="help";G.helpPage=0;return;} // B47 help 入口
+  if(G.screen==="menu"&&"nclsvrbq".includes(k)){ // A25 首字母含 S 循環
+    const map={n:[0],s:canSaveNow()?[1,4]:[1],c:[2],l:[3],v:[5,6],r:[7],b:[8],q:[10]};
+    const opts=map[k];
+    let next=opts.find(o=>o>G.menuIndex);
+    if(next==null)next=opts[0];
+    G.menuIndex=next;sfx("menuMove");uiSigCache="";return;}
+  if(G.screen==="help"||G.screen==="endText"){
+    if(pagedKey(G.screen,k))return;}
+  if(G.screen==="view"){ // A45 左右調整,Enter接受,Esc取消
+    if(k==="arrowleft"||k==="a"){adjustViewSize(-1);return;}
+    if(k==="arrowright"||k==="d"){adjustViewSize(1);return;}
+    if(k==="enter"||k===" "){acceptViewSize();return;}
+    if(k==="escape"){cancelViewSize();return;}
+    return;}
+  if(G.screen==="intermission"){ // A04 任一鍵跳 tally 最終
+    if(G.tally&&!G.tally.done){finishTally();return;}
+    if(k==="enter"||k===" ")menuActivate();
+    return;}
+  if(G.screen==="scores"&&G.scoresAuto){
+    if(k==="enter"||k===" "||k==="escape"){G.scoresAuto=false;G.screen="menu";G.menuIndex=6;uiSigCache="";}
+    return;}
   if(k==="arrowup"||k==="w")menuMove(-1);
-  else if(k==="arrowdown"||k==="s")menuMove(1);
-  else if(k==="arrowleft"||k==="a")menuMove(-1);
-  else if(k==="arrowright"||k==="d")menuMove(1);
+  else if(k==="arrowdown"||(k==="s"&&G.screen!=="menu"))menuMove(1);
+  else if(k==="arrowleft"||k==="a"){
+    if(G.screen==="menu"&&!(UI.H<520&&!UI.portrait))return; // D37 主選單左右無作用
+    menuMove(doubleColRows()? -doubleColRows():-1);} // A24 雙欄跳欄
+  else if(k==="arrowright"||k==="d"){
+    if(G.screen==="menu"&&!(UI.H<520&&!UI.portrait))return;
+    menuMove(doubleColRows()? doubleColRows():1);}
   else if(k==="enter"||k===" ")menuActivate();
   else if(k==="escape")menuBack();
   else if(G.screen==="title")menuActivate();
@@ -5309,6 +5640,11 @@ window.addEventListener("wheel",e=>{
   if(G.screen==="game"&&!G.demo)cycleWeapon(e.deltaY>0?1:-1);
 },{passive:true});
 function handleMenuClick(x,y){
+  if(G.screen==="quitText"){menuActivate();return;}
+  if((G.screen==="help"||G.screen==="endText")&&UI.actionRect&&
+     x>=UI.actionRect.x&&x<=UI.actionRect.x+UI.actionRect.w&&
+     y>=UI.actionRect.y&&y<=UI.actionRect.y+UI.actionRect.h){
+    pagedKey(G.screen,"enter");return;}
   // 返回/確定鈕優先於項目區，任何選單畫面都不會是死路
   const inRect=r=>r&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
   if(G.confirmQuit){ // C06 確認框 modal，觸控 Y/N 二鈕
@@ -5317,8 +5653,9 @@ function handleMenuClick(x,y){
       return;}
     return;}
   if(G.textEntry&&inRect(UI.nameRect)){
-    try{const v=window.prompt("輸入名稱（上限31字）",G.textEntry.text);
-      if(v!=null)G.textEntry.text=Array.from(String(v)).slice(0,31).join("");}
+    try{const lim=G.textEntry.kind==="score"?57:31;
+      const v=window.prompt("輸入名稱（上限"+lim+"字）",G.textEntry.text);
+      if(v!=null)G.textEntry.text=Array.from(String(v)).slice(0,lim).join("");}
     catch(e){} // C18 字元數上限
     uiSigCache="";return;
   }
@@ -5493,11 +5830,15 @@ if(window.matchMedia&&window.matchMedia("(pointer:coarse)").matches)UI.touch=tru
 function updatePlayer(dt){
   if(P.dead){
     G.deathT=(G.deathT||0)+dt;
-    if(G.killer) // C24 Died 轉向兇手（角度插值 derived）
-      P.yaw=angLerp(P.yaw,Math.atan2(G.killer.x-P.x,-(G.killer.z-P.z)),
-        Math.min(1,dt*3));
-    P.eye=Math.max(0.12,P.eye-dt*0.5);
-    if(G.deathT>2.2){P.eye=EYE_STAND;P.crouch=false;P.crouchT=0;P.crouchTouch=false;playerDied();}
+    let angDiff=0;
+    if(G.killer){ // B22-25 轉向 killerobj 當下位置,步進2tic/幀=140度/秒
+      const target=Math.atan2(G.killer.x-P.x,-(G.killer.z-P.z));
+      angDiff=Math.abs(angNorm(target-P.yaw));
+      const step=140*Math.PI/180*dt;
+      P.yaw+=clamp(angNorm(target-P.yaw),-step,step);}
+    P.eye=Math.max(0.12,P.eye-dt*0.5); // 真3D眼高 derived
+    // B22-39 時長依轉向完成+音效等待推導(derived),下限1.2秒
+    if(G.deathT>1.2&&angDiff<0.05){P.eye=EYE_STAND;P.crouch=false;P.crouchT=0;P.crouchTouch=false;playerDied();}
     return;
   }
   let mx=0,mz=0;
@@ -5508,9 +5849,18 @@ function updatePlayer(dt){
   if(actionDown("back")||HELD_CODES.has("ArrowDown"))fwd-=1;
   if(actionDown("strafeRight"))str+=1;
   if(actionDown("strafeLeft"))str-=1;
-  const turnRate=(actionDown("run")?245:122.5)*Math.PI/180; // proven ControlMovement
-  if(actionDown("turnLeft"))P.yaw-=turnRate*dt;
-  if(actionDown("turnRight"))P.yaw+=turnRate*dt;
+  // D22-34 原版 Alt 橫移修飾:Alt+左右=橫移(CS保留)
+  if(HELD_CODES.has("AltLeft")||HELD_CODES.has("AltRight")){
+    if(actionDown("turnRight"))str+=1;
+    if(actionDown("turnLeft"))str-=1;}
+  // B22-34 鍵盤轉向整數度+餘數保留(anglefrac/20);滑鼠維持連續(CS)
+  const turnDegPerSec=actionDown("run")?245:122.5;
+  let turnIn=0;
+  if(actionDown("turnLeft"))turnIn-=1;
+  if(actionDown("turnRight"))turnIn+=1;
+  if(turnIn){G.kbAngleFrac=(G.kbAngleFrac||0)+turnIn*turnDegPerSec*dt;
+    const whole=Math.trunc(G.kbAngleFrac);
+    if(whole){G.kbAngleFrac-=whole;P.yaw+=whole*Math.PI/180;}}
   const joy=joyAnalog(TOUCH.joyVec); // A1 類比 / A2 死區
   const keyFwd=fwd,keyStr=str;
   if(joy.mag>0){str+=joy.x;fwd+=-joy.y;}
@@ -5536,20 +5886,18 @@ function updatePlayer(dt){
     const crouchMul=1-0.55*P.crouchT; // 蹲下移動變慢（CS操作層 derived 0.45倍）
     mx=(fx*fwd*fwdSpeed+rx*str*strSpeed)*dt*sp*crouchMul;
     mz=(fz*fwd*fwdSpeed+rz*str*strSpeed)*dt*sp*crouchMul;
-    // G6 thrustspeed 等效值：格/秒換算 fixed/tic（走5250/跑10500，門檻6000）
-    P.thrustSpeed=Math.hypot(mx,mz)/dt*65536/70;
+    // B22-33 thrustspeed=兩軸推力絕對值和(ControlMovement 0x149f1)
+    P.thrustSpeed=(Math.abs(fwd)*(fwd<0?(run?100:100):150)+Math.abs(str)*150)*
+      (run?2:1)*sp*crouchMul*35; // 走單軸5250/跑10500 對齊門檻6000 derived
     P.bobT+=dt*(run?11:8)*Math.max(0.3,sp);
   }else{G.speedSmooth=0;P.thrustSpeed=0;}
-  // A20 use 按住重試 / weapon 長按連換
-  if(TOUCH.btnState.use){
-    G.useHoldT=(G.useHoldT||0)+dt;
-    if(G.useHoldT>0.4){G.useHoldT=0.15;G.useLongFired=true;useAction();}
-  }else G.useHoldT=0;
+  // B22-14/D22-36 觸控 Use 一次按壓一次,長按不重觸發(use-held)
+  G.useHoldT=0;
   if(TOUCH.btnState.weapon){
     G.weaponHoldT=(G.weaponHoldT||0)+dt;
     if(G.weaponHoldT>0.55){G.weaponHoldT=0.25;G.weaponLongFired=true;cycleWeapon(1);}
   }else G.weaponHoldT=0;
-  moveEntity(P,mx,mz,0.30); // MINDIST 0.34375 AABB 近似（操作層圓形）
+  moveEntity(P,mx,mz,0.34375); // B22-01 MINDIST 0x5800
   // plane1=99 BJ victory proven（Thrust 0x154e0）
   if(G.level&&G.level.p1[Math.floor(P.z)*G.level.w+Math.floor(P.x)]===99&&!G.bjVictory){
     G.bjVictory={t:0,x:P.x,z:P.z,yaw:P.yaw};
@@ -5569,7 +5917,6 @@ function updatePlayer(dt){
     G.fireHeld=true;
   }else G.fireHeld=false;
   updateAttack(dt,wantFire);
-  updatePickups();
 }
 function updateDemo(dt){
   // A3 proven：每 tic 消費 3 bytes（buttons, controlx, controly）錄製輸入
@@ -5606,13 +5953,12 @@ function updateDemo(dt){
     G.angleFrac-=turnDeg*20;
     P.yaw+=turnDeg*Math.PI/180;
   }
-  if(mx||mz){moveEntity(P,mx,mz,0.30);P.bobT+=dt*8;
+  if(mx||mz){moveEntity(P,mx,mz,0.34375);P.bobT+=dt*8;
     P.thrustSpeed=Math.hypot(mx,mz)/dt*65536/70;
   }else P.thrustSpeed=0;
   const wantFire=!!(buttons&1);
   if(wantFire&&(WEAPONS[P.weapon].auto||!(prev&1)))playerShoot();
   updateAttack(dt,wantFire);
-  updatePickups();
   // BJ 出口/Boss 集數結束在 demo 中結束該支（不進結算流程）
   if(G.level&&G.level.p1[Math.floor(P.z)*G.level.w+Math.floor(P.x)]===99){
     finishDemo("bj");return;}
@@ -5624,13 +5970,16 @@ function update(dt){
   G.time+=dt;
   // A6 attract：標題畫面 timeout 0x41a/70≈15秒後輪播下一支 demo
   // （credits 畫面未實作，10秒 timeout 段揭露未做）
-  if(G.screen==="title"){
-    G.titleT=(G.titleT||0)+dt;
-    if(G.titleT>=0x41a/70){G.titleT=0;startDemo(G.demoCounter||0,true);}
-  }else G.titleT=0;
+  if(G.screen==="title"){ // A15 title15s->credits10s->高分10s->demo 循環
+    G.attractT=(G.attractT||0)+dt;
+    const dur=[0x41a/70,700/70,700/70][G.attractStage||0];
+    if(G.attractT>=dur){G.attractT=0;
+      if((G.attractStage||0)>=2){G.attractStage=0;startDemo(G.demoCounter||0,true);}
+      else G.attractStage=(G.attractStage||0)+1;
+      uiSigCache="";}
+  }else{G.titleT=0;G.attractT=0;G.attractStage=0;}
   updateMusic();
-  if((G.confirmSave!=null||G.confirmEnd||G.confirmQuit||G.confirmNew)&&
-     G.confirmAt&&G.time-G.confirmAt>3)clearConfirms(); // D11/C06 確認逾時3秒
+  // A26 confirm 對話無逾時,等 Y/N/Esc
   if(G.screen==="game"){ // C27 結算獎勵命訊息不提前過期
     const wasMsgT=G.messageT;
     G.messageT=Math.max(0,G.messageT-dt);
@@ -5639,8 +5988,15 @@ function update(dt){
     }
   }
   G.menuMessageT=Math.max(0,G.menuMessageT-dt);
-  G.redFlash=Math.max(0,G.redFlash-dt*1.6);
-  G.goldFlash=Math.max(0,G.goldFlash-dt*1.8);
+  if(G.screen==="intermission")updateTally(dt);
+  if(G.screen==="scores"&&G.scoresAuto){ // A41 未入榜等500tic
+    G.scoresWaitT-=dt;
+    if(G.scoresWaitT<=0){G.scoresAuto=false;G.screen="menu";G.menuIndex=6;uiSigCache="";}}
+  G.damageFlash=Math.max(0,(G.damageFlash||0)-dt*70); // 持續tic=累計傷害
+  G.bonusFlash=Math.max(0,(G.bonusFlash||0)-dt*70);
+  G.redFlash=G.damageFlash>0?Math.min(6,G.damageFlash/10+1)*0.09:0;
+  G.goldFlash=G.bonusFlash>0?Math.min(3,G.bonusFlash/6+1)*0.10:0;
+  updateFace(dt);updateLiveSoundLoc();
   if(G.screen==="game"&&G.level){
     if(G.getPsychedT>0){G.getPsychedT-=dt;
       if(G.getPsychedT<=0)clearInputs(); // D2 結束清殘留輸入
@@ -5657,8 +6013,9 @@ function update(dt){
       // R12-5 演出期間只更新死亡動畫，一般敵人不追擊/射擊
       for(const e of G.level.enemies)
         if(e.state==="die"||e.state==="dead")updateEnemy(e,dt);
-      // R12-3 Boss死亡路徑補15000分與特殊完成畫面，不直接集數結束
-      if(G.bossDeathT<=0){G.bossDeathT=0;if(G.demo){finishDemo("victory");return;}finishSpecialFloor();}
+      // A01 GameLoop victorious 0xf8f1:不給15000不進LevelCompleted,直達Victory
+      if(G.bossDeathT<=0){G.bossDeathT=0;if(G.demo){finishDemo("victory");return;}
+        G.levelSettled=true;setEpisodeEnd();}
       return;
     }
     if(G.demo){updateDemo(dt);
@@ -5673,50 +6030,52 @@ function update(dt){
     for(const e of G.level.enemies)updateEnemy(e,dt);
     G.madeNoise=false;
     updateProjectiles(dt);
-    // B20 血花動畫 382->383->384（10tic/幀 derived）後消失
+    // C22-42 血花 382-384 各6tic
     if(G.level.effects&&G.level.effects.length){
       for(const ef of G.level.effects){ef.t+=dt;
-        ef.sprite=382+Math.min(2,Math.floor(ef.t*70/10));}
-      G.level.effects=G.level.effects.filter(ef=>ef.t<30/70);
+        ef.sprite=382+Math.min(2,Math.floor(ef.t*70/6));}
+      G.level.effects=G.level.effects.filter(ef=>ef.t<18/70);
     }
   }
 }
+function projectileBlocked(x,z){ // B22-20/C22-42 CheckPosition 0.125 AABB actorat
+  const L=G.level;
+  for(let cy=Math.floor(z-0.125);cy<=Math.floor(z+0.125-1e-9);cy++)
+  for(let cx=Math.floor(x-0.125);cx<=Math.floor(x+0.125-1e-9);cx++){
+    if(cellSolid(L,cx,cy))return true;
+    const cell=L.staticGrid?L.staticGrid.get(cx+","+cy):null;
+    if(cell&&cell.some(st=>!st.taken&&st.block))return true;
+  }
+  return false;}
 function updateProjectiles(dt){
   const L=G.level;if(!L.projectiles)return;
+  const spawned=[];
   for(const pr of L.projectiles){
     pr.animT+=dt;
-    if(pr.kind==="smoke"){pr.life-=dt;if(pr.life<=0)pr.dead=true;continue;}
-    pr.life=(pr.life!=null?pr.life:10)-dt; // C14 所有投射物壽命上限，不死彈
-    if(pr.life<=0){pr.dead=true;continue;}
-    const step=pr.speed*dt;
-    // R12-26 投射物以 actorat tile 判定：block static 佔格即擋，不看呈現高度
-    let hit=raycastWorld([pr.x,pr.y,pr.z],[pr.dx,0,pr.dz],step,
-      {ignoreEnemies:true,ignoreStatics:true});
-    if(!hit){
-      const ptx=Math.floor(pr.x+pr.dx*step),ptz=Math.floor(pr.z+pr.dz*step);
-      const pcell=L.staticGrid?L.staticGrid.get(ptx+","+ptz):null;
-      if(pcell&&pcell.some(st=>!st.taken&&st.block))
-        hit={dist:step,kind:"static",point:[pr.x+pr.dx*step,pr.y,pr.z+pr.dz*step]};
-    }
-    if(hit){pr.dead=true;
-      // B34：停在命中點，煙霧生在牆面而非牆內
-      pr.x=hit.point[0];pr.z=hit.point[2];
+    if(pr.kind==="smoke"||pr.kind==="explosion"){
+      pr.life-=dt;if(pr.life<=0)pr.dead=true;continue;}
+    // B22-21 無壽命上限,只因撞牆/命中消失
+    pr.x+=pr.dx*pr.speed*dt;pr.z+=pr.dz*pr.speed*dt;
+    if(pr.kind==="rocket"){ // C22-42 A_Rocket 每3tic生成煙(3tic/幀)
+      pr.smokeT=(pr.smokeT||0)+dt;
+      if(pr.smokeT>=3/70){pr.smokeT=0;
+        spawned.push({x:pr.x,z:pr.z,y:pr.y,dx:0,dz:0,speed:0,kind:"smoke",
+          sprite:378,animT:0,life:12/70});}}
+    if(projectileBlocked(pr.x,pr.z)){
+      pr.dead=true;
       if(pr.kind==="rocket"){
-        L.projectiles.push({x:pr.x,z:pr.z,y:0.5,dx:0,dz:0,speed:0,
-          kind:"smoke",sprite:378,animT:0,life:40/70}); // B21 煙4幀×10tic derived
-        sfx("rocketBoom",pr.x,pr.z);}
+        spawned.push({x:pr.x,z:pr.z,y:0.5,dx:0,dz:0,speed:0,
+          kind:"explosion",sprite:382,animT:0,life:18/70}); // 382-384各6tic
+        sfx("rocketBoom",pr.x,pr.z);} // sound86
       continue;}
-    pr.x+=pr.dx*step;pr.z+=pr.dz*step;
-    // 命中兩軸皆<0.75格 proven；傷害針+20/火球+0/火箭+30 proven
     if(Math.abs(pr.x-P.x)<0.75&&Math.abs(pr.z-P.z)<0.75&&
-       Math.abs(pr.y-playerCenterY())<0.6){
+       Math.abs(pr.y-playerCenterY())<0.6){ // 高度閘門 CS derived(B22-36揭露)
       pr.dead=true;
       damagePlayer((Math.floor(rnd()*256)>>3)+
-        (pr.kind==="rocket"?30:(pr.kind==="syringe"?20:0)),pr.kind,
-        {x:pr.ox!=null?pr.ox:pr.x,z:pr.oz!=null?pr.oz:pr.z});
+        (pr.kind==="rocket"?30:(pr.kind==="syringe"?20:0)),pr.kind,pr); // B22-25 killer=投射物
     }
   }
-  L.projectiles=L.projectiles.filter(p=>!p.dead);
+  L.projectiles=L.projectiles.filter(p=>!p.dead).concat(spawned);
 }
 // ---------- 畫面繪製 ----------
 let uiSigCache="";
@@ -5730,7 +6089,10 @@ function uiSignature(){
     G.bjVictory?Math.floor(G.bjVictory.t*10):0,G.confirmEnd?1:0,G.confirmSave,
     G.inGame?1:0,G.quickSlot||0,G.confirmQuit?1:0,G.confirmNew?1:0,
     G.pendingLoad?G.pendingLoad.slot:-1]; // B8/C03/C06/C08
-  if(G.screen==="title")parts.push(Math.floor(G.time*1.6)%2);
+  if(G.screen==="title")parts.push(Math.floor(G.time*1.6)%2,G.attractStage||0);
+  parts.push(G.helpPage||0,G.endTextPage||0,G.viewSize,G.soundMode,G.digiMode,G.musicMode,
+    G.mouseSens9,G.lastSlot||0,G.tally?Math.floor(G.tally.bonusShown)+","+G.tally.stage+","+(G.tally.done?1:0):"",
+    Math.round((G.damageFlash||0)),Math.round((G.bonusFlash||0)),facePic());
   if(G.screen==="game"||G.screen==="pause"){
     parts.push(G.levelIndex,P.health,P.ammo,P.lives,P.keys,P.weapon,facePic(),
       P.dead?1:0,G.demo?1:0,G.getPsychedT>0?1:0,
@@ -5783,21 +6145,28 @@ function drawScreen(){
   else if(scr==="pause")drawPause();
   else if(scr==="cheat")drawCheatMenu();
   else if(scr==="intermission")drawIntermission();
-  else if(scr==="episodeEnd"){
+  else if(scr==="episodeEnd"){ // A10 Victory 0xd113
     const t=G.episodeTotals||{time:0,levels:Array(8).fill(null)};
     const lvls=Array.isArray(t.levels)?t.levels:Array(8).fill(null);
-    // R12-4 逐關比率平均（除以8截斷），非加權總量
     const avg=k=>Math.floor(lvls.reduce((s,v)=>s+(v?v[k]:0),0)/8);
-    const tt=Math.floor(t.time||0);
-    drawSimpleScreen("本集完成！",[ // 總時間與逐關平均比率
-      EPISODES[G.episode].zh,"總分　"+P.score,
-      "總時間　"+String(Math.floor(tt/60)).padStart(2,"0")+":"+
-        String(tt%60).padStart(2,"0"),
-      "平均擊殺　"+avg("kill")+"%",
-      "平均寶物　"+avg("treasure")+"%",
-      "平均秘密　"+avg("secret")+"%",
-      {text:"恭喜你逃出生天！",color:"#ffff54",bold:true}],
-      "點「回主選單」或按 Enter","回主選單");
+    let tt=Math.floor(lvls.reduce((s,v)=>s+(v?v.time||0:0),0)||t.time||0);
+    let mm=Math.floor(tt/60),ss=tt%60;
+    if(mm>99){mm=99;ss=99;} // 上限99:99
+    drawSimpleScreen("你贏了！",[
+      EPISODES[G.episode].zh+"（"+EPISODES[G.episode].en+"）",
+      "總時間　"+String(mm).padStart(2,"0")+":"+String(ss).padStart(2,"0"),
+      "平均值",
+      "擊殺　"+avg("kill")+"%",
+      "秘密　"+avg("secret")+"%",
+      "寶物　"+avg("treasure")+"%"],
+      "點「繼續」或按 Enter 看結尾文字","繼續 →");
+  }else if(scr==="endText"){
+    drawEndText();
+  }else if(scr==="quitText"){ // A48 文字結束畫面等效
+    drawSimpleScreen("德軍總部 3D",[
+      "（原版文字模式結束畫面 chunk136/137 繁中等效，歷史文字）","",
+      "感謝遊玩《德軍總部 3D》！","B.J. 的任務告一段落。","",
+      {text:"按任意鍵回標題畫面",color:"#ffff54",bold:true}],null,"回標題");
   }else if(scr==="gameOver"){
     drawSimpleScreen("遊戲結束",["總分　"+P.score,"",
       {text:"德軍抓住了你……",color:"#ff5454",bold:true}],
@@ -5810,36 +6179,39 @@ function drawScreen(){
     drawKeybindScreen();
   }else if(scr==="controls"){
     drawControlsScreen();
-  }else if(scr==="view"){
-    drawSimpleScreen("畫面",[
-      {text:"視野大小："+Math.round(G.viewScale*100)+"%",color:"#ffff54",bold:true},
-      "","點「切換視野」或按 Enter"],null,"切換視野");
+  }else if(scr==="view"){ // A45 Change View 4-19
+    drawSimpleScreen("畫面（調整視窗）",[
+      {text:"視窗大小："+G.viewSize+"（4–19，預設 15）",color:"#ffff54",bold:true},
+      "","用方向鍵調整大小","Enter 接受","Esc 取消",
+      "真3D呈現以視野比例等效（derived）"],null,"接受");
   }else if(scr==="help"){
-    drawSimpleScreen("說明",[
-      "你是 B.J. Blazkowicz，被囚禁在德軍總部。",
-      "拿起武器，殺出重圍，找到電梯逃離每一層。",
-      "鑰匙可開鎖門，推牆面可發現秘密房間。",
-      "寶物與擊殺敵人得分，每 40000 分獎勵一條命。",
-      "","遊戲內容維持原版；選單文字改繁體中文。"]);
+    drawHelp(); // A13 41頁
   }else if(scr==="jukebox"){
     drawJukebox();
-  }else if(scr==="scoreName"){
+  }else if(scr==="scoreName"||scr==="scores"){ // A40/A41 四欄高分表
     const box=menuBg(null);
     menuText("最高分數",UI.W/2,box.by+36,clamp(UI.H*0.045,21,34),"#ffcf54","center",true);
-    menuText("分數　"+P.score+"　第"+(G.episode+1)+"集",UI.W/2,box.by+78,20,"#d8d8d8","center",true);
-    drawTextEntry(box,"輸入你的名字");
-  }else if(scr==="scores"){ // B10 7 筆高分表
     const list=loadHighScores();
-    drawSimpleScreen("最高分數",
-      list.map((x,i)=>({text:(i+1)+". "+x.name+"　"+x.score+"　第"+x.episode+"集",
-        color:i===0?"#ffff54":"#d8d8d8",bold:i===0}))
-      .concat(["","目前分數　"+P.score]));
+    const colsX=[box.bx+box.bw*0.08,box.bx+box.bw*0.24,box.bx+box.bw*0.42,box.bx+box.bw*0.92];
+    ["代碼","等級","名字","分數"].forEach((h,i)=>
+      menuText(h,colsX[i],box.by+76,18,"#54fc54",i===3?"right":"left",true));
+    list.forEach((x,i)=>{
+      const y=box.by+112+i*Math.min(44,(box.bh-210)/7);
+      const col=i===0?"#ffff54":"#d8d8d8";
+      menuText(i===0?"----":"",colsX[0],y,17,col,"left",true); // 第一名代碼公式unresolved不自創
+      menuText("E"+(x.episode+1)+"/L"+x.completed,colsX[1],y,17,col,"left",true);
+      menuText(x.name,colsX[2],y,fitSize(x.name,box.bw*0.42,19),col,"left",true);
+      menuText(String(x.score),colsX[3],y,19,col,"right",true);});
+    UI.menuRects=[];
+    if(scr==="scoreName")drawTextEntry(box,"輸入你的名字（分數 "+P.score+"）");
+    else{drawBackButton(box,"← 返回");drawActionButton(box,"回主選單");}
+    drawMenuMessage(box);
   }else if(scr==="save"||scr==="load"){
     const box=menuBg(null); // 原版英文橫幅圖與繁中標題重疊，改純繁中標題
     menuText(scr==="save"?"儲存遊戲":"讀取遊戲",UI.W/2,box.by+36,
       clamp(UI.H*0.045,21,34),"#ffcf54","center",true);
-    const slots=saveSlotsInfo().map((s,i)=>({id:"slot"+i, // C03 快速槽標示
-      zh:(i===(G.quickSlot||0)?"⚡":"")+"存檔 "+(i+1)+"　"+s}));
+    const slots=saveSlotsInfo().map((s,i)=>({id:"slot"+i,
+      zh:(i===(G.lastSlot||0)?"⚡":"")+s})); // A29/A33 ⚡=最後使用槽,列表只槽名
     const top=box.by+66,bottom=box.by+box.bh-70;
     if(UI.H<520&&!UI.portrait){ // B1 10槽雙欄5列
       const lineH=Math.min(54,(bottom-top)/5);
@@ -5860,8 +6232,8 @@ function drawScreen(){
     renderGameUI(false);
     if(G.getPsychedT>0){
       // Get Psyched! 原版圖 pic131 -> 繁中「準備戰鬥！」
-      const bw=Math.min(UI.W*0.7,460),bh=bw*0.22;
-      const bx=(UI.W-bw)/2,by=UI.view.y+UI.view.h*0.36;
+      const bw=UI.W*224/320,bh=UI.H*48/200; // D22-38 pic131 圖位比例
+      const bx=UI.W*48/320,by=UI.H*56/200;
       c.fillStyle="rgba(0,0,0,0.75)";c.fillRect(bx,by,bw,bh);
       c.strokeStyle="#a80000";c.lineWidth=3;c.strokeRect(bx,by,bw,bh);
       menuText("準備戰鬥！",UI.W/2,by+bh/2,bh*0.52,"#ffcf54","center",true);
@@ -5926,6 +6298,7 @@ function loop(t){
       gl.viewport(0,0,glCanvas.width,glCanvas.height);
       gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);}
   }
+  if(G.screen==="game"&&G.level&&G.getPsychedT<=0&&!P.dead)updatePickups(); // B22-23 每渲染幀
   drawScreen();
   drawMinimap(); // round18 獨立小 canvas 雷達（自帶簽章，未變不重繪）
 }
@@ -5963,6 +6336,10 @@ window.__WOLF_GAME__={G,P,S,UI,ASSETS,loadLevel,newGame,startLevel,exitLevel,
   KEY_ACTIONS,KEY_DEFAULTS,get KEYBINDS(){return KEYBINDS;},bindKey,resetKeybinds,actionDown,keyLabel,controlLines,requestMouseLock,HELD_CODES,HELD_MOUSE,
   MUSIC,MUSIC_NAMES,LEVEL_SONGS,parseIMF,decodeAllMusic,startMusic,stopMusic,Opl2,ImfPlayer,
   updateMusic,desiredMusic,musicRMS,
+  HELP_PAGES,END_TEXTS,finishTally,updateTally,deathTicsOf,deathTotalTic,
+  selectRunDir,giveAmmo,ruleMessage,applyOriginalKeys,KEY_ORIGINAL,
+  startScoreCheck,finishEndText,pagedKey,doubleColRows,adjustViewSize,acceptViewSize,cancelViewSize,
+  projectileBlocked,enemyDeathScream,doorAreaConnected,
   warp:(x,z,yaw,pitch)=>{P.x=x;P.z=z;if(yaw!=null)P.yaw=yaw;
     if(pitch!=null)P.pitch=pitch;},
   aimAt:(x,y,z)=>{const dx=x-P.x,dz=z-P.z;

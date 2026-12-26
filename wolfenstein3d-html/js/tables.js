@@ -79,59 +79,59 @@
   BOSS_TYPES.giftmacher=boss("Otto Giftmacher",360,850,5000);
   BOSS_TYPES.gretel=boss("Gretel Grosse",385,850,5000);
   BOSS_TYPES.fettgesicht=boss("Fettgesicht",396,950,5000);
-  BOSS_TYPES.ghost=boss("幽靈",288,25,200,{melee:true,speed:3.204,patrolSpeed:1.602,ghost:true});
+  BOSS_TYPES.ghost=boss("幽靈",288,0,0,{melee:true,speed:1.602,patrolSpeed:1.602,ghost:true}); // C22-01 hp0/無分/speed1500
 })();
 
 // ===== 幀/血量/分數/音效（research_exe.md，exe 靜態證據）=====
 (function(){
   const F={
     guard:  {painFrames:[[90,91,92,93],[94,95,96,97]],shootFrames:[96,97,98],
-             deathFrames:[91,92,93,95],deathTic:15,shootTics:[20,20,20],hpTable:[25,25,25,25],score:100,drop:"clip"},
+             deathFrames:[91,92,93,95],deathTic:15,deathTics:[15,15,15,0],shootTics:[20,20,20],hpTable:[25,25,25,25],score:100,drop:"clip"},
     officer:{painFrames:[[278,279,280,281],[282,283,284,285]],shootFrames:[285,286,287],
-             deathFrames:[279,280,281,283,284],deathTic:11,shootTics:[6,20,10],hpTable:[50,50,50,50],score:400,drop:"clip"},
+             deathFrames:[279,280,281,283,284],deathTic:11,deathTics:[11,11,11,11,0],shootTics:[6,20,10],hpTable:[50,50,50,50],score:400,drop:"clip"},
     ss:     {painFrames:[[178,179,180,181],[182,183,184,185]],shootFrames:[184,185,186,185,186,185,186,185],
-             deathFrames:[179,180,181,183],deathTic:15,shootTics:[20,20,10,10,10,10,10,10],hpTable:[100,100,100,100],score:500,drop:"mg"},
+             deathFrames:[179,180,181,183],deathTic:15,deathTics:[15,15,15,0],shootTics:[20,20,10,10,10,10,10,10],hpTable:[100,100,100,100],score:500,drop:"mg"},
     dog:    {shootFrames:[135,136,137,135],deathFrames:[131,132,133,134],deathTic:15,
              hpTable:[1,1,1,1],score:200,drop:null},
     mutant: {painFrames:[[227,228,229,230],[231,232,233,234]],
              shootFrames:[234,235,236,237],
-             deathFrames:[228,229,230,232,233],deathTic:7,shootTics:[6,20,10,20],hpTable:[45,55,55,65],score:700,drop:"clip"},
+             deathFrames:[228,229,230,232,233],deathTic:7,deathTics:[7,7,7,7,0],shootTics:[6,20,10,20],hpTable:[45,55,55,65],score:700,drop:"clip"},
   };
   for(const [k,v] of Object.entries(F))Object.assign(ENEMY_TYPES[k],v);
   const B={
     hans:{walk:[296,297,298,299],shootFrames:[300,301,302,301,302,301,302,300],
-      shootTics:[30,10,10,10,10,10,10,10],deathTic:15,
+      shootTics:[30,10,10,10,10,10,10,10],deathTic:15,deathTics:[15,15,15,0],
       deathFrames:[304,305,306,303],hpTable:[850,950,1050,1200],score:5000,drop:"goldkey"},
     gretel:{walk:[385,386,387,388],shootFrames:[389,390,391,390,391,390,391,389],
-      shootTics:[30,10,10,10,10,10,10,10],deathTic:15,
+      shootTics:[30,10,10,10,10,10,10,10],deathTic:15,deathTics:[15,15,15,0],
       deathFrames:[393,394,395,392],hpTable:[850,950,1050,1200],score:5000,drop:"goldkey"},
-    schabbs:{walk:[307,308,309,310],shootFrames:[311,312],shootTics:[20,20],deathTic:10,
-      deathFrames:[307,307,313,314,315,316],deathTics:[1,10,10,10,10,20],
+    schabbs:{walk:[307,308,309,310],shootFrames:[311,312],shootTics:[30,10],deathTic:10,
+      deathFrames:[307,307,313,314,315,316],deathTics:[10,140,10,10,10,20],
       hpTable:[850,950,1550,2400],score:5000,projectile:"syringe"},
-    giftmacher:{walk:[360,361,362,363],shootFrames:[364,365],shootTics:[20,20],deathTic:10,
-      deathFrames:[360,360,366,367,368,369],deathTics:[1,10,10,10,10,20],
+    giftmacher:{walk:[360,361,362,363],shootFrames:[364,365],shootTics:[30,10],deathTic:10,
+      deathFrames:[360,360,366,367,368,369],deathTics:[1,140,10,10,10,20],
       hpTable:[850,950,1050,1200],score:5000,projectile:"rocket"},
-    fettgesicht:{walk:[396,397,398,399],shootFrames:[400,401,402,403],
-      shootTics:[30,10,10,30],deathTic:10,
-      deathFrames:[396,396,404,405,406,407],deathTics:[1,10,10,10,10,20],
+    fettgesicht:{walk:[396,397,398,399],shootFrames:[400,401,402,403,402,403],
+      shootTics:[30,10,10,10,10,10],deathTic:10,
+      deathFrames:[396,396,404,405,406,407],deathTics:[1,140,10,10,10,20],
       hpTable:[850,950,1050,1200],score:5000,projectile:"rocket"},
     fakeHitler:{walk:[321,322,323,324],shootFrames:[325],shootTics:[72],deathTic:10,
-      deathFrames:[328,329,330,331,332,333],hpTable:[200,300,400,500],score:2000,projectile:"fireball"},
-    hitler:{walk:[334,335,336,337],shootFrames:[338,339,340,339,340,338],
+      deathFrames:[328,329,330,331,332,333],deathTics:[10,10,10,10,10,0],hpTable:[200,300,400,500],score:2000,projectile:"fireball"},
+    hitler:{walk:[334,335,336,337],shootFrames:[338,339,340,339,340,339],
       shootTics:[30,10,10,10,10,10],deathTic:10,
       deathFrames:[342,343,344,341],hpTable:[800,950,1050,1200],score:5000,
-      phase2:{stand:345,walk:[345,346,347,348],shootFrames:[349,350,351,350,351,349],
+      phase2:{stand:345,walk:[345,346,347,348],shootFrames:[349,350,351,350,351,350],
         shootTics:[30,10,10,10,10,10],deathTic:10,
         deathFrames:[345,345,353,354,355,356,357,358,359,352],
-        deathTics:[1,10,10,10,10,10,10,10,10,20],hpTable:[500,700,800,900]}},
+        deathTics:[1,140,10,10,10,10,10,10,10,20],hpTable:[500,700,800,900]}},
     ghost:{walk:[288,289],shootFrames:[288],deathFrames:[288],deathTic:10,
-      hpTable:[25,25,25,25],score:200},
+      hpTable:[0,0,0,0],score:0},
   };
   for(const [k,v] of Object.entries(B))Object.assign(BOSS_TYPES[k],v);
   // 數位音效對應（對照表 proven，用途 derived；research_exe.md §4）
   DIGI_MAP={
     shoot_1:5,shoot_2:4,shoot_3:6,           // 手槍/機槍/鏈炮
-    doorOpen:2,doorClose:3,pushwall:15,elevator:30,pickupGibs:22, // digi22=sound61，GetBonus gibs分支push61（0x150ca靜態查證）；1UP為sound44無digi
+    doorOpen:3,doorClose:2,pushwall:15,elevator:30,pickupGibs:22, // digi22=sound61，GetBonus gibs分支push61（0x150ca靜態查證）；1UP為sound44無digi
     enemyAlert_guard:0,enemyAlert_dog:1,enemyAlert_ss:7,enemyAlert_officer:27,
     enemyAlert_hans:8,enemyAlert_gretel:43,bjCheer:32, // B64 digi32 BJ歡呼 proven
     // B64 變種人警覺無 digi（DigiMap 查證無對應），原版無聲，不合成
@@ -141,7 +141,7 @@
     enemyDeath_mutant:17,enemyDeath_hans:9,enemyDeath_gretel:44,
     enemyDeath_schabbs:24,enemyDeath_giftmacher:36,enemyDeath_fettgesicht:45,
     enemyDeath_fakeHitler:26,enemyDeath_hitler:19,enemyDeath_mecha:33,
-    enemyShoot_guard:29,enemyShoot_officer:29,enemyShoot_ss:11,
+    enemyShoot_guard:21,enemyShoot_officer:21,enemyShoot_ss:11,
     enemyShoot_mutant:21,enemyShoot_hans:10,
     enemyShoot_gretel:21,enemyShoot_hitler:10,
     // round6音效查證修正: Schabbs丟針sound8/Otto,Fett火箭sound85/Fake火球sound69
@@ -158,10 +158,10 @@
     75,76,77,78,82,83,84];
   // 無 digi 的合成音效 sound 編號（GetBonus/OperateDoor/KnifeAttack 等
   // push 立即數靜態查證 proven；未列者 priority 以 derived 預設值計）
-  window.SOUND_NUM={locked:6,shoot_0:23,enemyShoot_schabbs:8,
+  window.SOUND_NUM={locked:6,shoot_0:23,useInvalid:20,wallBump:0,tallyTick:42,tallyEnd:43,tallyZero:47,tallyFull:48,menuEsc:39,dogBite:68,enemyShoot_schabbs:8,
     enemyShoot_giftmacher:85,enemyShoot_fettgesicht:85,
     enemyShoot_fakeHitler:69,pickupAmmo:31,pickupWeapon:30,
-    pickupHealth:33,pickupTreasure:35,extraLife:44,noAmmo:20};
+    pickupHealth:33,pickupTreasure:35,extraLife:44};
   // 守衛死亡慘叫隨機變體（proven 表）
   window.GUARD_DEATH_SCREAMS=[12,13,13,34,35,40,41,42];
 })();
