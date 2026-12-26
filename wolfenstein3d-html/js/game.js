@@ -3289,8 +3289,8 @@ function drawBackButton(box,label){
 function drawActionButton(box,label){
   const w=190,h=48,x=box.bx+box.bw-w-14,y=box.by+box.bh-h-12;
   const c=uictx;
-  c.fillStyle="#003a00";c.fillRect(x,y,w,h);
-  c.strokeStyle="#54fc54";c.lineWidth=2;c.strokeRect(x,y,w,h);
+  c.fillStyle="#5a0000";c.fillRect(x,y,w,h); // round25 選單綠改原版紅黃系
+  c.strokeStyle="#ffcf54";c.lineWidth=2;c.strokeRect(x,y,w,h);
   menuText(label,x+w/2,y+h/2,fitSize(label,w-16,20),"#ffffff","center",true);
   UI.actionRect={x,y,w,h};
   return UI.actionRect;
@@ -3401,7 +3401,7 @@ function drawPagedText(title,pages,page,footer){
   if(S.pics[6])drawPic(6,box.bx+14,box.by+10,Math.min(304,box.bw-28),24);
   menuText(title,W/2,box.by+52,clamp(H*0.04,20,32),"#ffcf54","center",true);
   const pg=pages[clamp(page,0,pages.length-1)];
-  menuText(pg[0],W/2,box.by+88,clamp(H*0.036,18,28),"#54fc54","center",true);
+  menuText(pg[0],W/2,box.by+88,clamp(H*0.036,18,28),"#ffff54","center",true); // round25 綠字改選單高亮黃
   if(S.pics[5]&&box.bw>620)drawPic(5,box.bx+18,box.by+120,72,72);
   const lines=pg[1],top=box.by+126,bottom=box.by+box.bh-110;
   const lineH=Math.min(36,(bottom-top)/Math.max(1,lines.length));
@@ -3737,7 +3737,7 @@ function drawKeybindScreen(){
     menuText(zh,x+12,y,fs,sel?"#ffff54":"#d8d8d8","left",true);
     const lab=binding?"請按任意鍵…":keyLabel(KEYBINDS[id]);
     menuText(lab,x+colW-24,y,fitSize(lab,colW*0.4,19),
-      binding?"#ffffff":"#54fc54","right",true);
+      binding?"#ffffff":"#ffff54","right",true); // round25
     UI.menuRects.push({x,y:y-lineH/2,w:colW-8,h:lineH,index:i,bind:id});
   });
   menuText(UI.touch?"點選項目改鍵（需外接鍵盤/滑鼠）":"點選或↑↓+Enter改鍵，衝突自動交換，Esc取消",
@@ -3799,7 +3799,7 @@ function drawControlsScreen(){
     const x=box.bx+18+col*colW,y=top+lineH/2+row*lineH;
     if(!b){menuText(a,x+12,y,fitSize(a,colW-24,19),"#ffcf54","left",true);return;}
     menuText(a,x+12,y,fitSize(a,colW*0.42,17),"#d8d8d8","left",true);
-    menuText(b,x+colW-20,y,fitSize(b,colW*0.54,17),"#54fc54","right",true);
+    menuText(b,x+colW-20,y,fitSize(b,colW*0.54,17),"#ffff54","right",true); // round25
   });
   UI.menuRects=[];
   drawBackButton(box,"← 返回");
@@ -3993,7 +3993,7 @@ function drawHUD(){
     c.fillStyle="#0000aa"; // D22-22 pic83藍底取樣
     c.fillRect(hud.x+(slot.x-slot.w/2)*s,labelY,slot.w*s,labelH);
     menuText(slot.label,hud.x+slot.x*s,hud.y+8.5*s,
-      Math.max(9,10*s),"#54fc54","center",true);
+      Math.max(9,10*s),"#9d9dff","center",true); // round25 原版pic83標籤字色(調色盤0x8a取樣主色)
   }
   // 數字區覆蓋原版英文數字/%殘影（血量100%重疊瑕疵 round3 修）
   for(const k of ["floor","score","lives","health","ammo"]){
@@ -6422,7 +6422,7 @@ function drawScreen(){
     const list=loadHighScores();
     const colsX=[box.bx+box.bw*0.08,box.bx+box.bw*0.24,box.bx+box.bw*0.42,box.bx+box.bw*0.92];
     ["代碼","等級","名字","分數"].forEach((h,i)=>
-      menuText(h,colsX[i],box.by+76,18,"#54fc54",i===3?"right":"left",true));
+      menuText(h,colsX[i],box.by+76,18,"#ffff54",i===3?"right":"left",true)); // round25
     list.forEach((x,i)=>{
       const y=box.by+112+i*Math.min(44,(box.bh-210)/7);
       const col=i===0?"#ffff54":"#d8d8d8";
