@@ -150,6 +150,11 @@ function playSound(id,markDeath){
    第五版依張書維指示改 Opus 為主：sound/bgm.opus（約 38kbps 單聲道，
    Chrome/Android 優先，解碼長度與渲染原檔逐 sample 一致、loop 無縫），
    sound/bgm.mp3 保留作不支援 Opus 環境（如舊 Safari）的備援。
+   第六版修「音樂不太對」：舊渲染忽略 BGM.MID 的 program change，弦樂/Clavinet
+   用方波、木琴用正弦、鼓組全噪聲且長音指數衰減消失。改以 FluidSynth+GM
+   音色庫照原樂器渲染（ch0 弦樂合奏/FX Echoes、ch1 木琴、ch2 Clavinet、
+   ch3 Synth Bass、ch9 GM 鼓組；tempo 108BPM 本來正確未改），音色仍為
+   GM 近似、非原版 Windows 合成器取樣。
    play() 必須在使用者手勢的同步呼叫鏈內執行（開始按鈕/選單/暫停恢復皆是），
    否則手機瀏覽器自動播放政策會擋下。 */
 const bgmAudio=new Audio();
