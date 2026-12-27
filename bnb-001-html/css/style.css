@@ -1708,3 +1708,16 @@ canvas#game{will-change:transform}
 .dpad-right{right:7%;top:50%;transform:translateY(-50%)}
 #joystick-knob{width:26%;height:26%;background:rgba(16,22,64,.9);
   border:2px solid rgba(255,255,255,.5);box-shadow:0 1px 4px rgba(0,0,0,.5);z-index:1}
+
+/* ===== R72 十字鍵往左移(使用者截圖指定,HTML適配非原版規則) =====
+   豎版截圖:十字鍵左緣離螢幕邊太遠(390寬量測x=42.9),拇指
+   需伸向中央。豎版左移7vw(390約27px,左緣約16px),橫版
+   左移2vw(844約17px,左緣約10px,不貼邊不裁感應區)。
+   尺寸/高度/右側水球/暫停/八人排列全不變,不擋畫面不重疊。
+   只借掌機排列法,無遊戲機造型。 */
+@media (pointer:coarse) and (orientation:portrait){
+  #joystick{transform:translateX(-7vw)}
+}
+@media (pointer:coarse) and (orientation:landscape){
+  #wrap:has(#touch-game:not(.hidden)) #joystick{transform:translateX(-2vw)}
+}
