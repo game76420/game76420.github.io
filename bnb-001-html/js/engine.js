@@ -1677,13 +1677,77 @@
     var name1 = ($('login-id') && $('login-id').value.trim()) ||
       (mode === '2p' ? '玩家1' : '你');
     var name2 = ($('login-id2') && $('login-id2').value.trim()) || '玩家2';
+    /* R70 出生分配:原版出生索引與隊伍由伺服器開局封包opcode0x74逐座位
+     * 下發(處理0x451fb0,出生索引+0x2dc/隊伍coloridx+0x27c獨立欄位),
+     * 客戶端以索引查地圖出生表放人(0x4430d0),零配對運算;伺服器配
+     * 索引演算法未解。單機扮演伺服器分配(揭露,非還原原版):只重排
+     * 既有出生格索引一人一格,不新增/移動出生格。玩家固定spawns[0],
+     * 其餘上場者窮舉指派,字典序目標:最大化異隊最小曼哈頓距離→
+     * 最小化同隊最大距離(同隊相鄰)→最大化異隊距離和→最小化同隊
+     * 距離和→最小化與原座位序位移→索引序小者優先(確定性)。
+     * 改隊後開局依當下隊伍重算;ai.js不動。 */
+    var spawnAssign70 = (function () {
+      var parts70 = [{ seat: 0, team: teamSel }];
+      if (mode === '2p') parts70.push({ seat: 1, team: teamSel });
+      enemySeats.forEach(function (seat) {
+        parts70.push({ seat: seat, team: aiTeamOf(seat) }); });
+      var assign70 = { 0: 0 }, rest70 = parts70.slice(1);
+      if (!rest70.length || spawns.length < parts70.length) return assign70;
+      var best70 = null, bestKey70 = null, used70 = { 0: 1 }, cur70 = [];
+      var dist70 = function (a, b) {
+        return Math.abs(spawns[a][0] - spawns[b][0]) +
+               Math.abs(spawns[a][1] - spawns[b][1]); };
+      var better70 = function (k, b) { /* k是否優於b(字典序,已正規化為越大越好) */
+        if (!b) return true;
+        for (var i = 0; i < k.length; i++) {
+          if (k[i] !== b[i]) return k[i] > b[i];
+        }
+        return false;
+      };
+      var search70 = function (idx) {
+        if (idx === rest70.length) {
+          var full70 = [0].concat(cur70), minCross = 1e9, maxSame = 0,
+              sumCross = 0, sumSame = 0, disp = 0, i, j, d;
+          for (i = 0; i < parts70.length; i++) {
+            disp += Math.abs(full70[i] - parts70[i].seat);
+            for (j = i + 1; j < parts70.length; j++) {
+              d = dist70(full70[i], full70[j]);
+              if (parts70[i].team === parts70[j].team) {
+                if (d > maxSame) maxSame = d; sumSame += d;
+              } else {
+                if (d < minCross) minCross = d; sumCross += d;
+              }
+            }
+          }
+          if (minCross === 1e9) minCross = 0;
+          var key70 = [minCross, -maxSame, sumCross, -sumSame, -disp]
+            .concat(full70.map(function (v) { return -v; }));
+          if (better70(key70, bestKey70)) {
+            bestKey70 = key70; best70 = full70.slice();
+          }
+          return;
+        }
+        for (var s = 0; s < spawns.length; s++) {
+          if (used70[s]) continue;
+          used70[s] = 1; cur70.push(s);
+          search70(idx + 1);
+          cur70.pop(); delete used70[s];
+        }
+      };
+      search70(0);
+      if (best70) parts70.forEach(function (p, i) {
+        assign70[p.seat] = best70[i]; });
+      return assign70;
+    })();
     player = makeEntity(name1, charKey, spawns[0][0], spawns[0][1], true, 0);
-    player2 = (mode === '2p' && spawns[1])
-      ? makeEntity(name2, botChars[0], spawns[1][0], spawns[1][1], true, 1) : null;
+    var sp2_70 = (mode === '2p' && spawns[spawnAssign70[1]])
+      ? spawns[spawnAssign70[1]] : spawns[1];
+    player2 = (mode === '2p' && sp2_70)
+      ? makeEntity(name2, botChars[0], sp2_70[0], sp2_70[1], true, 1) : null;
     entities = [player].concat(player2 ? [player2] : []);
     enemySeats.forEach(function (seat, bi) {
-      /* R50 座位對應出生點序(關閉座位不使後座出生點前移,單機推定揭露) */
-      var sp = spawns[seat] || spawns[(player2 ? 2 : 1) + bi];
+      var sp = spawns[spawnAssign70[seat]] ||
+        spawns[seat] || spawns[(player2 ? 2 : 1) + bi];
       entities.push(makeEntity('Computer' + seat, /* R52 D 與座位名牌Computer+座位序一致 */ /* R23 H AIName=Computer Fx字串證據 */
         botChars[(seat - 1) % botChars.length], sp[0], sp[1], false, seat,
         aiLevel41(seat))); /* R41-A */
