@@ -70,9 +70,16 @@
       if(!e.relatedTarget)hide();
     });
     window.addEventListener('blur',hide);
+    window.addEventListener('focus',function(){ /* 回焦且滑鼠未動也還原游標 */
+      if(lastX!=null&&lastType!=='touch')
+        show({clientX:lastX,clientY:lastY,
+          target:document.elementFromPoint(lastX,lastY)});});
     window.addEventListener('resize',refresh);
     document.addEventListener('visibilitychange',function(){
       if(document.hidden)hide();
+      else if(lastX!=null&&lastType!=='touch') /* 回到前景且滑鼠未動也還原游標 */
+        show({clientX:lastX,clientY:lastY,
+          target:document.elementFromPoint(lastX,lastY)});
     });
     window.__gameCursor={el:img,refresh:refresh,
       isVisible:function(){return visible&&img.classList.contains('cursor-on');},

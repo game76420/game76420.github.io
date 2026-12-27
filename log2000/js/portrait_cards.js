@@ -115,7 +115,7 @@
     cardH=Math.max(40,cardH);
     let cardW=Math.floor(cardH*71/96);
     const maxWByStep=maxPer>1?availW-24*(maxPer-1):availW; /* 露出至少24px好點 */
-    cardW=Math.min(cardW,190,maxWByStep,availW);
+    cardW=Math.min(cardW,150,maxWByStep,availW); /* game16 D：少牌/結算大牌190x256過大，上限150寬 */
     cardW=Math.max(30,cardW);
     cardH=Math.floor(cardW*96/71);
     rows.forEach(row=>{

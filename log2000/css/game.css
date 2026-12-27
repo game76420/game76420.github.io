@@ -18,6 +18,7 @@ img.el{display:block}
 button.hot{position:absolute;background:transparent;border:0;padding:0;margin:0;color:transparent;
   font-size:1px;cursor:pointer}
 button.hot:disabled{cursor:default}
+/* game15整合：A .hover-tip 已由 D #hoverTip 取代，移除死樣式 */
 .dim{filter:brightness(.45)}
 /* 對話框固定化（使用者追加適配）：框內文字捲軸區，框與按鈕不隨文字變動 */
 .dlg-scroll{position:absolute;overflow-y:auto;overflow-x:hidden;
@@ -41,7 +42,7 @@ video.el{object-fit:fill;background:#000}
     background:#000;flex:1;min-height:0;overflow:hidden}
   .tb-scroll{display:flex;flex-wrap:wrap;gap:2vw;justify-content:center;
     align-content:flex-start;overflow:hidden;flex:1 1 auto;min-height:0;width:100%;align-content:space-evenly;
-    padding:0.5vw 0.5vw 4vw;scroll-padding-bottom:4vw;
+    padding:0.5vw 0.5vw 1vw;scroll-padding-bottom:1vw;
     touch-action:manipulation}
   /* 按鈕不得被切：捲動區可縮、底列常駐完整（flex:none 在 .tb-bottom），
      最後一顆捲到底完整露出並留底部間距；不設固定 max-height 擠掉底列 */
@@ -83,6 +84,19 @@ video.el{object-fit:fill;background:#000}
   #touchBar[data-density="4"] .tb-scroll button{flex:1 1 29%;
     min-height:min(10.5vw,6dvh);font-size:3.6vw;padding:1vw .6vw;
     white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+  /* game13 D：按鈕>=24（商店/酒吧藥品格25-26顆）四欄成組，360x640
+     每顆由29-34px高提升至約40px、字可換行不截斷，一屏排完 */
+  #touchBar[data-density="5"] .tb-scroll{gap:1.6vw}
+  #touchBar[data-density="5"] .tb-scroll button{flex:1 1 21%;
+    min-height:min(11vw,6.5dvh);font-size:3.5vw;padding:1vw .5vw;
+    white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+  /* game13 D：長標籤清單（銀行/存檔槽位）兩欄，字不被截斷 */
+  #touchBar:not([data-density="4"]):not([data-density="5"])
+    .tb-scroll button.tb-long{flex:1 1 42%;white-space:normal;
+    line-height:1.2;overflow-wrap:anywhere} /* 密度4/5格子頁維持多欄，不被長標籤改兩欄 */
+  /* game13 D：賭倍卷鈕醒目框（與右下主要操作區隔，不搶主要鈕） */
+  #touchBar button.tb-coupon{border:2px solid #ffd83d;background:#4a3208;
+    color:#fff3b0;font-weight:bold}
   /* 選單型頁面：直列大按鈕，符合玩家習慣 */
   #touchBar[data-screen="menu"] .tb-scroll,
   #touchBar[data-screen="rpgmenu"] .tb-scroll,
@@ -145,9 +159,14 @@ video.el{object-fit:fill;background:#000}
       calc(2vw + env(safe-area-inset-left,0px));
     background:#000;overflow:hidden;user-select:none;-webkit-user-select:none;
     -webkit-touch-callout:none}
-  .pc-head{display:flex;align-items:baseline;gap:3vw;padding:0 1vw .6vw}
-  .pc-title{font-size:4.4vw;color:#ffe680;white-space:nowrap}
-  .pc-hint{font-size:3.6vw;color:#cbb26a;white-space:nowrap}
+  /* game13 D：狀態字（如「等待其他玩家…（可先選牌）」）不得右緣溢出被切；
+     標題+提示放不下時提示整行換行，大牌區高度隨之重算（portrait_cards
+     以 head.offsetHeight 扣高），字不截斷、不溢出 */
+  .pc-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:.4vw 2.5vw;
+    padding:0 1vw .6vw;min-width:0}
+  .pc-title{font-size:4.3vw;color:#ffe680;white-space:nowrap;flex:none}
+  .pc-hint{font-size:3.6vw;color:#cbb26a;white-space:normal;flex:1 1 auto;
+    min-width:0;overflow-wrap:anywhere}
   .pc-row{position:relative;flex:none;width:100%}
   .pc-label{position:absolute;left:0;top:42%;width:60px;font-size:3.8vw;
     color:#cbb26a;line-height:1.3}
@@ -192,8 +211,14 @@ video.el{object-fit:fill;background:#000}
   .pt-text::-webkit-scrollbar{width:6px}
   .pt-text::-webkit-scrollbar-thumb{background:#8a6d2f;border-radius:3px}
   body.pc-active .pt-text{height:4.5em}
-  .pt-compact .pt-text{height:auto;max-height:3em} /* 生辰/清單等短文字不佔高，留給按鈕列；最多2行捲軸 */
-  .pt-compact{padding:2vw 4vw} /* 與大牌同屏時固定較矮，不擠掉大牌 */
+  /* game13 D：compact 大文字框（清單/CD/生辰/問答）縮高留給大按鈕：
+     360x640 原高142px使 CD 按鈕只剩24px；縮字級/行高/邊距後約105px，
+     仍固定高度+框內捲軸（追加規格不變），按鈕回到30px以上 */
+  .pt-compact .pt-text{height:auto;max-height:2.8em;font-size:5.2vw;
+    line-height:1.4} /* 生辰/清單等短文字不佔高，留給按鈕列；最多2行捲軸 */
+  .pt-compact{padding:1.6vw 4vw} /* 與大牌同屏時固定較矮，不擠掉大牌 */
+  .pt-compact .pt-title{font-size:3.8vw;margin-bottom:.8vw}
+  .pt-compact .pt-hint{font-size:3.4vw;margin-top:.8vw}
   .pt-sub{font-size:4.5vw;color:#c6c600;margin-top:2vw;min-height:6vw;
     white-space:pre-wrap;word-break:break-word}
   .pt-hint{font-size:3.8vw;color:#cbb26a;margin-top:1.5vw}
@@ -202,6 +227,13 @@ video.el{object-fit:fill;background:#000}
 /* 橫版大按鈕列（使用者追加）：原畫面右側空白直列，排列邏輯與豎版一致——
    選擇類成組在上、次要操作置中、返回/危險與主要操作在最下方且
    主要操作（右下拇指區）最底最大；僅觸控裝置橫版顯示，不擋原畫面 */
+@media (orientation:portrait) and (pointer:coarse) and (max-height:560px){
+  /* game13 D：矮屏清單大文字框再縮（固定高+框內捲軸不變），
+     10槽清單按鈕由30px回到32px以上一屏 */
+  #portraitText.pt-compact .pt-text{max-height:1.4em}
+  #portraitText.pt-compact .pt-title{font-size:3.6vw}
+  #portraitText.pt-compact .pt-hint{font-size:3.2vw}
+}
 @media (orientation:landscape) and (pointer:coarse){
   #wrap{padding-right:calc(18vw + env(safe-area-inset-right,0px))}
   #wrap:has(#touchBar.tb-wide){padding-right:calc(35vw + env(safe-area-inset-right,0px))}
@@ -232,16 +264,18 @@ video.el{object-fit:fill;background:#000}
   #touchBar button.tb-danger{background:rgba(51,18,14,.92);color:#ff9d8a;
     border-color:#a03a2a}
   #touchBar button.tb-secondary{background:rgba(36,26,14,.92)}
-  #touchBar button.tb-sub{font-size:3.2vh;min-height:7.5vh;color:#cbb26a}
+  #touchBar button.tb-sub{font-size:3.4vh;min-height:9vh;color:#cbb26a} /* game13 D：玩法說明/CD鈕觸控高29→35px */
   #touchBar button.tb-active{outline:3px solid #ffd83d;outline-offset:-1px;
     background:#5a3d0d;color:#fff3b0}
   /* 橫版一屏排完不用捲軸：按鈕多縮高，提示六顆全露出不被切 */
-  #touchBar[data-density="2"] button{min-height:8.5vh;font-size:3.4vh;padding:1vh .6vw}
-  #touchBar[data-density="2"] button.tb-primary{min-height:9.5vh;font-size:4vh}
-  #touchBar[data-density="3"] button,#touchBar[data-density="4"] button{
-    min-height:8vh;font-size:3.2vh;padding:.8vh .5vw}
+  #touchBar[data-density="2"] button{min-height:9vh;font-size:3.4vh;padding:1vh .6vw}
+  #touchBar[data-density="2"] button.tb-primary{min-height:10vh;font-size:4vh}
+  #touchBar[data-density="3"] button,#touchBar[data-density="4"] button,
+  #touchBar[data-density="5"] button{
+    min-height:8.6vh;font-size:3.2vh;padding:.8vh .5vw} /* game13 D：31→34px */
   #touchBar[data-density="3"] button.tb-primary,
-  #touchBar[data-density="4"] button.tb-primary{min-height:9vh;font-size:3.8vh}
+  #touchBar[data-density="4"] button.tb-primary,
+  #touchBar[data-density="5"] button.tb-primary{min-height:9.6vh;font-size:3.8vh}
   /* game12 D：橫版按鈕>=9 改雙欄寬列＋底列橫排（返回左/主要右），
      不再直列溢出畫面外、與底列重疊被切 */
   #touchBar.tb-wide{width:34vw}
@@ -260,6 +294,15 @@ video.el{object-fit:fill;background:#000}
   /* 按鈕>=19（商店/藥品格）橫版三欄，全部同屏 */
   #touchBar.tb-wide3 .tb-scroll button{flex:1 1 30%;white-space:normal;
     line-height:1.15;overflow-wrap:anywhere}
+  /* game13 D：按鈕>=24 橫版四欄（酒吧25顆由9列29px→7列約40px） */
+  #touchBar.tb-wide4 .tb-scroll button{flex:1 1 22%}
+  /* game13 D：橫版大老二提示六顆+玩法/整理兩欄成組（3x2提示不直列擠壓，
+     每顆由29px回到39px；底列離開左/過牌中/出牌右不變） */
+  #touchBar[data-screen="big2"] .tb-scroll{flex-direction:row;flex-wrap:wrap;
+    align-content:flex-start;gap:1.2vh 1vw}
+  #touchBar[data-screen="big2"] .tb-scroll button{flex:1 1 44%;width:auto;min-width:0}
+  #touchBar button.tb-coupon{border:2px solid #ffd83d;background:#4a3208;
+    color:#fff3b0;font-weight:bold}
 }
 
 /* game11 游標修正（呈現層）：原版黃色箭頭改 DOM 元素跟隨（js/cursor.js，
@@ -275,3 +318,112 @@ input,textarea,select{cursor:text}
 #gameCursor.cursor-hover{filter:brightness(1.2)
   drop-shadow(0 0 3px rgba(0,0,0,.95)) drop-shadow(1px 1px 0 rgba(0,0,0,.6))}
 body.cursor-custom,body.cursor-custom *{cursor:none!important}
+
+/* game14 D：文字圖換真實文字（使用者指示）——正黑體系統字體棧（不內嵌
+   大字體檔保 20MB），金色一致、黑描影保清晰；原圖只留背景/花邊/圖示，
+   圖片字已修補去除，位置大小對齊原版量測座標。 */
+.real-txt{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",
+  "微軟正黑體",sans-serif;font-weight:700;
+  text-shadow:1px 1px 2px rgba(0,0,0,.95),-1px 0 1px rgba(0,0,0,.85),
+    0 -1px 1px rgba(0,0,0,.85)}
+/* 橢圓金鈕（原 rpgbn/roclogbn/roclog2b/rocbankb 圖片字）：CSS 金橢圓
+   ＋真實文字，形狀/配色/尺寸對齊原圖，hover 變亮（原 hover 格效果） */
+.oval-btn{border-radius:50%;display:flex;align-items:center;
+  justify-content:center;text-align:center;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 38%,#e8c766 0%,#b98a2e 42%,
+    #7a5510 78%,#4a3208 100%);
+  border:2px solid #2a1c05;box-shadow:inset 0 0 0 2px rgba(255,230,150,.35),
+    0 2px 6px rgba(0,0,0,.7);
+  color:#fff8dc;font-family:"Noto Sans TC","PingFang TC",
+    "Microsoft JhengHei","微軟正黑體",sans-serif;font-weight:700;
+  text-shadow:1px 1px 2px rgba(0,0,0,.9);white-space:nowrap}
+.oval-btn.hover-on{filter:brightness(1.35)}
+/* 功能選項列（原 subhots 圖片字）：棕底金字真實文字 */
+.opt-row{display:flex;align-items:center;justify-content:center;
+  pointer-events:none;white-space:nowrap;
+  background:linear-gradient(180deg,#6b5636,#4a3a22 55%,#33270f);
+  border:1px solid #2a1c05;border-radius:3px;color:#ffd83d;
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",
+    "微軟正黑體",sans-serif;font-weight:700;
+  text-shadow:1px 1px 2px rgba(0,0,0,.9)}
+.opt-row.hover-on{filter:brightness(1.5)}
+/* 挑戰選人按鈕（原 sr_butt1/2 圖片字）：深底金框金字 */
+.sr-btn{display:flex;align-items:center;justify-content:center;
+  pointer-events:none;white-space:nowrap;background:rgba(20,12,6,.92);
+  border:1px solid #8a6d2f;color:#ffd83d;
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",
+    "微軟正黑體",sans-serif;font-weight:700;
+  text-shadow:1px 1px 2px rgba(0,0,0,.9)}
+/* 開場/過場「忽略」鈕（使用者追加）：左側空白處可見大鈕，不擋捲動文字；
+   豎版另有左下大按鈕（back 區） */
+button.hot.skip-btn{background:rgba(28,20,12,.92);color:#ffe680;
+  border:2px solid #8a6d2f;border-radius:10px;font-size:22px;
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",
+    "微軟正黑體",sans-serif;font-weight:700;letter-spacing:4px;
+  text-shadow:1px 1px 2px rgba(0,0,0,.9)}
+button.hot.skip-btn:hover{border-color:#ffd83d;color:#fff3b0}
+@media (orientation:landscape) and (pointer:coarse){
+  /* game14 D：橫版城鎮場所三欄成組（原兩欄5列按鈕僅32px，
+     三欄4列回到約40px、一屏完整、返回/主要位置不變） */
+  #touchBar[data-screen="town"] .tb-scroll button{flex:1 1 30%;
+    white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+}
+
+/* game15 D：游標停留提示（使用者指示）——原版沒有的說明文字
+   平常不顯示，桌機停留/手機長按才浮現；正黑體、不擋點擊 */
+#hoverTip{display:none;position:fixed;z-index:2147483646;pointer-events:none;
+  max-width:70vw;padding:6px 12px;border-radius:6px;
+  background:rgba(20,12,6,.94);border:1px solid #8a6d2f;color:#ffe680;
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",
+    "微軟正黑體",sans-serif;font-size:15px;font-weight:700;line-height:1.35;
+  text-shadow:1px 1px 2px rgba(0,0,0,.9);box-shadow:0 4px 14px rgba(0,0,0,.7)}
+/* game15 D：追加 UI（大按鈕/大文字框/大牌標題）真實文字正黑體，
+   改前繼承細明體與原畫面真實文字不一致；原畫面程式繪字不變 */
+#touchBar button,#portraitText,#portraitText .pt-input,
+#portraitCards .pc-title,#portraitCards .pc-hint,#portraitCards .pc-label{
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",
+    "微軟正黑體",sans-serif}
+/* game15 D：豎版開場只留左下大按鈕一顆「忽略」，原畫面內
+   skip-btn 隱藏（改前豎版同屏兩顆忽略）；桌機/橫版左邊保留 */
+@media (orientation:portrait){
+  button.hot.skip-btn{display:none}
+}
+
+/* game16 D 手機UI修正 */
+button.hot{touch-action:manipulation} /* 雙擊不縮放/不延遲 */
+#wrap{height:100vh;height:100dvh} /* 舊Safari/FB webview無dvh時不塌陷 */
+.dlg-scroll{overscroll-behavior:contain}
+@media (orientation:portrait){
+  #wrap{padding-top:env(safe-area-inset-top,0px)} /* 瀏海不遮原畫面 */
+  .pt-text{touch-action:pan-y;overscroll-behavior:contain} /* 大文字框可拖捲不帶動頁面 */
+  /* 捲動區末列單顆不再被flex拉滿整列（休閒賭局清單），欄寬一致 */
+  #touchBar[data-density="2"] .tb-scroll button{max-width:32%}
+  #touchBar[data-density="3"] .tb-scroll button{max-width:24%}
+  #touchBar[data-density="4"] .tb-scroll button{max-width:32.5%}
+  #touchBar[data-density="5"] .tb-scroll button{max-width:23.5%}
+  #touchBar .tb-scroll button.tb-long{max-width:48%}
+  #touchBar .tb-scroll button.tb-chip{max-width:32%}
+  #touchBar[data-screen="menu"] .tb-scroll button,
+  #touchBar[data-screen="rpgmenu"] .tb-scroll button,
+  #touchBar[data-screen="quiz"] .tb-scroll button{max-width:78vw}
+  #touchBar.tb-many-scroll[data-screen="menu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-screen="rpgmenu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-screen="quiz"] .tb-scroll button{max-width:48%}
+  #touchBar[data-screen="town"] .tb-scroll button{max-width:48%}
+  #touchBar[data-screen="birth"] .tb-scroll button{max-width:48%}
+  #touchBar[data-screen="series"] .tb-scroll button{max-width:24%}
+}
+@media (orientation:landscape) and (pointer:coarse){
+  #touchBar{height:100vh;height:100dvh;max-height:100vh;max-height:100dvh}
+  /* 右欄長標籤不逐字斷行（說明/同花順/社區休閒中心），改縮字塞入 */
+  #touchBar.tb-wide .tb-scroll button,
+  #touchBar[data-screen="town"] .tb-scroll button,
+  #touchBar[data-screen="big2"] .tb-scroll button{white-space:nowrap}
+}
+@media (orientation:landscape) and (pointer:coarse){
+  #touchBar[data-screen="big2"] .tb-scroll button{padding-left:.2vw;padding-right:.2vw}
+}
+
+/* game17 HELP真實文字：逐行原位置，nowrap不重排原斷行 */
+.help-line{white-space:nowrap;line-height:1.15;pointer-events:none}
+.help-layer{pointer-events:none}

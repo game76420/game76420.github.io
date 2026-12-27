@@ -20,7 +20,7 @@
    state：{kind:'name'|'text', title, text, value, sub, hint,
            maxLength, onInput(value), onSubmit()} */
 (function(){
-  let base=null,overlay=null,inputEl=null,composing=false;
+  let base=null,overlay=null,inputEl=null,composing=false;const overlayStack=[];
 
   function isPortrait(){
     return window.matchMedia('(orientation: portrait)').matches;
@@ -31,10 +31,15 @@
     if(!box)return;
     const st=current();
     if(!st||!isPortrait()){
+      const was=document.body.classList.contains('pt-active');
       document.body.classList.remove('pt-active');
-      box.innerHTML='';box.style.display='none';inputEl=null;return;
+      box.innerHTML='';box.style.display='none';inputEl=null;
+      if(was&&window.__fitStage)window.__fitStage(); /* game13 D：還原畫面高 */
+      return;
     }
+    const wasActive=document.body.classList.contains('pt-active');
     document.body.classList.add('pt-active');
+    if(!wasActive&&window.__fitStage)window.__fitStage(); /* game13 D：畫面讓位給文字框+按鈕 */
     box.style.display='flex';
     /* 姓名輸入中（聚焦/組字）不重建 DOM，避免手機鍵盤收起、游標跳動；
        只更新組字/候選副行，姓名值以輸入框為準（game 端已同步）。 */
@@ -85,7 +90,11 @@
     }else{
       const tx=document.createElement('div');tx.className='pt-text';
       tx.textContent=st.text||'';card.appendChild(tx);
-      requestAnimationFrame(()=>{tx.scrollTop=st.scroll==='bottom'?tx.scrollHeight:0;}); /* 從頭讀，清單/確認不藏開頭 */
+      requestAnimationFrame(()=>{
+        tx.scrollTop=st.scroll==='bottom'?tx.scrollHeight:0; /* 從頭讀，清單/確認不藏開頭 */
+        /* game16 D：單行短文不顯示假捲軸（問答題目右側金色捲軸條） */
+        if(tx.scrollHeight<=tx.clientHeight+2)tx.style.overflowY='hidden';
+      });
     }
     if(st.hint){
       const h=document.createElement('div');h.className='pt-hint';
@@ -96,9 +105,9 @@
   }
   window.PortraitText={
     show:function(st){base=st;render();},
-    overlay:function(st){overlay=st;render();},
-    hideOverlay:function(){if(overlay){overlay=null;render();}},
-    clear:function(){base=null;overlay=null;render();},
+    overlay:function(st){if(overlay)overlayStack.push(overlay);overlay=st;render();},
+    hideOverlay:function(){if(overlay){overlay=overlayStack.pop()||null;render();}}, /* 疊框關閉回復下層框文字，不直接清掉 */
+    clear:function(){base=null;overlay=null;overlayStack.length=0;render();},
     focusInput:function(){
       if(!isPortrait()||!inputEl)return false;
       inputEl.focus();

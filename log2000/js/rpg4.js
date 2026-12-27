@@ -31,6 +31,11 @@ function rpg4Defaults(){
   if(rpg.examCount==null)rpg.examCount=0;              /* +0x36c 及格次數（進場-13比此） */
   if(rpg.examLevel==null)rpg.examLevel=0;              /* +0x370 目前考試項目 */
   if(rpg.prevCategory==null)rpg.prevCategory=rpg.category||0;
+  if(rpg.trainedMask==null)rpg.trainedMask=0;          /* +0x384 已修鍊位元 */
+  if(!rpg.growth)rpg.growth=Array.from({length:17},()=>[0,0,0,0,0]);
+  /* 每賭局 [贏額,輸額,贏次,輸次,平次] state+0x54/98/dc/120/164 */
+  if(!rpg.housesClosedDays)rpg.housesClosedDays={};   /* 0x48836c 關閉天數 */
+  recomputeSceneVal();
   if(!rpg.stock)regenStock();
 }
 function regenStock(){ /* 0x4655d0 商店＋0x463c90 酒吧（原版行為照錄） */
@@ -57,8 +62,116 @@ function advanceDate(days){
     if(rpg.date.d>dim){rpg.date.d=1;rpg.date.m++;
       if(rpg.date.m>12){rpg.date.m=1;rpg.date.y++;}}
     regenStock();
+    (rpg.housesClosed||[]).forEach(id=>{ /* 0x42f870：非零關閉計數+1 */
+      if(rpg.housesClosedDays[id])rpg.housesClosedDays[id]++;});
   }
 }
+/* ---------- 屬性成長/回復（0x42f730/0x42f540/0x42f5e0 靜態還原） ---------- */
+const GROWTH_W=[[2,0,1,2,0],[1,0,2,2,0],[0,0,3,1,1],[0,5,0,0,0],[0,4,0,0,1],
+ [0,3,0,0,2],[0,2,1,0,2],[2,0,2,1,0],[1,0,0,1,3],[1,0,1,3,0],[1,0,2,0,2],
+ [2,0,1,2,0],[3,0,1,1,0],[0,3,0,0,2],[0,0,0,0,0],[2,0,1,2,0],[1,1,1,1,1]];
+/* gbdata 賭局紀錄 f20/f24/f28/f32/f36 權重 */
+function recomputeSceneVal(){ /* state+0x18 = 前五屬性平均/100 */
+  const avg=Math.floor(rpg.attrib.slice(0,5).reduce((a,b)=>a+b,0)/5);
+  rpg.sceneVal=Math.floor(avg/100);return avg;}
+function growthAttrib(){ /* 0x42f730 */
+  if(rpg.cur[5]<=0||rpg.attrib[5]<=0)return;
+  const denom=Math.pow(rpg.attrib[5]*0.001,3);if(!denom)return;
+  const gain=[0,0,0,0,0];
+  for(let g=0;g<17;g++){const c=(rpg.growth||[])[g]||[0,0];
+    const diff=Math.trunc(c[0]*0.001/denom*10)-Math.trunc(c[1]*0.0002/denom*10); /* 0x42f7d3 sub：贏額項-輸額項（改前輸額變加） */
+    for(let i=0;i<5;i++)gain[i]+=Math.trunc(diff*GROWTH_W[g][i]/5);}
+  for(let i=0;i<5;i++){const gi=Math.min(500,gain[i]);
+    rpg.attrib[i]=Math.max(0,Math.min(9990,rpg.attrib[i]+Math.max(-500,gi))); /* 上下限對稱夾擠，防損壞存檔成長值一次清零屬性 */}
+}
+function recoverAttrib(amount){ /* 0x42f5e0：體力上限=平均、cur+=amount 封頂 */
+  const avg=recomputeSceneVal();rpg.attrib[5]=avg;
+  for(let i=0;i<6;i++)rpg.cur[i]=Math.min(rpg.attrib[i],rpg.cur[i]+amount);
+  rpg.growth=Array.from({length:17},()=>[0,0,0,0,0]);rpg.toniUse=0;}
+function fullRestore(){ /* 0x42f540 */
+  const avg=recomputeSceneVal();rpg.attrib[5]=avg;
+  rpg.cur=rpg.attrib.slice();
+  rpg.growth=Array.from({length:17},()=>[0,0,0,0,0]);rpg.toniUse=0;}
+/* 結算追蹤（0x448150）：計數＋體力消耗＋事件比賽計分 */
+
+/* CHAT 結算觸發（CHATxx.ENC 標題即觸發條件，0x4487b0 section；句庫原版文字。
+   說話者變體原版=人物紀錄值-1，JS 對手為通用名單，以座位%6 推定明標。
+   延遲80ms待結算畫面重繪後顯示，泡泡不擋操作。擲雙骰13已於 game.js 接線不重複。 */
+function chatSettle(game,net){
+  if(!settings.tableTalk||game===13)return;
+  let sec=null,who=1;
+  try{
+    if(game===0&&typeof red0!=='undefined'&&red0&&red0.scores){
+      const i=red0.scores.findIndex(v=>v>80);const j=red0.scores.findIndex(v=>v>60);
+      const k=red0.scores.findIndex(v=>v<35);
+      if(i>=0){sec=5;who=i;}else if(j>=0){sec=4;who=j;}else if(k>=0){sec=6;who=k;}
+    }else if((game===1&&typeof genban!=='undefined'&&genban)||
+             (game===11&&typeof show11!=='undefined'&&show11)){
+      const st=game===1?genban:show11,base=st.base||st.minBet||0;
+      if(st.winner!=null&&base>0&&Math.abs(net)>30*base){sec=4;who=st.winner;}
+      else if(st.winner!=null&&base>0&&Math.abs(net)>20*base){sec=3;who=st.winner;}
+    }else if(game===2&&typeof yabao!=='undefined'&&yabao&&yabao.dice){
+      const d=yabao.dice,triple=d[0]===d[1]&&d[1]===d[2];
+      if(triple&&net>0)sec=1;else if(triple)sec=2;else if(net>0)sec=0;
+    }else if((game===6&&typeof tuitong!=='undefined'&&tuitong)||
+             (game===10&&typeof tianjiu!=='undefined'&&tianjiu)){
+      const st=game===6?tuitong:tianjiu;
+      if(st.results){
+        const others=st.results.filter((v,i)=>i!==st.dealer);
+        if(others.every(v=>v<0)){sec=0;who=st.dealer;}
+        else if(others.every(v=>v>0)){sec=1;who=st.dealer;}
+        else if(game===6&&st.duns&&st.duns[0]&&typeof ttEval==='function'){
+          const back=ttEval(st.duns[0][1]);
+          if(st.results[0]<0&&back.pair)sec=2;
+          else if(st.results[0]>0&&!back.pair&&back.score<=7.5)sec=3;
+        }
+      }
+    }else if(game===7&&typeof luosong!=='undefined'&&luosong&&luosong.scores){
+      const i=luosong.scores.findIndex(v=>v>12),j=luosong.scores.findIndex(v=>v>7);
+      const k=luosong.scores.findIndex(v=>v<-12);
+      if(i>=0){sec=1;who=i;}else if(j>=0){sec=0;who=j;}else if(k>=0){sec=2;who=k;}
+    }else if(game===8&&typeof roul!=='undefined'&&roul){
+      if(roul.result===0||roul.result===37)sec=2;
+      else if(net>0&&(roul.bets||[]).some(b=>b.amt>0&&net>=b.amt*35))sec=0;
+      else if(net<0)sec=1;
+    }else if(game===9&&typeof bj!=='undefined'&&bj&&bj.dealer){
+      const dv=bjVal(bj.dealer.cards),dt=bjType(bj.dealer.cards);
+      const h=bj.seats[2].hands[0],v=bjVal(h.cards);
+      if(dt)sec=3;
+      else if(h.cards.length>=6&&v<=21)sec=4;
+      else if(v>21)sec=2;
+      else if(dv>21)sec=5;
+      else if((bj.mode==='rpg'?rpg.cash:leisure.cash)<=0)sec=6;
+    }else if(game===12&&typeof soli!=='undefined'&&soli){
+      if(soli.scores&&soli.scores.some(v=>v>=50)){sec=4;
+        who=soli.scores.findIndex(v=>v>=50);}
+      else if(soli.winner!=null&&soli.covered&&
+        soli.covered[soli.winner].length===0){sec=3;who=soli.winner;}
+      else if(soli.winner!=null){sec=2;who=soli.winner;}
+    }else if(game===15&&typeof big2!=='undefined'&&big2&&big2.hands){
+      const rest=big2.hands.reduce((a,h,i)=>a+(i===0?0:h.length),0);
+      if(net>0&&rest>25)sec=4;else if(net>0&&rest>15)sec=3;
+    }
+  }catch(e){sec=null;}
+  if(sec==null)return;
+  setTimeout(()=>window.chatBubble&&chatBubble(game,sec,who%6,120+(who%4)*110,60),80);
+}
+window.rpgSettle=function(game,net,mode){
+  chatSettle(game,net);
+  if(window.couponSettle)couponSettle(game,net,mode); /* 賭倍卷結算面板（C區） */
+  if(!mode||!String(mode).startsWith('rpg')||mode==='rpg-exam')return;
+  rpg4Defaults();
+  const c=rpg.growth[game];if(c){if(net>0){c[0]+=net;c[2]++;}
+    else if(net<0){c[1]+=-net;c[3]++;}else c[4]++;}
+  if(rpg.cur[5]>=0)rpg.cur[5]-=(rpg.sceneVal||0); /* 每局消耗 sceneVal */
+  if(rpg.cur[5]<=0&&!window._staminaWarned){window._staminaWarned=true;
+    setTimeout(()=>{if(rpg.cur[5]<=0)msgBox(STR(1023));},600);} /* STR1023 累了該休息（原版警告接入） */
+  if(rpg.cur[5]>0)window._staminaWarned=false;
+  const m=window._evMatch;
+  if(m&&m.game===game){m.rounds++;m.net+=net;
+    if(net>0){m.wins++;m.winAmt+=net;}else if(net<0){m.losses++;m.lossAmt+=-net;}
+    else m.draws++;}
+};
 
 /* ---------- 場所室內（原圖 HOUSE＋B4 矩形熱區） ---------- */
 function placeBase(id){
@@ -72,11 +185,12 @@ function placeBase(id){
 function rectHot(p,idx,label,fn,snd,opt){
   const r=p.rects[idx];if(!r||!r[2]||!r[3])return;
   hot(r[0],r[1],r[2],r[3],label,fn,Object.assign(
-    {hover:on=>{if(on&&snd)sfx(snd);}},opt||{}));
+    {tip:label,hover:on=>{if(on&&snd)sfx(snd);}},opt||{}));
 }
 function showPlace(id){
   const p=place4(id);if(!p)return showTown();
   placeBase(id);
+  if(p.type===6)return secretPlace(p); /* 畢拾居15/天九閣23 0x4291d0 */
   if(p.type===1)return hotelPlace(p);
   if(p.type===2)return shopPlace(p);
   if(p.type===3)return barPlace(p);
@@ -85,25 +199,35 @@ function showPlace(id){
 function casinoPlace(p){ /* 0x428840 */
   const hasRect=p.rects&&p.rects.some(r=>r&&r[2]&&r[3]);
   if(!hasRect){ /* B4矩形全零場所：補基本操作避免卡死（適配明標） */
+    const visBtn=(x,label,fn,opt)=>{rect(x,330,120,40,'rgba(0,0,0,.55)');
+      txt(x,340,label,{size:16,w:120,align:'center',color:COL_YEL});
+      hot(x,330,120,40,label,fn,opt);};
     if(p.type===5){
-      hot(16,330,120,40,'鑑定考試',()=>examPlace(p));
-      hot(146,330,120,40,'修鍊',()=>trainPlace(p));
+      visBtn(16,'鑑定考試',()=>examPlace(p));
+      visBtn(146,'修鍊',()=>trainPlace(p));
     }
-    hot(500,330,120,40,'離開',leavePlace);
+    (p.hiddenGames||[]).forEach((g,i)=>visBtn(276+i*120,
+      (D.games&&D.games[g])||('賭局'+g),
+      ()=>enterPlaceGame4(p,g,p.games.length+i),{touchOrder:10+i}));
+    visBtn(500,'離開',leavePlace);
     hot(6,405,50,70,'系統',showSysMenu,{touchOrder:60,touchLabel:'系統選單'});
     buildTouch();return;
   }
-  /* 賭局直列圖示 x405 y70+i*54 54x68，圖集 gbicons srcX=id*136，不足補空至7 */
+  /* 賭局圖示底列（0x4288bc：建立鈕 arg4=x=70+i*54、arg5=y=405、
+     w54 h68；繪製 0x428ad3 srcY=id*136、空位 srcY=2312 補至7格，
+     空位 x 亦逐格+54）。改前 x/y 顛倒成右側直列壓住場景與 HUD、
+     步距54<高68 使圖示下文字被下一格切掉（使用者截圖）。 */
   for(let i=0;i<7;i++){
-    const g=p.games[i],y=70+i*54;
+    const g=p.games[i],x=70+i*54;
     if(g!=null){
-      sprite('gbicons',405,y,54,68,g*136,2448); /* 直條54x2448，每格136 */
+      sprite('gbicons',x,405,54,68,g*136,2448); /* 直條54x2448，每格136 */
       const gname=(D.games&&D.games[g]&&(D.games[g].name||D.games[g]))||('賭局'+g);
-      hot(405,y,54,68,gname,
+      hot(x,405,54,68,gname,
         ()=>enterPlaceGame4(p,g,i),
-        {hover:on=>{if(on)gameInfo4(p,g,i);},onRight:()=>gameInfo4(p,g,i),
+        {hover:on=>{if(on)gameInfo4(p,g,i,x);else hideGameInfo4();},
+         onRight:()=>gameInfo4(p,g,i,x),
          touchOrder:i,touchRightLabel:gname+'・說明'});
-    }else sprite('gbicons',405,y,54,68,2312,2448);
+    }else sprite('gbicons',x,405,54,68,2312,2448);
   }
   rectHot(p,1,'離開',leavePlace,'menu');            /* 0x526=RectB */
   rectHot(p,0,'賭局清單',e=>gameList4(p,e),'menu',{touchOrder:60}); /* 0x527=RectA */
@@ -115,28 +239,49 @@ function casinoPlace(p){ /* 0x428840 */
     if(p.id===0)rectHot(p,3,'撿錢',()=>{               /* 0x52c：現金<1000給1000 */
       if(rpg.cash<1000){rpg.cash+=1000;msgBox(STR(1061),()=>showPlace(p.id));}
       else showPlace(p.id);},'menu');
-    if(p.id===3)rectHot(p,3,'撿賭倍券',()=>{           /* 0x52d */
-      rpg.coupons=(rpg.coupons||0)+1;
-      msgBox(STR(1062),()=>showPlace(p.id));},'menu');
+    if(p.id===3)rectHot(p,3,'撿賭倍券',()=>{           /* 0x4290ff：僅券=0 */
+      if(!(rpg.coupons>0)){rpg.coupons=1;
+        msgBox(STR(1062),()=>showPlace(p.id));}
+      else showPlace(p.id);},'menu');
   }
   buildTouch();
 }
-function gameInfo4(p,g,i){ /* 0x42a130+0x42a4d0 賭局資訊框（座標推定） */
-  document.querySelectorAll('.ginfo').forEach(e=>e.remove());
+function hideGameInfo4(){document.querySelectorAll('.ginfo').forEach(e=>e.remove());}
+function gameInfo4(p,g,i,iconX){ /* 0x42a4d0 資訊窗：寬150、高80
+   （min=max 時60、場所22賭局17時100），三列文字控制 (10,10/30/50,
+   130x20)；字串 0x479658最大注:/479664最小注:/479670每 台 :/
+   47967c基 底 :/479688基本數:。改前底部一列黃字壓場景且不消失。 */
+  hideGameInfo4();
   if(i==null)i=p.games.indexOf(g);
-  let s=((D.games&&D.games[g]&&(D.games[g].name||D.games[g]))||('賭局'+g))+
-    '　下注 '+fmt(p.minBet[i])+'～'+fmt(p.maxBet[i]);
-  if(p.id===22&&rpg.cash<100000000)s=STR(2033);
-  const t=txt(60,368,s,{size:15,w:520,color:COL_YEL});t.classList.add('ginfo');
+  const name=(D.games&&D.games[g]&&(D.games[g].name||D.games[g]))||('賭局'+g);
+  const mn=p.minBet[i],mx=p.maxBet[i];
+  let lines=[name];
+  if(p.id===22&&rpg.cash<100000000)lines=[STR(2033)];
+  else if(mn!=null&&mx!=null){
+    if(mn===mx)lines.push('基本數: '+fmt(mn));
+    else if(mn>mx)lines.push('基 底 : '+fmt(mn),'每 台 : '+fmt(mx));
+    else lines.push('最小注: '+fmt(mn),'最大注: '+fmt(mx));
+  }
+  const w=150,h=lines.length>2?80:60;
+  const x=Math.max(4,Math.min((iconX!=null?iconX:70)-48,640-w-4));
+  const y=405-h-6; /* 圖示上方（原版隨游標，位置適配明標） */
+  const box=rect(x,y,w,h,'rgba(0,0,0,.78)');box.classList.add('ginfo');
+  box.style.border='1px solid #8a6d2f';box.style.pointerEvents='none';
+  lines.forEach((s,k)=>{const t=txt(x+10,y+10+k*20,s,
+    {size:15,w:130,color:k?COL_YEL:COL_NAME,nowrap:true});
+    t.classList.add('ginfo');});
 }
 function gameList4(p,e){ /* 0x429e30 清單寬120 */
   if(p.id===22&&rpg.cash<100000000)return msgBox(STR(2033),()=>showPlace(p.id));
-  const names=p.games.map(g=>(D.games&&D.games[g]&&(D.games[g].name||D.games[g]))||('賭局'+g));
+  /* 隱藏賭局 hiddenGames：現金達門檻後清單併列（入口條件推定明標，金額沿場所表外推定） */
+  const allGames=p.games.concat((p.hiddenGames||[]).filter(g=>!p.games.includes(g)));
+  const names=allGames.map(g=>(D.games&&D.games[g]&&(D.games[g].name||D.games[g]))||('賭局'+g));
   const cp=e&&window.canvasPoint?canvasPoint(e):null;
-  listBox('',names,cp?cp.x:200,cp?cp.y:120,120,i=>enterPlaceGame4(p,p.games[i],i),
+  listBox('',names,cp?cp.x:200,cp?cp.y:120,120,i=>enterPlaceGame4(p,allGames[i],i),
     ()=>showPlace(p.id));
 }
 function enterPlaceGame4(p,g,i){
+  if(i!=null&&i>=p.games.length)i=null; /* 隱藏賭局無場所注額表，不借用其他賭局金額 */
   if(p.id===22&&rpg.cash<100000000)return msgBox(STR(2033),()=>showPlace(p.id));
   if(g===2||g===8||g===12){ /* 押寶/輪盤/接龍（整合修正：原id7羅宋/14挑一張）：休閒錢包與 RPG 現金同步（追加適配） */
     leisure.cash=rpg.cash;leisure.name=rpg.name;
@@ -158,19 +303,22 @@ const EXAM=[ /* 0x428ec0/0x429ef0 表（基址+1150*4）：名稱/賭局/起始�
 function examPlace(p){ /* 0x428ec0：+0x364<1字串1012；清單5項寬200、標題1013 */
   if((rpg.certLevel||0)<1)return msgBox(STR(1012),()=>showPlace(p.id));
   msgBox(STR(1013),()=>listBox('',
-    EXAM.map((e,i)=>e.name+'考試，贏至'+e.target+'萬元'+
-      ((rpg.licenseMask>>i)&1?'（已取得）':'')),
+    EXAM.map(e=>STR(2024).replace('%s',e.name).replace('%d',e.target)), /* 原版字串2024 */
     200,120,200,i=>{
     const e=EXAM[i];
+    if((rpg.licenseMask>>i)&1)return showPlace(p.id); /* 已取得不重考；不加原版沒有的文字 */
     if(rpg.cash<e.start*10000)return msgBox(STR(1014),()=>showPlace(p.id));
     rpg.examLevel=i+1; /* +0x370 */
     msgBox(STR(2024).replace('%s',e.name).replace('%d',e.target)+'\n'+
       STR(2016).replace('%d',e.target),()=>{
       /* 原版以獨立考試資金池（state+0x1c）進行；HTML以現金池近似並揭露：
          進場先扣起始額、離桌結算，達目標發執照（0x42a710） */
-      const pool={cash:e.start*10000};
-      leisure.cash=pool.cash;leisure.name=rpg.name;
-      const back=()=>{window._rpgExit=null;
+      rpg.cash-=e.start*10000; /* 起始額移入考試資金池，離桌返還餘額（推定） */
+      leisure.cash=e.start*10000;leisure.name=rpg.name;
+      let backDone=false;
+      const back=()=>{if(backDone)return;backDone=true;
+        window._rpgExit=null;
+        rpg.cash=Math.min(2000000000,rpg.cash+Math.max(0,leisure.cash));
         if(leisure.cash>=e.target*10000){
           if(!((rpg.licenseMask>>i)&1))rpg.examCount=(rpg.examCount||0)+1;
           rpg.licenseMask|=(1<<i);rpg.examLevel=0;
@@ -180,23 +328,52 @@ function examPlace(p){ /* 0x428ec0：+0x364<1字串1012；清單5項寬200、標
       if(e.game===2)startYabao('rpg-exam',{minBet:1000,maxBet:100000});
       else if(e.game===8)startRoulette('rpg-exam',{minBet:1000,maxBet:100000});
       else if(e.game===9)startBj('leisure',{minBet:1000,maxBet:100000,back});
-      else{window._rpgExit=null;rpg.examLevel=0;
-        return msgBox(e.name+'考試賭局（'+D.games[e.game]+
-          '）尚未實作，無法進行鑑定（未解，不自創玩法）',()=>showPlace(p.id));}
+      else if(e.game===5)startDice2p(5,'leisure',
+        {minBet:1000,maxBet:100000,back}); /* 滿貫王考試 game13 A區 */
+      else if(e.game===10)startTianjiu('leisure',
+        {minBet:1000,maxBet:100000,back}); /* 天九王考試 game14 A區 */
+      else{window._rpgExit=null;rpg.examLevel=0;rpg.cash+=e.start*10000;
+        return showPlace(p.id);} /* 未實作不加原版沒有的文字，清單揭露 */
       buildTouch();
     });
   },()=>showPlace(p.id)));
 }
-function trainPlace(p){ /* 0x428e4c：檢查+0x2c4十格，無道具1011；選單1029 */
-  const ids=rpg.trainBag.filter(Boolean);
+function canTrain(id){ /* 0x4662d0：1可修/0資格不足/-1已修鍊 */
+  const t=R4.xtool[id];if(!id||!t||t.price<=0||!(t.cat&0x10))return 0;
+  if(t.sub>(rpg.certLevel||0))return 0;
+  const bit=5*(t.sub-1)+(t.cat&0x0f);
+  const key=bit<0?30+(t.cat&0x0f)-3:bit; /* level0 特殊寶典位元（x86 移位遮罩） */
+  return (((rpg.trainedMask||0)>>>key)&1)?-1:1; /* key可達31（換月寶典），須無號移位 */
+}
+function trainPlace(p){ /* 0x428e4c：僅列可修鍊項目，無則1011 */
+  rpg4Defaults();
+  const ids=[...new Set(rpg.trainBag.filter(id=>id&&canTrain(id)>0))]; /* 同秘笈多本清單去重 */
   if(!ids.length)return msgBox(STR(1011),()=>showPlace(p.id));
   msgBox(STR(1029),()=>listBox('',ids.map(id=>itemName4(id)),200,120,200,
     i=>trainItem4(ids[i],p),()=>showPlace(p.id)));
 }
-function trainItem4(id,p){ /* 0x4662d0/0x466340 公式未解：證據範圍內僅揭露 */
-  const t=R4.xtool[id];
+function trainItem4(id,p){ /* 0x465a7d 點擊分派＋0x466340 修鍊公式 */
+  const t=R4.xtool[id],slot=rpg.trainBag.indexOf(id);
   if(!t||!(t.cat&0x10))return msgBox(STR(1040),()=>showPlace(p.id));
-  msgBox(STR(1029)+'（修鍊效果公式未解，未實作）',()=>showPlace(p.id));
+  const can=canTrain(id);
+  if(can===0)return msgBox(STR(1060),()=>showPlace(p.id));
+  if(can===-1){rpg.cash=Math.min(2000000000,rpg.cash+t.price);
+    if(slot>=0)rpg.trainBag[slot]=0;
+    return msgBox(STR(1065),()=>showPlace(p.id));}
+  if(rpg.cash<t.price)return msgBox(STR(1014),()=>showPlace(p.id));
+  const idx=t.cat&0x0f,bit=5*(t.sub-1)+idx;
+  const key=bit<0?30+idx-3:bit;
+  rpg.trainedMask=((rpg.trainedMask||0)|(1<<key))>>>0;
+  rpg.cash-=t.price;if(slot>=0)rpg.trainBag[slot]=0;
+  msgBox(STR(1032),()=>{ /* 修鍊開始：成長→全回復→屬性增益→3天 */
+    growthAttrib();fullRestore();
+    let gain=(80+rand(40))*10;
+    for(let k=t.sub;k<(rpg.certLevel||0);k++)gain=(gain-t.sub)>>1;
+    if(idx>=0&&idx<5)rpg.attrib[idx]=Math.min(9990,rpg.attrib[idx]+gain);
+    for(let d=0;d<3;d++){recoverAttrib(0);advanceDate(1);}
+    recomputeSceneVal();
+    msgBox(STR(1033),()=>showPlace(p.id));
+  });
 }
 
 /* ---------- 旅館（0x42f010：526離開/527休息/528詢價/529包宿） ---------- */
@@ -216,26 +393,38 @@ function hotelPlace(p){
   },'menu');
   buildTouch();
 }
-function restAtHotel(p,discount,days){ /* 0x42f910：費用=f8*折/10，回復 f12*10 */
+function restAtHotel(p,discount,days){ /* 0x42f010/0x42f910 場景序列還原 */
   discount=discount||10;days=days||1;
   const cost=Math.floor(p.threshold*discount/10);
   if(rpg.cash<cost)return msgBox(STR(1017),()=>showPlace(p.id));
   let done=0;
-  const step=()=>{
-    if(done>=days)return showPlace(p.id);
-    if(tryEventChain(-1))return; /* 每晚前 0x42f3b2 arg=-1 */
-    if(rpg.cash<cost)return msgBox(STR(1017),()=>showPlace(p.id));
-    rpg.cash-=cost;done++;
-    rpg.cur=rpg.cur.map((v,i)=>Math.min(rpg.attrib[i],v+p.recover*10));
-    rpg.toniUse=0;rpg.sceneVal=0;
-    advanceDate(1);
-    if(tryEventChain(1))return;  /* 每晚後 arg=1 */
-    if(days>1&&tryEventChain(-1))return;
-    if(days>1&&tryEventChain(1))return;
-    step();
-  };
-  if(days===1)msgBox(STR(1018),step); /* 包宿不顯示1018（arg=0） */
-  else step();
+  const hotel={cat:2,val:p.id},rest={cat:3,val:99};
+  const doRest=()=>{ /* 0x42f910：成長→扣費→回復 recover*10→換日 */
+    if(rpg.cash<cost){done=days;return;} /* 現金不足停止包宿，但仍走晨檢閘門 */
+    growthAttrib();rpg.cash-=cost;done++;
+    recoverAttrib(p.recover*10);advanceDate(1);};
+  const morning=next=>{ /* 回旅館場景 arg=-1 後 arg=1（閘門 prev=3:99） */
+    rpg._evPrev=rest;rpg._evScene=hotel;
+    if(tryEventChain(-1,()=>{rpg._evPrev=rest;rpg._evScene=hotel;
+      if(tryEventChain(1,next))return;next();}))return;
+    rpg._evPrev=rest;rpg._evScene=hotel;
+    if(tryEventChain(1,next))return;next();};
+  const night=()=>{
+    if(done>=days){rpg._evScene=null;return showPlace(p.id);}
+    rpg._evPrev=hotel;rpg._evScene=rest;
+    const afterRestCheck=()=>morning(night);
+    if(days===1){ /* 單晚：arg=-1→arg=1（休息場景）→休息→晨檢 */
+      const seq=()=>{rpg._evPrev=hotel;rpg._evScene=rest;
+        if(tryEventChain(1,()=>{doRest();afterRestCheck();}))return;
+        doRest();afterRestCheck();};
+      if(tryEventChain(-1,seq))return;seq();
+    }else{ /* 包宿：arg=-1→休息→arg=1（休息場景）→晨檢，逐晚 */
+      const seq=()=>{doRest();rpg._evPrev=hotel;rpg._evScene=rest;
+        if(tryEventChain(1,afterRestCheck))return;afterRestCheck();};
+      if(tryEventChain(-1,seq))return;seq();
+    }};
+  if(days===1)msgBox(STR(1018),night); /* 包宿不顯示1018 */
+  else night();
 }
 
 /* ---------- 藥品/酒格（0x463ad0 繪製、0x463d20 點擊、0x464020 說明） ---------- */
@@ -253,8 +442,10 @@ function gridCells(mode){ /* mode0玩家藥欄15/mode1買藥25/mode2買酒5 */
 function drawGrid(mode,onPick){
   gridCells(mode).forEach(c=>{
     if(c.id){
-      if(mode===2)sprite('wines1',c.x,c.y,24,24,(c.id-1001)*24,96);
-      else sprite('tonics1',c.x,c.y,24,24,(c.id-1)*24,720);
+      if(mode===2){if(c.id>=1001&&c.id<=1004)
+        sprite('wines1',c.x,c.y,24,24,(c.id-1001)*24,96);}
+      /* 1005/1006原版無效id不繪圖（改前落入藥品圖集越界格） */
+      else if(c.id>=1&&c.id<=30)sprite('tonics1',c.x,c.y,24,24,(c.id-1)*24,720);
       if(mode===0)txt(c.x+14,c.y+12,String(rpg.toniCnt[c.i]||0),{size:12,color:'#fff'});
     }
     const label=c.id?(mode===2?(R4.wine[c.id]||{}).name||('酒'+c.id)
@@ -285,19 +476,21 @@ function addToni(id){ /* 0x464350 同id堆疊上限3，15格滿失敗 */
 }
 function useToni(slot){ /* 0x464400 公式 */
   const id=rpg.toniBag[slot],t=R4.toni[id];if(!t)return false;
+  if(rpg.cur[t.sub%6]>=rpg.attrib[t.sub%6])return false; /* 已滿不消耗（防誤用） */
   rpg.toniUse=(rpg.toniUse||0)+1;
-  let amount=Math.floor(t.effect/rpg.toniUse);
-  const digits=String(Math.floor(rpg.cash/10)).length;
-  if(digits>4)amount=Math.floor(amount/digits);
+  let amount=Math.trunc(t.effect/rpg.toniUse);
+  let digits=0,cash10=Math.trunc(rpg.cash/10);
+  while(cash10>0){digits++;cash10=Math.trunc(cash10/10);}
+  if(digits>4)amount=Math.trunc(amount/digits);
   const idx=t.sub%6;
-  const gain=t.cat===1?Math.floor(amount*rpg.attrib[idx]/100):amount*10;
+  const gain=t.cat!==0?Math.trunc(amount*rpg.attrib[idx]/100):amount*10;
   rpg.cur[idx]=Math.min(rpg.attrib[idx],rpg.cur[idx]+gain);
   rpg.toniCnt[slot]--;if(rpg.toniCnt[slot]<=0){rpg.toniBag[slot]=0;rpg.toniCnt[slot]=0;}
   return true;
 }
 function sellToni(slot){ /* mode0賣出原價 0x4415f0 */
   const id=rpg.toniBag[slot],t=R4.toni[id];if(!t)return;
-  rpg.cash+=t.price;
+  rpg.cash=Math.min(2000000000,rpg.cash+t.price);
   rpg.toniCnt[slot]--;if(rpg.toniCnt[slot]<=0){rpg.toniBag[slot]=0;rpg.toniCnt[slot]=0;}
   return t;
 }
@@ -305,11 +498,16 @@ function sellToni(slot){ /* mode0賣出原價 0x4415f0 */
 /* ---------- 酒吧（0x463400） ---------- */
 function barPlace(p){
   rectHot(p,0,'離開',leavePlace,'menu');          /* 0x526=RectA */
+  (p.hiddenGames||[]).forEach((g,i)=>{const lb=(D.games&&D.games[g])||('賭局'+g);
+    rect(120+i*120,330,110,40,'rgba(0,0,0,.55)');
+    txt(120+i*120,340,lb,{size:16,w:110,align:'center',color:COL_YEL});
+    hot(120+i*120,330,110,40,lb,
+    ()=>enterPlaceGame4(p,g,p.games.length+i),{touchOrder:10+i});});
   rectHot(p,1,'買藥品',()=>toniWindow(p),'menu'); /* 0x7d1=RectB */
   rectHot(p,2,'買酒',()=>wineWindow(p),'menu');   /* 0x7d2=RectC */
   rectHot(p,3,'特殊',()=>{                            /* 0x52e=RectD */
-    if(rpg.toniBag.every(v=>!v)&&rpg.cash<=5000){
-      addToni(26);msgBox(STR(1063),()=>showPlace(p.id));
+    if(rpg.toniBag.every(v=>!v)&&rpg.cash<=5000&&addToni(26)){
+      msgBox(STR(1063),()=>showPlace(p.id));
     }else showPlace(p.id);},'menu');
   buildTouch();
 }
@@ -318,7 +516,8 @@ function toniWindow(p){ /* 0x463730：mode0+mode1 兩格，訊息1034 */
   txt(95,180,STR(1034),{size:15,w:480,color:COL_YEL});
   drawGrid(0,c=>{ if(!c.id)return;
     listBox('',['使用','賣出'],c.x,c.y+26,90,i=>{
-      if(i===0){useToni(c.i);toniWindow(p);}
+      if(i===0){if(!useToni(c.i))return toniWindow(p); /* 原版無此文字，不添加 */
+        toniWindow(p);}
       else{const t=sellToni(c.i);
         msgBox(STR(2014).replace('%s',t.name).replace('%ld',fmt(t.price)),
           ()=>toniWindow(p));}
@@ -345,9 +544,10 @@ function wineWindow(p){ /* 0x4638f0：最低消費2015，買酒1035/1036，效�
     if(!t)return msgBox(STR(1036),()=>wineWindow(p)); /* 無效id原版照錄 */
     if(rpg.cash<t.price)return msgBox(STR(1036),()=>wineWindow(p));
     rpg.cash-=t.price;
-    rpg.cur[5]=Math.min(rpg.attrib[5],rpg.cur[5]+t.effect*10);
+    const wi=(t.sub||5)%6;
+    rpg.cur[wi]=Math.min(rpg.attrib[wi],rpg.cur[wi]+t.effect*10);
     msgBox(STR(2012).replace('%s',t.name).replace('%ld',fmt(t.price))+'\n'+STR(1035),
-      ()=>showPlace(p.id));});
+      ()=>wineWindow(p));}); /* 買酒後留酒窗可續點（呈現適配） */
   hot(296,220,110,158,'離開',()=>showPlace(p.id));
   buildTouch();
 }
@@ -355,6 +555,11 @@ function wineWindow(p){ /* 0x4638f0：最低消費2015，買酒1035/1036，效�
 /* ---------- 商店（0x464980 固定熱區） ---------- */
 function shopPlace(p){
   hot(0,100,100,250,'離開',leavePlace);
+  (p.hiddenGames||[]).forEach((g,i)=>{const lb=(D.games&&D.games[g])||('賭局'+g);
+    rect(120+i*120,330,110,40,'rgba(0,0,0,.55)');
+    txt(120+i*120,340,lb,{size:16,w:110,align:'center',color:COL_YEL});
+    hot(120+i*120,330,110,40,lb,
+    ()=>enterPlaceGame4(p,g,p.games.length+i),{touchOrder:10+i});});
   hot(280,250,150,90,'買賣道具',()=>shopWindow(p,'shop'),{touchRole:'primary'});
   hot(330,140,60,90,'稀有道具',()=>{
     if(rpg.stock.rare.every(v=>!v))msgBox(STR(1027),()=>showPlace(p.id));
@@ -399,6 +604,7 @@ function shopWindow(p,kind){ /* 0x464c10/0x464e30，訊息2010 */
     drawShopGrid(rpg.toolBag,95,'bag',c=>sellTool(p,c,kind));
   }else if(kind==='rare'){
     drawShopGrid(rpg.stock.rare,234,'rare',c=>buyTool(p,c,'rare'));
+    drawShopGrid(rpg.xtoolBag,95,'bag',c=>sellTool(p,c,kind));
   }else{
     drawShopGrid(rpg.toolBag,95,'bag',c=>sellTool(p,c,kind));
     drawShopGrid(rpg.xtoolBag,253,'bag',c=>sellTool(p,c,kind));
@@ -409,6 +615,7 @@ function shopWindow(p,kind){ /* 0x464c10/0x464e30，訊息2010 */
 function buyTool(p,c,kind){ /* mode2/3：現金不足1031/1030，確認2011，成交2012 */
   if(!c.id)return;
   const price=itemPrice4(c.id);
+  if(!(price>0))return shopWindow(p,kind); /* 價格0/缺資料不免費取得 */
   if(rpg.cash<price)return msgBox(STR(kind==='rare'?1030:1031),
     ()=>shopWindow(p,kind));
   confirmBox(STR(2011).replace('%s',itemName4(c.id)).replace('%ld',fmt(price)),()=>{
@@ -423,9 +630,127 @@ function sellTool(p,c,kind){ /* 賣出折數計價 price*折/10，訊息2014 */
   if(!c.id)return;
   const bag=bagFor(c.id),slot=(bag[c.i]===c.id?c.i:bag.indexOf(c.id));
   const price=Math.floor(itemPrice4(c.id)*rpg.stock.discount/10);
-  rpg.cash+=price;if(slot>=0)bag[slot]=0;
+  rpg.cash=Math.min(2000000000,rpg.cash+price);if(slot>=0)bag[slot]=0;
   msgBox(STR(2014).replace('%s',itemName4(c.id)).replace('%ld',fmt(price)),
     ()=>shopWindow(p,kind||'shop'));
+}
+
+
+/* ---------- 步數謎題 game50（0x409010，puzzle3.bmp） ----------
+   7格一列：初值 [5,4,3,2,1,0,-1]（0x409330(1)），點格與距離1或2的空格(-1)
+   交換（0x4091d8 鄰格檢查），步數 0x480298 每交換+1；完成判定 0x409300：
+   空格在首或尾且其餘 0..5 依序。點空格=結束，未完成先確認「確定要結束？」
+   （0x477514），確定步數設 0x7d64。事件 0x420c40：步數>參數(30)旗標=1否則0。
+   格座標：按鈕 x=5+i*34? 原 init 迴圈 x=5步距0x22至0xf3、y=5、34x34、id 0xbb8+i；
+   背景 puzzle3 (512x320) 於 (110,60)（0x409040 4195b0 參數推定）。 */
+function startPuzzle50(onDone){
+  const board=[5,4,3,2,1,0,-1];let steps=0,done=false;
+  const solved=()=>{const a=board[0]<0?board.slice(1):board.slice(0,6);
+    return a.every((v,i)=>v===i);};
+  const finish=v=>{if(done)return;done=true;onDone&&onDone(v);};
+  const render=()=>{
+    clearScreen('puzzle50');rect(0,0,640,480,'#000');
+    if(A('puzzle3'))img('puzzle3',0,0,640,400);
+    drawRpgHud();
+    txt(64,372,String(steps),{size:17,w:400,color:COL_YEL,bold:true});
+    /* game15整合：B原版無「步數」字串只顯示數字 + D移除說明字（豎版大文字框保留） */
+    board.forEach((v,i)=>{
+      const x=224+i*27,y=112; /* 對齊puzzle3七槽 */
+      rect(x,y,25,34,v<0?'rgba(0,0,0,.25)':'rgba(60,44,16,.92)');
+      if(v>=0)txt(x,y+6,String(v+1),{size:20,w:28,align:'center',color:COL_YEL,bold:true});
+      hot(x,y,25,34,v<0?'空格（結束）':'格 '+(v+1),()=>{
+        if(v<0){ /* 點空格結束 */
+          if(solved())return finish(steps);
+          return confirmBox('確定要結束？',()=>finish(0x7d64),render);
+        }
+        const e=board.indexOf(-1);
+        if(Math.abs(e-i)===1||Math.abs(e-i)===2){
+          [board[i],board[e]]=[board[e],board[i]];steps++;sfx('menu');
+          if(solved()){render();return finish(steps);} /* 原版無完成訊息文字 */
+        }
+        render();
+      },{touchOrder:i,touchLabel:v<0?'結束謎題':'移動 '+(v+1)});
+    });
+    buildTouch();
+    if(window.PortraitText)PortraitText.show({kind:'text',title:'步數謎題',
+      text:board.map(v=>v<0?'　':v+1).join(' ')+'　'+steps,
+      hint:'三十步內解決',compact:true}); /* 只用事件原文字，不加說明文字 */
+  };
+  render();
+}
+/* ---------- 挑一張 game14（0x449f70） ----------
+   52張牌背兩列（x=20步距20、y=50/300、20x96熱區、末張71寬）；雙方隱藏牌
+   rand(51)+1 各一（0x44a250），先手旗標 0x48bc74：能力相等=0、差0x36或
+   rand(2)=1 時交換兩牌且旗標=1（能力欄位對應未全解，以透視屬性差推定明標）；
+   牌值解碼 0x44a960：((c%4)*13+floor(c/4)+1) 對13取餘(0→13)。
+   點任一牌背翻開兩牌結算 0x44a9a0：無現金，僅勝/負計數與音效16/18，
+   之後繼續/離開詢問（0x446ed0）。事件勝負以旗標計（mode1/3）。 */
+function pickCardVal(c){const v=((c%4)*13+Math.floor(c/4)+1)%13;return v===0?13:v;}
+function startPick14(onDone){
+  let a=rand(51)+1,b=rand(51)+1,first=0;
+  const diff=(rpg.attrib[2]||0)-(rpg.attrib[3]||0); /* 能力差推定 */
+  if(diff===0x36||(diff!==0&&rand(2)===1)){[a,b]=[b,a];first=1;}
+  let revealed=false;
+  const render=()=>{
+    clearScreen('pick14');rect(0,0,640,400,'#123524');drawRpgHud();sceneMusic(6);
+    /* game15 D：「挑一張：點任一張牌比大」自加標題移除，
+       改牌背游標停留提示；畫面回原版乾淨 */
+    for(let row=0;row<2;row++)for(let i=0;i<26;i++){
+      const x=20+i*20,y=row?300:50;
+      cardEl(null,x,y,true);
+      if(!revealed)hot(x,y,i===25?71:20,96,'牌背 '+(row*26+i+1),()=>{
+        revealed=true;sfx(first?'win':'lose');
+        if(window.rpgSettle)rpgSettle(14,0,'rpg-event');
+        render(); /* B：原版無勝負訊息，翻牌後點繼續1079；D：牌背停留提示保留，不用msgBox自加勝負字 */
+      },{noTouch:i>0,tip:'點任一張牌比大'});
+    }
+    if(revealed){
+      const ca={s:a%4,r:pickCardVal(a)},cb={s:b%4,r:pickCardVal(b)};
+      cardEl(ca,60,150,false);cardEl(cb,510,150,false);
+      /* game15 D：「你的牌/對手的牌」自加標籤移除（同挑一張賭局）；B繼續鈕保留 */
+      hot(270,404,100,60,STR(1079),()=>onDone&&onDone(first),{touchRole:'primary'});
+    }
+    hot(500,404,120,60,'離開',()=>onDone&&onDone(first),{touchRole:'back'});
+    buildTouch();
+  };
+  render();
+}
+/* ---------- CHAT 狀況泡泡（0x4487b0） ----------
+   資料 data/chat.js：12賭局檔 section×6人物變體組×隨機句（ENC解碼照錄）；
+   變體=人物紀錄值-1 夾0..5，該組句數0時退回第0組（0x448813）；
+   settings.tableTalk 關閉不顯示。泡泡不擋操作、2.6秒消失（呈現適配）。 */
+function chatLine(game,section,variant){
+  const secs=(window.CHATDATA||{})[game];if(!secs||!secs[section])return null;
+  let g=secs[section].groups[Math.max(0,Math.min(5,variant||0))];
+  if(!g||!g.length)g=secs[section].groups[0];
+  return g&&g.length?g[rand(g.length)]:null;
+}
+window.chatBubble=function(game,section,variant,x,y){
+  if(!settings.tableTalk)return null;
+  const line=chatLine(game,section,variant);if(!line)return null;
+  const w=Math.min(300,Math.max(140,byteLen(line)*8+24));
+  const bx=Math.max(4,Math.min(x==null?170:x,640-w-4)),by=y==null?90:y;
+  const parts=bubbleBox(bx,by,w,64);
+  const t=txt(bx+12,by+10,line,{size:15,w:w-24,color:COL_YEL});
+  t.classList.add('dlg');
+  sfx('bubble');
+  setTimeout(()=>{parts.forEach(e=>e.remove());t.remove();},2600);
+  return line;
+};
+/* 畢拾居/天九閣（type6，0x4291d0）：離開(0,100,100,250)、
+   左鈕(270,190,20,30) id527、右鈕(470,190,20,30) id529=步數謎題；
+   左鈕天九閣=天九(0x460000)/畢拾居=0x40f410+0x4293c0，未實作揭露不自創 */
+function secretPlace(p){
+  hot(0,100,100,250,'離開',leavePlace);
+  hot(270,190,20,30,p.id===23?'天九牌':'機關',()=>
+    p.id===23?startNewGame(10,'rpg',{minBet:1000,maxBet:100000,
+      back:()=>showPlace(p.id)}):showPlace(p.id),
+    {touchOrder:0}); /* 天九閣左鈕=天九 0x460000（game14已實作）；畢拾居機關未解不加文字 */
+  hot(470,190,20,30,'步數謎題',()=>
+    startPuzzle50(()=>showPlace(p.id)),
+    {touchOrder:1,touchRole:'primary'}); /* 不加原版沒有的步數訊息 */
+  hot(6,405,50,70,'系統',showSysMenu,{touchOrder:60,touchLabel:'系統選單'});
+  buildTouch();
 }
 
 /* ---------- EVENT 引擎（0x421bc0 觸發、0x4206d0 日期碼、0x4221b0 分派） ----------
@@ -455,12 +780,14 @@ function dateCondOk(code){ /* 0x4206d0 跳表：0/5-99/103預設成立 */
 }
 function hasItem4(id){ /* 0x41d990 */
   rpg4Defaults();
-  if(id<0)return true;
+  if(id==null||id<0)return true;
+  if(id===0)return false; /* 0=空格，不得誤判持有 */
   if(id<1001)return rpg.toolBag.includes(id);
   if(id<2001)return rpg.xtoolBag.includes(id);
   return (rpg.certLevel||0)>id-2001;
 }
-function evScene(){return rpg.place>=0?{cat:2,val:rpg.place}:{cat:1,val:rpg.category};}
+function evScene(){if(rpg._evScene)return rpg._evScene;
+  return rpg.place>=0?{cat:2,val:rpg.place}:{cat:1,val:rpg.category};}
 function evPrevScene(){
   if(rpg._evPrev)return rpg._evPrev;
   if(rpg.prevPlace>=0)return{cat:2,val:rpg.prevPlace};
@@ -471,7 +798,7 @@ function sceneMatch(cat,val,sc){
   if(cat===2&&val===30)return sc.cat===2&&[4,10,16].includes(sc.val);
   if(cat===2&&val===1000){const p=sc.cat===2?place4(sc.val):null;
     return !!(p&&p.type===0);}
-  if(cat===3&&val===99)return sc.cat===3||(sc.cat===2&&[4,10,16].includes(sc.val));
+  if(cat===3&&val===99)return sc.cat===3&&sc.val===99; /* 99 為字面值，非萬用 */
   return sc.cat===cat&&sc.val===val;
 }
 function eventEligible(h,arg){
@@ -486,7 +813,7 @@ function eventEligible(h,arg){
   if(!dateCondOk(h.date_cond||0))return false;
   return true;
 }
-function tryEventChain(arg){
+function tryEventChain(arg,onEnd){
   if(evCtx)return false;
   let h=eventHeader(rpg.nextPerson),guard=0;
   while(h&&h.part_end<0&&guard++<16){ /* 閘門人物：資格成立才鏈下一人 */
@@ -494,9 +821,24 @@ function tryEventChain(arg){
     rpg.nextPerson=h.next_person_id;h=eventHeader(rpg.nextPerson);
   }
   if(!h||h.part_end<0||!eventEligible(h,arg))return false;
-  runEvent(h);return true;
+  runEvent(h,onEnd);return true;
+}
+function runEvent(h,onEnd){ /* 覆寫 game.js 版：支援 onEnd 續行 */
+  evCtx={h,pc:h.part_start,savedCash:null,onEnd:onEnd||null};
+  sceneMusic(8);evStep();
+}
+function evEnd(chain){ /* 事件結束回目前場景（場所/城鎮），非一律城鎮 */
+  if(evCtx&&evCtx.ending){evCtx=null;window._evMatch=null;return showMenu();}
+  const next=evCtx&&evCtx.h.next_person_id;
+  const onEnd=evCtx&&evCtx.onEnd;
+  evCtx=null;rpg.eventPart=null;window._evMatch=null;
+  if(chain&&next)rpg.nextPerson=next;
+  if(onEnd)return onEnd();
+  rpg._evScene=null;
+  if(rpg.place>=0)showPlace(rpg.place);else showTown();
 }
 function evBackground(){
+  if(evCtx)evCtx._fxBg=false;
   clearScreen('event');
   if(rpg.place>=0&&rpg.place!==15&&A('house'+String(rpg.place).padStart(2,'0')))
     img('house'+String(rpg.place).padStart(2,'0'),0,0,640,400);
@@ -509,14 +851,18 @@ function evTalk(file,sec,done){
     evBackground();
     if(i>=lines.length)return done();
     const line=lines[i++];
-    dialogBox(line.who,line.text,step); /* who=人物id，頭像0x447170 */
+    dialogBox(line.who,line.text,step,{rawPid:true}); /* who=人物id，頭像0x447170 */
   };step();
 }
 function evParts(h){return (R4.events[h._file]||{parts:[]}).parts;}
 function addCash4(v){ /* 0x4415f0：上限20億、下限0 */
   rpg.cash=Math.max(0,Math.min(2000000000,rpg.cash+v));}
+function evOnce(fn){let done=false;return()=>{if(done)return;done=true;fn();};}
 function evStep(){
   if(!evCtx)return;
+  evCtx._depth=(evCtx._depth||0)+1;
+  if(evCtx._depth>2000){evCtx._depth=0;return evEnd(true);} /* 跳躍迴圈防爆棧 */
+  const _d=evCtx._depth;
   const{h}=evCtx;
   if(evCtx.pc>h.part_end)return evEnd(true);
   const part=evParts(h).find(p=>p.part===evCtx.pc);
@@ -538,108 +884,185 @@ function evStep(){
       clearScreen('event-flc');rect(0,0,640,480,'#000');drawRpgHud();
       const name=(r.flc||r.name||'').replace(/\.(flc|avi)$/i,'');
       const src=A(name,'mp4');
+      const once=evOnce(next);
       if(src){const v=el('video',r.x||180,r.y||95,r.width||280,r.height||210);
         v.src=src;v.autoplay=true;v.muted=true;v.playsInline=true;
-        v.onended=next;}
-      hot(0,0,640,400,'繼續',next);buildTouch();return;}
+        v.onended=once;v.onerror=once;}
+      hot(0,0,640,400,'繼續',once);buildTouch();return;}
     case 5:{const f=r.fields||[],g=f[0];
-      const flagId=f[10]||0,rounds=Math.max(1,f[4]||1);
-      const finish=net=>{rpg.flags[flagId]=net>0?0:net<0?1:2;next();};
-      const before=rpg.cash;
-      if(g===15)return startBig2('rpg-event',rounds,()=>finish(rpg.cash-before));
-      if(g===9){let left=rounds;
-        const play=()=>startBj('rpg',{minBet:f[11]||100,
-          maxBet:Math.max(f[12]||0,f[11]||100),
-          onDone:()=>{if(--left>0)play();else finish(rpg.cash-before);}});
-        return play();}
-      if(g===0){let left=rounds;
-        const play=()=>startRed0('rpg',{base:f[11]||100,onSettle:()=>{
-          if(--left>0)play();else finish(rpg.cash-before);}});
-        return play();}
-      if(g===2||g===8||g===12){
+      /* 0x41e880：f3=比賽模式 f4=參數 f5=對手數 f10=旗標 f11/12=注額上下限。
+         結束條件 0x448c2b、旗標 0x41eb44 起分模式計算。 */
+      const mode=f[3],param=f[4],flagId=f[10]||0;
+      /* game15 A：麻將事件分派接通（handler表0x479318[16]=0x433b60，
+         事件引擎0x41e880依game id分派）。實查全22 EVENT檔75筆type5
+         無一筆g=16（分布0/2/3/4/5/7/8/9/12/14/15/50），原「事件暫停」
+         為多餘阻擋；接通後若資料有麻將場次依mode/param/min/max續行。 */
+      const m=window._evMatch={game:g,mode,param,rounds:0,wins:0,losses:0,
+        draws:0,winAmt:0,lossAmt:0,net:0};
+      const target=mode===9?[5,5,10][param]||5 /* 循環賽回合（param0推定5） */
+        :mode===10?param:param;
+      const ended=()=>{
+        switch(mode){
+          case 1:case 10:case 15:case 9:return m.rounds>=target;
+          case 2:return Math.abs(m.winAmt-m.lossAmt)>=param;
+          case 3:case 5:case 13:
+            return m.wins>=param||m.losses>=param;
+          case 12:return m.wins>param||m.losses>param; /* 0x448f2f 嚴格大於 */
+          case 7:return m.wins>=param*2||m.losses>=param*2; /* 先拿十支 */
+          case 8:return m.wins>=param||m.losses>=param;
+          case 11:return m.net>=param||rpg.cash<=0; /* 大賽目標/淘汰近似 */
+          default:return m.rounds>=Math.max(1,param);
+        }};
+      const finish=()=>{window._evMatch=null;
+        /* 旗標跳表 0x41edbc：mode1/2比贏輸額、3比勝敗場、5配對和、7/8比旗數、
+           9僅末段(param2)寫勝者、10不寫旗、11/15寫勝者序、12/13比計分 */
+        if(mode===1||mode===2)
+          rpg.flags[flagId]=m.winAmt>m.lossAmt?0:m.winAmt<m.lossAmt?1:2;
+        else if(mode===9&&param<2){/* 中途不結旗 */}
+        else if(mode===10){/* 0x41ed56 不寫旗 */}
+        else if(mode===11||mode===15)
+          rpg.flags[flagId]=m.wins>m.losses?0:1; /* 勝者序近似：玩家勝=0 */
+        else rpg.flags[flagId]=m.wins>m.losses?0:m.wins<m.losses?1:2;
+        next();};
+      const mn=f[11]>0?f[11]:0,mx=f[12]>0?f[12]:0; /* 0=不覆寫注額(0x41e8e1)，不自創100 */
+      /* 對手人物 fields[6..8]（0=無）：比賽前顯示原事件文字與對手名 */
+      const opps=[f[6],f[7],f[8]].filter(v=>v>0)
+        .map(v=>(D.persons&&D.persons[v])||('人物'+v));
+      const play=()=>{
+        if(ended())return finish();
+        const roundsBefore=m.rounds;
+        const again=()=>{ /* 離桌未結算不無限重入（適配明標） */
+          if(m.rounds===roundsBefore)return finish();
+          if(ended())return finish();play();};
+        if(g===50)return startPuzzle50(steps=>{ /* 0x420c40 旗標 */
+          m.rounds++;if(steps<=param)m.wins++;else m.losses++;
+          rpg.flags[flagId]=steps>param?1:0;next();});
+        if(g===14)return startPick14(first=>{m.rounds++;
+          if(first)m.wins++;else m.losses++;again();});
+        if(g===15)return startBig2('rpg-event',1,again,mn);
+        if(g===9)return startBj('rpg',{minBet:mn,maxBet:mx,onDone:again});
+        if(g===3||g===4||g===5)
+          return startDice2p(g,'rpg',{minBet:mn,maxBet:mx,back:again});
+        if(g===0)return startRed0('rpg',{base:mn,onSettle:again});
+        if([1,6,7,10,14,16].includes(g)){const r=startNewGame(g,'rpg',
+            {minBet:mn||undefined,maxBet:mx||undefined,back:again});
+          if(mn===0){const st={1:typeof genban!=='undefined'?genban:null,
+            6:typeof tuitong!=='undefined'?tuitong:null,
+            7:typeof luosong!=='undefined'?luosong:null,
+            10:typeof tianjiu!=='undefined'?tianjiu:null}[g];
+            if(st){st.base=0;if(st.perTai!=null)st.perTai=0;}}
+          return r;} /* 整合：A麻將16分派 + B零注額不自創金額 */
+        if(g===13)return startDice13('rpg',{base:mn,maxBet:mx,back:again});
+        if(g===11)return startShow11('rpg',{base:mn,maxBet:mx,back:again});
+        /* 押寶/輪盤/接龍：休閒錢包同步，離桌後未達結束條件重入 */
         leisure.cash=rpg.cash;leisure.name=rpg.name;
-        window._rpgExit={label:'結算離桌',fn:()=>{
-          window._rpgExit=null;rpg.cash=leisure.cash;
-          finish(rpg.cash-before);}};
-        if(g===2)startYabao('rpg-event',{denom:f[11]||100,
-          minBet:f[11]||100,maxBet:Math.max(5000,f[12]||0)});
-        else if(g===8)startRoulette('rpg-event',
-          {minBet:f[11]||100,maxBet:Math.max(5000,f[12]||0)});
-        else startSoli('rpg-event',{base:f[11]||100,
-          back:()=>{rpg.cash=leisure.cash;finish(rpg.cash-before);}});
-        buildTouch();return;}
-      return msgBox((r.text||'')+'（賭局「'+(D.games[g]||g)+
-        '」尚未實作，事件暫停於此；未解不自創玩法）',
-        ()=>{evCtx=null;showTown();});}
+        const leave=()=>{window._rpgExit=null;rpg.cash=leisure.cash;again();};
+        window._rpgExit={label:'結算離桌',fn:leave};
+        if(g===2)startYabao('rpg-event',{denom:mn,minBet:mn,maxBet:mx});
+        else if(g===8)startRoulette('rpg-event',{minBet:mn,maxBet:mx});
+        else startSoli('rpg-event',{base:mn,back:leave});
+        buildTouch();};
+      if(r.text)return msgBox(r.text,play); /* 只顯示事件原文字，不加對手標籤 */
+      return play();}
     case 6:{evBackground();
       dialogBox(r.field_0!=null?r.field_0:20,r.question,null,
-        {options:r.options.slice(0,r.option_count),
+        {rawPid:true,options:r.options.slice(0,r.option_count),
          onPick:i=>{rpg.flags[r.flag_id]=i;next();}});return;}
     case 7:{const f=r.fields||[]; /* [類別,值,等待500]，值-1保留 */
       rpg._evPrev=evScene();
+      if(f[0]===1&&f[1]===-2){evCtx.ending=true;rpg.place=-1;} /* 結局：回主選單 */
       if(f[0]===1&&f[1]>=0){rpg.category=f[1]%4;rpg.place=-1;}
       if(f[0]===2&&f[1]>=0)rpg.place=f[1];
-      if(f[2]>0){evBackground();after(Math.min(f[2],500),next);
-        hot(0,0,640,400,'繼續',next);buildTouch();return;}
+      if(f[2]>0){evBackground();const once=evOnce(next);
+        after(Math.min(f[2],500),once);
+        hot(0,0,640,400,'繼續',once);buildTouch();return;} /* 計時+點擊只推進一次 */
       return next();}
     case 8:{const kind=r.fields[0],id=r.fields[1],n=r.fields[2]||1;
-      rpg.items[id]=(rpg.items[id]||0)+n;
-      if(id===1039)rpg.coupons=(rpg.coupons||0)+n; /* +0x374賭倍券 */
-      else if(kind===1)addTool(id);
+      /* 0x41f070：證書1028-1032→certLevel（0x420c10）；券1039須欄位有空位；
+         藥品堆疊計數+=n（0x420940，無上限3）；1042/1045密碼位元 */
+      if(id>=1028&&id<=1032)
+        rpg.certLevel=Math.max(rpg.certLevel||0,id-1027); /* 不降級 */
+      if(id===1042)rpg.noSee=(rpg.noSee||0)|1;
+      if(id===1045)rpg.noSee=(rpg.noSee||0)|2;
+      let added=false;
+      if(kind===1)added=addTool(id);
       else if(kind===2){const t=R4.xtool[id];
-        if(!(t&&(t.cat&0x80)))addTool(id);}
-      else if(kind===3)for(let k=0;k<n;k++)addToni(id);
-      return msgBox('獲得 '+itemName4(id)+(n>1?' x'+n:''),next);}
+        if(id===1039){if(rpg.xtoolBag.includes(0)){
+          rpg.coupons=Math.min(9999,(rpg.coupons||0)+n);added=true;}}
+        else if(t&&(t.cat&0x80))added=true; /* 證書/特殊不入欄，計數保留 */
+        else added=addTool(id);}
+      else if(kind===3){let slot=rpg.toniBag.indexOf(id);
+        if(slot<0)slot=rpg.toniBag.indexOf(0);
+        if(slot>=0){rpg.toniBag[slot]=id;
+          rpg.toniCnt[slot]=Math.min(99,(rpg.toniCnt[slot]||0)+n);added=true;}}
+      if(added)rpg.items[id]=(rpg.items[id]||0)+n; /* 欄滿未入欄不假計持有 */
+      return msgBox((n>1?'獲  得 ('+n+'*)':'獲     得')+itemName4(id),next);} /* 原版字串0x478850/478860 */
     case 9:{const kind=r.fields[0],id=r.fields[1],n=r.fields[2]||1;
+      /* 0x41f3b0：券/藥計數扣至0為止；道具逐格移除n件 */
       rpg.items[id]=Math.max(0,(rpg.items[id]||0)-n);
       if(id===1039)rpg.coupons=Math.max(0,(rpg.coupons||0)-n);
-      else if(kind===3){const slot=rpg.toniBag.indexOf(id);
-        if(slot>=0){rpg.toniCnt[slot]-=n;
+      else if(kind===3){let left=n;
+        for(let slot=0;slot<15&&left>0;slot++)if(rpg.toniBag[slot]===id){
+          const take=Math.min(left,rpg.toniCnt[slot]||0);
+          rpg.toniCnt[slot]-=take;left-=take;
           if(rpg.toniCnt[slot]<=0){rpg.toniBag[slot]=0;rpg.toniCnt[slot]=0;}}}
-      else{const bag=bagFor(id),slot=bag.indexOf(id);
-        if(slot>=0)bag[slot]=0;}
-      return msgBox('失去 '+itemName4(id)+(n>1?' x'+n:''),next);}
+      else{const bag=bagFor(id);let left=n;
+        for(let slot=0;slot<bag.length&&left>0;slot++)
+          if(bag[slot]===id){bag[slot]=0;left--;}}
+      return msgBox((n>1?'失  去 ('+n+'*)':'失     去')+itemName4(id),next);} /* 原版字串0x47886c/47887c */
     case 10:{if(!rpg.housesClosed.includes(part.index))
         rpg.housesClosed.push(part.index);
       const p=place4(part.index);
-      return msgBox((p?p.name:'')+'關閉了',next);} /* 0x41f6b0 */
+      rpg.housesClosedDays[part.index]=rpg.housesClosedDays[part.index]||1;
+      return msgBox((p?p.name:'')+'關閉',next);} /* 0x41f6b0 "%s關閉" */
     case 11:return evEnd(true);
     case 12:rpg.flags[r.flag_id]=r.value;return next();
     case 13:{const v=rpg.flags[r.flag_id]||0;
-      if(v<0||v>=r.count)return evEnd(true); /* 原版印error並回傳0 */
+      if(v<0||v>=r.count||!r.targets||!Number.isFinite(r.targets[v]))
+        return evEnd(true); /* 原版印error並回傳0 */
       evCtx.pc=r.targets[v]+1;return evStep();}
-    case 14:{const sc=r.place_cat===2?evScene():{cat:1,val:rpg.category};
-      const match=sc.val===r.place_value;
-      evCtx.pc=(match?r.then_target:r.else_target)+1;return evStep();}
-    case 15:evCtx.pc=part.index+1;return evStep();
+    case 14:{const match=sceneMatch(r.place_cat,r.place_value,evScene());
+      const tgt=match?r.then_target:r.else_target;
+      if(!Number.isFinite(tgt))return evEnd(true);
+      evCtx.pc=tgt+1;return evStep();}
+    case 15:if(!Number.isFinite(part.index))return evEnd(true);
+      evCtx.pc=part.index+1;return evStep();
     case 16:{const v=r.value||0;addCash4(v);
-      return msgBox(v>=0?'得到 '+fmt(v)+' 元':'付出 '+fmt(-v)+' 元',next);}
+      return msgBox(v>=0?'得到 '+fmt(v)+' 元':'付出 '+fmt(-v)+' 元',next);} /* 原版0x47889c/478890 */
     case 17:{const idx=(r.attrib_id||0)%6;
       const base=r.target===1?rpg.attrib[idx]:rpg.cur[idx];
       const amt=r.mode===2?Math.trunc(base*r.amount/100):r.amount*10;
-      if(r.target===1)rpg.attrib[idx]=Math.min(9990,rpg.attrib[idx]+amt);
+      if(r.target===1)rpg.attrib[idx]=Math.max(0,Math.min(9990,rpg.attrib[idx]+amt));
       else rpg.cur[idx]=Math.max(0,Math.min(rpg.attrib[idx],rpg.cur[idx]+amt));
-      return msgBox(ATTR_NAMES[idx]+(r.target===1?'的最大值':'的現有值')+
-        (amt>=0?'上升了 ':'下降了 ')+Math.abs(amt),next);}
+      /* 0x41f7d0 訊息顯示原始 amount，mode2 加 % */
+      return msgBox(ATTR_NAMES[idx]+'的'+(r.target===1?'最大值':'現有值')+
+        (r.amount>0?'上升了 ':'下降了 ')+Math.abs(r.amount)+
+        (r.mode===2?' %':''),next);}
     case 18:return next(); /* no-op證實 */
     case 19:{const bmp=(r.bmp||'').replace(/\.bmp$/i,'');
       evBackground();
       if(!bmp||/^null$/i.test(bmp)){
-        const ms=r.packed_timing>0?Math.min(r.packed_timing,3000):800;
-        after(ms,next);hot(0,0,640,400,'繼續',next);buildTouch();return;}
+        const ms=r.packed_timing>0&&r.packed_timing<10000?r.packed_timing:800;
+        const once=evOnce(next);
+        after(ms,once);hot(0,0,640,400,'繼續',once);buildTouch();return;}
       if(A(bmp)){const im=img(bmp,80,70,480,260);im.style.height='auto';}
       hot(0,0,640,400,'繼續',next);buildTouch();return;}
-    case 20:return next(); /* no-op證實 */
-    case 21:rpg.housesClosed=rpg.housesClosed.filter(x=>x!==part.index);
-      return next();
+    case 20:return next(); /* handler 0x41fc00 直接回傳，記錄文字原版不使用 */
+    case 21:{rpg.housesClosed=rpg.housesClosed.filter(x=>x!==part.index);
+      delete rpg.housesClosedDays[part.index];
+      const p=place4(part.index);
+      return msgBox((p?p.name:'')+'重新開張',next);} /* 0x41fc10 */
     case 22:evCtx.h=Object.assign({},h,{next_person_id:part.index});
       return next();
-    case 23:{const v=r.value;evCtx.savedCash=rpg.cash;
-      if(v!==-555)rpg.cash=v; /* 0x41fc80：-555不改只重繪 */
+    case 23:{const v=r.value;evCtx.savedCash=rpg.cash; /* 一律備份 */
+      if(v!==-555&&v!==-43&&Number.isFinite(v))
+        rpg.cash=Math.max(0,Math.min(2000000000,Math.trunc(v)));
       return next();}
-    case 24:if(evCtx.savedCash!=null)rpg.cash=evCtx.savedCash;return next();
+    case 24:if(evCtx.savedCash!=null)
+      rpg.cash=Math.max(0,Math.min(2000000000,evCtx.savedCash));return next();
     case 25:return next(); /* TRAN無資料，未解 */
-    case 26:advanceDate(part.index);rpg.cur=rpg.attrib.slice();return next();
+    case 26:advanceDate(Math.max(0,Math.min(365,part.index||0)));
+      rpg.cur=rpg.attrib.slice();return next(); /* 0x420430 推進天數+現值=最大值，不清成長 */
     case 27:rpg.flags[r.flag_id]=rpg.cash>r.cash_threshold?0:
       (rpg.cash<r.cash_threshold?1:2);return next();
     case 28:{evBackground();
@@ -648,9 +1071,12 @@ function evStep(){
         n+' '+rpg.cur[i]+'/'+rpg.attrib[i],
         {size:15,w:220,color:COL_YEL}));
       hot(0,0,640,400,'繼續',next);buildTouch();return;}
-    case 29:if(!rpg.housesOwned.includes(part.index))
+    case 29:{if(!rpg.housesOwned.includes(part.index))
         rpg.housesOwned.push(part.index);
-      return next();
+      if(!rpg.housesClosed.includes(part.index))rpg.housesClosed.push(part.index);
+      rpg.housesClosedDays[part.index]=1; /* 0x4205c0 擁有後關閉標記 */
+      const p=place4(part.index);
+      return msgBox('擁有'+(p?p.name:''),next);}
     case 30:return next(); /* 外部程式，瀏覽器不執行，未解 */
     case 31:return evFx(r,next);
     default:return next();
@@ -662,16 +1088,39 @@ function evFx(r,next){ /* FxCall 0x4206b0 */
     return msgBox('無法使用透視能力',next);}
   if(fx===1){rpg.noSee=0;return msgBox('恢復了透視能力',next);}
   if(fx===4){const ms=Math.min(parseInt(arg,10)||1000,3000);
-    evBackground();after(ms,next);
-    hot(0,0,640,400,'繼續',next);buildTouch();return;}
+    evBackground();const once=evOnce(next);after(ms,once);
+    hot(0,0,640,400,'繼續',once);buildTouch();return;}
   if(fx===5){clearScreen('event-fxclear');rect(0,0,640,480,'#000');
     drawRpgHud();hot(0,0,640,400,'繼續',next);buildTouch();return;}
-  if(fx===3){ /* dual-b0.4x50y200w155h264s35：格4,x50,y200,w155,h264 */
-    const m=/^([\w-]+)\.(\d+)x(\d+)y(\d+)w(\d+)h(\d+)s/.exec(arg);
-    evBackground();
-    if(m&&A(m[1]))img(m[1],+m[3],+m[4],+m[5],+m[6]);
+  if(fx===2){ /* 性格測驗 0x422700：5題原文字、計分表、總分<16旗0/16-30旗1/>=31旗2 */
+    const Q=[
+      ['在賭桌上，最重要的事情是什麼？',['能力','運氣','冷靜'],[4,1,8]],
+      ['我什麼時後最容易生氣？',['失去不該失去的東西時','被人無故欺負時','做事情沒有目標時'],[1,6,9]],
+      ['面對曾經背叛我的人，我會....',['忘記這件事','設法寬恕他','讓他也嚐嚐被背叛的苦果'],[5,9,3]],
+      ['我相不相信因果輪迴這件事？',['確定相信','我不信','除非親身經歷，否則不信'],[9,1,5]],
+      ['失去什麼會令我最傷心？',['前途','親情','名譽'],[1,9,5]]];
+    let qi=0,score=0;
+    const ask=()=>{if(qi>=Q.length){
+        rpg.flags[0]=score<16?0:score>=31?2:1;evBackground();return next();}
+      evBackground();
+      dialogBox(20,Q[qi][0],null,{rawPid:true,options:Q[qi][1],
+        onPick:i=>{score+=Q[qi][2][i];qi++;ask();}});};
+    return ask();}
+  if(fx===3){ /* 0x4228b0 dual-b0.4x50y200w155h264s35：檔名dual-b0+格號1..4
+       (dual-b01..04)、x50 y200 w155 h264、s=速度；雙圖累積不清除前圖 */
+    const m=/^([\w-]+)\.(\d+)x(\d+)y(\d+)w(\d+)h(\d+)s(\d+)/.exec(arg);
+    if(!evCtx._fxBg){evBackground();evCtx._fxBg=true;}
+    else canvas.querySelectorAll('button.hot').forEach(e=>e.remove());
+    if(m){const frames=Math.max(1,Math.min(20,+m[2]||1)),x=+m[3],y=+m[4];
+      let fr=1;const im=img(m[1]+fr,x,y,+m[5],+m[6]);
+      if(!A(m[1]+fr))im.remove(); /* 缺圖不留破圖框 */
+      const gen=clearGen;
+      const tick=()=>{if(gen!==clearGen||!im.isConnected)return;
+        fr=fr%frames+1;const src=A(m[1]+fr);
+        if(src)im.src=src;after(Math.max(80,(+m[7])*10),tick);};
+      if(frames>1)after(Math.max(80,(+m[7])*10),tick);}
     hot(0,0,640,400,'繼續',next);buildTouch();return;}
-  return next(); /* fx2性格測驗題庫未全抄，未解 */
+  return next();
 }
 
 /* ---------- 存讀檔新欄位（v4，舊槽相容） ---------- */
@@ -685,13 +1134,17 @@ function snapshotRpg(){rpg4Defaults();return JSON.parse(JSON.stringify({
   toolBag:rpg.toolBag,xtoolBag:rpg.xtoolBag,trainBag:rpg.trainBag,
   toniUse:rpg.toniUse,noSee:rpg.noSee,certLevel:rpg.certLevel,
   licenseMask:rpg.licenseMask,examCount:rpg.examCount,
-  prevCategory:rpg.prevCategory,examLevel:rpg.examLevel,stock:rpg.stock}));}
+  prevCategory:rpg.prevCategory,examLevel:rpg.examLevel,stock:rpg.stock,
+  trainedMask:rpg.trainedMask,growth:rpg.growth,couponUses:window.couponUses||0,
+  housesClosedDays:rpg.housesClosedDays,evPrev:rpg._evPrev||null,
+  couponPreset:window.couponPreset||null}));}
 function restoreRpg(s){
   const d={place:-1,prevPlace:-1,flags:{},items:{},housesClosed:[],housesOwned:[],
     nextPerson:2,coupons:0,sceneVal:0,eventPart:null,category:0,talkDone:true,
     toniBag:null,toniCnt:null,toolBag:null,xtoolBag:null,trainBag:null,
     toniUse:0,noSee:0,certLevel:0,licenseMask:0,examCount:0,
-    prevCategory:0,examLevel:0,stock:null};
+    prevCategory:0,examLevel:0,stock:null,trainedMask:0,growth:null,
+    housesClosedDays:{},evPrev:null};
   const raw=(s&&typeof s==='object')?JSON.parse(JSON.stringify(s)):{};
   /* 欄位清洗（損壞防護）：型別/範圍不合者回預設，不讓壞槽位崩潰或污染狀態 */
   const num=(v,def)=>Number.isFinite(v)?v:def;
@@ -706,33 +1159,129 @@ function restoreRpg(s){
     name:(typeof raw.name==='string'&&raw.name)?raw.name:'杜柏紳',
     attrib:arr6(raw.attrib)||[50,50,50,50,50,50],
     cur:arr6(raw.cur)||[50,50,50,50,50,50],
-    cash:Math.max(0,int(raw.cash,0)),
+    cash:Math.min(2000000000,Math.max(0,int(raw.cash,0))), /* 上限20億 */
     date:(raw.date&&Number.isFinite(raw.date.y)&&Number.isFinite(raw.date.m)&&
       Number.isFinite(raw.date.d))?{y:int(raw.date.y,2000),
       m:Math.min(12,Math.max(1,int(raw.date.m,1))),
       d:Math.min(31,Math.max(1,int(raw.date.d,1)))}:rpg.date,
-    birth:obj(raw.birth),category:Math.min(3,Math.max(0,int(raw.category,0))),
+    birth:(Array.isArray(raw.birth)&&raw.birth.length===4&&
+      raw.birth.every(v=>Number.isInteger(v))&&raw.birth[0]>=0&&raw.birth[0]<=99&&
+      raw.birth[1]>=1&&raw.birth[1]<=12&&raw.birth[2]>=1&&raw.birth[2]<=31&&
+      raw.birth[3]>=0&&raw.birth[3]<=24)?raw.birth.slice():null,category:Math.min(3,Math.max(0,int(raw.category,0))),
     talkDone:typeof raw.talkDone==='boolean'?raw.talkDone:true,
     place:int(raw.place,-1),prevPlace:int(raw.prevPlace,-1),
     flags:obj(raw.flags)||{},items:obj(raw.items)||{},
     housesClosed:intArr(raw.housesClosed)||[],
     housesOwned:intArr(raw.housesOwned)||[],
-    nextPerson:Math.max(1,int(raw.nextPerson,2)),
-    coupons:Math.max(0,int(raw.coupons,0)),
-    sceneVal:num(raw.sceneVal,0),
-    eventPart:Number.isInteger(raw.eventPart)?raw.eventPart:null,
+    nextPerson:Math.min(999,Math.max(1,int(raw.nextPerson,2))),
+    coupons:Math.min(9999,Math.max(0,int(raw.coupons,0))),
+    sceneVal:Math.min(999,Math.max(0,num(raw.sceneVal,0))),
+    eventPart:Number.isInteger(raw.eventPart)&&raw.eventPart>=0?raw.eventPart:null,
     toniBag:bag(raw.toniBag,15),toniCnt:bag(raw.toniCnt,15),
-    toolBag:bag(raw.toolBag,10),xtoolBag:bag(raw.xtoolBag,10),
+    toolBag:bag(raw.toolBag,5),xtoolBag:bag(raw.xtoolBag,10),
     trainBag:bag(raw.trainBag,10),
     toniUse:Math.max(0,int(raw.toniUse,0)),noSee:int(raw.noSee,0),
-    certLevel:Math.max(0,int(raw.certLevel,0)),
+    certLevel:Math.min(5,Math.max(0,int(raw.certLevel,0))),
     licenseMask:Math.max(0,int(raw.licenseMask,0)),
     examCount:Math.max(0,int(raw.examCount,0)),
     prevCategory:Math.min(3,Math.max(0,int(raw.prevCategory,0))),
-    examLevel:Math.max(0,int(raw.examLevel,0)),
-    stock:obj(raw.stock)};
-  if(clean.place<-1||clean.place>40)clean.place=-1;
+    examLevel:Math.min(5,Math.max(0,int(raw.examLevel,0))),
+    stock:obj(raw.stock),
+    trainedMask:(int(raw.trainedMask,0)>>>0), /* bit31 不可被 Math.max 砍掉 */
+    growth:(Array.isArray(raw.growth)&&raw.growth.length>=17&&
+      raw.growth.slice(0,17).every(a=>Array.isArray(a)&&a.length>=5&&
+      a.slice(0,5).every(v=>Number.isFinite(v))))
+      ?raw.growth.slice(0,17).map(a=>a.slice(0,5)
+        .map(v=>Math.max(-1e9,Math.min(1e9,Math.trunc(v))))):null,
+    housesClosedDays:obj(raw.housesClosedDays)||{},
+    evPrev:(raw.evPrev&&Number.isFinite(raw.evPrev.cat)&&
+      Number.isFinite(raw.evPrev.val))?raw.evPrev:null};
+  /* 損壞槽位進階清洗（game14 B） */
+  clean.certLevel=Math.min(5,clean.certLevel);
+  clean.licenseMask&=31;clean.examCount=Math.min(5,clean.examCount);
+  clean.examLevel=Math.min(5,clean.examLevel);clean.noSee&=7;
+  clean.name=[...clean.name].slice(0,4).join('')||'杜柏紳';
+  if(!eventHeader(clean.nextPerson))clean.nextPerson=2;
+  const dim=[31,(clean.date.y%4===0?29:28),31,30,31,30,31,31,30,31,30,31][clean.date.m-1];
+  clean.date.d=Math.min(dim,clean.date.d);
+  if(clean.birth&&!(Array.isArray(clean.birth)&&clean.birth.length===4&&
+    clean.birth.every(v=>Number.isInteger(v))))clean.birth=null;
+  const cleanBag=(a,lo,hi)=>a?a.map(v=>(v>=lo&&v<=hi)?Math.trunc(v):0):a;
+  clean.toniBag=cleanBag(clean.toniBag,0,60);
+  clean.toniCnt=clean.toniCnt?clean.toniCnt.map(v=>Math.max(0,Math.min(99,Math.trunc(v)))):null;
+  clean.toolBag=cleanBag(clean.toolBag,0,183);
+  clean.xtoolBag=cleanBag(clean.xtoolBag,0,1050);
+  clean.trainBag=clean.xtoolBag;
+  for(const k of Object.keys(clean.flags))
+    if(!Number.isFinite(clean.flags[k]))delete clean.flags[k];
+  for(const k of Object.keys(clean.items))
+    if(!Number.isFinite(clean.items[k])||clean.items[k]<0)delete clean.items[k];
+  const hcd={};for(const k of Object.keys(clean.housesClosedDays)){
+    const id=+k,v=clean.housesClosedDays[k];
+    if(id>=0&&id<=23&&Number.isFinite(v)&&v>0)hcd[id]=Math.trunc(v);}
+  clean.housesClosedDays=hcd;
+  if(clean.evPrev&&!(clean.evPrev.cat>=-1&&clean.evPrev.cat<=3&&
+    clean.evPrev.val>=-1&&clean.evPrev.val<=99))clean.evPrev=null;
+  /* flags/items/housesClosedDays 只留原始值，物件污染不進狀態 */
+  const prim=o=>{const r={};Object.entries(o).slice(0,500).forEach(([k,v])=>{
+    if(['number','string','boolean'].includes(typeof v)&&
+      (typeof v!=='number'||Number.isFinite(v)))r[k]=v;});return r;};
+  clean.flags=prim(clean.flags);clean.items=prim(clean.items);
+  for(const k of Object.keys(clean.flags))
+    if(!Number.isFinite(clean.flags[k]))delete clean.flags[k];
+    else clean.flags[k]=Math.trunc(clean.flags[k]);
+  for(const k of Object.keys(clean.items))
+    if(!Number.isFinite(clean.items[k]))delete clean.items[k];
+    else clean.items[k]=Math.max(0,Math.trunc(clean.items[k]));
+  clean.housesClosed=[...new Set(clean.housesClosed)];
+  clean.housesOwned=[...new Set(clean.housesOwned)];
+  clean.housesOwned.forEach(id=>{if(!clean.housesClosed.includes(id))
+    clean.housesClosed.push(id);}); /* 擁有必關閉（type29語意） */
+  for(const k of Object.keys(clean.flags))
+    if(!/^\d+$/.test(k)||+k>99)delete clean.flags[k];
+  for(const k of Object.keys(clean.items))
+    if(!/^\d+$/.test(k)||+k<1||+k>1050)delete clean.items[k];
+  if(clean.toniBag&&clean.toniCnt)clean.toniBag.forEach((id,i)=>{
+    if(!id)clean.toniCnt[i]=0;else if(!clean.toniCnt[i])clean.toniBag[i]=0;});
+  if(clean.toolBag)clean.toolBag=clean.toolBag.map(v=>v>=1&&v<=183?v:0);
+  if(clean.xtoolBag){clean.xtoolBag=clean.xtoolBag.map(v=>v>=1001&&v<=1050?v:0);
+    clean.trainBag=clean.xtoolBag;}
+  clean.housesClosedDays=Object.fromEntries(Object.entries(clean.housesClosedDays)
+    .filter(([k,v])=>Number.isInteger(+k)&&+k>=0&&+k<=23&&Number.isFinite(v))
+    .map(([k,v])=>[k,Math.min(9999,Math.max(0,Math.trunc(v)))]));
+  ['toniBag','toniCnt','toolBag','xtoolBag','trainBag'].forEach(k=>{
+    if(clean[k])clean[k]=clean[k].map(v=>Math.min(9999,Math.max(0,Math.trunc(v))));});
+  if(clean.place<-1||clean.place>23)clean.place=-1;
+  if(clean.prevPlace<-1||clean.prevPlace>23)clean.prevPlace=-1;
+  clean.housesClosed=clean.housesClosed.filter(x=>x>=0&&x<=23);
+  clean.housesOwned=clean.housesOwned.filter(x=>x>=0&&x<=23);
+  if(clean.stock){const st=clean.stock,okArr=(a,n)=>Array.isArray(a)&&
+      a.length>=n&&a.slice(0,n).every(v=>Number.isFinite(v));
+    if(!okArr(st.shop,25)||!okArr(st.rare,5)||!okArr(st.toni,25)||
+       !okArr(st.wine,5)||!Number.isFinite(st.discount))clean.stock=null;
+    else{st.discount=Math.max(6,Math.min(8,Math.trunc(st.discount)));
+      st.shop=st.shop.map(v=>v>=0&&v<=183?Math.trunc(v):0);
+      st.rare=st.rare.map(v=>v>=1001&&v<=1050?Math.trunc(v):0);
+      st.toni=st.toni.map(v=>v>=1&&v<=4?Math.trunc(v):1);
+      st.wine=st.wine.map(v=>v>=1001&&v<=1006?Math.trunc(v):1005);
+      const pr=st.wine.map(id=>(R4.wine[id]||{}).price||0).filter(v=>v>0);
+      st.minWine=pr.length?Math.min(...pr):0;}}
+  /* 屬性上限 9990（修鍊/成長公式封頂，B區證據）；損壞槽位夾回範圍 */
+  clean.attrib=clean.attrib.map(v=>Math.min(9990,Math.max(0,Math.trunc(v))));
+  clean.cur=clean.cur.map((v,i)=>Math.min(clean.attrib[i],
+    Math.max(0,Math.trunc(v))));
+  if(clean.date)clean.date.y=Math.min(2200,Math.max(1900,clean.date.y));
   Object.assign(rpg,d,clean);
+  window.couponUses=Math.min(6,Math.max(0,int(raw.couponUses,0)));
+  /* couponPreset 為物件{game,amount,ctx}（snapshot原樣保存）；
+     改前以Number.isFinite驗證永遠還原成null，讀檔遺失賭倍preset。
+     只接受RPG ctx與可變下注局，金額夾0..20億。 */
+  const cp=raw.couponPreset;
+  window.couponPreset=(cp&&typeof cp==='object'&&cp.ctx==='rpg'&&
+    [2,3,4,5,8,9].includes(cp.game)&&Number.isFinite(cp.amount)&&cp.amount>0)
+    ?{game:cp.game,amount:Math.min(2000000000,Math.trunc(cp.amount)),ctx:'rpg'}:null;
+  window.couponOffered=false;
+  rpg._evPrev=clean.evPrev;rpg._evScene=null;
   rpg4Defaults();
 }
 rpg4Defaults();
