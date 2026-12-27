@@ -2263,6 +2263,19 @@
   var RIDE_TYPES = { turtle: 'Turtle0', turtle1: 'Turtle1', owl: 'Owl',
     airship: 'Airship', airshipBroken: 'AirshipBroken', octopus0: 'Octopus0',
     octopus1: 'Octopus1', railcar: 'RailCar', kart: 'Kart' };
+  /* R71 道具欄最後拾取覆寫(原版0x42dd10 v1>0->0x48de20覆寫Gauge單槽):
+   * 數量型道具拾取即登記顯示,含鑽頭/彈簧x03;能力/坐騎/金錢v1=0不登記。 */
+  var GAUGE71 = { dart: ['dart', 'Item/Dart'], oxygen: ['oxygen', 'Item/Oxygen'],
+    needle: ['needle', 'Item/Niddle'], scanner: ['scannerItem', 'Item/Scanner'],
+    potion: ['potion', 'Item/Potion'], bond: ['bond', 'Item/Bond'],
+    trap: ['trapItem', 'Item/Trap'], spanner: ['spanner', 'Item/Spanner'],
+    can: ['can', 'Item/Can'], motor: ['motor', 'Item/Motor'],
+    spring: ['spring', 'Item/Spring'], drill: ['drill', 'Item/Drill'],
+    remote: ['remote', 'Item/RadioBomb'], pin: ['pin', 'Item/Pushpin'],
+    banana: ['banana', 'Item/Banana00'], banana1: ['banana', 'Item/Banana00'],
+    banana2: ['banana', 'Item/Banana00'], banana3: ['banana', 'Item/Banana00'],
+    banana8: ['banana', 'Item/Banana00'], nitro: ['nitro', 'Item/Nitro'],
+    fuel: ['fuelItem', 'Item/ItemEnergy'] };
   function pickup(e) {
     if (e.ride === 'airship' || e.ride === 'airshipBroken') return; /* R48 NotEatItem:騎飛碟不吃道具(Ship v3=1->0x4880c0) */
     var t = tileOf(e);
@@ -2347,6 +2360,7 @@
           if (acctAmt) shopPickedOffset[acctKey] =
             (shopPickedOffset[acctKey] || 0) + acctAmt;
         }
+        if (GAUGE71[type]) e.gauge71 = GAUGE71[type][0]; /* R71 最後拾取覆寫道具欄 */
         if (e.isPlayer) play('item'); /* R52 B ItemEaten拾取僅本地含P2(0x43f4db,+0x90>=0) */
         /* A11-099 被困拾針/氧氣自動使用自救 */
         if (e.trapped > 0 && (type === 'needle' || type === 'oxygen')) useItem(e);
@@ -2407,6 +2421,13 @@
     if (!e.alive || ((e.itemCd || 0) > 0 && !(e.trapped > 0))) return false; /* R15 被困自救繞過 itemCd（A15-16） */
     if (e.stuck > 0 && !(e.trapped > 0)) return false; /* R24 S6 定身不可用道具 Fx0x4865d0 */
     var u = currentUsable(e, forceKey);
+    /* R71 原版鑽頭/彈簧為Gauge當前道具以道具鍵使用(0x48c830->class26/27):
+     * 道具欄顯示鑽頭/彈簧時E鍵同F鍵useTool,不白扣數量。 */
+    if (!forceKey && !(e.trapped > 0) &&
+        ((e.gauge71 === 'drill' && e.drill > 0) ||
+         (e.gauge71 === 'spring' && e.spring > 0) ||
+         (!u && (e.drill > 0 || e.spring > 0))))
+      return useTool(e, e.gauge71 === 'spring' && e.spring > 0 ? 'spring' : null);
     if (!u) return false;
     if (u.key === 'potion' && !(e.autoIgnite > 0 || e.reverse > 0 || e.slow > 0))
       return false; /* R52 B 藥水三timer全零不成功不消耗(0x488630) */
@@ -2458,10 +2479,10 @@
     }
     return true;
   }
-  function useTool(e) {
+  function useTool(e, forceTool71) {
     if (!e.alive || e.trapped > 0 || e.stuck > 0 || e.ride || (e.toolCd || 0) > 0) return false; /* R46 騎乘中彈簧/鑽頭不可用(0x48bfb0/0x48c2c0查+0x1fc) */ /* R14 */
     var t = tileOf(e), d = DIRS[e.dir];
-    if (e.drill > 0) {
+    if (e.drill > 0 && forceTool71 !== 'spring') {
       var bx = t.x + d[0], by = t.y + d[1];
       if (gridAt(bx, by) === 2) {
         e.drill--; consumeShopBackup(e, 'drill'); spawnBroken(bx, by); /* R46 鑽頭同兩段開放 */ e.toolCd = 0.35;
@@ -4006,13 +4027,27 @@
    * 每幀 a=int(a*0.7)，舊圖 x=ebx+36-36a/53 等（見 updateGauge） */
   function gaugeCurrent() {
     if (!player || !player.alive) return null;
-    if (player.ride && player.trapped <= 0 && !currentUsable(player))
+    /* R71 最後拾取覆寫優先(原版0x48de20):吃鑽頭/彈簧顯示x03,
+     * 不再被固定優先序遮蔽;被困針/氧氣安全優先保留(單機揭露)。 */
+    if (player.trapped <= 0 && player.gauge71) {
+      var gk71 = Object.keys(GAUGE71).filter(function (k) {
+        return GAUGE71[k][0] === player.gauge71; })[0];
+      if (gk71 && player[player.gauge71] > 0)
+        return { type: 1, sprite: GAUGE71[gk71][1],
+          count: player[player.gauge71] };
+    }
+    var u = currentUsable(player); /* A11-092 與 useItem 同一選擇 */
+    if (u) return { type: 1, sprite: u.sprite, count: u.count };
+    /* R71 商店帶入鑽頭/彈簧無拾取登記時fallback顯示(原版庫存層mode2揭露) */
+    if (player.trapped <= 0 && player.drill > 0)
+      return { type: 1, sprite: 'Item/Drill', count: player.drill };
+    if (player.trapped <= 0 && player.spring > 0)
+      return { type: 1, sprite: 'Item/Spring', count: player.spring };
+    if (player.ride && player.trapped <= 0)
       return { type: 2, sprite: 'Item/' +
         (RIDE_TYPES[player.ride] || 'Turtle0'),
         count: Math.ceil((player.fuel || 0) / 68) || player.rideHp || 1 }; /* R50 tick換算顯示(680=10) */
-    var u = currentUsable(player); /* A11-092 與 useItem 同一選擇 */
-    if (!u) return null;
-    return { type: 1, sprite: u.sprite, count: u.count };
+    return null;
   }
   /* R40 HUD DOM 最小寫入:元素快取+style/class 只在變更時寫。
    * 舊版 updateGauge 每幀對多個元素各寫4個 style 屬性與
@@ -4181,7 +4216,7 @@
     var gn = gel40('gauge-num');
     if (gn) {
       setHidden40(gn, false);
-      var cntStr = String(Math.min(cur.count, 99));
+      var cntStr = ('0' + Math.min(cur.count, 99)).slice(-2); /* R71 原版數量xNN兩位(0x48ba6f) */
       if (gn.dataset.cnt !== cntStr) {
         gn.dataset.cnt = cntStr;
         gn.setAttribute('aria-label', cntStr);
