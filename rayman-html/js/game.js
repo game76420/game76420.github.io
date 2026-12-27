@@ -1003,7 +1003,7 @@ function makeObject(o,i){
   // label byte offsets -> command index
   const offToIdx={};let off=0;
   cmds.forEach((c,ci)=>{offToIdx[off]=ci;off+=cmdByteLen(c);});
-  const labelIdx=labels.map(l=>offToIdx[l]!==undefined?offToIdx[l]:0);
+  const labelIdx=labels.map(l=>offToIdx[l+1]!==undefined?offToIdx[l+1]:(offToIdx[l]!==undefined?offToIdx[l]:0)); // r21 cmd_labels=target-1 (objupdate.c GET_OBJ_CMD pre-increments)
   const pool=(!!(flags&F.Always)&&![219,222,221].includes(o[0]))||o[1]<=-64||o[2]<=-64||(o[0]===157&&o[7]===0);
   const DZ={5:60,12:180,57:250,70:-96,150:160}; // first_obj_init detect_zone
   let detectZone=DZ[o[0]]!==undefined?DZ[o[0]]:40;
@@ -1029,7 +1029,7 @@ function makeObject(o,i){
     hp:o[7],initHp:o[7],offsetBX:o[8],offsetBY:o[9],offsetHY:o[10],follow:o[11],
     link:0,linkInit:o[12],initCmd:o[14]||0,hitSprite:o[15],flags1:o[16],flags,cmds,labelIdx,config,
     state:stateOf(level.world,o[4],o[5],o[6]),frame:0,ftick:0,animDone:false,
-    alive:aliveInit,spawned:aliveInit&&!pool,pool,dir:flipInit?1:-1,vx:0,vy:0,t:0,hitT:0,active:false,
+    alive:aliveInit,spawned:aliveInit&&!pool,_wasSpawned:aliveInit&&!pool,pool,dir:flipInit?1:-1,vx:0,vy:0,t:0,hitT:0,active:false,
     cmdPc:0,cmdTimer:0,cmdWaitAnim:0,testFlag:false,flip:flipInit,stateSoundPlayed:false,
     crumbleT:0,dead:false,respawnT:0,detect:false,readCommands:cmds.length>0,
     readCmdFlag:!!(flags&F.ReadCmds),currentCmd:30,initFlag,activeFlag:1,activeTimer:0,field1C:0, // obj_init active_flag=1
@@ -1083,7 +1083,7 @@ function initLevelObjects(){ // INIT_OBJECTS (start + respawn full reset, R16)
 objects=level.objects.map((o,i)=>makeObject(o,i));
 for(const o of objects){if(bonusTaken.has(levelIdx+':'+o.idx)){o.alive=false;o.spawned=false;}}
 // INIT_OBJECTS extras (r11o-4): duplicate fish at same x, 99 timer, eau segments, 219 hp
-{let prevFish=null;for(const o of objects){if(o.type===10){if(prevFish&&prevFish.homeX===o.homeX){o.alive=false;o.spawned=false;}prevFish=o;}
+{let prevFish=null;for(const o of objects){if(o.type===10){if(prevFish&&prevFish.homeX===o.homeX){o.alive=false;o.spawned=false;o._wasSpawned=false;}prevFish=o;} // r21 INIT_OBJECTS duplicate fish init-dead, never far-reinit
   if(o.type===99){if(o.main===0){o.timer=0;o.spawned=false;}else if(o.main===5)o.timer=30;}
   if(o.type===219)o.hp=o.initHp>>2;
   if(o.type===26){o.link=20;o.followEnabled=true;if(level.world===1){o.param=40;o.iframes=20;}
@@ -1356,7 +1356,17 @@ function despawn(o){o.spawned=false;o.x=-32000;o.y=-32000;o.vx=o.vy=0;}
 // 5 SUBSTATE,6 SKIP,8 STATE,9 PREPARELOOP,10 DOLOOP,11 LABEL,12 GOTO,13 GOSUB,
 // 14 RETURN,15/16 BRANCH,17 TEST,18 SETTEST,19 WAITSTATE,20 SPEED,21 X,22 Y,
 // 23-29 reserved label-offset jumps,30 NOP,31/32 SKIPTRUE/FALSE,33 INVALID(loop)
-function speedScale(v){return v/16;} // SET_X_SPEED: ETA speed is fixed-point /16 (proven)
+function speedScale(v,o){ // r21 SET_X_SPEED (moteur.c:200) + MOVE_OBJECT instantSpeed (moteur.c:1430):
+  // horloge_index=(layers_per_frame>>14)+1 (DES speedx); speed=eta*index only when
+  // horloge[index]==0, else 0. MOVE_OBJECT: InstantX (move_x) types move
+  // instantSpeed(speed)=speed/16 avg; other types move speed px/frame.
+  // Badguy eta walk=1, no move_x -> 1px/frame (was 1/16, looked stuck).
+  let idx=1;
+  if(o&&o.state){const g=getDES(level.world,o.des);const a=g&&g.des.anims[o.state.anim];
+    if(a&&a.speedx!==undefined)idx=(a.speedx&3)+1;}
+  if(idx>1&&horloge[idx]!==0)return 0;
+  const sp=v*idx;
+  return (o&&!(o.flags&F.InstantX))?sp:sp/16;}
 function doOneCmdWait(o){ // collision.c DO_ONE_CMD_WAIT (r11o-14)
   if(o.main===1){o.vx=0;o.vy=0;setObjState(o,0,0);}
   if(o.type===10&&o.main===0&&o.sub===0)o.vy=0;}
@@ -1450,13 +1460,13 @@ function applyCmdMove(o){
       if([11,2,22].includes(o.sub)){if(o.type===12)o._tir=true;return;}
       if(![1,2,11,22,3,9,4,5,6,15,16,17].includes(o.sub)){
         if(o.type!==12&&o.type!==14)setObjState(o,1,0);
-        const sp2=o.state?speedScale(o.cmdDir>0?o.state.right:o.state.left):0;
+        const sp2=o.state?speedScale(o.cmdDir>0?o.state.right:o.state.left,o):0;
         o.vx=o.cmdDir*Math.abs(sp2); // SET_X_SPEED + CALC_MOV_ON_BLOC (ground snap in integrate)
         return;
       }
       return; // exception subs: no attente move
     }
-    const sp=st?speedScale(o.cmdDir>0?st.right:st.left):0; // main1/2 SET_X_SPEED
+    const sp=st?speedScale(o.cmdDir>0?st.right:st.left,o):0; // main1/2 SET_X_SPEED
     o.vx=o.cmdDir*Math.abs(sp);
   }else if(o.cmdDirY){
     if(o.type===1)o.vy=o.cmdDirY*2;
@@ -1603,7 +1613,7 @@ function inActionZone(o){ // moteur.c in_action_zone: origin screen coords
   return true;}
 function updateObject(o){
   if(!o.alive||!o.spawned){
-    if(!o.alive&&!o.pool&&!o.dormant&&![58,82,95,133,142,161,2,42,164,99].includes(o.type)
+    if(!o.alive&&o._wasSpawned&&!o.pool&&!o.dormant&&![58,82,95,133,142,161,2,42,164,99].includes(o.type) // r21 SET_ACTIVE_FLAG only alive/was-spawned; init-dead duplicates (fish) stay dead
        &&Math.abs(o.homeX+o.offsetBX-cam.x-160)>560+viewHalf)reinitObject(o); // REINIT when far (r11o-6)
     return;}
   if(o.type===164||o.type===158)return; // door/swapper handled elsewhere
@@ -1637,13 +1647,16 @@ function updateObject(o){
   if(((o.flags&F.SwitchOff)||(o.type===161&&o.sub===23)||(o.type===83&&o.sub===1))&&o.animDone){ // r13 O16 switchOff at EOA, no t gate
     o.alive=false;o.spawned=false;if([75,170].includes(o.type)){o.x=-32000;o.y=-32000;}return;}
   if(!o.active){
-    if(o.activeFlag===2)o.activeFlag=1; // SET_ACTIVE_FLAG out of zone: flag2->1 (r13 O11)
-    if(o.flags&F.KillOutside){o.x=-32000;o.y=-32000;o.alive=false;o.spawned=false;o.activeFlag=1;return;} // kill_obj
-    if(wasActive&&!o.pool&&!o.dormant){ // REINIT path (r11o-6)
+    // SET_ACTIVE_FLAG out of zone (moteur.c:348): flag2->1; flag0/4 -> flag4 and
+    // REINIT whole link group once all are flag4. No was_active requirement:
+    // water-dead objects (is_active=0,y=ymap+484) reinit through here (r22).
+    if(o.activeFlag===2)o.activeFlag=1;
+    else if(o.flags&F.KillOutside){o.x=-32000;o.y=-32000;o.alive=false;o.spawned=false;o.activeFlag=1;return;} // kill_obj
+    else if(!o.pool&&!o.dormant&&(o.activeFlag===0||o.activeFlag===4)){
       if(o.flags&F.Always)reinitObject(o);
-      else if(o.activeFlag===0||o.activeFlag===4){o.activeFlag=4;
+      else{o.activeFlag=4;
         const grp=o.group&&o.group.length?o.group:[o];
-        if(grp.every(g=>g===o||g.activeFlag===4||!g.spawned))grp.forEach(g=>{if(!g.dormant)reinitObject(g);});}
+        if(grp.every(g=>g===o||g.activeFlag===4||!g.spawned||g.dormant))grp.forEach(g=>{if(!g.dormant)reinitObject(g);});}
     }
     return;
   }
@@ -1651,8 +1664,8 @@ function updateObject(o){
     // SET_ACTIVE_FLAG: in zone but timer/flag gate -> not active yet (r13 O11)
     if(o.activeTimer>0)o.activeTimer--;
     o.active=false;return;}
-  if(o.activeFlag>=2)o.activeFlag=0; // make_active
-  o.t++;
+  o.activeFlag=0; // make_active (moteur.c:230): active_flag=0, so leaving zone/water-death reinit path (flag0->4) can fire; old code left initial flag1 forever (r22)
+  o.t++;o._wasSpawned=true;
   advanceAnim(o);
   if(o.type===161){if(o.sub===23&&o.animDone){o.alive=false;o.spawned=false;}return;} // DO_OBJECTS: 161 switchOff only
   const prevVx=o.vx,prevVy=o.vy;
@@ -1746,12 +1759,13 @@ function updateObject(o){
     const diffX=unkX-(o.x+o.offsetBX),diffY=Math.abs(o.y+o.offsetHY-unkY);
     const unk=(o.detectZone||40)*4;
     const charging=player.charge>0;
-    if((fist||charging)&&diffY<15&&Math.abs(diffX)<unk&&
-       ((o.main===0&&(o.sub===0||o.sub===2))||o.main===1)){
+    const poingFlip=fist?fist.flip:(player.dir>0);
+    if((fist||charging)&&diffY<15&&Math.abs(diffX)<=unk&&poingFlip!==o.flip&&
+       ((o.main===0&&(o.sub===0||o.sub===2))||o.main===1)){ // r21 DO_PTI_ESQUIVE poing flip!=obj flip, <= (objupdate.c:653)
       o.vx=0;o.vy=0;setObjState(o,0,15);o.readCommands=false;skipToLabel(o,o.flip?3:2);
     }else if(o.main===0&&o.sub===16)setObjState(o,0,17);
   }else if(t===130){ // DO_BLKTOON_EYES_CMD: keep x speed, flip on sign change
-    const sp=o.state?speedScale(o.flip?o.state.right:o.state.left):0;
+    const sp=o.state?speedScale(o.flip?o.state.right:o.state.left,o):0;
     if(sp&&o._prevSpdX&&Math.sign(sp)!==Math.sign(o._prevSpdX)){o.vx=o._prevSpdX;o.flip=!o.flip;} // 62
     else if(sp)o.vx=sp;
     o._prevSpdX=o.vx;
@@ -1803,7 +1817,7 @@ function updateObject(o){
   }else if(t===44){ // CLASH moving hazard (commands)
   }else if(t===121){ // DO_ECLAIR_COMMAND (r11o-1)
     if(o.currentCmd===0||o.currentCmd===1){ // GO_LEFT/RIGHT
-      if(o.state)o.vx=(o.currentCmd===1?1:-1)*Math.abs(speedScale(o.currentCmd===1?o.state.right:o.state.left));
+      if(o.state)o.vx=(o.currentCmd===1?1:-1)*Math.abs(speedScale(o.currentCmd===1?o.state.right:o.state.left,o));
       o.vy=0;}
     if(blockTypeAt(c.x,c.y)===1){ // centre tile CHDIR -> allocate BB1_PLAT
       const b=objects.find(q=>q.type===115&&!q.spawned);
@@ -1837,16 +1851,16 @@ function updateObject(o){
         if(o.vx>0){o.flip=true;o.dir=1;}else if(o.vx<0){o.flip=false;o.dir=-1;}}
       if(cfg&8){o.vx=o.iframes||0;o.vy=o.followId||0;}
     }else if(o.currentCmd===0||o.currentCmd===1){ // DO_BLK_LR_COMMAND
-      if(o.main===0&&o.sub===4){if(o.state)o.vx=-o.cmdDir*Math.abs(speedScale(o.cmdDir>0?o.state.right:o.state.left));}
+      if(o.main===0&&o.sub===4){if(o.state)o.vx=-o.cmdDir*Math.abs(speedScale(o.cmdDir>0?o.state.right:o.state.left,o));}
       else{
         o.flip=o.currentCmd===1;o.dir=o.flip?1:-1;
-        if(cfg&2){if(o.state)o.vx=o.cmdDir*Math.abs(speedScale(o.cmdDir>0?o.state.right:o.state.left));
+        if(cfg&2){if(o.state)o.vx=o.cmdDir*Math.abs(speedScale(o.cmdDir>0?o.state.right:o.state.left,o));
           if(isSolidPx(c.x+o.dir*18,c.y))skipToLabel(o,o.currentCmd===0?3:2);}
         if(cfg&1){o.vy=sinYspeed(o,48,40,'followId');
           if(blockTypeAt(c.x,c.y)===1){o.x-=o.vx;
             skipToLabel(o,o.currentCmd===0?3:2);o.flip=o.currentCmd===0;o.dir=o.flip?1:-1;}
-          if(o.state)o.vx=o.cmdDir*Math.abs(speedScale(o.cmdDir>0?o.state.right:o.state.left));}
-        if(cfg&0x10){if(o.state)o.vx=o.cmdDir*Math.abs(speedScale(o.cmdDir>0?o.state.right:o.state.left));o.vy=0;}
+          if(o.state)o.vx=o.cmdDir*Math.abs(speedScale(o.cmdDir>0?o.state.right:o.state.left,o));}
+        if(cfg&0x10){if(o.state)o.vx=o.cmdDir*Math.abs(speedScale(o.cmdDir>0?o.state.right:o.state.left,o));o.vy=0;}
       }
     }else if(o.currentCmd===30){ // DO_BLK_NOP_COMMAND
       if((cfg&0x10)&&((o.main===0&&o.sub===2)||(o.main===2&&o.sub===3))){
@@ -1905,7 +1919,7 @@ function updateObject(o){
     if(((o.state&&(o.state.flags&2))||(o.main===2&&o.sub===1&&o.vy>2))&&o.main===2){
       setObjState(o,0,5);o.vx=0;o.vy=-10;}
     if(o.main===0&&o.sub===2&&o.animDone)o.flip=!o.flip;
-    if(o.main===1&&o.sub===0&&o.cmdDir){if(o.state)o.vx=o.cmdDir*Math.abs(speedScale(o.cmdDir>0?o.state.right:o.state.left));
+    if(o.main===1&&o.sub===0&&o.cmdDir){if(o.state)o.vx=o.cmdDir*Math.abs(speedScale(o.cmdDir>0?o.state.right:o.state.left,o));
       if(isSolidPx(c.x+o.cmdDir*18,c.y)){o.flip=!o.flip;o.dir=o.flip?1:-1;o.cmdDir=o.dir;}}
     if(o.main===2&&[0,1,2].includes(o.sub)&&o.vy<0&&isSolidPx(c.x,c.y-18)){o.vy=0;setObjState(o,2,2);}
   }else if(t===47){ // DO_STONEBOMB_COMMAND (r13 O23): landing rebond, no centre explode
@@ -1994,7 +2008,7 @@ function updateObject(o){
       if(o.sub===15){
         if(t===134&&!riding){setObjState(o,0,13);o.vx=0;}
         else if(riding){const sf=o.flip;o.flip=player.dir>0; // borrow ray flip for SET_X_SPEED
-          o.vx=speedScale(player.dir>0?o.state.right:o.state.left);o.flip=sf;}
+          o.vx=speedScale(player.dir>0?o.state.right:o.state.left,o);o.flip=sf;}
         // unridden non-134 fruit keeps drifting (move_fruit_in_water)
         if(o.vx!==0){ // GET_ANIM_POS edge x (flip-mirrored), anim y+16 tile,
           // wall iff block_flags[btyp]&2 (collision.c:3136-3144)
@@ -2055,9 +2069,9 @@ function updateObject(o){
   o.x+=o.vx;o.y+=(o.flags&F.InstantY)?o.vy/16:o.vy;
   if(o.flags&F.MoveOnBlock){
     const feetY=o.y+o.offsetBY, cx=o.x+o.offsetBX;
-    const gh=groundHeightAt(cx,feetY-4,false);
+    const gh=groundHeightAt(cx,feetY-4,true); // r21 OBJ_IN_THE_AIR gate block_flags[btypes0]&2 incl. type14 passthrough/type9 ressort (moteur.c:1137, data.c block_flags); fruit fell through grass platform
     const floatingFruit=FRUIT_TYPES.has(t)&&o.main===0&&(o.sub===13||o.sub===14||o.sub===15);
-    if(!floatingFruit&&gh&&feetY>gh.y&&feetY-gh.y<20&&o.vy>=0){
+    if(!floatingFruit&&o.main===2&&gh&&feetY>gh.y&&feetY-gh.y<20&&o.vy>=0){ // r22 DO_ONE_OBJECT (moteur.c:1516): OBJ_IN_THE_AIR landing dispatch only main_etat==2. Old code fired BadGuyAtter at spawn (main0, feet 2px into island top), skipToLabel(2) bypassed WAITSTATE so island mushrooms walked off into water ~20f after activation, before player arrived ("矮蘑菇怪不見了")
       if(FRUIT_TYPES.has(t)&&o.main===2){
         // DO_FRUIT_REBOND: bounce speed_y=-5 (riding -3), x friction, slope push
         if(prevVy>0.8)playSound(YING_TYPES.has(t)?140:45,{owner:'obj'+o.idx,x:cx,y:feetY});
@@ -2099,11 +2113,20 @@ function updateObject(o){
         else o.vy=0;
       }
     }
-    if((o.flags&F.Uturn)&&o.cmdDir){ // MOVE_OBJECT uturn_on_block (r11o-19)
-      const centreFlags=blockFlags(blockTypeAt(cx,feetY-2))&0x10;
+    if(o.cmdDir&&o.main===1&&!floatingFruit&&!gh&&[0,9,165].includes(t)){
+      // r21 TEST_FIN_BLOC (blocs.c:305): no bloc under feet -> fall
+      if(t===0){setObjState(o,2,o.sub===2?10:2);}else setObjState(o,2,2);}
+    else if(o.cmdDir&&o.main!==2&&!floatingFruit&&gh&&Math.abs(feetY-gh.y)<=16&&o.vy>=0){
+      // r21 CALC_MOV_ON_BLOC (blocs.c:442): walking objects follow bloc surface
+      // (slope/passthrough) instead of floating at spawn height.
+      o.y=gh.y-o.offsetBY;o.vy=0;}
+    if(o.flags&F.Uturn){ // r21 MOVE_OBJECT uturn_on_block (moteur.c:1462): no cmd gate,
+      // y=offset_by-8, entering fully-solid tile (flags&0x10) reverses speed_x.
+      // Floating fruit (sub13/14, no cmdDir) now bounces off the bank instead of drifting through.
+      const centreFlags=blockFlags(blockTypeAt(cx,feetY-8))&0x10;
       const out=cx<0||cx>level.w*16;
       if((centreFlags&&!o._uturnPrev)||out){
-        o.vx=-o.vx;o.dir*=-1;o.flip=o.dir>0;o.cmdDir=o.dir;
+        o.vx=-o.vx;if(o.dir)o.dir*=-1;else o.dir=o.vx>0?1:-1;o.flip=o.dir>0;if(o.cmdDir)o.cmdDir=o.dir;
         if(o.type===123)skipToLabel(o,o.cmdDir<0?3:2); // blkUTurn
         else if(o.type===3)skipToLabel(o,0);
       }
@@ -2116,9 +2139,16 @@ function updateObject(o){
       o.y=(Math.floor((o.y+o.offsetBY)/16)*16)-o.offsetBY+7;
       o.vy=0;
       spawnPool(19,cx-40,feetY-42);
-    }else if(bt===10&&(o.flags&F.DieInWater)&&!(o.flags&F.Always))defeatObject(o,true);
+    }else if(bt===10&&!floatingFruit&&(o.flags&F.FallInWater)&&!(o.flags&F.Always)){ // floating plum sub13/14/15 handled by DO_FALLING_OBJ_CMD, not water death
+      // r22 test_fall_in_water (moteur.c:1409): splash, speed=0; die_in_water
+      // only is_active=0,y=ymap+484 (alive stays 1) -> out-of-zone REINIT respawns
+      // at home. Old defeatObject set alive=false, so island badguys (idx54/55)
+      // that patrol off the edge into water never came back ("矮蘑菇怪不見了").
+      spawnPool(19,cx-40,feetY-42);o.vx=0;o.vy=0;
+      if(o.flags&F.DieInWater){o.active=false;o.y=cam.y+484;}
+    }
   }
-  if((t===13||t===151)&&o.spawned&&(isSolidPx(c.x,c.y)||isSolidPx(c.x,c.y+10)))despawn(o); // balle hits wall/floor
+  // r21: no bullet wall despawn in rayverse (DO_BALLE/DO_TIR special.c); KillOutside only. Old wall check killed hunter bullet at spawn.
   if((o.flags&F.KillOutside)&&o.pool&&Math.abs(c.x-player.x)>560+viewHalf)despawn(o);
   if(o.y>level.h*16+160&&o.pool)despawn(o);
   // effect pools auto-despawn after animation
@@ -3167,6 +3197,7 @@ function updatePlayer(){
           cur.x=cur.homeX;cur.y=cur.homeY;cur.hp=cur.initHp;cur.cmdPc=0;cur.cmdTimer=0;
           cur.param=0;cur.timer=0;cur.iframes=-1;cur.followId=-1;cur.config=cur.type===123?cur.config:0;
           cur.vx=0;cur.vy=0;cur.frame=0;cur.readCommands=cur.cmds.length>0;cur.suppressLink=true;
+          cur.group=[cur];cur.linkHasGendoor=false; // suppressFromLinkList (moteur.c:2066): unleashed obj link=self, link_has_gendoor=0, so water-death/out-of-zone REINIT is not blocked by dead door (r22)
           setObjState(cur,cur.initMain,cur.initSub);allocateNova(cur); // make_active(nova)
           playSound(204,{owner:'obj'+cur.idx,x:cur.x+cur.offsetBX,y:cur.y+cur.offsetBY});
           if(cur.type===57){if(cur.sub===4)calcObjDir(cur);else{cur.flip=false;cur.dir=-1;}}
@@ -3318,7 +3349,7 @@ function updateFist(){
   }
   if(fist.boum)return; // r11-35 no collision after boum; decel/return still collide
   for(let oi=objects.length-1;oi>=0;oi--){const o=objects[oi]; // active table reversed (r13 O38)
-    if(!o.alive||!o.spawned||fist.hit.has(o.idx))continue;
+    if(!o.alive||!o.spawned||!o.active||fist.hit.has(o.idx))continue; // r21 actobj only (collision.c DO_POING_COLLISION)
     // DO_POING_COLLISION does NOT check no_collision (cage/platform are punchable);
     // gate is display_prio!=0, hit_points!=0, eta flags & 8.
     if(!o.state||!(o.state.flags&8)||o.hp===0||displayPrio(o)===0)continue; // r11-35 display_prio gate
@@ -3357,8 +3388,8 @@ function updateFist(){
       if(o.hp>0){o.vx=0;o.vy=0;setObjState(o,0,1);}
       else setObjState(o,0,3);
       o.cmdDir=o.flip?1:-1;o.currentCmd=o.flip?1:0;
-      let cur=objects[o.linkInit],n=0;
-      while(cur&&n<2){if(cur.y===o.y){cur.y=cam.y+VH;cur.alive=false;cur.spawned=false;cur.active=false;n++;}cur=objects[cur.linkInit];} // DESACTIVE_FISH_COLLIS
+      let cur=objects[o.linkInit];
+      for(let n=0;n<2&&cur;n++){if(cur!==o&&cur.y===o.y){cur.y=cam.y+VH;cur.alive=false;cur.spawned=false;cur.active=false;}cur=objects[cur.linkInit];} // r21 DESACTIVE_FISH_COLLIS fixed 2 link steps (poisson.c:107); old while wrapped to self and killed death anim same frame
     }
     else if(o.type===70){ // DoTrumpetPoingCollision: flip toward fist, hurt, label4 / die 0/1
       objHurt(o,fist.damage);o.hitT=12;fist.returning=true;
@@ -3391,16 +3422,16 @@ function updateFist(){
         if(o.sub===2||o.sub===3)o.cmdTimer=0;}
       // phase2/3: no branch in original
     }
-    else if([4,41,44,75,139,149,151,175,230,188,234].includes(o.type)){
+    else if([4,41,44,75,139,149,151,175,230,188,234,248].includes(o.type)){
       fist.returning=true; // DoPoingCollisionDefault: boum only, no hp loss (r13 O40)
     }
     else if(o.hp>0&&o.hp<100&&(o.flags&F.HitRay)){
       fist.returning=true;o.hitT=12;
       if(o.type===12){ // DoChasseurPoingCollision (r11o-25)
         if(o.state&&(o.state.flags&1)){objHurt(o,fist.damage);o.vx=0;
-          setObjState(o,0,o.hp>0?1:3);o.cmdDir=o.flip?-1:1;o.currentCmd=o.flip?0:1;}
+          setObjState(o,0,o.hp>0?1:3);o.cmdDir=o.flip?1:-1;o.currentCmd=o.flip?1:0;} // r21 cmd=flip?GO_RIGHT:GO_LEFT (objupdate.c DoChasseurPoingCollision)
       }else if(o.type===0){ // DoBadGuy1PoingCollision (r11o-23)
-        objHurt(o,fist.damage);skipToLabel(o,fist.vx>0?3:2);o.vx=0;o.y-=2;
+        objHurt(o,fist.damage);if(fist.vx>0)skipToLabel(o,3);else if(fist.vx<0)skipToLabel(o,2);o.vx=0;o.y-=2; // r21 speed_x==0 no skip (objupdate.c DoBadGuy1PoingCollision)
         const big=o.state&&(o.state.flags&0x40);
         if(o.hp>0){o.vy=-4;setObjState(o,2,big?10:2);playSound(28,oc);}
         else{o.vy=-8;setObjState(o,0,big?6:3);o.dyingT=0;}
@@ -3408,7 +3439,9 @@ function updateFist(){
         if(hitSprite===255||(o.state&&(o.state.flags&1))){
           objHurt(o,fist.damage);
           if(o.hp===0){setObjState(o,0,3);skipToLabel(o,2);o.y-=2;o.readCommands=false;o.dyingT=0;}
-          else{skipToLabel(o,(o.flip&&fist.vx>1)||(!o.flip&&fist.vx<-1)?3:2);
+          else{const pf=fist.flip; // r21 DoBadGuy23PoingCollision (objupdate.c): poing flip/speed thresholds
+            if(pf){if(fist.vx>-1)skipToLabel(o,3);else if(fist.vx<-1)skipToLabel(o,2);}
+            else{if(fist.vx>1)skipToLabel(o,3);else if(fist.vx<1)skipToLabel(o,2);}
             o.vx=0;o.y-=2;o.vy=-4;setObjState(o,2,2);playSound(28,oc);}}
       }else if(o.type===123){ // blacktoon poing (r11o-26)
         objHurt(o,fist.damage);
