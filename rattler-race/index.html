@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>RattlerRace</title>
+<link rel="icon" href="image/icon_color1.png">
+<link rel="stylesheet" href="css/style.css">
+<script>window.__rrErrors=[];window.addEventListener('error',function(e){window.__rrErrors.push(String(e.message||e.type));},true);</script>
+</head>
+<body>
+<div id="app">
+  <nav id="menubar" aria-label="主選單">
+    <div class="menu" data-menu="game">
+      <button class="menu-title" type="button">遊戲(G)</button>
+      <div class="menu-drop">
+        <button type="button" data-act="new">新遊戲(N)<span class="key">F2</span></button>
+        <button type="button" data-act="pause"><span class="check" id="chk-pause"></span>暫停(P)<span class="key">F3</span></button>
+        <button type="button" data-act="high">高分榜…(H)</button>
+        <hr>
+        <button type="button" data-act="exit">結束(X)</button>
+      </div>
+    </div>
+    <div class="menu" data-menu="options">
+      <button class="menu-title" type="button">選項(O)</button>
+      <div class="menu-drop">
+        <button type="button" data-act="skill" data-v="0"><span class="check" data-chk="skill0"></span>初級</button>
+        <button type="button" data-act="skill" data-v="1"><span class="check" data-chk="skill1"></span>中級</button>
+        <button type="button" data-act="skill" data-v="2"><span class="check" data-chk="skill2"></span>進階</button>
+        <button type="button" data-act="skill" data-v="3"><span class="check" data-chk="skill3"></span>專家</button>
+        <hr>
+        <div class="submenu-label">彈跳球(B)</div>
+        <button type="button" data-act="balls" data-v="0"><span class="check" data-chk="balls0"></span>0</button>
+        <button type="button" data-act="balls" data-v="1"><span class="check" data-chk="balls1"></span>1</button>
+        <button type="button" data-act="balls" data-v="2"><span class="check" data-chk="balls2"></span>2</button>
+        <button type="button" data-act="balls" data-v="3"><span class="check" data-chk="balls3"></span>3</button>
+        <hr>
+        <div class="submenu-label">電腦蛇(C)</div>
+        <button type="button" data-act="snakes" data-v="0"><span class="check" data-chk="snakes0"></span>0</button>
+        <button type="button" data-act="snakes" data-v="1"><span class="check" data-chk="snakes1"></span>1</button>
+        <button type="button" data-act="snakes" data-v="2"><span class="check" data-chk="snakes2"></span>2</button>
+        <button type="button" data-act="snakes" data-v="3"><span class="check" data-act="snakes3" data-chk="snakes3"></span>3</button>
+        <hr>
+        <button type="button" data-act="size" data-v="0"><span class="check" data-chk="size0"></span>小尺寸</button>
+        <button type="button" data-act="size" data-v="1"><span class="check" data-chk="size1"></span>大尺寸</button>
+        <button type="button" data-act="relative"><span class="check" id="chk-relative"></span>相對移動(M)</button>
+        <button type="button" data-act="room">起始房間…(R)</button>
+      </div>
+    </div>
+    <div class="menu" data-menu="help">
+      <button class="menu-title" type="button">說明(H)</button>
+      <div class="menu-drop">
+        <button type="button" data-act="help" data-v="index">索引(I)</button>
+        <button type="button" data-act="help" data-v="how">玩法</button>
+        <button type="button" data-act="help" data-v="cmd">指令(C)</button>
+        <button type="button" data-act="help" data-v="using">使用說明(U)</button>
+        <hr>
+        <button type="button" data-act="about">關於 RattlerRace…(A)</button>
+      </div>
+    </div>
+    <span id="menubar-spacer"></span>
+    <button id="btn-new" type="button" title="開始新遊戲（F2）">▶ 新遊戲</button>
+    <button id="btn-pause" type="button" title="暫停／繼續（F3）" aria-label="暫停或繼續">⏸</button>
+  </nav>
+
+  <main id="stage">
+    <div id="field-wrap">
+      <canvas id="game" width="528" height="624"></canvas>
+      <div id="paused-label" hidden>
+        <div>暫停。</div>
+        <div class="paused-sub">按 F3 繼續。</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 觸控控制（HTML 適配，原版無此介面；與原版規則分開揭露） -->
+  <div id="touchpad" aria-label="觸控方向控制">
+    <div class="tp-group tp-left">
+      <button type="button" class="tp-btn" data-dir="6" aria-label="向左">◀</button>
+    </div>
+    <div class="tp-group tp-mid">
+      <button type="button" class="tp-btn" data-dir="0" aria-label="向上">▲</button>
+      <button type="button" class="tp-btn" data-dir="4" aria-label="向下">▼</button>
+    </div>
+    <div class="tp-group tp-right">
+      <button type="button" class="tp-btn" data-dir="2" aria-label="向右">▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- 對話框 -->
+<div id="modal-backdrop" hidden>
+  <div id="modal" role="dialog" aria-modal="true">
+    <div id="modal-title">RattlerRace</div>
+    <div id="modal-body"></div>
+    <div id="modal-buttons"></div>
+  </div>
+</div>
+
+<pre id="test-results" hidden></pre>
+
+<script src="js/rooms.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

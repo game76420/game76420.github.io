@@ -1,0 +1,152 @@
+/* RattlerRace HTML 重製：無框等比最大、手機直橫適配（適配部分與原版規則分開揭露） */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;overscroll-behavior:none}
+body{
+  font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;
+  background:#3a3a3a;color:#000;overflow:hidden;
+  user-select:none;-webkit-user-select:none;touch-action:none;
+}
+#app{display:flex;flex-direction:column;height:100dvh;width:100vw}
+
+/* ===== 選單列（原版 Game/Options/Help 選單的繁中對應） ===== */
+#menubar{
+  display:flex;align-items:stretch;gap:2px;flex:0 0 auto;
+  background:#c0c0c0;border-bottom:2px solid #808080;
+  padding:2px 4px;z-index:30;position:relative;
+}
+.menu{position:relative}
+.menu-title{
+  font:inherit;font-size:15px;background:transparent;border:1px solid transparent;
+  padding:4px 10px;cursor:pointer;white-space:nowrap;
+}
+.menu.open .menu-title,.menu-title:hover{background:#000080;color:#fff}
+.menu-drop{
+  display:none;position:absolute;top:100%;left:0;min-width:210px;max-height:82dvh;overflow:auto;
+  background:#c0c0c0;border:2px outset #e8e8e8;box-shadow:3px 3px 0 rgba(0,0,0,.35);
+  padding:2px;z-index:40;
+}
+.menu.open .menu-drop{display:block}
+.menu-drop button{
+  display:flex;align-items:center;gap:4px;width:100%;text-align:left;
+  font:inherit;font-size:15px;background:transparent;border:none;
+  padding:5px 10px 5px 4px;cursor:pointer;white-space:nowrap;
+}
+.menu-drop button:hover{background:#000080;color:#fff}
+.menu-drop hr{border:none;border-top:1px solid #808080;border-bottom:1px solid #fff;margin:3px 2px}
+.menu-drop .check{display:inline-block;width:18px;text-align:center;flex:0 0 18px}
+.menu-drop .key{margin-left:auto;padding-left:24px;opacity:.75;font-size:13px}
+.submenu-label{font-size:13px;color:#333;padding:4px 10px 1px 22px}
+#menubar-spacer{flex:1}
+#btn-new,#btn-pause{
+  font:inherit;font-size:15px;background:#c0c0c0;border:2px outset #e8e8e8;
+  padding:3px 12px;cursor:pointer;white-space:nowrap;
+}
+#btn-new:active,#btn-pause:active{border-style:inset}
+#btn-pause{margin-left:6px;padding:3px 10px}
+
+/* ===== 遊戲場地：等比最大 ===== */
+#stage{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:0;background:#3a3a3a}
+#field-wrap{position:relative;line-height:0}
+#game{
+  display:block;background:#c0c0c0;
+  image-rendering:pixelated;image-rendering:crisp-edges;
+  touch-action:none;
+}
+#paused-label{
+  position:absolute;left:0;right:0;top:25%;text-align:center;line-height:1.5;
+  color:#fff;font-size:clamp(18px,4.5vmin,34px);font-weight:bold;
+  text-shadow:2px 2px 0 #000;pointer-events:none;
+}
+#paused-label .paused-sub{font-size:.72em}
+
+/* ===== 觸控方向鍵（HTML 適配；桌機預設隱藏） ===== */
+#touchpad{display:none}
+@media (pointer:coarse){
+  #touchpad{
+    flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;
+    padding:6px 14px calc(8px + env(safe-area-inset-bottom));
+    background:#2b2b2b;gap:8px;
+  }
+  .tp-group{display:flex;gap:8px}
+  .tp-mid{flex-direction:column;gap:6px}
+  .tp-btn{
+    width:17vmin;height:17vmin;max-width:84px;max-height:84px;min-width:56px;min-height:56px;
+    font-size:30px;color:#fff;background:rgba(255,255,255,.14);
+    border:2px solid rgba(255,255,255,.45);border-radius:16px;cursor:pointer;
+    touch-action:none;
+  }
+  .tp-mid .tp-btn{height:13vmin;max-height:62px;min-height:48px}
+  .tp-btn:active{background:rgba(255,255,0,.35)}
+}
+/* 手機橫版：方向鍵改浮在左右下角，不擠壓場地高度；暫停鍵在選單列右端，遠離方向鍵防誤觸 */
+@media (pointer:coarse) and (orientation:landscape){
+  #touchpad{
+    position:fixed;left:0;right:0;bottom:0;background:transparent;pointer-events:none;
+    padding:0 10px calc(6px + env(safe-area-inset-bottom));justify-content:flex-start;
+  }
+  .tp-mid{margin-left:auto}
+  .tp-right{margin-left:8px}
+  .tp-btn{pointer-events:auto;width:15vmin;height:15vmin;background:rgba(0,0,0,.35)}
+  .tp-mid .tp-btn{height:12vmin}
+}
+
+/* ===== 對話框 ===== */
+#modal-backdrop{
+  position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;
+  display:flex;align-items:center;justify-content:center;padding:14px;
+}
+#modal-backdrop[hidden]{display:none}
+#modal{
+  background:#c0c0c0;border:2px outset #e8e8e8;box-shadow:4px 4px 0 rgba(0,0,0,.4);
+  width:min(560px,96vw);max-height:90dvh;display:flex;flex-direction:column;
+}
+#modal-title{
+  background:#000080;color:#fff;font-weight:bold;padding:5px 10px;font-size:16px;flex:0 0 auto;
+}
+#modal-body{padding:14px 16px;overflow:auto;line-height:1.65;font-size:15px}
+#modal-body h3{margin:14px 0 4px;font-size:16px}
+#modal-body h3:first-child{margin-top:0}
+#modal-body p{margin:4px 0}
+#modal-body table{border-collapse:collapse;width:100%}
+#modal-body th,#modal-body td{border:1px solid #808080;padding:4px 8px;text-align:left;background:#fff}
+#modal-body .note{font-size:13px;color:#333}
+#modal-buttons{
+  display:flex;gap:10px;justify-content:center;padding:10px;flex:0 0 auto;flex-wrap:wrap;
+}
+#modal-buttons button{
+  font:inherit;font-size:15px;background:#c0c0c0;border:2px outset #e8e8e8;
+  padding:6px 22px;cursor:pointer;min-width:96px;
+}
+#modal-buttons button:active{border-style:inset}
+#modal-body input[type=text],#modal-body input[type=number]{
+  font:inherit;padding:5px 8px;border:2px inset #e8e8e8;background:#fff;
+}
+#room-preview{image-rendering:pixelated;border:2px inset #e8e8e8;background:#000;display:block;margin:8px auto}
+#room-slider{width:100%}
+#test-results{
+  position:fixed;inset:0;z-index:99;background:#111;color:#0f0;overflow:auto;
+  font-size:13px;padding:12px;margin:0;white-space:pre-wrap;
+}
+/* 截圖測試用：?shot=play&touch=1 強制顯示觸控鍵（等同 pointer:coarse 樣式） */
+body.force-touch #touchpad{
+  flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;
+  padding:6px 14px calc(8px + env(safe-area-inset-bottom));background:#2b2b2b;gap:8px;
+}
+body.force-touch .tp-group{display:flex;gap:8px}
+body.force-touch .tp-mid{flex-direction:column;gap:6px}
+body.force-touch .tp-btn{
+  width:17vmin;height:17vmin;max-width:84px;max-height:84px;min-width:56px;min-height:56px;
+  font-size:30px;color:#fff;background:rgba(255,255,255,.14);
+  border:2px solid rgba(255,255,255,.45);border-radius:16px;cursor:pointer;touch-action:none;
+}
+body.force-touch .tp-mid .tp-btn{height:13vmin;max-height:62px;min-height:48px}
+@media (orientation:landscape){
+  body.force-touch #touchpad{
+    position:fixed;left:0;right:0;bottom:0;background:transparent;pointer-events:none;
+    padding:0 10px calc(6px + env(safe-area-inset-bottom));justify-content:flex-start;
+  }
+  body.force-touch .tp-mid{margin-left:auto}
+  body.force-touch .tp-right{margin-left:8px}
+  body.force-touch .tp-btn{pointer-events:auto;width:15vmin;height:15vmin;background:rgba(0,0,0,.35)}
+  body.force-touch .tp-mid .tp-btn{height:12vmin}
+}

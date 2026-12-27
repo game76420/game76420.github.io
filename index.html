@@ -845,6 +845,14 @@
                         <i class="fas fa-play"></i> 開始遊戲
                     </button>
                 </div>
+                <div class="game-card" onclick="openRattlerRace()">
+                    <img src="icon/rattler-race.png" alt="Rattler Race 貪食蛇競速" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
+                    <h3>Rattler Race 貪食蛇競速</h3>
+                    <p>Win3.1 經典 HTML5 重製，用自製 VB1 解碼器反編譯原版逐式還原，繁體中文介面，吃蘋果長大、跟電腦蛇競速搶出口，手機電腦都能玩！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
                 <div class="game-card" onclick="openShake2()">
                     <img src="icon/shake2.jpg" alt="雪克星球2" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
                     <h3>雪克星球2</h3>
@@ -1354,6 +1362,10 @@
         // 3D 彈珠台遊戲
         function openRodentsRevenge() {
             window.open("Revenge/index.html", "_blank");
+        }
+        // Rattler Race 貪食蛇競速遊戲
+        function openRattlerRace() {
+            window.open("rattler-race/index.html", "_blank");
         }
         // 雪克星球2遊戲
         function openShake2() {
