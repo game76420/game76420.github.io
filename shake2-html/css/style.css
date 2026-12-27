@@ -109,3 +109,52 @@ body.touch #btnPause{grid-area:pause;justify-self:center;align-self:center}
   body.touch #btnJump{width:72px;height:72px;left:10px;bottom:136px;font-size:16px}
   body.touch #btnItem{width:72px;height:72px;right:36px;bottom:224px;font-size:16px}
 }
+
+/* ===== 手機每頁大按鈕（比照彈水阿給：每頁下方專屬大按鈕、登入即見）=====
+   只在 body.touch 且非戰鬥頁顯示；戰鬥維持左方向右按鈕，暫停彈窗時以底部大按鈕列呈現。 */
+#pageBar{display:none}
+body.touch #pageBar{grid-area:pagebar;gap:8px;padding:8px;
+  padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+body.touch.menu-screen #pageBar{display:flex;flex-wrap:wrap;align-content:flex-end}
+body.touch.paused #pageBar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;
+  flex-wrap:nowrap;background:rgba(5,5,26,.88)}
+#pageBar button{flex:1 1 28%;min-height:56px;border-radius:14px;
+  border:3px solid rgba(255,255,255,.75);background:rgba(20,50,160,.95);color:#fff;
+  font-size:17px;font-weight:700;font-family:inherit;padding:6px 4px;
+  touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#pageBar button.primary{flex:1 1 100%;min-height:64px;font-size:22px;
+  background:rgba(190,40,40,.95)}
+#pageBar button:active{filter:brightness(1.5)}
+/* 非戰鬥頁隱藏戰鬥控制（搖桿/動作/人物欄/暫停） */
+body.touch.menu-screen #stick,body.touch.menu-screen #actions,
+body.touch.menu-screen #roster,body.touch.menu-screen #btnPause{display:none!important}
+
+@media (orientation:portrait){
+  body.touch.menu-screen #wrap{
+    grid-template-columns:1fr;grid-template-rows:auto 1fr;
+    grid-template-areas:"stage" "pagebar";align-content:stretch}
+  body.touch.menu-screen #pageBar{align-self:end}
+}
+@media (orientation:landscape){
+  body.touch.menu-screen #wrap{
+    grid-template-columns:1fr;grid-template-rows:1fr auto;
+    grid-template-areas:"stage" "pagebar"}
+  /* 舞台等比縮到按鈕列上方，不被大按鈕遮擋 */
+  body.touch.menu-screen canvas#game{width:min(calc((100dvh - 88px)*4/3),100vw)}
+  body.touch.menu-screen #pageBar{flex-wrap:nowrap}
+  body.touch.menu-screen #pageBar button{flex:1 1 0;min-height:56px;font-size:16px}
+  body.touch.menu-screen #pageBar button.primary{flex:1.6 1 0;min-height:56px;font-size:19px}
+}
+/* 大按鈕微調：豎版加高填拇指區；橫版字級略縮不換行、舞台放大；橫版暫停列改左側直排不蓋舞台 */
+@media (orientation:portrait){
+  body.touch.menu-screen #pageBar button{min-height:64px}
+  body.touch.menu-screen #pageBar button.primary{min-height:76px}
+}
+@media (orientation:landscape){
+  body.touch.menu-screen canvas#game{width:min(calc((100dvh - 80px)*4/3),100vw)}
+  body.touch.menu-screen #pageBar button{font-size:15px;padding:4px 2px}
+  body.touch.menu-screen #pageBar button.primary{font-size:18px}
+  body.touch.paused #pageBar{left:0;right:auto;bottom:auto;top:52px;width:150px;
+    flex-direction:column;background:none}
+  body.touch.paused #pageBar button{flex:0 0 auto;min-height:56px}
+}
