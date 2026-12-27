@@ -144,8 +144,8 @@
   var roomPage = 0, shopPage = 0, shopCat = 'item', shopSubSel = {}, readyFlag = false, startGlyphUntil = 0, hurryGlyphUntil = 0;
   var seatOpen = null, aiTeam = [null,null,null,null,null,null,null,null], /* R29 AI隊別: null=敵隊預設, 0-7指定(單機控制,原版座位/ImgTeam素材) */ aiColor = [null,null,null,null,null,null,null,null], /* R39 AI顏色: null=跟隨隊伍, 0-7指定後與隊伍獨立(單機功能揭露;同隊可不同色/不同隊可同色,敵我判定只看隊伍) */ buyAllArmed = false, buyAllTimer = 0, cartEmptyArmed = false, chatBalloonUntil = 0, roundTrapped = false;
   var loadInFlight = false, lastDlgFocus = null, aiLevelSeatCursor = null;
-  function aiTeamOf(i){ if (aiTeam[i] != null) return aiTeam[i]; return (teamSel + 1) % 8; } /* R64 使用者指定預設1VS3PC:全部電腦同一敵隊(取代R35交錯2v2預設);仍可點隊徽自由改隊,單機預設揭露 */
-  function aiColorOf(i){ if (aiColor[i] != null) return aiColor[i]; var rel64 = i - (mode === '2p' ? 2 : 1); return (teamSel + 1 + ((rel64 % 7) + 7) % 7) % 8; } /* R64 預設每台電腦顏色不同且異於玩家(隊伍同為敵隊,顏色獨立R39);點人物仍可改色 */
+  function aiTeamOf(i){ if (aiTeam[i] != null) return aiTeam[i]; var rel35 = i - (mode === '2p' ? 2 : 1); return rel35 % 2 === 0 ? (teamSel + 1) % 8 : teamSel; } /* R35 預設交錯分隊(敵/隊友/敵,預設3AI=2v2合原版等額),非固定一隊;單機預設揭露 */
+  function aiColorOf(i){ return aiColor[i] != null ? aiColor[i] : aiTeamOf(i); } /* R39 顏色未指定跟隨隊伍,指定後獨立 */
   var spectateMode = false; /* R42 觀戰加速保底;不再拆隊互獵 */
   var lastWinTeam42 = null; /* R42 結算勝隊(多隊正確標籤) */
   var startLockUntil = 0, timerGoAt = 0, shopPickedOffset = {}, lastQuickMap = '', chanSelRow = 0, loadErrorShown = false, titlePlayed = false;
@@ -1806,17 +1806,6 @@
     return out;
   }
   function blockedAt(e, px, py) {
-    /* R64 公墓04穿牆根因:人物貼房子邊走時r16盒前緣已重疊四角格
-     * (Building00/02/06/08旗標[0,0,0,0]),前緣跨格檢查看不到
-     * 「跨入」,R63轉角輔助又選到房子另一側行/列吸附,把中心
-     * 拉進四角格(逐格探測732試次4次,左上/右上/左下/右下各1)。
-     * 修:中心不得新進入全0旗標格(四方向皆禁入,R49旗標語意),
-     * 已在格內者不擋(脫困)。適用全部全0旗標格(Building/IceHouse四角)。 */
-    var pcx64 = Math.floor(px / TILE), pcy64 = Math.floor(py / TILE);
-    if (pcx64 !== Math.floor(e.x / TILE) || pcy64 !== Math.floor(e.y / TILE)) {
-      var pf64 = passFlagsAt(pcx64, pcy64);
-      if (pf64 && !pf64[0] && !pf64[1] && !pf64[2] && !pf64[3]) return true;
-    }
     /* R49 Passable方向旗標:前緣(r16)跨入新格時查出格/進格旗標(原版0x489a3d起
      * 四角查0x49ddd0+0x49de70;本版以中心軸前緣格近似,角落細判定未還原揭露) */
     var dx49 = px - e.x, dy49 = py - e.y;
@@ -1912,7 +1901,9 @@
         }
       }
     }
-    /* R23 A 子步進夾擠：主移動切<=2px子步逐段過blockedAt，
+    var cy = Math.floor(e.y / TILE) * TILE + 20;
+    var cx = Math.floor(e.x / TILE) * TILE + 20;
+    /* R23 A 子步進夾擠：主移動/吸附切<=2px子步逐段過blockedAt，
      * 貼近原版移動量夾擠部分移動 (Fx 0x489f6f)，被擋貼到邊界為止
      * 非整步取消；不動盒尺寸/passIds。證據round23 A_movement。 */
     var tryMove23 = function (dx, dy) {
@@ -1926,16 +1917,24 @@
       }
       return moved;
     };
-    /* R65 使用者影片(村莊10)裁決:「控制太刻意了我往下然後人物
-     * 自動往右走，應該是讓我一直撞牆才對」。移除R63轉彎自動
-     * 吸附與貼牆側滑(及其R64恆速合成):按方向只往該方向移動,
-     * 垂直軸位移恆為0,不自動往右/左/上下側移對齊走道;前方
-     * 是牆就子步進夾擠貼牆停住。恆速保留:每幀位移=sp,不疊加。
-     * 使用者指定控制方式,揭露為單機適配;原版轉角輔助證據
-     * (0x48d080/0x48d270,R23)不再套用於移動。 */
-    var startX65 = e.x, startY65 = e.y;
-    if (tryMove23(d[0] * sp, d[1] * sp)) e.moving = true;
-    if (e.x !== startX65 || e.y !== startY65) e.moving = true;
+    if (d[0] !== 0) { /* R14 吸附逐幀靠攏不瞬移穿牆角 */
+      var dySnap = Math.sign(cy - e.y) * Math.min(sp, Math.abs(cy - e.y)) /* R24 S1 輔助量<=剩餘距離 Fx0x48d080 */;
+      if (dySnap) tryMove23(0, dySnap);
+    } else {
+      var dxSnap = Math.sign(cx - e.x) * Math.min(sp, Math.abs(cx - e.x)) /* R24 S1 */;
+      if (dxSnap) tryMove23(dxSnap, 0);
+    }
+    if (tryMove23(d[0] * sp, d[1] * sp)) { e.moving = true; }
+    else {
+      /* 貼牆滑行：往格中心靠攏，避免 AI 卡在轉角 */
+      if (d[0] !== 0 && Math.abs(e.y - cy) > 2) {
+        var sy = e.y + Math.sign(cy - e.y) * Math.min(sp, Math.abs(cy - e.y));
+        if (!blockedAt(e, e.x, sy)) { e.y = sy; e.moving = true; }
+      } else if (d[1] !== 0 && Math.abs(e.x - cx) > 2) {
+        var sx = e.x + Math.sign(cx - e.x) * Math.min(sp, Math.abs(cx - e.x));
+        if (!blockedAt(e, sx, e.y)) { e.x = sx; e.moving = true; }
+      }
+    }
     sweepPassIds(e);
   }
 
@@ -3388,20 +3387,6 @@
      * 「水球/道具/人物不被下方屋頂切」(LAYER_ORDER_EVIDENCE:
      * Fx CGameMap::Draw 0x4139c0 分段、static Draw 0x49c940 只畫
      * 閃爍,主圖非逐列繪製)。實際繪製點見 drawMidLayer40。 */
-        /* R63 公墓04五房子穿牆續查(使用者影片):R62只補人物隱藏,
-     * 水球放進房子十字通道仍畫在屋頂上(影片左下/右下房子屋頂
-     * 藍水球),水柱/飛鏢/陷阱/口香糖同理。原版證據R25§3.3:
-     * 水球Draw 0x4830b0、水柱0x494440、飛鏢0x47dd60、陷阱
-     * 0x47dea0、口香糖0x47de00皆查所在格passable tile
-     * (0x412ce0取格驗類別3),valid時跳過繪製,與人物0x48fa80
-     * 同一套躲藏機制。空中水球屬晚期層不隱藏。已燒毀deco
-     * 不隱藏(valid對應推定,同R62)。 */
-    function passableCell63(gx, gy) {
-      var c = mapData && mapData.grid && mapData.grid[gy] &&
-        mapData.grid[gy][gx];
-      return !!(c && c.object && /_Passable\/|_Passble\//.test(c.object) &&
-        !burnedDeco52[gx + ',' + gy]);
-    }
     function drawFootprint25(fp) {
       var dirCap = fp.dir[0].toUpperCase() + fp.dir.slice(1);
       var sprite = fp.kind === 'sand' ? 'Game/KartSand_' + dirCap + '00'
@@ -3415,7 +3400,6 @@
     }
     /* 水柱：原版 Bomb/Fire00 影格（Flame/Flame 定義），依方向取影格組 */
     function drawSplashTile25(s, t) {
-        if (passableCell63(t.x, t.y)) return; /* R63 水柱進passable格隱藏 */
         /* Flame/Flame OT 50 動畫：FireC<威力>/Fire<LURD><距離> 影格序（每幀1 tick） */
         var idx = flameFrameIndex(s, t);
         if (idx < 0) return; /* R37 該格動畫已結束 */
@@ -3428,8 +3412,6 @@
         }
     }
     function drawDart25(d) {
-      if (passableCell63(Math.floor(d.x / TILE),
-          Math.floor(d.y / TILE))) return; /* R63 飛鏢進passable格隱藏(格換算推定) */
       var idx = { left: 0, up: 1, right: 2, down: 3 }[d.dir];
       /* 推定補幀 Shadow 007：飛鏢小影 */
       var dsh = frameImage('Shadow/Shadow', 7);
@@ -3453,8 +3435,6 @@
       if (img) ctx.drawImage(img, it.gx * TILE, it.gy * TILE - 27);
     }
     function drawHazard25(h) {
-      if ((h.kind === 'trap' || h.kind === 'bond') &&
-          passableCell63(h.gx, h.gy)) return; /* R63 陷阱/口香糖進passable格隱藏 */
       var sprite = h.kind === 'banana' ? 'Item/BananaGround'
         : h.kind === 'bond' ? 'Item/BondGround'
         : h.kind === 'pin' ? 'Item/PushpinGround' : 'Item/TrapGround';
@@ -3470,8 +3450,6 @@
       if (img) drawSprite(img, h.gx * TILE + 20, (h.gy + 1) * TILE, 40); /* R52 B 危害地面原生寬40(frames.json) */
     }
     function drawBalloon25(b) {
-      if (!(b.airT > 0 && b.airTo) &&
-          passableCell63(b.gx, b.gy)) return; /* R63 地面水球進passable格隱藏,不畫屋頂上 */
       /* 推定補幀 Shadow：遙控011 方影、空心008 小影、滑動004-006 輪替、一般010 圓影 */
       var bshF = b.remote ? 11 : b.hollow ? 8 : b.slide
         ? [4, 5, 6][Math.floor(elapsed * 10) % 3] : 10;
@@ -6213,9 +6191,9 @@
      * (敵數/難度/時限/掉率為單機自設,非原版證據,報告標明) */
     if (lastChannelApplied === channel && seatOpen) return;
     enemyCountSetting = 3; difficulty = 'normal'; timeLimit = 180; dropRate = 0.38;
-    if (channel === 'normal') { difficulty = 'easy'; }
-    /* R64 使用者指定:進入遊戲預設1玩家VS3電腦,各頻道皆3台
-     * (取代舊頻道敵數2/5/4單機預設);座位仍可手動增減。 */
+    if (channel === 'normal') { enemyCountSetting = 2; difficulty = 'easy'; }
+    if (channel === 'special') { enemyCountSetting = 5; }
+    if (channel === 'premium') { enemyCountSetting = 4; } /* 單機預設差別，非原版證據 */
     /* H11：切換頻道時重建座位預設，同頻道重進保留玩家座位設定 */
     if (!seatOpen || lastChannelApplied !== channel) {
       seatOpen = [true,true,true,true,true,true,true,true].map(function (v, i) {
