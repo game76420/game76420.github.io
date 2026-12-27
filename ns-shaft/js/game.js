@@ -145,16 +145,18 @@ function playSound(id,markDeath){
    暫停/中止/死亡/關閉音樂時停止，播完由 MM_MCINOTIFY 重播（0x402fcf）；標題無 BGM。
    舊版根因：音符資料第一欄是絕對 tick，舊程式誤當 delta 累加排程，音符被排到
    越來越遠（數秒後只剩零星單音），真機聽不到音樂；headless 分析器只量到開頭
-   和弦而誤判有聲。本版把 2,106 音符照原合成參數離線渲染成 sound/bgm.ogg
-   （Chrome/Android，loop 無縫）與 sound/bgm.mp3（Safari 相容），106.7 秒循環，
-   音量正規化 RMS 約 -16dBFS。主路徑只有 HTMLAudio，不再用 WebAudio 合成。
+   和弦而誤判有聲。本版把 2,106 音符照原合成參數離線渲染成音訊檔，106.7 秒
+   循環，音量正規化 RMS 約 -16dBFS。主路徑只有 HTMLAudio，不再用 WebAudio 合成。
+   第五版依張書維指示改 Opus 為主：sound/bgm.opus（約 38kbps 單聲道，
+   Chrome/Android 優先，解碼長度與渲染原檔逐 sample 一致、loop 無縫），
+   sound/bgm.mp3 保留作不支援 Opus 環境（如舊 Safari）的備援。
    play() 必須在使用者手勢的同步呼叫鏈內執行（開始按鈕/選單/暫停恢復皆是），
    否則手機瀏覽器自動播放政策會擋下。 */
 const bgmAudio=new Audio();
 bgmAudio.loop=true;
 bgmAudio.preload="auto";
 bgmAudio.volume=1;
-bgmAudio.src=bgmAudio.canPlayType('audio/ogg; codecs="vorbis"')?"sound/bgm.ogg":"sound/bgm.mp3";
+bgmAudio.src=(bgmAudio.canPlayType('audio/ogg; codecs="opus"')||bgmAudio.canPlayType('audio/opus'))?"sound/bgm.opus":"sound/bgm.mp3";
 let bgmWanted=false; // 應播放狀態（遊玩中且音樂開）；實際狀態看 bgmAudio.paused
 function bgmPlay(restart){
   bgmWanted=true;
