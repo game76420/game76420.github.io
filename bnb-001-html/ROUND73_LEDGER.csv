@@ -1,8 +1,8 @@
 cat,item,result
 迴歸,預設1VS3不回退 enemy=3 座位開=4/8,PASS
-迴歸,205地圖載入 205/205 build=fixed72,PASS
+迴歸,205地圖載入 205/205 build=fixed73,PASS
 迴歸,桌機 JS錯誤=0 404=0,PASS
-迴歸,橫版 build=fixed72 playing,PASS
+迴歸,橫版 build=fixed73 playing,PASS
 迴歸,橫版排列不變:左十字右水球暫停不擋 joy=132.6px(fixed70同132.6),PASS
 迴歸,橫版水球與十字同高 diff=0.0px,PASS
 實質修正,"橫版十字鍵往左移 joyX=9.7(fixed71為26.5,左移約17px)不貼邊不擋舞台",PASS
@@ -11,7 +11,7 @@ cat,item,result
 迴歸,"橫版844 外框透明無邊 bg=rgba(0, 0, 0, 0) border=0px",PASS
 迴歸,橫版844十字鍵 死區8px:7px無方向(空) 8px向右(right),PASS
 迴歸,"橫版844十字鍵 四向判定 {""right"":""right"",""left"":""left"",""up"":""up"",""down"":""down""}",PASS
-迴歸,橫版844十字鍵 滑動換向遲滯1.25:右保持(right)過1.25換上(up)上保持(up)換右(right),PASS
+實質修正,橫版844十字鍵 滑動換向遲滯1.05(R73放寬):右保持(right)過1.05換上(up)上保持(up)換右(right),PASS
 迴歸,橫版844十字鍵 對角44/46度掃10次抖動flips=0,PASS
 迴歸,橫版844十字鍵 回中心停止/放開停止,PASS
 迴歸,橫版844十字鍵 圓鈕夾限 dx=52.3 max=寬/2-14=52.3 放開回正=0,PASS
@@ -29,24 +29,24 @@ cat,item,result
 迴歸,"豎版390 外框透明無邊 bg=rgba(0, 0, 0, 0) border=0px",PASS
 迴歸,豎版390十字鍵 死區8px:7px無方向(空) 8px向右(right),PASS
 迴歸,"豎版390十字鍵 四向判定 {""right"":""right"",""left"":""left"",""up"":""up"",""down"":""down""}",PASS
-迴歸,豎版390十字鍵 滑動換向遲滯1.25:右保持(right)過1.25換上(up)上保持(up)換右(right),PASS
+實質修正,豎版390十字鍵 滑動換向遲滯1.05(R73放寬):右保持(right)過1.05換上(up)上保持(up)換右(right),PASS
 迴歸,豎版390十字鍵 對角44/46度掃10次抖動flips=0,PASS
 迴歸,豎版390十字鍵 回中心停止/放開停止,PASS
 迴歸,豎版390十字鍵 圓鈕夾限 dx=67.9 max=寬/2-14=67.9 放開回正=0,PASS
 迴歸,豎版390十字鍵 pressed視覺回饋 filter=brightness(1.35),PASS
 迴歸,豎版390十字鍵 第二指接管不中斷,PASS
 迴歸,豎版390十字鍵 多點觸控十字+水球同時,PASS
-迴歸,豎版真實觸控右拖方向right人物移動 dx=85 dy=0,PASS
+迴歸,豎版真實觸控右拖方向right人物移動 dx=87 dy=0,PASS
 迴歸,豎版真實觸控滑動換向至上 dir=up,PASS
 迴歸,豎版真實觸控放開停止,PASS
 迴歸,豎版 JS錯誤=0 404=0,PASS
-驗證,AI第1場 Ocean22 到結算 done=True 開局12秒存活未被困=3/3 自陷=0 自殺=0,PASS
-驗證,AI第2場 Cemetery08 到結算 done=True 開局12秒存活未被困=3/3 自陷=0 自殺=0,PASS
-驗證,AI第3場 Ocean23 到結算 done=True 開局12秒存活未被困=3/3 自陷=0 自殺=0,PASS
-驗證,AI第4場 Kart08 到結算 done=True 開局12秒存活未被困=3/3 自陷=0 自殺=0,PASS
-驗證,AI第5場 Forest08 到結算 done=True 開局12秒存活未被困=3/3 自陷=2 自殺=2,PASS
-驗證,AI第6場 Kart04 到結算 done=True 開局12秒存活未被困=3/3 自陷=0 自殺=0,PASS
-驗證,AI第7場 Patrit06 到結算 done=True 開局12秒存活未被困=3/3 自陷=0 自殺=0,PASS
-驗證,AI第8場 Mine16 到結算 done=True 開局12秒存活未被困=3/3 自陷=0 自殺=0,PASS
-驗證,"AI 8場全到結算 開局12秒24/24 JS錯誤=0 404=0 整場自陷=2 自殺=2(Forest08,ai.js未改屬隨機差異)",PASS
-驗證,file://解壓雙擊桌機到結算+豎版暫停中間最底 JS錯誤0 FILE PASS,PASS
+實質修正,玩家碰撞半徑14->12轉角容忍+-6->+-8px(AI維持16),PASS
+實質修正,轉角輔助範圍32->40px/觸發窗0.3->0.45s/鎖定0.6->0.8s,PASS
+實質修正,輔助鎖定靠攏1.5倍速(只限玩家目標格中心),PASS
+實質修正,十字鍵換軸遲滯1.25->1.05(橫豎量測),PASS
+驗證,轉彎全掃偏移-38..38成功率100%基礎60平均18.1->15.8幀,PASS
+驗證,短按轉向8幀成功38.5%->61.5% 12幀64.1%->100%,PASS
+驗證,站著撞牆dx=20與fixed72同不自動側移,PASS
+驗證,AI預設1VS3隨機8場全到結算開局12秒24/24存活未被困,PASS
+驗證,file://解壓雙擊桌機到結算+豎版暫停中間最底JS錯誤0,PASS
+驗證,ai.js與fixed72逐字相同,PASS

@@ -1841,7 +1841,7 @@
    * 已與目前盒重疊則跳過(0x489994)、移動量夾擠部分移動(0x489f6f)，
    * 格判定0x413160不分主人、無passId概念。證據round22_evidence。 */
   function solidOverlap(e, px, py) {
-    var r = e.isPlayer ? 14 : 16, out = {}, et = tileOf(e); /* R68 玩家半徑14(轉彎容忍±6,雪克式;AI維持16不動) R42 碰撞半徑13->16:原版盒40x40(Fx0x4896fd)半寬20,人物內容寬約34;26px盒使視覺穿入方塊約7px,32px盒貼近內容且走廊40px仍可通行(吸附對齊) */
+    var r = e.isPlayer ? 12 : 16 /* R73 轉角容許度:玩家半徑14->12,容忍+-6->+-8px(使用者要求;視覺多深入方塊2px揭露,AI維持16) */, out = {}, et = tileOf(e); /* R68 玩家半徑14(轉彎容忍±6,雪克式;AI維持16不動) R42 碰撞半徑13->16:原版盒40x40(Fx0x4896fd)半寬20,人物內容寬約34;26px盒使視覺穿入方塊約7px,32px盒貼近內容且走廊40px仍可通行(吸附對齊) */
     var x0 = Math.floor((px - r) / TILE), x1 = Math.floor((px + r) / TILE);
     var y0 = Math.floor((py - r) / TILE), y1 = Math.floor((py + r) / TILE);
     for (var gy = y0; gy <= y1; gy++) for (var gx = x0; gx <= x1; gx++) {
@@ -1877,7 +1877,7 @@
       /* R50 前緣兩角各查Passable出/進格旗標(0x489a3d四角查0x49ddd0/0x49de70;
        * 舊版只查中心軸前緣格,角落切入單向門格不擋) */
       var horiz49 = Math.abs(dx49) >= Math.abs(dy49);
-      var rr68 = e.isPlayer ? 14 : 16; /* R68 玩家旗標角落同半徑14 */
+      var rr68 = e.isPlayer ? 12 : 16; /* R73 旗標角落同半徑12 */ /* R68 玩家旗標角落同半徑14 */
       var corners49 = horiz49
         ? [[px + Math.sign(dx49) * rr68, py - rr68], [px + Math.sign(dx49) * rr68, py + rr68]]
         : [[px - rr68, py + Math.sign(dy49) * rr68], [px + rr68, py + Math.sign(dy49) * rr68]];
@@ -1987,10 +1987,10 @@
       if (d[0] === 0 && e._assistCx68 != null) cx = e._assistCx68;
       if (d[0] !== 0 && e._assistCy68 != null) cy = e._assistCy68;
     } else if (e.isPlayer && e._lastDir68 && e._lastDir68 !== dirName &&
-        elapsed - (e._lastMoveAt68 || -9) < 0.3) {
+        elapsed - (e._lastMoveAt68 || -9) < 0.45 /* R73 輔助觸發窗0.3->0.45s(拇指換向較慢) */) {
       var perp68 = (d[0] !== 0) !== (DIRS[e._lastDir68][0] !== 0);
       if (perp68 && d[0] === 0) {
-        var bestCx68 = cx, bestDist68 = 33;
+        var bestCx68 = cx, bestDist68 = 41; /* R73 輔助範圍32->40px(最多滑一格) */
         [cx - TILE, cx, cx + TILE].forEach(function (cand68) {
           var dist68 = Math.abs(cand68 - e.x);
           if (dist68 < bestDist68 &&
@@ -2002,10 +2002,10 @@
         cx = bestCx68;
         if (bestCx68 !== Math.floor(e.x / TILE) * TILE + 20) {
           e._assistDir68 = dirName; e._assistCx68 = bestCx68;
-          e._assistCy68 = null; e._assistUntil68 = elapsed + 0.6;
+          e._assistCy68 = null; e._assistUntil68 = elapsed + 0.8; /* R73 輔助鎖定0.6->0.8s */
         }
       } else if (perp68) {
-        var bestCy68 = cy, bestDistY68 = 33;
+        var bestCy68 = cy, bestDistY68 = 41; /* R73 同上 */
         [cy - TILE, cy, cy + TILE].forEach(function (cand68) {
           var dist68 = Math.abs(cand68 - e.y);
           if (dist68 < bestDistY68 &&
@@ -2017,7 +2017,7 @@
         cy = bestCy68;
         if (bestCy68 !== Math.floor(e.y / TILE) * TILE + 20) {
           e._assistDir68 = dirName; e._assistCy68 = bestCy68;
-          e._assistCx68 = null; e._assistUntil68 = elapsed + 0.6;
+          e._assistCx68 = null; e._assistUntil68 = elapsed + 0.8; /* R73 輔助鎖定0.6->0.8s */
         }
       }
     }
@@ -2044,6 +2044,11 @@
      * 主移動合成向量等比縮放,貼牆滑行只用剩餘額度。 */
     var off66 = d[0] !== 0 ? cy - e.y : cx - e.x;
     var snap66 = Math.sign(off66) * Math.min(sp, Math.abs(off66));
+    /* R73 轉角容許度:輔助鎖定中靠攏1.5倍速(只限玩家/目標格中心,
+     * 不選別的行列);短按轉向也滑得進路口。AI不啟動。 */
+    if (e.isPlayer && e._assistDir68 === dirName &&
+        elapsed < (e._assistUntil68 || 0))
+      snap66 = Math.sign(off66) * Math.min(sp * 1.5, Math.abs(off66));
     var pvx66 = d[0] !== 0 ? 0 : snap66, pvy66 = d[0] !== 0 ? snap66 : 0;
     var startX66 = e.x, startY66 = e.y, mainMoved68 = false;
     if (e.isPlayer) {
@@ -7777,10 +7782,10 @@
       /* 方向遲滯1.25倍:斜滑不抖動換軸(雪克 stickMove) */
       var horiz = Math.abs(dx) > Math.abs(dy), dir;
       if (cur67 === 'left' || cur67 === 'right') {
-        dir = (!horiz && Math.abs(dy) > Math.abs(dx) * 1.25)
+        dir = (!horiz && Math.abs(dy) > Math.abs(dx) * 1.05 /* R73 換軸遲滯1.25->1.05,斜滑更易轉向 */)
           ? (dy > 0 ? 'down' : 'up') : (dx > 0 ? 'right' : 'left');
       } else if (cur67 === 'up' || cur67 === 'down') {
-        dir = (horiz && Math.abs(dx) > Math.abs(dy) * 1.25)
+        dir = (horiz && Math.abs(dx) > Math.abs(dy) * 1.05 /* R73 同上 */)
           ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
       } else {
         dir = horiz ? (dx > 0 ? 'right' : 'left')
