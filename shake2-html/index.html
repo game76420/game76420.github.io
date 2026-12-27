@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>雪克星球2 Shake2 — HTML 單機版</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game" width="800" height="600"></canvas>
+    <div id="loading">載入中…</div>
+  </div>
+  <div id="touch">
+    <div id="stick"><div id="stickBase"></div><div id="stickKnob"></div></div>
+    <div id="touchMid">
+      <div id="roster"></div>
+      <button id="btnPause" type="button">暫停</button>
+    </div>
+    <div id="actions">
+      <button id="btnItem" type="button">道具</button>
+      <button id="btnJump" type="button">跳躍</button>
+      <button id="btnBomb" type="button">炸彈</button>
+    </div>
+  </div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

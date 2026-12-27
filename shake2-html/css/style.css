@@ -1,0 +1,111 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#05051a;color:#fff;font-family:"Microsoft JhengHei","PingFang TC",sans-serif;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100dvh;width:100%}
+#stage{position:relative;line-height:0}
+canvas#game{width:min(100vw,calc(100dvh*4/3));height:auto;aspect-ratio:4/3;display:block;background:#000;touch-action:none}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#05051a;
+  font-size:22px;line-height:1.4;z-index:5}
+#touch{display:none}
+#touch,#touch *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#stick{position:relative;width:150px;height:150px;flex:0 0 150px;touch-action:none}
+#stickBase{position:absolute;inset:18px;border:3px solid rgba(255,255,255,.55);border-radius:50%;
+  background:rgba(30,40,120,.35)}
+#stickKnob{position:absolute;width:58px;height:58px;left:46px;top:46px;border-radius:50%;
+  background:rgba(120,160,255,.75);border:3px solid rgba(255,255,255,.8)}
+#roster{display:flex;gap:4px;justify-content:center;flex-wrap:nowrap;min-height:34px}
+.rosterItem{display:flex;flex-direction:column;align-items:center;gap:1px}
+.rosterName{display:none;font-size:11px;line-height:1.2;color:#dfe9ff;white-space:nowrap}
+.rosterItem.dead .rosterName{color:#f88}
+#roster .chip{width:34px;height:34px;border-radius:6px;border:2px solid #fff;overflow:hidden;background:#223;position:relative;flex:0 0 auto}
+#roster .chip img{width:340%;height:340%;object-fit:cover;object-position:0 0;pointer-events:none}
+#roster .chip.dead{filter:grayscale(1);opacity:.45}
+#roster .chip .tm{position:absolute;left:0;right:0;bottom:0;height:7px}
+#btnPause{padding:8px 26px;font-size:16px;border-radius:18px;border:2px solid rgba(255,255,255,.6);
+  background:rgba(20,30,90,.7);color:#fff;font-family:inherit}
+#actions button{border-radius:50%;border:3px solid rgba(255,255,255,.75);color:#fff;
+  font-weight:700;touch-action:none;font-family:inherit;padding:0}
+#btnBomb{background:rgba(200,40,40,.85)}
+#btnJump{background:rgba(30,140,60,.85)}
+#btnItem{background:rgba(160,110,10,.9)}
+#actions button:active,#btnPause:active{filter:brightness(1.5)}
+
+/* ===== 手機觸控版面：#touch 攤平進 grid，舞台與按鍵同層配置 ===== */
+body.touch #wrap{display:grid;width:100vw;height:100dvh;min-height:0;overflow:hidden}
+body.touch #touch,body.touch #touchMid{display:contents}
+body.touch #stage{grid-area:stage;justify-self:center;align-self:center}
+body.touch #stick{grid-area:stick;justify-self:center;align-self:center}
+body.touch #actions{grid-area:actions;position:relative;width:100%;height:100%}
+body.touch #actions button{position:absolute}
+body.touch #roster{grid-area:roster;align-self:center}
+body.touch #btnPause{grid-area:pause;justify-self:center;align-self:center}
+
+/* 橫版：舞台等比撐滿螢幕高最大化，左右留給方向與按鈕；暫停左上角小膠囊；無底部頭像排（右側玩家欄保留） */
+@media (orientation:landscape) and (max-height:560px){
+  body.touch #wrap{
+    grid-template-columns:1fr auto 1fr;
+    grid-template-rows:1fr;
+    grid-template-areas:"stick stage actions";
+    padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  body.touch canvas#game{width:min(calc(100dvh*4/3),calc(100vw - 300px))}
+  body.touch #stick{width:154px;height:154px}
+  body.touch #stickKnob{left:48px;top:48px}
+  body.touch #roster{display:none}
+  body.touch #btnPause{position:absolute;left:calc(8px + env(safe-area-inset-left));top:8px;
+    padding:4px 16px;font-size:13px;border-radius:14px;z-index:6}
+  body.touch #btnBomb{width:96px;height:96px;right:16px;bottom:40px;font-size:20px}
+  body.touch #btnJump{width:68px;height:68px;left:4px;bottom:138px;font-size:16px}
+  body.touch #btnItem{width:68px;height:68px;right:30px;bottom:216px;font-size:16px}
+}
+
+/* 豎版：Game Boy 配置——畫面上方滿寬、人物欄橫排、左十字鍵、右斜排圓鈕、中下膠囊暫停 */
+@media (orientation:portrait){
+  body.touch #wrap{
+    grid-template-columns:1fr 1fr;
+    grid-template-rows:auto 58px minmax(248px,300px) 1fr;
+    grid-template-areas:"stage stage" "roster roster" "stick actions" "pause pause";
+    align-content:start;
+    padding:0 0 env(safe-area-inset-bottom)}
+  body.touch canvas#game{width:100vw}
+  /* 豎版戰鬥：畫布等比放大（800×700），舞台滿寬、戰場佔寬約 91% */
+  body.touch.portrait-battle canvas#game{width:100vw;aspect-ratio:8/7}
+  body.touch #stage{align-self:start}
+  body.touch #roster{gap:10px;min-height:54px}
+  body.touch #roster .chip{width:38px;height:38px}
+  body.touch .rosterName{display:block}
+  /* 十字鍵（視覺十字，判定仍是中心向量，滑動換向） */
+  body.touch #stick{width:168px;height:168px;align-self:start;margin-top:44px}
+  body.touch #stickBase{inset:6px;border:none;border-radius:0;background:rgba(52,64,140,.85);
+    clip-path:polygon(34% 0,66% 0,66% 34%,100% 34%,100% 66%,66% 66%,66% 100%,34% 100%,34% 66%,0 66%,0 34%,34% 34%)}
+  body.touch #stick::before{content:"◀";position:absolute;left:16px;top:50%;transform:translateY(-50%);
+    font-size:15px;color:rgba(255,255,255,.85);z-index:1;pointer-events:none}
+  body.touch #stick::after{content:"▶";position:absolute;right:16px;top:50%;transform:translateY(-50%);
+    font-size:15px;color:rgba(255,255,255,.85);z-index:1;pointer-events:none}
+  body.touch #stickBase::before{content:"▲";position:absolute;left:50%;top:7%;transform:translateX(-50%);
+    font-size:15px;color:rgba(255,255,255,.85)}
+  body.touch #stickBase::after{content:"▼";position:absolute;left:50%;bottom:7%;transform:translateX(-50%);
+    font-size:15px;color:rgba(255,255,255,.85)}
+  body.touch #stickKnob{width:44px;height:44px;left:62px;top:62px;background:rgba(16,22,64,.9);
+    border:2px solid rgba(255,255,255,.5)}
+  /* A/B 斜排：炸彈最大在右上、跳躍左下、道具小鈕在上方 */
+  body.touch #btnBomb{width:92px;height:92px;right:14px;top:92px;font-size:19px}
+  body.touch #btnJump{width:78px;height:78px;left:6px;top:158px;font-size:17px}
+  body.touch #btnItem{width:62px;height:62px;right:36px;top:14px;font-size:15px}
+  body.touch #btnPause{align-self:end;margin-bottom:calc(16px + env(safe-area-inset-bottom));
+    padding:8px 40px;font-size:16px;border-radius:18px}
+}
+
+/* 其他觸控裝置（大螢幕橫版等）：同橫版配置，舞台撐滿高、暫停左上、無頭像排 */
+@media (orientation:landscape) and (min-height:561px){
+  body.touch #wrap{
+    grid-template-columns:1fr auto 1fr;
+    grid-template-rows:1fr;
+    grid-template-areas:"stick stage actions"}
+  body.touch canvas#game{width:min(calc(100dvh*4/3),calc(100vw - 340px))}
+  body.touch #roster{display:none}
+  body.touch #btnPause{position:absolute;left:calc(10px + env(safe-area-inset-left));top:10px;
+    padding:5px 18px;font-size:14px;border-radius:15px;z-index:6}
+  body.touch #btnBomb{width:100px;height:100px;right:20px;bottom:48px;font-size:20px}
+  body.touch #btnJump{width:72px;height:72px;left:10px;bottom:136px;font-size:16px}
+  body.touch #btnItem{width:72px;height:72px;right:36px;bottom:224px;font-size:16px}
+}
