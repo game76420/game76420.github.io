@@ -797,6 +797,14 @@
                 歡迎來到我的遊戲世界！這裡有各種有趣的遊戲，讓您在忙碌之餘放鬆心情。
             </p>
             <div class="games-grid">
+                <div class="game-card" onclick="openHockALoogie()">
+                    <img src="icon/hock-a-loogie.png" alt="痞四與大頭蛋之狂吐口水大作戰" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
+                    <h3>痞四與大頭蛋之狂吐口水大作戰</h3>
+                    <p>1995 經典吐口水小遊戲 HTML5 重製，選痞四或大頭蛋蓄力吐口水打下方目標得分，手機橫豎版純觸控都能玩！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
                 <div class="game-card" onclick="openLog2000()">
                     <img src="icon/log2000.jpg" alt="賭神2000" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
                     <h3>賭神2000</h3>
@@ -1382,6 +1390,10 @@
         // 雪克星球2遊戲
         function openShake2() {
             window.open("shake2-html/index.html", "_blank");
+        }
+        // 痞四與大頭蛋之狂吐口水大作戰遊戲
+        function openHockALoogie() {
+            window.open("hock-a-loogie/index.html", "_blank");
         }
         function openMutt() {
             window.open("mutt/", "_blank");

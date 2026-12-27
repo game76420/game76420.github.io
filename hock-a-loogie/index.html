@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Hock-A-Loogie 吐口水遊戲</title>
+<link rel="icon" href="image/icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="game" width="320" height="240" aria-label="Hock-A-Loogie 遊戲畫面"></canvas>
+</main>
+<!-- 豎版底下可觸控滑動區（不是按鈕）：左右滑動移動＋蓄力，兩指 Mega -->
+<div id="touchZone" aria-hidden="true"><span id="touchHint">◀&nbsp;&nbsp;▶</span></div>
+
+<button id="btnHelp" type="button" aria-label="選單">☰</button>
+<div id="helpOverlay" hidden>
+  <div id="helpPanel" role="dialog" aria-label="選單">
+    <button id="btnHelpClose" type="button" aria-label="關閉選單">✕</button>
+    <div id="menuView">
+      <h2>選單</h2>
+      <button id="btnMenuHelp" class="menuBtn" type="button">說明</button>
+      <button id="btnMenuHome" class="menuBtn" type="button">回主選單</button>
+    </div>
+    <div id="helpView" hidden>
+      <h2>操作說明</h2>
+      <ul>
+        <li>選角：點左邊大頭蛋（Butt-Head）／右邊痞四（Beavis）</li>
+        <li>單指按住畫面（豎版也可在底下觸控區）左右滑動移動＋蓄力，放開吐口水</li>
+        <li>兩指按住滑動＝Mega 蓄力（得分×2，每命中 10 次 +1 Mega）</li>
+        <li>三指輕點暫停／繼續；GAME OVER 點畫面回選角</li>
+        <li>左上角 ☰ 選單：說明／回主選單（開啟時自動暫停）</li>
+        <li>桌機：滑鼠移動瞄準、左鍵蓄力、右鍵 Mega、Pause 鍵暫停、ESC 回主選單</li>
+        <li>玩法：吐中下方經過的目標得分，達標進下一關，時間到結束</li>
+      </ul>
+      <button id="btnHelpBack" class="menuBtn" type="button">← 返回選單</button>
+    </div>
+  </div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

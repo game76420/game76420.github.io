@@ -1,0 +1,99 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+  background: #0a0a3a; color: #fff;
+  display: flex; flex-direction: column;
+  height: 100dvh;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+/* 無遊戲按鈕、無控制區：畫面等比放到最大，剩餘空間純背景（豎版底下為觸控滑動區） */
+#stage {
+  flex: 1 1 auto; min-height: 0; width: 100%;
+  display: flex; align-items: center; justify-content: center;
+  background: #0a0a3a;
+}
+#game {
+  display: block; background: #000; cursor: none;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+  touch-action: none;
+}
+body.paused #game { cursor: auto; }
+
+/* 豎版底下整片可觸控滑動區：低調底色＋淡淡左右提示，不是按鈕、無按鈕外觀 */
+#touchZone { display: none; }
+@media (orientation: portrait) {
+  #stage { flex: 0 0 auto; padding-top: 46px; } /* 上方留漢堡鍵位置，不遮 SCORE */
+  #touchZone {
+    flex: 1 1 auto; min-height: 0; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(#14145c, #0a0a3a);
+    border-top: 2px solid rgba(255,255,255,.14);
+    touch-action: none;
+  }
+  #touchHint {
+    font-size: 44px; letter-spacing: 18px; color: rgba(255,255,255,.20);
+    pointer-events: none;
+  }
+}
+
+/* 唯一按鈕：左上角半透明小漢堡（選單：說明／回主選單） */
+#btnHelp {
+  position: fixed; z-index: 20;
+  top: calc(6px + env(safe-area-inset-top));
+  left: calc(6px + env(safe-area-inset-left));
+  width: 36px; height: 36px; font-size: 19px; line-height: 1;
+  color: #fff; background: rgba(20,20,80,.55);
+  border: 1px solid rgba(255,255,255,.35); border-radius: 9px;
+  cursor: pointer; touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#helpOverlay {
+  position: fixed; inset: 0; z-index: 30;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,20,.62); padding: 18px;
+}
+#helpOverlay[hidden] { display: none; }
+#helpPanel {
+  position: relative; max-width: 430px; width: 100%;
+  max-height: calc(100dvh - 36px); overflow-y: auto;
+  background: #14145c; border: 2px solid rgba(255,255,255,.35);
+  border-radius: 16px; padding: 22px 22px 18px;
+  box-shadow: 0 10px 34px rgba(0,0,0,.55);
+}
+/* 漢堡選單大按鈕：說明／回主選單（橫豎版都好點） */
+.menuBtn {
+  display: block; width: 100%; min-height: 60px; margin-top: 14px;
+  font-size: 23px; font-weight: bold; letter-spacing: 2px;
+  color: #fff; background: rgba(255,255,255,.13);
+  border: 2px solid rgba(255,255,255,.45); border-radius: 13px;
+  cursor: pointer; touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.menuBtn:active { background: rgba(255,255,255,.30); }
+#btnHelpBack { min-height: 52px; font-size: 19px; }
+#helpPanel h2 { font-size: 21px; margin-bottom: 12px; }
+#helpPanel ul { list-style: none; }
+#helpPanel li {
+  font-size: 16px; line-height: 1.55; padding: 7px 0 7px 16px;
+  border-top: 1px solid rgba(255,255,255,.14); position: relative;
+}
+#helpPanel li::before { content: "・"; position: absolute; left: 0; }
+#btnHelpClose {
+  position: absolute; top: 10px; right: 10px;
+  width: 34px; height: 34px; font-size: 16px;
+  color: #fff; background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.35); border-radius: 9px; cursor: pointer;
+}
+
+/* 橫版矮螢幕：選單/說明緊湊化，返回選單不用捲動就點得到 */
+@media (max-height: 500px) {
+  #helpOverlay { padding: 10px; }
+  #helpPanel { padding: 14px 18px 12px; max-height: calc(100dvh - 20px); }
+  #helpPanel h2 { font-size: 18px; margin-bottom: 6px; }
+  #helpPanel li { font-size: 14px; line-height: 1.4; padding: 4px 0 4px 14px; }
+  .menuBtn { min-height: 50px; font-size: 20px; margin-top: 10px; }
+  #btnHelpBack { min-height: 46px; font-size: 17px; }
+}
