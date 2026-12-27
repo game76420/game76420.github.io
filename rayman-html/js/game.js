@@ -13,7 +13,7 @@ function resizeView(){
   let target=VW;
   if(w/h>VW/VH)target=Math.round(VH*w/h);
   target=Math.max(VW,Math.min(960,target));
-  if(target!==viewW){viewW=target;viewExtra=viewW-VW;viewHalf=Math.floor(viewExtra/2);cv.width=viewW;cv.height=VH;}
+  if(target!==viewW){viewW=target;viewExtra=viewW-VW;viewHalf=Math.floor(viewExtra/2);cv.width=viewW;cv.height=VH;ctx.imageSmoothingEnabled=false;} // r25 resize resets smoothing
   const scale=Math.min(w/viewW,h/VH);
   cv.style.width=(viewW*scale)+'px';cv.style.height=(VH*scale)+'px';
 }
@@ -45,7 +45,7 @@ function persistConfig(){try{localStorage.setItem(CFG_KEY,JSON.stringify({music:
   if(isFinite(o.volume))optionsJeu.volume=Math.max(0,Math.min(20,o.volume|0));
   ['stereo','background','scrollDiff','fixon'].forEach(k=>{if(typeof o[k]==='boolean')settings[k]=o[k];});
   settings.fixon=true; // user requirement: HUD resident overrides fixon off (S06/S18 partial)
-  settings.sound=optionsJeu.volume>0;
+  settings.sound=true; // r25 volume0 still PlaySnd flow
   if(isFinite(o.sizeScreen))sizeScreen=Math.max(0,Math.min(3,o.sizeScreen|0));
   if(isFinite(o.frequence))frequence=Math.max(0,Math.min(2,o.frequence|0));
   if(o.bindings)for(const k in KEY_BINDINGS)if(typeof o.bindings[k]==='string')KEY_BINDINGS[k]=o.bindings[k];
@@ -86,6 +86,26 @@ const PHYS_DEFS=[
 ];
 const PHYS={};PHYS_DEFS.forEach(d=>PHYS[d[0]]=d[2]);
 const cheat={infLives:false,noDamage:false}; // r18 user-requested extra: hurt does not deduct hp
+// r26 user addition: hamburger skill checkboxes. Only skills proven in the
+// demo exe powers formula (r25: poing/hang/grap/helico/run) plus face
+// (BUTTON3, ray.c:1490-1516; standing face only while !run in original).
+// Unchecked = original progression (LEVEL_EVTS); checked = enable early
+// (addition, labelled in panel). Unchecking restores original progression.
+// In-memory only: reopening the game restores defaults (r18 rule).
+const SKILL_DEFS=[
+ ['poing','拳頭','原版第1關起（開局已有）'],
+ ['hang','扒牆緣','原版第2關起'],
+ ['grap','抓環','原版第3關起'],
+ ['helico','螺旋槳滑行','原版第5關起'],
+ ['run','跑步','原版第6關起（走路中按鬼臉鍵）'],
+ ['face','鬼臉','原版第1–5關站立按鬼臉鍵；第6關起學跑步後站立不做臉'],
+];
+const skillOverride={poing:false,hang:false,grap:false,helico:false,run:false,face:false};
+function applySkills(){ // effective evts = original progression OR checked-early
+  const base=(typeof LEVEL_EVTS!=='undefined'&&LEVEL_EVTS[levelIdx])||{};
+  for(const k of['poing','hang','grap','helico','run'])
+    evts[k]=(base[k]||skillOverride[k])?1:0;
+}
 let panelOpen=false;
 const SETTINGS_KEY='rayman_settings_v3'; // r18 user requirement: hamburger settings are NOT remembered.
 // Adjusted physics/cheats apply only to this session; reopening the game
@@ -109,7 +129,13 @@ function buildSettingsPanel(){
     +'<div class="sp-sec">作弊</div>'
     +'<label class="sp-toggle"><input type="checkbox" id="sp-inf"> 無限命（死亡不扣命）</label>'
     +'<label class="sp-toggle"><input type="checkbox" id="sp-nohurt"> 受傷不扣血（敵人/傷害地形不扣金點；掉坑、溺水等即死照原版）</label>'
-    +'<div class="sp-sec">物理參數</div>';
+    +'<div class="sp-sec">技能（勾選提前啟用，追加）</div>'
+    +'<div class="sp-note">未勾選照原版進程；勾選＝提前啟用，取消勾選回復原版進程。目前關卡原版已有的技能不需勾選。</div>';
+  for(const d of SKILL_DEFS){
+    h+='<label class="sp-toggle"><input type="checkbox" id="sp-skill-'+d[0]+'"> '+d[1]
+      +' <span class="sp-skill-note" id="sp-skill-note-'+d[0]+'">'+d[2]+'</span></label>';
+  }
+  h+='<div class="sp-sec">物理參數</div>';
   for(const d of PHYS_DEFS){
     h+='<div class="sp-row"><label for="sp-'+d[0]+'">'+d[1]+'</label>'
       +'<input type="range" id="sp-'+d[0]+'" min="'+d[3]+'" max="'+d[4]+'" step="'+d[5]+'">'
@@ -129,6 +155,12 @@ function buildSettingsPanel(){
   const sync=()=>{
     document.getElementById('sp-inf').checked=cheat.infLives;
     document.getElementById('sp-nohurt').checked=cheat.noDamage;
+    for(const d of SKILL_DEFS){
+      document.getElementById('sp-skill-'+d[0]).checked=skillOverride[d[0]];
+      const base=(typeof LEVEL_EVTS!=='undefined'&&LEVEL_EVTS[levelIdx])||{};
+      const orig=d[0]==='face'?!base.run:!!base[d[0]];
+      document.getElementById('sp-skill-note-'+d[0]).textContent=
+        d[2]+(orig?'（目前關卡原版已有）':(skillOverride[d[0]]?'（勾選提前啟用中）':''));}
     for(const d of PHYS_DEFS){const el=document.getElementById('sp-'+d[0]);
       el.value=PHYS[d[0]];document.getElementById('spv-'+d[0]).textContent=fmt(d,PHYS[d[0]]);}
     panel.querySelectorAll('.sp-lv').forEach(el=>
@@ -146,6 +178,10 @@ function buildSettingsPanel(){
     cheat.infLives=e.target.checked;fixonT=300;saveSettings();});
   document.getElementById('sp-nohurt').addEventListener('change',e=>{
     cheat.noDamage=e.target.checked;fixonT=300;saveSettings();});
+  for(const d of SKILL_DEFS){
+    document.getElementById('sp-skill-'+d[0]).addEventListener('change',e=>{
+      skillOverride[d[0]]=e.target.checked;applySkills();fixonT=300;saveSettings();sync();});
+  }
   for(const d of PHYS_DEFS){
     document.getElementById('sp-'+d[0]).addEventListener('input',e=>{
       PHYS[d[0]]=clampPhys(d[0],+e.target.value);
@@ -153,7 +189,10 @@ function buildSettingsPanel(){
       saveSettings();});
   }
   document.getElementById('sp-reset').addEventListener('click',()=>{
-    PHYS_DEFS.forEach(d=>PHYS[d[0]]=d[2]);saveSettings();sync();});
+    PHYS_DEFS.forEach(d=>PHYS[d[0]]=d[2]);
+    cheat.infLives=false;cheat.noDamage=false;
+    for(const d of SKILL_DEFS)skillOverride[d[0]]=false;
+    applySkills();saveSettings();sync();});
   const jumpTo=i=>{ // R17: clamp, no wrap (prev at level 1 must not jump to last)
     i=Math.max(0,Math.min(D.levels.length-1,i));
     if(player.hp<0){player.hp=2;player.maxHp=Math.max(2,player.maxHp);}
@@ -294,7 +333,7 @@ function preloadSounds(){ // decode/preload demo bank so first KeyOn is not late
   }
 }
 function keyOn(owner,id,prog,note,effVol,pan){
-  if(owner>=-1&&sndVoices.length>=32){ // voice_table full (detached not counted)
+  if(sndVoices.length+detachedVoices.filter(v=>!v.ended).length>=32){ // r25 PlaySnd_old counts digi voices
     sndLog.push({id,prog,note,played:false,why:'voice-table-full'});return null;}
   // erase_voice_table(owner): old entry detached, its sound keeps playing
   const old=owner>=-1?voiceOf(owner):null;if(old)detachVoice(old);
@@ -627,11 +666,11 @@ function openOptions(inGame){optionsInGame=!!inGame;
   if(inGame){startFreezeSnd();mapTimePause=0;}}
 function closeOptions(commit){ // END_OPTIONS_SCREEN: commit only via exit (or fin_du_jeu), Esc cancels
   if(commit&&pendingOpt){settings.music=pendingOpt.music;rajEnvSound(pendingOpt.volume);
-    settings.sound=sndVolume18>0;persistConfig();}
-  else if(pendingOpt){rajEnvSound(optionsJeu.volume);settings.sound=sndVolume18>0;} // restore volume preview
+    settings.sound=true;persistConfig();} // r25 volume0 flow
+  else if(pendingOpt){rajEnvSound(optionsJeu.volume);settings.sound=true;} // r25 volume0 flow restore
   pendingOpt=null;
   if(optionsInGame){screen='game';stopFreezeSnd();buttonReleasedMenu=1;}
-  else{screen='title';menuSel=1;}
+  else{screen='title';menuSel=0;} // r25 title cursor 0
   optionsInGame=false;}
 function optionRows(){const r=[['music',pendingOpt&&pendingOpt.music?'on':'off'],['sound',''],
   ['/setup keys/',''],['/setup pad/',''],['/graphics details/','']];
@@ -648,12 +687,13 @@ function closeGraphics(commit){if(commit&&pendingGfx){sizeScreen=pendingGfx.size
     settings.background=pendingGfx.background;settings.scrollDiff=pendingGfx.scrollDiff;resetBande();
     settings.fixon=true; // HUD resident user requirement overrides fixon commit (partial S06)
     persistConfig();}
-  pendingGfx=null;screen='options';menuSel=4;buttonReleasedMenu=0;}
+  pendingGfx=null;screen='options';menuSel=optionRows().length-1;buttonReleasedMenu=0;} // r25 return cursor exit
 const KEY_ROWS=[['left','left'],['up','up'],['right','right'],['down','down'],['jump','jump'],['fist','fist'],['action','face']];
 function askConfirm(text,action){confirmState={text,action,sel:1};} // confirmation_msg pos_YN=1 default No
 function doConfirmYes(){const a=confirmState.action;confirmState=null;
   if(a==='exitTitle'){finDuJeu=true;screen='exited';} // fin_du_jeu=fin_de_rayman=1; browser adaptation screen
   else if(a==='quitGame'){exitMenu=true;finDuJeu=true;writeCurrentSlot(levelIdx);
+    if(pendingOpt){settings.music=pendingOpt.music;rajEnvSound(pendingOpt.volume);persistConfig();} // r25 quit commits pending
     stopFreezeSnd();optionsInGame=false;pendingOpt=null;enterContinueOrTitle();}
   else if(a==='eraseSave'){const s=loadSaveSlots();s[saveSel]=null;storeSaveSlots(s);}
   else if(a==='copySave'){const s=loadSaveSlots();if(saveCopyFrom>=0&&s[saveCopyFrom]){
@@ -664,8 +704,8 @@ function startContinue(){ // INIT_CONTINUE: 10s countdown, or 255 game-over when
   continueState={t:continues>0?10:255,frames:0,phase:continues>0?'wait':'over',cheatStep:0};
   screen='continue';}
 function acceptContinue(){if(!continueState||continueState.phase!=='wait')return;
-  continues=Math.max(0,continues-1);lives=3;player.hp=2;player.maxHp=2;finDuJeu=false;exitMenu=false;
-  finContinue=1;continueState=null;departLevel=1;startLevel(levelIdx,false);finContinue=0; // FIN_CONTINUE_PRG
+  if(!(continueState&&continueState.cheatFree))continues=Math.max(0,continues-1);lives=3; // r25 cheat no deductplayer.hp=2;player.maxHp=2;finDuJeu=false;exitMenu=false;
+  finContinue=1;continueState=null;if(save1){save1.isJustSaved=0;save1.saveObjIdx=-1;}departLevel=1;startLevel(levelIdx,false);finContinue=0; // r25 continue clears save_obj
   writeCurrentSlot(levelIdx);}
 function endContinueToTitle(){continueState=null;finDuJeu=false;exitMenu=false;screen='title';menuSel=0;}
 function startFromSlot(){currentSaveSlot=saveSel;
@@ -677,6 +717,7 @@ function startFromSlot(){currentSaveSlot=saveSel;
   // rewritten at level 1. (Deviation from original save-resume, user-directed.)
   unlockedLevel=0;levelSel=0;departLevel=1;startLevel(0,true);writeCurrentSlot(0);}
 function onPress(k,repeat){
+  if(screen!=='game'&&nbFade>0&&(k==='enter'||k==='jump'||k==='fist'))return; // r25 Valid nb_fade==0
   tempsDemo=0;
   if(confirmState){if(k==='left'||k==='right'){confirmState.sel^=1;playSoundOld(68);}
     else if(k==='enter'||k==='jump'||k==='fist'){playSoundOld(69);
@@ -691,14 +732,15 @@ function onPress(k,repeat){
   }else if(screen==='saves'){
     if(k==='up'){saveSel=(saveSel+2)%3;playSoundOld(68);}
     if(k==='down'){saveSel=(saveSel+1)%3;playSoundOld(68);}
-    if(k==='left'){saveAction=(saveAction+2)%3;playSoundOld(68);}
-    if(k==='right'){saveAction=(saveAction+1)%3;playSoundOld(68);}
+    if(k==='left'&&saveCopyFrom<0){saveAction=(saveAction+2)%3;playSoundOld(68);} // r25 copy locks action
+    if(k==='right'&&saveCopyFrom<0){saveAction=(saveAction+1)%3;playSoundOld(68);}
     if(k==='esc'||k==='face'){screen='title';menuSel=0;playSoundOld(77);}
     if((k==='enter'||k==='jump'||k==='fist')&&!repeat){playSoundOld(69);
       if(saveAction===2)startFromSlot();
       else if(saveAction===1){if(loadSaveSlots()[saveSel])askConfirm('/do you really want to erase/this game ?/','eraseSave');}
       else{ // copy: first press picks source, second picks destination (confirm overwrite)
         if(saveCopyFrom<0){if(loadSaveSlots()[saveSel])saveCopyFrom=saveSel;}
+        else if(saveCopyFrom===saveSel){saveCopyFrom=-1;playSoundOld(77);} // r25 same-slot copy cancels
         else if(saveCopyFrom!==saveSel){
           if(loadSaveSlots()[saveSel])askConfirm('/do you really want to erase/the previously saved game ?/','copySave');
           else doConfirmYesCopy();}}}
@@ -709,8 +751,8 @@ function onPress(k,repeat){
     if(menuSel===0&&(k==='left'||k==='right'||((k==='enter'||k==='jump'||k==='fist')&&!repeat))){
       pendingOpt.music=!pendingOpt.music;playSoundOld(68);}
     else if(menuSel===1&&(k==='left'||k==='right')){
-      pendingOpt.volume=Math.max(0,Math.min(20,pendingOpt.volume+(k==='left'?-1:1)));
-      rajEnvSound(pendingOpt.volume);playSoundOld(68);} // preview; committed only on exit
+      const nv=pendingOpt.volume+(k==='left'?-1:1);
+      if(nv>=0&&nv<=20){playSoundOld(68);pendingOpt.volume=nv;rajEnvSound(pendingOpt.volume);}} // r25 preview old volume, boundary silent
     else if((k==='enter'||k==='jump'||k==='fist')&&!repeat){
       if(menuSel===2){screen='keys';menuSel=8;buttonReleasedMenu=0;playSoundOld(69);}
       else if(menuSel===3){msgBox='/no joystick detected !/check if cable is connected/';playSoundOld(77);}
@@ -723,7 +765,7 @@ function onPress(k,repeat){
     if(k==='down'){menuSel=(menuSel+1)%GFX_ROWS.length;playSoundOld(68);}
     if(k==='left'||k==='right'||((k==='enter'||k==='jump'||k==='fist')&&!repeat)){
       const d=k==='left'?-1:1;
-      if(menuSel===1)pendingGfx.sizeScreen=(pendingGfx.sizeScreen+d+4)%4;
+      if(menuSel===1)pendingGfx.sizeScreen=(pendingGfx.sizeScreen-d+4)%4; // r25 SizeScreen left inc
       else if(menuSel===2)pendingGfx.frequence=(pendingGfx.frequence+d+3)%3;
       else if(menuSel===3)pendingGfx.fixon=!pendingGfx.fixon;
       else if(menuSel===4)pendingGfx.background=!pendingGfx.background;
@@ -741,8 +783,8 @@ function onPress(k,repeat){
       else{ // exit: duplicate check (DO_COMMANDE_KEY)
         const vals=KEY_ROWS.map(r=>KEY_BINDINGS[r[1]]);
         if(new Set(vals).size!==vals.length){msgBox='/same key used twice !/';playSoundOld(77);}
-        else{persistConfig();screen='options';menuSel=2;buttonReleasedMenu=0;playSoundOld(69);}}}
-    if(k==='esc'||k==='face'){screen='options';menuSel=2;playSoundOld(77);} // cancel: bindings already live (partial)
+        else{persistConfig();screen='options';menuSel=optionRows().length-1;buttonReleasedMenu=0;playSoundOld(69);}}} // r25 keys return exit
+    if(k==='esc'||k==='face'){screen='options';menuSel=optionRows().length-1;playSoundOld(77);} // r25 keys cancel return exit
   }else if(screen==='credits'){
     if(k==='esc'||k==='enter'||k==='jump'||k==='fist'||k==='face')creditVig=7; // Valid/Select jumps to end group
   }else if(screen==='levels'){ // non-original level select (user-requested, hamburger/title retained)
@@ -750,7 +792,7 @@ function onPress(k,repeat){
     if(k==='down'){levelSel=(levelSel+1)%(D.levels.length+1);playSoundOld(68);}
     if((k==='enter'||k==='jump'||k==='fist')&&!repeat){
       if(levelSel>=D.levels.length){screen='title';menuSel=0;}
-      else{playSoundOld(69);departLevel=1;startLevel(levelSel,true);}}
+      else{playSoundOld(69);departLevel=1;startLevel(levelSel,false);}} // r25 level select keeps progress like pancarte re-entry
     if(k==='esc'||k==='face'){screen='title';menuSel=0;playSoundOld(77);}
   }else if(screen==='game'){
     if(k==='esc'&&canOpenOptions()){openOptions(true);playSoundOld(68);}
@@ -761,7 +803,7 @@ function onPress(k,repeat){
   }else if(screen==='continue'){
     const seq=['up','down','right','left']; // CHEAT_MODE_CONTINUE up/down/right/left -> 10
     if(continueState&&continueState.phase==='wait'&&continues<=3&&k===seq[continueState.cheatStep]){
-      if(++continueState.cheatStep===4){continues=10;continueState.cheatStep=0;}}
+      if(++continueState.cheatStep===4){continues=10;continueState.cheatStep=0;continueState.cheatFree=true;}} // r25 cheat continue free
     else if(continueState)continueState.cheatStep=k==='up'?1:0;
     if(k==='enter'||k==='jump'||k==='fist'||k==='esc'||k==='face'){
       if(continueState&&continueState.phase==='wait')acceptContinue();
@@ -923,11 +965,14 @@ let lives=3,tings=0,cages=0,cagesTotal=0,boss=null;
 let continues=9,gele=0,worldCages={},bonusTaken=new Set(),save1=null,save2=null,fixonT=0;let helpedMusician=false;
 let eauState=null,sko=null,windForce=0,pendingLidol=null;
 const evts={poing:1,hang:0,helico:0,grap:0,run:0,super_helico:0,magicseed:0,tiny:0,squashed:0};
-// r24 RayEvts per demo level by full-game progression (derived): fee.c:190-211
-// grants poing 1/3, hang 1/8, grap 1/17, helico 2/11, run 3/11; demo has no
-// fee objects (8 levels scanned, TYPE_153/238 = 0) and README lists X=face
-// (ray.c:1510 face needs !run). Old all-1 values were InitDemoJeu attract
-// recording values (display.c:749-758), which dead-locked the face key.
+// r25 PROVEN by demo exe static unpack (never executed): playable demo
+// JUNGLE/RAY4 (1/4) clears RayEvts then updateRaymanPowers(1,4)
+// (obj1:0x834b/0x256f8) => poing only; hang/grap/helico/run=0.
+// Powers formula: poing !(1,<=3), hang !(1,<=8), grap !(1,<=17),
+// helico world>=2&&!(2,<=11), run world>=3&&!(3,<=11). Table below is
+// that formula per level (idx0 proven, idx1-7 derived: 8 playable levels
+// are a remake entry; demo attract recordings used all-1 InitDemoJeu
+// values obj1:0x2524c, which dead-locked face and gave early helico).
 const LEVEL_EVTS=[ // idx: folder/file world/level
  {poing:1,hang:0,grap:0,helico:0,run:0}, // 0 JUNGLE/RAY4 1/4
  {poing:1,hang:1,grap:0,helico:0,run:0}, // 1 JUNGLE/RAY9 1/9
@@ -944,7 +989,8 @@ const player={x:0,y:0,vx:0,vy:0,w:20,h:48,dir:1,onGround:false,state:'idle',
 let fist=null,particles=[],floaters=[],cling=null,fixontemp=0,fadeT=0,lifeBecozWiz=0;
 let randArray=null,randIndex=0;
 function myRand(max){ // rand.c: RandArray[RandomIndex++]%(max+1), 256-entry table
-  if(!randArray){randArray=[];let seed=123456789;for(let i=0;i<256;i++){seed=(seed*1103515245+12345)&0x7fffffff;randArray.push(seed&0x7fff);}}
+  if(!randArray){randArray=[];let seed=(Date.now()&0x7fffffff)||123456789; // r25 rand.c srand(time)
+  for(let i=0;i<256;i++){seed=(seed*1103515245+12345)&0x7fffffff;randArray.push(seed&0x7fff);}}
   randIndex=(randIndex+1)%256;return randArray[randIndex]%((max||0)+1);}
 function calcObjDir(o){o.flip=(player.x+10)>o.x+o.offsetBX;o.dir=o.flip?1:-1;return o.flip;} // basic.c ray.x+80 vs obj centre (player.x=ray.x+70)
 function sinus512(i){return Math.round(Math.sin(((i%512)+512)%512/512*Math.PI*2)*512);} // sinus table approx amplitude 512
@@ -977,15 +1023,17 @@ function startCling(kind,src,overwrite){ // cling id overwrite vs settle (r13 O3
   cling={kind,t:10+frames*spd,frames,spd,nova,src:srcObj,frame:0,ftick:0};
   clings[kind]=cling;
 } // timer10 frame0, then DO_ANIM to EOA (DO_CLING_ANIMS)
-function finishClingImmediate(kind){if(kind==='1up'&&player.deadT===0){lives=Math.min(99,lives+1);player.hp=player.maxHp===4?4:2;}if(kind==='pow'&&player.deadT===0){player.maxHp=4;player.hp=4;}fixontemp=300;}
+function finishClingImmediate(kind){if(kind==='1up'){ // r25 test_fin_cling no death gate (special.c:1411)
+lives=Math.min(99,lives+1);player.hp=player.maxHp===4?4:2;}if(kind==='pow'){player.maxHp=4;player.hp=4;}fixontemp=300;}
 function finishClingsAll(){for(const k of Object.keys(clings))finishCling(k,true);} // test_fin_cling: both clings
 function finishCling(kind,fromTest){
   const c=kind?clings[kind]:cling;if(!c)return;
   if(c.nova){c.nova.alive=false;c.nova.spawned=false;}
   delete clings[c.kind];
   if(cling===c)cling=clings['1up']||clings['pow']||null;
-  if(c.kind==='1up'&&player.deadT===0){lives=Math.min(99,lives+1);player.hp=player.maxHp===4?4:2;} // Add_One_RAY_lives direct assign (r13 O31)
-  if(c.kind==='pow'&&fromTest&&player.deadT===0){player.maxHp=4;player.hp=4;} // r23 EOA no heal, test_fin_cling only (moteur.c:1610)
+  if(c.kind==='1up'){ // r25 cling settles even when dead
+lives=Math.min(99,lives+1);player.hp=player.maxHp===4?4:2;} // Add_One_RAY_lives direct assign (r13 O31)
+  if(c.kind==='pow'&&fromTest){player.maxHp=4;player.hp=4;} // r23 EOA no heal, test_fin_cling only (moteur.c:1610)
   fixontemp=300;}
 function updateClings(){ // DO_CLING_ANIMS: timer counts down holding frame0
   for(const kind of Object.keys(clings)){
@@ -1055,7 +1103,7 @@ function saveGameState(saveObj){ // save.c saveGameState (r11o-51)
   return{tings,levelIdx,xmap:cam.x,ymap:cam.y,x:player.x,y:player.y,flip:player.dir>0,
     evts:Object.assign({},evts),poingInitSub:player.poingInitSub||1,
     poingGold:!!player.fistGold,poingSpeed:player.fistSpeed||0,palIdx,
-    saveObjIdx:saveObj?saveObj.idx:-1,isJustSaved:saveObj?1:0,deadTime:64,
+    saveObjIdx:saveObj?saveObj.idx:-1,isJustSaved:saveObj?1:0,deadTime:64,saveObjState:saveObj?{x:saveObj.x,y:saveObj.y,detectFlag:saveObj.detectFlag||0,hurtByFist:!!saveObj.hurtByFist}:null, // r25 save_obj fields
     triggered:objects.filter(o=>[141,164,179,242].includes(o.type)&&o.alive).map(o=>o.idx),
     linkInit:objects.map(o=>o.linkInit)};} // save.c: no general object snapshot (r13 O36)
 function restoreGameState(sv,isSave1){ // save.c restoreGameState (r13 O36)
@@ -1065,7 +1113,7 @@ function restoreGameState(sv,isSave1){ // save.c restoreGameState (r13 O36)
   if(sv.evts)evts.super_helico=sv.evts.super_helico||0;
   player.superHelico=evts.super_helico?1:0;
   const downgrade={1:1,3:1,8:1,10:1,5:3,12:3};
-  player.poingInitSub=isSave1?(downgrade[sv.poingInitSub]||sv.poingInitSub||1):(sv.poingInitSub||1); // downgrade save1 only
+  player.poingInitSub=isSave1?(downgrade[sv.poingInitSub]||sv.poingInitSub||1):(sv.poingInitSub||1);if(isSave1)sv.poingInitSub=player.poingInitSub; // r25 downgrade cumulative writeback
   player.fistGold=player.poingInitSub>=8;
   player.fistSpeed={1:0,3:1,5:2,8:0,10:1,12:2}[player.poingInitSub]||0;
   player.x=sv.x;player.y=sv.y;player.dir=sv.flip?1:-1;player.vx=0;player.vy=0;player.decalage=0;
@@ -1076,8 +1124,10 @@ function restoreGameState(sv,isSave1){ // save.c restoreGameState (r13 O36)
     if([141,164,179,242].includes(o.type)){
       const on=(sv.triggered||[]).includes(o.idx);
       if(!on){o.alive=false;o.spawned=false;o.active=false;}
+      else if(o.type!==179&&o.type!==242){o.alive=true;o.spawned=true;o.dormant=false;} // r25 triggered on restored
       o.field1C=on?1:0;}
     if(isSave1&&sv.linkInit)o.linkInit=sv.linkInit[o.idx];
+    if(sv.saveObjState&&o.idx===sv.saveObjIdx){o.x=sv.saveObjState.x;o.y=sv.saveObjState.y;o.detectFlag=sv.saveObjState.detectFlag;o.hurtByFist=sv.saveObjState.hurtByFist;} // r25 restore save_obj
   }
   if(!isSave1){ // pancarte new_world: objects re-init, bonus_taken collectibles stay gone
     for(const o of objects){
@@ -1136,17 +1186,18 @@ function startLevel(idx,reset){
   bonusMap=false;leftTime=-2;mapTimePause=0; // INIT_MOTEUR map_time=0 (initHorloges) left_time=-2, bonus absent in demo
   if(reset){lives=3;tings=0;cages=0;continues=9;worldCages={};bonusTaken=new Set();save1=null;save2=null;
     player.fistGold=false;player.fistSpeed=0;player.fistPower=1;player.magicSeed=false;player.poingInitSub=1;
-    player.hp=2;player.maxHp=2;helpedMusician=false;lifeBecozWiz=0;fixontemp=0;randIndex=0;
+    player.hp=2;player.maxHp=2;helpedMusician=false;lifeBecozWiz=0;fixontemp=0; // r25 rand index not reset per game (rand.c)
     // INIT_MOTEUR_BEGIN/INIT_RAY_BEGIN
     Object.assign(evts,{super_helico:0,magicseed:0,tiny:0,squashed:0});}
   // r24: apply progression abilities on EVERY level entry (advance/continue
   // use reset=false); respawn does not re-apply (in-level super/seed kept).
-  Object.assign(evts,LEVEL_EVTS[idx]||LEVEL_EVTS[0]);
+  Object.assign(evts,LEVEL_EVTS[idx]||LEVEL_EVTS[0]);applySkills(); // r26 checked skills stay enabled across levels (session only)
   cagesTotal=level.objects.filter(o=>o[0]===58).length;
   cages=worldCages[level.world]||0;
   // INIT_RAY: hp/maxHp and tings carry across levels; super-helico cleared;
   // magic seed cleared except when entering JUNGLE/RAY9 (tarayzan level)
-  player.superHelico=0;evts.super_helico=0;player.jumpTime=0;player.buttonReleased=1;player.onGround=false;player.climb=false;player.animFrame=0;setAnim('fall'); // INIT_RAY main2/sub2if(!(level.world===1&&level.file==='RAY9.LEV')){player.magicSeed=false;evts.magicseed=0;} // 19 INIT_RAY clears super on level change
+  player.superHelico=0;evts.super_helico=0;player.jumpTime=0;player.buttonReleased=1;player.onGround=false;player.climb=false;player.animFrame=0;setAnim('fall'); // INIT_RAY main2/sub2
+  if(!(level.world===1&&level.file==='RAY9.LEV')){player.magicSeed=false;evts.magicseed=0;} // r25 moteur.c:2162 magicseed cleared except 1/9
   player.vx=player.vy=0;player.invuln=-1;player.deadT=0;player.snifDone=false;player.winFadeT=0; // iframes=-1 sentinel
   player.checkpoint=null;fist=null;particles=[];floaters=[];boss=null;gele=0;windForce=0;
   eauState=null;sko=null;fixonT=300;
@@ -1207,7 +1258,7 @@ function slopeSurfaceY(bx,by,px){
 // r11-2 GET_RAY_ZDC (basic.c) in player coords (ray.x=p.x-70, ray.y=p.y-30)
 function rayZDC(){
   const p=player,st=(typeof curAnimName!=='undefined')?rayState(curAnimName):null;
-  if(p.grapin)return{x:p.x+2,y:p.y-6,w:36,h:20}; // main7 approx 36x20
+  if(p.grapin){const f=p.animFrame||0;return (f>=10&&f<=22)||(f>=42&&f<=54)?{x:p.x-6,y:p.y+24,w:36,h:20}:{x:p.x,y:p.y+10,w:20,h:40};} // r25 basic.c:502 main7 ZDC two frame groups
   if(p.hang)return{x:p.x+2,y:p.y+10,w:16,h:46}; // main5
   if(st&&(st.flags&0x40))return{x:p.x+2,y:p.y+34,w:16,h:14}; // crouch/crawl
   return{x:p.x+2,y:p.y-6,w:16,h:54};
@@ -1326,7 +1377,7 @@ function setObjState(o,main,sub){
     o.frame=(st.flags&16)&&a?a.frames-1:0;o.ftick=0;
   }
   o.animDone=false;
-  o._pendingSnd=st.sound||0; // change_anim_mode: PlaySnd unconditional in DO_ANIM, coalesced per frame
+  o._pendingSnd=st.sound; // r25 sound0 pending kept (DO_ANIM PlaySnd incl 0): PlaySnd unconditional in DO_ANIM, coalesced per frame
   return true;
 }
 function spawnPool(type,x,y,main,sub){ // allocate*: find !is_active, keep init/home (r11o-11)
@@ -1339,7 +1390,7 @@ function spawnPool(type,x,y,main,sub){ // allocate*: find !is_active, keep init/
   else setObjState(o,o.initMain,o.initSub);
   return o;
 }
-function allocateToons(src,count){ // cage.c allocate_toons (r13 O24)
+function allocateToons(src,count,gerbe){ // r25 gerbe flag only death (cage.c:191) // cage.c allocate_toons (r13 O24)
   const SX=[-3,-2,-1,0,1,1,3],SY=[-3,-5,-4,-6,-5,-3,-3];
   const first=objects.findIndex(q=>q.type===3);
   if(first<0)return 0;
@@ -1347,7 +1398,7 @@ function allocateToons(src,count){ // cage.c allocate_toons (r13 O24)
   for(let i=first;i<Math.min(objects.length,first+14)&&n<Math.min(count,7);i++){
     const o=objects[i];if(o.type!==3||o.spawned)continue;
     o.alive=true;o.spawned=true;o.active=true;o.activeFlag=0;
-    o.iframes=20;o.gravity1=0;o.gravity2=5;o.t=0;o._gerbe=true;
+    o.iframes=20;o.gravity1=0;o.gravity2=5;o.t=0;o._gerbe=!!gerbe;
     o.vx=SX[n];o.vy=SY[n];o.flip=SX[n]>=1;o.dir=o.flip?1:-1;
     o._etaSpeedX=Math.abs(SX[n]); // eta[2][0]/[2][1] speed overwrite
     setObjState(o,2,0);skipToLabel(o,2);
@@ -1495,9 +1546,9 @@ function applyCmdMove(o){
 }
 // ---------- object update ----------
 function flushPendingSnd(o){ // DO_ANIM PlaySnd(eta.sound) if is_active
-  if(o._pendingSnd&&o.active&&o.spawned)
-    playSound(o._pendingSnd,{owner:'obj'+o.idx,x:o.x+o.offsetBX,y:o.y+o.offsetBY,subEtat:o.sub,type:o.type});
-  o._pendingSnd=0;
+  if(o._pendingSnd!==null&&o._pendingSnd!==undefined&&o.active&&o.spawned)
+    playSound(o._pendingSnd,{owner:'obj'+o.idx,x:o.x+o.offsetBX,y:o.y+o.offsetBY,subEtat:o.sub,type:o.type}); // r25 sound0 clears history
+  o._pendingSnd=null;
 }
 function isEOA(o){if(!o.state)return false;const g=getDES(level.world,o.des);const a=g&&g.des.anims[o.state.anim];if(!a)return false;const spd=o.state.animSpeed&15;return spd!==0&&horloge[spd]===0&&((o.state.flags&16)?o.frame<=0:o.frame>=a.frames-1);} // basic.c:3 EOA
 function advanceAnim(o){
@@ -1509,13 +1560,15 @@ function advanceAnim(o){
   if(spd===0||horloge[spd]!==0)return;
   {
     const rev=o.state.flags&16; // ReverseAnimation flag bit4
-    if(rev){o.frame--;if(o.frame<0){o.animDone=true;
-      if(!setObjState(o,o.state.nextMain,o.state.nextSub))o.frame=a.frames-1;
-      flushPendingSnd(o); // EOA: PlaySnd(next eta sound)
-    }}
+    const eoaNext=()=>{const nm=o.state.nextMain,ns=o.state.nextSub;
+      if(setObjState(o,nm,ns)){const g2=getDES(level.world,o.des);const a2=g2&&g2.des.anims[o.state.anim];
+        o.frame=(o.state.flags&16)&&a2?a2.frames-1:0;o.ftick=0;} // r25 DO_ANIM EOA frame reset even same anim
+      else o.frame=(o.state.flags&16)?a.frames-1:0;
+      flushPendingSnd(o);};
+    if(rev){o.frame--;if(o.frame<0){o.animDone=true;eoaNext();}}
     else{o.frame++;if(o.frame>=a.frames){o.animDone=true;
-      if(o.state.nextMain===o.main&&o.state.nextSub===o.sub){o.frame=0;o._pendingSnd=o.state.sound||0;flushPendingSnd(o);} // r23 EOA self-loop sound (moteur.c:590)
-      else{if(!setObjState(o,o.state.nextMain,o.state.nextSub))o.frame=0;flushPendingSnd(o);}
+      if(o.state.nextMain===o.main&&o.state.nextSub===o.sub){o.frame=(o.state.flags&16)?a.frames-1:0;o._pendingSnd=o.state.sound;flushPendingSnd(o);}
+      else eoaNext();
     }}
   }
 }
@@ -1524,18 +1577,23 @@ function reinitObject(o){ // REINIT_OBJECT (r11o-6)
   o.x=o.homeX;o.y=o.homeY;o.hp=o.initHp;o.vx=0;o.vy=0;o.cmdPc=0;o.cmdTimer=0;o.cmdWaitAnim=0;
   o.readCommands=o.cmds.length>0;o.flip=false;o.dir=-1;o.dyingT=0;o.detectFlag=0;o.timer=0;o.config=0;o.iframes=-1;o.followId=-1;o.gravity1=0;o.gravity2=0;o.cmdDir=0;o.cmdDirY=0;o.currentCmd=30;o._splashFlag=false;o.prioOverride=undefined;if(o.type===0){o.offsetHY=30;o.followEnabled=false;} // r23 obj_init fields, hurtByFist kept
   o.alive=true;o.activeFlag=2;o.activeTimer=o.linkHasGendoor?0:120;o.spawned=!o.pool&&!o.dormant;o.active=false;o._reinitWait=true; // REINIT: is_active=0 (r13 O11)
-  setObjState(o,o.initMain,o.initSub);o.frame=(o.state&&(o.state.flags&16))?Math.max(0,objFrameSize(o).frames-1):0;o._pendingSnd=0;} // r23 obj_init no sound
-function stonebombRebond(o,gh){ // stoneman.c DO_STONEBOMB_REBOND slope table (r13 O23)
-  const bt=gh?gh.type:15;
-  if(SLOPE[bt]){const mul=Math.abs(SLOPE[bt][1]-SLOPE[bt][0])>=16?3:2;
-    o.vx=(SLOPE[bt][1]>SLOPE[bt][0]?-1:1)*mul/2;o.vy=-3;}
-  else{o.vy=-4;if(Math.abs(o.vx)>0.5)o.vx*=0.6;else o.vx=0;}
+  setObjState(o,o.initMain,o.initSub);o.frame=(o.state&&(o.state.flags&16))?Math.max(0,objFrameSize(o).frames-1):0;o._pendingSnd=null;} // r25 obj_init no sound (null sentinel)
+function stonebombRebond(o,gh){ // r25 DO_STONEBOMB_REBOND table (moteur.c:689)
+  const bt=gh?gh.type:15;o.gravity1=0;o.gravity2=2;
+  if(bt===9){o.vy=-7;} // ressort
+  else if(SLOPE[bt]){const steep=Math.abs(SLOPE[bt][1]-SLOPE[bt][0])>=16;
+    const dirS=SLOPE[bt][1]>SLOPE[bt][0]?-1:1;
+    if(steep){o.vy=-2;o.vx=dirS*3;}else{o.vy=-4;o.vx=dirS*2;}} // 45deg vx48/16, 30deg vx32/16
+  else{o.vy=-4;} // flat/passthrough: vx unchanged, no friction
   o.flip=o.vx>0;o.dir=o.flip?1:-1;}
-function stoneExplosion(o){ // DO_STONE_EXPLOSION (r11o-31)
+function stoneExplosion(o){ // r25 DO_STONE_EXPLOSION (stoneman.c:387): 3 chips/side subs 9/11/13 or 10/12/14
   const c=objCenter(o);playSound(84,{owner:'obj'+o.idx,x:c.x,y:c.y});
-  const chips=n=>{for(let i=0;i<n;i++)spawnPool(79,c.x-16+(i?20:-20),c.y-16);};
-  chips(o.main===2&&o.sub===1?2:1);
-  o.spawned=false;o.alive=false;spawnPool(83,c.x-80,c.y-96);}
+  const side=(sx,subs)=>{for(const sub of subs){const q=objects.find(q=>q.type===79&&!q.active&&q.initSub===sub)||objects.find(q=>q.type===79&&!q.active);
+    if(!q)continue;q.alive=true;q.spawned=true;q.active=true;q.activeFlag=0;q.t=0;q.frame=0;
+    q.x=o.x+sx;q.y=o.y-(sub===11||sub===12?o.offsetBY:0);q.vx=sx>0?1:-1;q.vy=0;setObjState(q,2,sub);}};
+  if(o.main===2&&o.sub===1){side(20,[9,11,13]);side(-20,[10,12,14]);}
+  else side(o.vx>=0?0:0,o.vx>=0?[9,11,13]:[10,12,14]);
+  o.y=cam.y+484;o.spawned=false;spawnPool(83,c.x-80,c.y-96);} // y=ymap+484, alive kept
 function explodeNote1(o){ // saxo.c DO_EXPLOSE_NOTE1: snd244+explosion+8x102 flip=index%2 (r13 O21)
   const c=objCenter(o);playSound(244,{owner:'obj'+o.idx,x:c.x,y:c.y});
   spawnPool(83,c.x-80,c.y-96);
@@ -1605,12 +1663,12 @@ function wizardDo(o){ // DO_WIZARD; sub5 EOA: bonus level not in demo -> stop, m
     else{setObjState(o,0,10);o.flip=false;o.dir=-1;}
   }else if(o.sub===3){
     player._wizFreeze=1;
-    if(horloge[2]===0&&(o.link-tings<10)){tings--;fixontemp=300;} // r23 horloge[2] (objupdate.c:421)
+    if(horloge[2]===0&&(o.link-tings<10)){tings--;} // r25 wizard sub3 no fixontemp
   }else if(o.sub===5){
     player._wizFreeze=1;
     if(o.frame>=(objFrameSize(o).frames||1)-1){
       setObjState(o,0,0);player._wizLatch=true;player._wizFreeze=0;o._bonusUnresolved=true;
-      startFadeOut(); // DO_FADE_OUT; destination bonus level absent (unresolved)
+      startFadeIn();o._bonusUnresolved=true; // r25 bonus absent: fade back, no black soft-lock (bonus.c unresolved)
     }}}
 const ZONEDIFFX={5: -50, 8: -80, 12: 250, 14: 250, 16: -60, 17: -60, 20: 60, 26: -60, 31: -50, 38: -50, 42: -50, 48: -50, 58: -50, 73: 60, 75: 150, 82: -50, 89: -50, 94: 450, 95: -50, 97: 100, 99: -50, 100: 200, 108: 100, 123: 150, 124: -50, 134: -80, 141: -50, 142: -50, 147: 200, 162: -50, 163: -50, 164: -50, 167: -80, 172: 200, 173: 40, 174: 200, 178: -50, 179: -50, 184: 200, 192: 100, 200: 40, 206: 450, 212: 40, 225: 200, 226: 200, 228: -50, 240: -50, 241: -50, 242: -50, 244: 100},ZONEDIFFY={38: -50, 42: -50, 52: 300, 58: -50, 81: 120, 82: -50, 84: 150, 87: 200, 88: 200, 94: 350, 95: -50, 97: 300, 100: 200, 101: 140, 122: 50, 124: -50, 140: 120, 141: -50, 142: -50, 146: 100, 147: 300, 149: 200, 152: 120, 159: 150, 160: 150, 162: -50, 163: -50, 168: 120, 169: 120, 172: 120, 173: 200, 174: 200, 178: 20, 179: 20, 184: 200, 198: 150, 200: 50, 206: 350, 212: 150, 218: 50, 219: 100, 220: 150, 225: 200, 226: 200, 241: 20, 242: 20, 249: 50}; // data.c zonediffx/y (r13 O10)
 function inActionZone(o){ // moteur.c in_action_zone: origin screen coords
@@ -1658,7 +1716,7 @@ function updateObject(o){
     const inZone=zdcOverlap({x:zx,y:zy,w:zw,h:zh});
     if(inZone){if(o.detectFlag===0)o.detectFlag=1;else if(o.detectFlag===1)o.detectFlag=2;
       else{o.detectFlag++;if(o.detectFlag===20)o.detectFlag=2;}}
-    else{o.detectFlag=0;if(o.type===21)o.hurtByFist=false;}
+    else{o.detectFlag=0;} // r25 photographe flag not cleared out of zone
     o.detect=o.detectFlag>0;
   }else if(willActive){o.detectFlag=0;o.detect=false;}
   if(o.hitT>0)o.hitT--;
@@ -1735,20 +1793,22 @@ function updateObject(o){
     if(blowing){
       o.timer=100;o.windTimer=100; // trompetteWind timer=100 each blowing frame
       const fr=objFrameRect(o)||[0,0,40,60];
-      let wx=o.x+fr[0],wy=o.y+fr[1];const ww=fr[2]+92,wh=(fr[3]>>1)+2;
+      let wx=o.flip?o.x+2*o.offsetBX-fr[0]-fr[2]:o.x+fr[0],wy=o.y+fr[1]; // r25 GET_ANIM_POS flip mirror (trumpet.c:74)
+      const ww=fr[2]+92,wh=(fr[3]>>1)+2;
       wx+=o.flip?-(16-fr[2]):-(76+fr[2]); wy+=(wh>>2);
       if(zdcOverlap({x:wx,y:wy,w:ww,h:wh})){
         let f=7; if((!o.flip&&!a2)||(o.flip&&a2))f=-7;
         windForce+=f;
-        if(player.main!==5&&curAnimName!=='hangSwing')player.decalage=windForce<<8; // assign total wind (r11o-27)
+        if(!player.hang)player.decalage=windForce<<8; // r25 wind no decalage while hang main5 // assign total wind (r11o-27)
       }
     }
     // DoTrompetteRaymanZDD: in zone, cooldown 0, idle/walk -> label 5 (blow)
-    if(o.detectFlag===1&&o.timer===0&&((o.main===0&&o.sub===0)||(o.main===1&&o.sub===0)))skipToLabel(o,5);
+    if(o.detectFlag!==0&&o.timer===0&&((o.main===0&&o.sub===0)||(o.main===1&&o.sub===0)))skipToLabel(o,5); // r25 trumpet cooldown expires in zone (trumpet.c:149)
     if(o.main===0&&o.sub===1){o.vy=-8;o.cmdDir=0;o.readCommands=false;o.currentCmd=2;} // death GO_WAIT
   }else if(t===26){ // DO_SPECIAL_PLATFORM CRUMBLE (r13 O25)
     const release=()=>{if(player.standingOn===o){player.standingOn=null;player.onGround=false;
-      setAnim('fall');player.vy=0;player.jumpTime=0;player.link=0;}};
+      setAnim('jumpTop');player.vy=0;player.jumpTime=0;player.link=0;player.decalage=0; // r25 CRUMBLE release 2/1+Reset_air_speed
+      player.airRight=player.rolling?48:32;player.airLeft=-player.airRight;}};
     if(o.link!==0){
       if((player.standingOn===o||o.link!==20)&&--o.link===0)setObjState(o,0,11);
     }else if(o.param!==0){
@@ -1839,9 +1899,10 @@ function updateObject(o){
     if(o.currentCmd===0||o.currentCmd===1){ // GO_LEFT/RIGHT
       if(o.state)o.vx=(o.currentCmd===1?1:-1)*Math.abs(speedScale(o.currentCmd===1?o.state.right:o.state.left,o));
       o.vy=0;}
-    if(blockTypeAt(c.x,c.y)===1){ // centre tile CHDIR -> allocate BB1_PLAT
-      const b=objects.find(q=>q.type===115&&!q.spawned);
-      if(b){b.alive=true;b.spawned=true;b.x=o.x-32;b.y=o.y-48;b.iframes=255;b.param=30;b.link=30;
+    if(blockTypeAt(o.x+o.offsetBX,o.y+o.offsetBY)===1){ // r25 DO_ECLAIR offset_by sample (bbmont.c:1612)
+      const b=objects.find(q=>q.type===115&&!q.active);
+      if(b){b.alive=true;b.spawned=true;b.active=true;b.x=o.x-32;b.y=o.y-48;b.homeX=b.x;b.homeY=b.y; // r25 BB1 home updated
+        b.iframes=255;b.param=30;b.link=30;
         b.frame=0;b.cmdPc=-1;b.cmdTimer=0;b.readCommands=false;setObjState(b,0,4);}
       o.alive=false;o.spawned=false;}
   }else if(t===115){ // BB1_PLAT special platform (r11o-35)
@@ -1849,7 +1910,7 @@ function updateObject(o){
     if(o.sub===20){if(player.standingOn===o||o.link!==o.param)o.link--;
       if(o.iframes===0||o.link===0)setObjState(o,0,7);else o.iframes--;}
     if(o.sub===7){ // BB1_PLAT: release follow every frame (r13 O25)
-      if(player.standingOn===o){player.standingOn=null;player.onGround=false;setAnim('fall');player.vy=0;player.jumpTime=0;player.link=0;}
+      if(player.standingOn===o){player.standingOn=null;player.onGround=false;setAnim('fall');player.vy=0;player.jumpTime=0;player.link=0;player.decalage=0;player.airRight=player.rolling?48:32;player.airLeft=-player.airRight;} // r25 BB1 release Reset_air_speed
       if(o.frame>=(objFrameSize(o).frames||1)-1&&tick%Math.max(1,o.state?o.state.animSpeed&15:1)===0){
         o.alive=false;o.spawned=false;o.active=false;}}
   }else if([178,179,241,242].includes(t)){ // doHerseCommand/allocateOtherPosts (r13 O27)
@@ -1890,11 +1951,12 @@ function updateObject(o){
       if(o.follow===4&&((o.main===0&&o.sub===2)||(o.main===2&&o.sub===3))){
         if(o.detectFlag!==0){if(o.y+o.vy<=o.param&&o.y>=o.param){setObjState(o,0,3);o.vy=0;}}
         else setObjState(o,2,1);}
-      if((cfg&2)&&o.vx!==0&&isSolidPx(c.x+o.dir*18,c.y))skipToLabel(o,o.flip?3:2);
+      if((cfg&2)&&o.vx!==0&&isSolidPx(c.x+o.dir*18,c.y))skipToLabel(o,o.vx<0?3:2); // r25 BLK_NOP label by cmd dir (blacktoon.c:111)
     }
   }else if(t===5){ // TEST_WIZARD/DO_WIZARD (r13 O05; bonus level absent in demo)
     const rayMain=(curAnimName==='idle'||curAnimName==='idle1'||curAnimName==='idle2')?0:
-      (['walk','run'].includes(curAnimName)?1:2);
+      (['walk','run','crawl','crawlRev','crawlStop'].includes(curAnimName)?1:
+       (['duck','crouch','face','plant','plant2','win','win2'].includes(curAnimName)?3:2)); // r25 TEST_WIZARD ray main incl crawl/main3
     if(evts.tiny||!(player._wizLatch||((rayMain===0||rayMain===3)&&(player._wizCollected||0)===0)))
       o.detectFlag=0;
     if(o.sub===0){
@@ -1929,11 +1991,11 @@ function updateObject(o){
               wizardDo(o);}}
         }
       }else wizardDo(o);
-    }else{if(!(o.sub===10||o.sub===1))setObjState(o,0,1);player._wizFreeze=0;}
+    }else{if(!(o.sub===10||o.sub===1||rayMain===3))setObjState(o,0,1);player._wizFreeze=0;} // r25 wizard else main3 gate
   }else if(t===55){ // DO_MUSICIEN (r11o-4/45)
     if(o.main===0&&o.sub===4&&o.animDone&&!helpedMusician){helpedMusician=true;
-      const sup=objects.find(q=>q.type===133&&!q.spawned);
-      if(sup){sup.alive=true;sup.spawned=true;sup.x=o.x;sup.y=o.y;sup.vy=-2;setObjState(sup,2,18);}}
+      const sup=objects.find(q=>q.type===133&&!q.active); // r25 allocateSupHelico !is_active
+      if(sup){sup.alive=true;sup.spawned=true;sup.x=o.x;sup.y=o.y;sup.vy=-2;sup.vx=1;setObjState(sup,2,18);}} // r25 speed_x=1
   }else if(t===3){ // DO_ONE_PINK_CMD (r11o-32)
     if(o.iframes>0)o.iframes--;
     if(((o.state&&(o.state.flags&2))||(o.main===2&&o.sub===1&&o.vy>2))&&o.main===2){
@@ -1941,12 +2003,13 @@ function updateObject(o){
     if(o.main===0&&o.sub===2&&o.animDone)o.flip=!o.flip;
     if(o.main===1&&o.sub===0){const pd=o.flip?1:-1;if(o.state)o.vx=speedScale(o.flip?o.state.right:o.state.left,o); // r23 DO_ONE_PINK_CMD
       if(isSolidPx(c.x+pd*18,c.y)){o.flip=!o.flip;o.dir=o.flip?1:-1;o.cmdDir=o.dir;}}
-    if(o.main===2&&[0,1,2].includes(o.sub)&&o.vy<0&&isSolidPx(c.x,c.y-18)){o.vy=0;setObjState(o,2,2);}
-  }else if(t===47){ // DO_STONEBOMB_COMMAND (r13 O23): landing rebond, no centre explode
-    if(o.main===2&&o.sub===1){ // Projectil_to_RM(obj,&speed,30,3)
-      const dx=(player.x+10)-c.x,dy=(player.y+24)-c.y;
-      const d=Math.max(1,Math.abs(dx)+Math.abs(dy));
-      o.vx=clamp(Math.trunc(dx*3*10/d)/10,-3,3);o.vy=clamp(Math.trunc(dy*3*10/d)/10,-3,3);}
+    if(o.main===0&&o.sub===2)o.vx=0; // r25 pink sub2 speed_x=0 (cage.c:191)
+    if(o.main===2&&[0,1,2].includes(o.sub)&&o.vy<0&&isSolidPx(c.x,c.y-18)){o.vy=0;if(!o._gerbe)setObjState(o,2,2);} // r25 ceiling set sub2 only !gerbe
+  }else if(t===47){ // r25 DO_STONEBOMB_COMMAND (stoneman.c:151)
+    if(blockFlags(blockTypeAt(c.x,c.y))&1){stoneExplosion(o);}
+    else if(o.main===2&&o.sub===1){ const dx=(player.x+10)-c.x,dy=(player.y+24)-c.y;
+      if(Math.abs(dx)>=Math.abs(dy)){o.vx=(dx>=0?30:-30)/16;o.vy=dx?Math.trunc(30*dy/Math.abs(dx))/16:0;}
+      else{o.vy=dy>=0?3:-3;o.vx=dy?Math.trunc(3*dx/Math.abs(dy)):0;}}
   }else if([90,91,92,93,102].includes(t)){ // saxo.c DO_NOTE_CMD/REBOND (r11o-29)
     if(t===92&&o.main===0){o.param=(o.param||0)-1;
       if(o.param===0){ // DO_NOTE_CMD sub switch
@@ -1957,7 +2020,7 @@ function updateObject(o){
     const gh=groundHeightAt(c.x,c.y+20,false);
     if(gh&&o.vy>0&&c.y+10>gh.y){
       if(t===92){o.vx=0;o.vy=0;setObjState(o,0,1);playSound(246,{owner:'obj'+o.idx,x:c.x,y:c.y});
-        spawnPool(83,c.x-80,c.y-96);o.param=10;o.iframes=3;o.alive=false;o.spawned=false;}
+        spawnPool(83,c.x-80,c.y-96);o.param=10;o.iframes=3;} // r25 note92 landing param/iframes continue (saxo.c:98)
       else{o.vy=-Math.abs(o.vy);if(o.vy>-3)o.vy-=1;o.gravity1=10-(o.gravity1||0);o.y=gh.y-o.offsetBY-10;}}
     if(t===93){for(const q of objects)if(q.type===183&&
       overlapBox(o.x+o.offsetBX-8,o.y+o.offsetBY-8,16,16,{x:q.x,y:q.y,w:20,h:140})){ // BonneNote box (demo: no Sax)
@@ -1966,13 +2029,13 @@ function updateObject(o){
   }else if(t===58){ // DO_CAGE grille (r11o-46)
     if(o.main===0&&o.sub===7&&o.frame===0&&horloge[(o.state?o.state.animSpeed:2)&15]===0){ // r23 DO_CAGE horloge (cage.c:9)
       const g=objects.find(q=>q.type===59&&!q.active);
-      if(g){g.alive=true;g.spawned=true;g.active=true;g.x=o.x;g.y=o.y;g.vy=-4;g.prioOverride=undefined;}} // keep cage2 etat
+      if(g){g.alive=true;g.spawned=true;g.active=true;g.x=o.x;g.y=o.y;g.vy=-4;o.prioOverride=5;}} // r25 DO_CAGE cage prio5
   }else if(t===59){o.vx=0;o.vy=-8; // DO_CAGE2
   }else if(t===21){ // DO_PHOTOGRAPHE_CMD (r13 O35)
     if(o.state&&o.state.anim===4&&o.frame===10&&tick%Math.max(1,o.state.animSpeed&15)===0)
       playSound(40,{owner:'obj'+o.idx,x:c.x,y:c.y});
     if(o.sub===1){o.timer=(o.timer||0)+1;if(o.timer===255)o.timer=1;}
-    else if(o.timer!==0){o._photoLatch=false;o.timer=0;o.hurtByFist=false;
+    else if(o.timer!==0){o._photoLatch=false;o.timer=0; // r25 photographe hurtbyfist kept, once only (objupdate.c:1422)
       player._photoFreeze=false;player.checkpoint=null;
       save1=saveGameState(o);restoreGendoorNote(o);initPaletteSpecial();} // r23 palette special reset (objupdate.c:1436) // save1 is_just_saved=1; no extra snd40
     else if(!evts.tiny&&!o.hurtByFist&&o.detectFlag!==0&&!player.standingOn&&gele===0&&player.deadT===0&&
@@ -1989,7 +2052,8 @@ function updateObject(o){
   }else if(t===27){ // TYPE_BOING_PLAT (r13 O25)
     let unk2=false;
     if(player.standingOn===o){
-      if(o.main!==2){unk2=true;setObjState(o,2,3);o.link=0;o.gravity1=0;o.gravity2=0;
+      if(o.main!==2&&(o.follow||0)!==0){unk2=true;setObjState(o,2,3); // r25 BOING follow_id=0 gate (objupdate.c:1885)
+        o.link=0;o.gravity1=0;o.gravity2=0;
         o.vy=o.iframes=(o.follow||0)+1;o._boingFollow=o.follow;o.follow=0;}
       else if(o.iframes===(o._boingFollow||0)+1)unk2=true;
     }
@@ -1999,10 +2063,10 @@ function updateObject(o){
         setObjState(o,0,24);o.iframes=0;
         if(player.standingOn===o){player.y+=o.homeY-o.y; // ray.y compensation
           player.standingOn=null;player.onGround=false;player.buttonReleased=1;
-          player.vy=-7;player.jumpTime=12;setAnim('jump');}
+          player.vy=-7;player.jumpTime=12;player.decalage=0;setAnim('jump');} // r25 boing ray_jump decalage
         o.y=o.homeY;o.vy=0;
       }else if(!unk2&&player.standingOn===o&&keys.jump&&player.buttonReleased===1){
-        player.buttonReleased=0;player.jumpTime=12;
+        player.buttonReleased=0;player.jumpTime=12;player.vy=-PHYS.jump; // r25 manual boing ray_jump base first
         if(((o.vy+2)&0xffff)<5)player.vy-=2;
         else if(o.vy<-2)player.vy=Math.max(-7,player.vy+o.vy);
         player.standingOn=null;player.onGround=false;setAnim('jump');
@@ -2011,7 +2075,7 @@ function updateObject(o){
   }else if(PLATFORM_TYPES.has(t)){
     // TYPE_PLATFORM moves only via its commands (DO_ONE_CMD)
   }
-  if(FRUIT_TYPES.has(t)){
+  if(PLUM_TYPES.has(t)){ // r25 only plum DO_FALLING_OBJ_CMD, ying 6/177 DO_ONE_CMD (data.c)
     // DO_FALLING_OBJ_CMD / move_fruit_in_water (collision.c)
     if(o.sub===9){o.active=false;reinitObject(o); // crushed: inactive then REINIT
     }else if(o.main===0&&(o.sub===13||o.sub===15)){
@@ -2070,7 +2134,7 @@ function updateObject(o){
     else if(gravMode===3)yAccel=o.vy>1?-1:o.vy<=0?1:0;
     else if(gravMode===4)yAccel=o.vy<-2?1:o.vy>=-1?-1:0;
     else if(gravMode===5){if(o.gravity1===0)yAccel=-1;}
-    else if(gravMode===6){if(tick%2===0)yAccel=1;} // horloge[2]==0
+    else if(gravMode===6){if(horloge[2]===0)yAccel=1;} // r25 horloge[2]==0
     else if(gravMode===10||gravMode===11){o.gravity1=(o.gravity1||0)+1;
       if(o.gravity1>=(o.gravity2||0)){o.gravity1=0;yAccel=gravMode===10?1:-1;}}
     if(o._etaGravClear)yAccel=0;
@@ -2199,15 +2263,16 @@ function updateObject(o){
     else if(o.param===0){o.frame=0;o.param=-1;o.prioOverride=2;}}
   if((t===6||t===177)&&o.vy<0&&isSolidPx(c.x,c.y-10))o.vy=0; // stop_up
   if((o.flags&F.IncreaseSpeedX)&&tick%20===0)o.vx*=0.9;
-  if((PLATFORM_TYPES.has(t)||t===140)&&blockTypeAt(c.x,c.y)===1&&o._chdirTile!==Math.floor(c.x/16)+':'+Math.floor(c.y/16)){
-    o._chdirTile=Math.floor(c.x/16)+':'+Math.floor(c.y/16); // DO_MOVING_PLATFORM_COMMAND chdir (r11o-38)
-    if(t!==140||o.readCommands){skipToLabel(o,99);o.flip=false;}
-    if(o.currentCmd===20){o.vx=o.speedX||0;o.vy=o.speedY||0;}}
+  if(PLATFORM_TYPES.has(t)||t===140){const ct=blockTypeAt(c.x,c.y)===1?Math.floor(c.x/16)+':'+Math.floor(c.y/16):null;
+    if(ct&&o._chdirTile!==ct){ // r25 test_allowed: re-trigger after leaving tile (collision.c:1783)
+      if(t!==140||o.readCommands){skipToLabel(o,99);o.flip=false;}
+      if(o.currentCmd===20){o.vx=o.speedX||0;o.vy=o.speedY||0;}}
+    o._chdirTile=ct;}
 }
 function updateEau(o,c){ // DO_EAU_QUI_MONTE/ACTIVE_L_EAU per segment (r13 O29)
   const main=o.initHp===255,ymax=level.h*16;
   if(player.deadT>0||curAnimName==='deathDrown'){o.vx=0;o.vy=0;return;}
-  if(level.world===1){
+  if(level.world===1){o.vy=o.vy||0;
     if(o.hp!==0){
       if(o.hp===1){o.hp=0; // ACTIVE_L_EAU
         o.param=130;o.y=(ymax-VH)+(VH-10);o.x=cam.x-o.offsetBX;
@@ -2221,12 +2286,12 @@ function updateEau(o,c){ // DO_EAU_QUI_MONTE/ACTIVE_L_EAU per segment (r13 O29)
     }else{
       const mainEau=objects.find(q=>q.type===157&&q.initHp===255);
       if(o.param>40||(mainEau&&mainEau.iframes===1)){
-        o.vy=(tick%2!==0&&o.y>=120)?-1:0; // horloge[2]!=0, absolute y>=120
-        o.y+=o.vy;if(o.param>0)o.param--;
+        o.vy=(horloge[2]!==0&&o.y>=120)?-1:0; // r25 DO_EAU only sets speed_y, MOVE_OBJECT integrates once (collision.c:2517)
+        if(o.param>0)o.param--;
       }else o.vy=0;
       // x fixed in world coords after ACTIVE (no cam follow, no wrap world1)
     }
-  }else if(level.world===3){
+  }else if(level.world===3){o.vx=0;o.vy=0; // r25 direct y move, no vy residue
     const stone=objects.find(q=>q.type===220);
     if(!stone){
       o.homeY=cam.y+120;
@@ -2254,17 +2319,17 @@ function updateAutoScroll(){ // DO_AUTO_SCROLL (r11o-52)
   let scrollX=0,scrollY=-1;
   for(const o of objects){
     if(o.type!==64)continue;
-    if(o.hp===0){if(o.x<=player.x){scrollX++;o.x=o.homeX-200;}}
-    else if(o.hp===1){if(o.x<=player.x){scrollX--;o.x=o.homeX-200;}}
-    else if(o.hp===2){if(o.y<=player.y)scrollY=-scrollY;else o.y=10000;}
+    if(o.hp===0){if(o.x<=player.x-70) /* r25 scr vs ray.x */{scrollX++;o.x=o.homeX-200;}}
+    else if(o.hp===1){if(o.x<=player.x-70) /* r25 scr vs ray.x */{scrollX--;o.x=o.homeX-200;}}
+    else if(o.hp===2){if(o.y<=player.y-30) /* r25 scr vs ray.y */scrollY=-scrollY;else o.y=10000;}
     else if(o.hp===3){const eau=objects.find(q=>q.type===157&&q.initHp===255);
-      if(eau&&eau.hp===0){scrollY=(o.y<=player.y)?2:-2;eau.iframes=2;}}
+      if(eau&&eau.hp===0){scrollY=(o.y<=player.y-30)?2:-2;eau.iframes=2;}}
   }
   if(!objects.some(o=>o.type===64)){scrollSpeedX=0;scrollSpeedY=0;return;} // r23 scroll_x=-1 sentinel: no auto-scroll (moteur.c:2777)
   if(scrollX<=0)scrollX--;
   scrollSpeedX=scrollX>0?scrollX:(scrollX<-1?scrollX+1:0); // DO_AUTO_SCROLL scr_x (moteur.c:2366)
   scrollSpeedY=scrollY===1?-1:(scrollY===2?(horloge[2]!==0?-1:0):0);
-  cam.x=clamp(cam.x+scrollSpeedX,0,Math.max(0,level.w*16-VW));
+  cam.x=clamp(cam.x+scrollSpeedX,4,Math.max(4,level.w*16-VW+8)); // r25 DO_SCROLL bounds
   cam.y=clamp(cam.y+scrollSpeedY,0,Math.max(0,level.h*16-VH));
 }
 const ECROULE_ORDER=[2,1,3,0,4,7,6,5,1,3,2,0,4,7,6,5,4,1,3,2,0,7,6,5]; // data.c
@@ -2281,7 +2346,7 @@ function skoAllocateRayon(x,y){ // allocate_rayon: 170 speed0 main3/sub0 residua
   const r=spawnPool(170,x,y,3,0);if(r){r.vx=0;r.vy=0;r._rayon=true;}return r;}
 function skoStartRayon(o){ // start_sko_rayon
   sko.platIndex++;
-  sko.ecroulePlat=sko.rubis[ECROULE_ORDER[sko.platIndex%24]]||null;
+  sko.ecroulePlat=sko.rubis[ECROULE_ORDER[Math.min(23,sko.platIndex)] /* r25 no wrap, clamp disclosed */]||null;
   if(sko.rayonOn!==255)sko.rayonOn=60;
   sko.rayonX=o.x-80;sko.beamDx=-4;sko.rayonY=o.y-10;sko.beamDy=4;
   const pf=sko.ecroulePlat;
@@ -2315,7 +2380,8 @@ function skoEnfonce(){ // DO_SOL_ENFONCE (cam x tremble only; ymapmax tracked, r
 function updateSkops(o,c){ // skops.c DO_SKO level10 (r13 O01-O04)
   boss=o;
   if(!sko||!sko.rubis)skoInit(o);
-  if(sko.trembling>0)sko.trembling--; // screen_trembling latch (expsin table length derived)
+  if(sko.trembling>0){const EXPSIN=[6,6,5,5,4,4,3,3,3,2,2,2,1,1,1,1,0,-1,-1,-1,-1,-2,-2,-2,-3,-3,-3,-4,-4,-5,-5,-6,-6,-5,-5,-4,-4,-3,-3,-3,-2,-2,-2,-1,-1,-1,-1,0,1,1,1,1,2,2,2,3,3,3,4,4,5,5];
+    cam.y+=EXPSIN[62-sko.trembling]||0;sko.trembling--;} // r25 DO_SCREEN_TREMBLE expsin 62f ymap (moteur.c:62)
   if(o.main===0&&o.sub===1){
     if(o.frame===0&&o._skoF!==0)playSound(172,{owner:'obj'+o.idx,x:c.x,y:c.y});
     if(o.frame===50&&o._skoF!==50)playSound(173,{owner:'obj'+o.idx,x:c.x,y:c.y});
@@ -2343,16 +2409,18 @@ function updateSkops(o,c){ // skops.c DO_SKO level10 (r13 O01-O04)
         if(sko.lastAction===4){setObjState(o,0,8);sko.lastAction=8;}
         else{setObjState(o,0,4);skipToLabel(o,3);sko.lastAction=4;}
       }else if(knock){
-        sko.trembling=20;sko.frap++;
+        sko.trembling=62; // r25 expsin length
+        sko.frap++;
         const pf=sko.ecroulePlat;
         if(pf&&pf.sub===7){setObjState(pf,2,2);sko.platIndex++;
-          sko.ecroulePlat=sko.rubis[ECROULE_ORDER[sko.platIndex%24]]||null;}
+          sko.ecroulePlat=sko.rubis[ECROULE_ORDER[Math.min(23,sko.platIndex)] /* r25 no wrap, clamp disclosed */]||null;}
         if(sko.frap===4)skipToLabel(o,4);
         if(sko.frap===5){sko.frap=0;sko.hit=0;sko.phase=1;skipToLabel(o,5);sko.platIndex--;}
       }
     }
   }else if(sko.phase===1){ // DO_SKO_PHASE_1
-    if(knock){sko.trembling=20;sko.frap++;
+    if(knock){sko.trembling=62; // r25 expsin length
+        sko.frap++;
       if(player.hang){player.hang=false;setAnim('fall');player.vy=0;} // ray main5 -> 2/2
       if(sko.frap===3){sko.rayonOn=0;sko.phase=2;skipToLabel(o,6);sko.frap=0;o.frame=0;}}
   }else if(sko.phase===2){ // DO_SKO_PHASE_2
@@ -2360,7 +2428,8 @@ function updateSkops(o,c){ // skops.c DO_SKO level10 (r13 O01-O04)
     if(o.main===0){
       if(o.sub===4&&o.frame===27){
         if(sko.frap===0){sko.frap++;sko.enfonce=1;}
-        else if(sko.frap===1){sko.frap++;sko.trembling=20;}
+        else if(sko.frap===1){sko.frap++;sko.trembling=62; // r25 expsin length
+        }
       }else if(o.sub===2||o.sub===3)setObjState(o,0,5);
       else if(o.sub===7&&o.frame===9&&sko.rayonOn===0){
         skoStartRayon(o);
@@ -2412,18 +2481,18 @@ function killPlayer(cause){
     cause==='cliff'?'deathCliff':cause==='fall'?'deathFall':'hurt';
   // r11-42/43/45: drown/spikes/cliff dead_time starts 1, EOA then 64;
   // hurt/fall death keeps air physics, then 128 wait (DO_MORT_DE_RAY).
-  player.deadPhase=(cause==='drown'||cause==='spikes'||cause==='cliff')?'anim':'air';
-  player.deadT=player.deadPhase==='anim'?64:128;player.snifDone=false;finishClingsAll();
+  player.deadPhase=(cause==='drown'||cause==='spikes')?'anim':'air'; // r25 cliff 2/31 falling
+  player.deadT=cause==='drown'?102+64:cause==='spikes'?118+64:cause==='cliff'?128:128;player.snifDone=false;finishClingsAll(); // r25 death anim EOA+64 (drown102 spikes118)
   if(fist)allocateNova({x:fist.x,y:fist.y,offsetBX:0,offsetBY:0}); // terminateFistWhenRayDies
   fist=null;player.charge=0;player.punchT=0;playSound(0);fixonT=300;
   player.climb=false;player.hang=false;player.grapin=null;player.helicoOn=false;
-  if(cause==='drown'||cause==='spikes'||cause==='cliff'){player.vx=0;player.vy=0;}
+  if(cause==='drown'||cause==='spikes'){player.vx=0;player.vy=0;}if(cause==='spikes')player.y+=5; // r25 spikes y+=5, cliff keeps falling
   if(cause==='fall'&&player.vy<0)player.vy=0;
   // gerbe only at snif time for hurt/fall; drown (ray_se_noie) & spikes (3/32) never
 }
 function snifRayIsDead(){if(player.snifDone)return;player.snifDone=true;
   if(!cheat.infLives)lives--;tings=0;lifeBecozWiz=0; // snif: lives--, num_wiz=0
-  if(player.deathCause==='hurt'||player.deathCause==='fall')allocateToons(player,7); // gerbe, not drown/spikes
+  if(['hurt','fall','cliff'].includes(player.deathCause))allocateToons(player,5,true); // r25 cliff gerbe, drown/spikes none // r25 gerbe count5 (ray.c:2015 lidol_to_allocate=5), not drown/spikes
   player.superHelico=0;evts.super_helico=0;
   if(lives<0){lives=0;player.hp=0;finDuJeu=true;}else{player.hp=2;player.maxHp=2;}}
 function respawn(){ // INIT_MOTEUR_DEAD: restore save1 checkpoint or full level re-init (R16)
@@ -2438,7 +2507,7 @@ function respawn(){ // INIT_MOTEUR_DEAD: restore save1 checkpoint or full level 
   // link, crumble and pool state behind, so terrain-like objects vanished
   initLevelObjects();
   clings={};cling=null;gerbes=[];grpStars=null;particles=[];floaters=[];boss=null;
-  resetBande();resetCameraScroll();initWeather();initLuciole();
+  resetBande();resetCameraScroll();initWeather();initLuciole();initHorloges(); // r25 respawn map_time/horloge reset (moteur.c:2392)
   cyclageState=null;initPaletteSpecial();
   if(sv){restoreGameState(sv,true);tings=0;palIdx=sv.palIdx;}
   else{palIdx=0;player.x=player.spawnX;player.y=player.spawnY;player.dir=1;
@@ -2454,7 +2523,8 @@ function respawn(){ // INIT_MOTEUR_DEAD: restore save1 checkpoint or full level 
   player.crouchState='';player.crawling=false;player.crawlStopT=0;player.yeahT=0;player.turnT=0;
   player.plantAnimT=0;player.airPhase='fall';player.gv1=0;player.gv2=0;player.lookUp=false;player._hurtVx=0;
   player.checkpoint=null;player.standingOn=null;player.faceT=0;player.punchT=0;
-  player.vx=player.vy=0;player.deadT=0;player.invuln=90;fist=null;gele=0;sko=null;eauState=null;player.grapin=null;player.hang=false;
+  player.vx=player.vy=0;player.deadT=0;player.invuln=-1; // r25 restore iframes=-1 (save.c)
+  fist=null;gele=0;sko=null;eauState=null;player.grapin=null;player.hang=false;
   fixonT=300;setAnim('fall');player.animFrame=0;player.onGround=false;player.climb=false;
   save2=saveGameState(null);lifeBecozWiz=0; // INIT_MOTEUR_DEAD: save2 = this attempt entry
 }
@@ -2574,7 +2644,7 @@ function gravityStep(p,mode,target){
   const up=PHYS.gravityUp/(1/3),down=PHYS.gravityDown/0.25;
   if(mode===1){if((p.gv1||0)===0)p.vy+=up;}
   else if(mode===2){if((p.gv2||0)===0)p.vy+=down;}
-  else if(mode===6){if(tick%2===0)p.vy+=down;}
+  else if(mode===6){if(horloge[2]===0)p.vy+=down;} // r25 horloge[2] phase
   else if(mode===3){const t=target===undefined?PHYS.helico:target;
     if(p.vy>t)p.vy=Math.max(t,p.vy-down);else if(p.vy<=0)p.vy=Math.min(t,p.vy+down);}
   else if(mode===4){if(p.vy<-2)p.vy+=down;else if(p.vy>=-1)p.vy-=down;}
@@ -2608,11 +2678,11 @@ function setAnim(name){
       player.animFrame=(st&&(st.flags&16)&&a)?a.frames-1:0;
       // r13 F36: animTick NOT reset; DO_ANIM phase is the global horloge
     }
-    player._pendingSnd=st?st.sound||0:0; // DO_ANIM PlaySnd, coalesced; same-anim name change also plays
+    player._pendingSnd=st?st.sound:null; // r25 player sound0 pending
   }
 }
 function advancePlayerAnim(){
-  if(player._pendingSnd){playSound(player._pendingSnd);player._pendingSnd=0;}
+  if(player._pendingSnd!==null&&player._pendingSnd!==undefined){playSound(player._pendingSnd);player._pendingSnd=null;}
   const st=rayState(curAnimName);if(!st)return;
   const g=getDES(1,1);const a=g.des.anims[st.anim];if(!a)return;
   const spd=st.animSpeed&15; // DO_ANIM: horloge[anim_speed & 15]
@@ -2626,20 +2696,20 @@ function advancePlayerAnim(){
       player.animFrame--;
       if(player.animFrame<0){
         const nxt=RAY_STATE_BY_MS[st.nextMain+'/'+st.nextSub];
-        if(nxt&&nxt!==curAnimName)setAnim(nxt);else player.animFrame=a.frames-1;
+        if(nxt&&nxt!==curAnimName){const pa=st.anim;setAnim(nxt);const ns=rayState(nxt);if(ns&&ns.anim===pa)player.animFrame=(ns.flags&16)?a.frames-1:0;}else player.animFrame=a.frames-1; // r25 reverse EOA reset
       }
     }else{
       player.animFrame++;
       if(player.animFrame>=a.frames){
         // EOA: follow ETA next_main/next_sub chain (DO_ANIM)
         const nxt=RAY_STATE_BY_MS[st.nextMain+'/'+st.nextSub];
-        if(IDLE_VARS.includes(curAnimName)){idleWait=0;setAnim('idle');} // r23 idle var EOA -> sub0
-        else if(nxt&&nxt!==curAnimName)setAnim(nxt);
-        else{player.animFrame=0;player._pendingSnd=st.sound||0;} // r23 self-loop eta sound
+        if(IDLE_VARS.includes(curAnimName)){idleWait=0;setAnim('idle');player.animFrame=0;} // r25 idle EOA frame reset
+        else if(nxt&&nxt!==curAnimName){const pa=st.anim;setAnim(nxt);const ns=rayState(nxt);if(ns&&ns.anim===pa)player.animFrame=(ns.flags&16)?a.frames-1:0;} // r25 same-anim EOA reset
+        else{player.animFrame=(st.flags&16)?a.frames-1:0;player._pendingSnd=st.sound;} // r25 EOA self-loop frame+sound0
       }
     }
   }
-  if(player._pendingSnd){playSound(player._pendingSnd);player._pendingSnd=0;} // EOA next-eta sound
+  if(player._pendingSnd!==null&&player._pendingSnd!==undefined){playSound(player._pendingSnd);player._pendingSnd=null;} // r25 EOA sound0
 }
 function updatePlayer(){
   const p=player;
@@ -2650,11 +2720,11 @@ function updatePlayer(){
       if(gh&&p.vy>=0&&p.y+p.h>=gh.y&&p.y+p.h<=gh.y+20){p.y=gh.y-p.h;p.vy=0;p.vx*=0.6;}
       p.x=clamp(p.x,0,level.w*16-p.w);
     }
-    if(!p.snifDone&&((p.deadPhase==='anim'&&p.deadT<=32)||(p.deadPhase==='air'&&p.deadT<=64)))snifRayIsDead();
+    if(!p.snifDone&&p.deadT<=64)snifRayIsDead(); // r25 snif after anim EOA / air 64
     if(p.deadT===33)startFadeOut(); // fades() dead_time 32..33
     p.deadT--;if(p.deadT===0)respawn();return;}
   if(p._photoFreeze||p._wizFreeze){advancePlayerAnim();updateCamera();return;} // ray is_active=0 / main3
-  if(p.invuln>-1)p.invuln--; // r23 iframes to -1
+  if(p.invuln>-1)p.invuln--;if(p.onGround&&!keys.jump&&player.buttonReleased===0)player.buttonReleased=1; // r25 ground button_released=1
   if(p.faceT>0)p.faceT--;
   if(p.plantT>0){p.plantT--;if(p.plantT===0&&!p._plantLatch){ // DO_GROWING_PLATFORM last frame+latch
     p._plantLatch=true;
@@ -2669,22 +2739,20 @@ function updatePlayer(){
   }}
   if(p.hurtT>0)p.hurtT--;
   if(p.landT>0)p.landT--;
-  if(p.yeahT>0)p.yeahT--;
+  if(p.yeahT>0&&!(p.yeahT===21&&Math.abs(p.decalage||0)>128))p.yeahT--; // r25 yeah 0/37 until |decalage|<=128
   if(p.turnT>0)p.turnT--;
   if(p.crawlStopT>0)p.crawlStopT--;
   if(p.crouchT>0)p.crouchT--;
   if(p.helicoEndT>0)p.helicoEndT--;
-  if(p.winT>0){p.winT--;advancePlayerAnim();if(p.winT===0){startFadeOut();p.winFadeT=16;}return;} // EOA fade (S13)
+  if(p.winT>0){p.winT--;advancePlayerAnim();return;} // r25 win handled gele2
   p.jumpTime=(p.jumpTime||0)+1;
-  if(p.jumpPressed){p._jumpBuf=(p._jumpBuf||0)+1;
-    if(p._jumpBuf>6){p.jumpPressed=false;p._jumpBuf=0;}}
-  else p._jumpBuf=0;
+  if(p.jumpPressed&&!keys.jump)p.jumpPressed=false; // r25 no jump buffer, poll level
   const feetType=blockTypeAt(p.x+10,p.y+p.h);
   const bodyType=blockTypeAt(p.x+p.w/2,p.y+p.h/2);
   p.inWater=feetType===10&&!p.standingOn; // r23 climb/hang not exempt (ray.c:2057)
   const onClimb=bodyType===12||feetType===12;
-  const move=keys.left?-1:(keys.right?1:0); // r11-20 left wins over right
-  const bothDirs=!!(keys.left&&keys.right); // r13 F02
+  const bothDirs=!!(keys.left&&keys.right);
+  const move=bothDirs?0:(keys.left?-1:(keys.right?1:0)); // r25 input.c opposite dirs cancel; bothDirs inertia order kept
   const preVx=p.vx,preDec=p.decalage||0;
   const wasGround=p.onGround,prevVy=p.vy;
   if(!p.onGround&&!p.climb&&!p.hang&&!p.grapin){
@@ -2700,8 +2768,8 @@ function updatePlayer(){
     p.onGround&&!p.climb&&!p.hang&&(p.charge>0||(stPre&&(stPre.flags&2)));
   const standing=Math.abs(preVx)<0.3&&!p.runState&&!p.crawling;
   p._faceStart=!!(p.facePressed&&p.onGround&&!p.climb&&!p.hang&&standing&&
-    !p.crouchState&&p.crawlStopT<=0&&p.landT<=0&&
-    p.hurtT<=0&&!p.charge&&p.yeahT<=0&&p.punchT<=0&&(!evts.run||p.magicSeed));
+    !p.crouchState&&p.crawlStopT<=0&&!IDLE_VARS.includes(curAnimName)&&
+    p.hurtT<=0&&!p.charge&&p.yeahT<=0&&p.punchT<=0&&(!evts.run||p.magicSeed||skillOverride.face)); // r25 BUTTON3 subs; r26 face checkbox = addition enabling standing face after run learned
   // r24 BUTTON3 (ray.c:1490-1516): main0 subs {0,1,2,63,59,62,3,8} enter,
   // magicseed plants first, face sub18 only if !run and sub!=8; crouch
   // sub15 / crawl are not in the list, so no face while crouching.
@@ -2709,16 +2777,16 @@ function updatePlayer(){
   // second frame runs 3px (F07). Reverse direction exits run (DIR 1/0).
   if(evts.run&&keys.face&&move&&p.onGround&&!p.crawling&&!p.crouchState&&Math.abs(preVx)>0.3&&Math.sign(preVx)===move&&!p._faceStart){ // r23 run only walk sub0
     p.runState=true;p._runDir=move;}
-  if(p.runState&&move&&p._runDir&&move!==p._runDir)p._runDir=move; // r23 run reverse keeps run
+  if(p.runState&&move&&p._runDir&&move!==p._runDir){p._runDir=move;if(p.lastGroundSlippery)p.runState=false;} // r25 slippery reverse exits run (ray.c:1226)
   if(p.runState&&!move&&!keys.down&&!keys.up&&p.onGround&&p.yeahT<=0&&!p.charge&&p.faceT<=0){ // r23 yeah only NOTHING
     // r13 F08 run release -> yeah chain 0/36(4f)->0/37(1f)->0/38(20f)
     p.runState=false;p.yeahT=25;p.yeahDir=p._runDir||p.dir;
   }
   p.running=!!p.runState;
   // r13 F09 slippery turn 1/4(7f)->1/5(8f)=15f, ETA speed 16 (1px/f)
-  if(move&&p.onGround&&p.lastGroundSlippery&&Math.abs(preVx)>1.1&&Math.sign(preVx)!==move&&
+  if(move&&p.onGround&&p.lastGroundSlippery&&Math.sign(preVx||p.dir)!==move&& // r25 slippery turn no speed threshold
      !keys.down&&p.turnT<=0&&!p.crawling)p.turnT=15;
-  if(move&&!p.climb&&!p.charge&&!fistStart&&!p._faceStart&&p.faceT<=0&&!p.crawling)p.dir=move;
+  if(move&&!p.climb&&!p.hang&&!p.charge&&!fistStart&&!p._faceStart&&p.faceT<=0&&!p.crawling)p.dir=move; // r25 hang facing kept for DIR case5
   if(p.climb){
     p.vx=0;p.vy=0;p.decalage=0;
     if(move&&!p.charge)p.dir=move;
@@ -2733,12 +2801,12 @@ function updatePlayer(){
     else if(p.charge){p.vy=0;} // r11-23 charging on vine (4/11-12)
     else if(p.onGround&&keys.down){p.climb=false;p.vy=0;}
     else if(keys.up&&!move){ // r23 dir eats up/down
-      if(handType===0){rayTombe(p);p.climbTopT=10;p.vy=1;p.airPhase='fall';}
+      if(handType===0){rayTombe(p);p.climbTopT=10;p.vy=1;p.airPhase='walkOff';p.jumpTime=0;} // r25 RAY_TOMBE main4 2/24 mode6
       else if(handType!==12)p.vy=0;
       else p.vy=-PHYS.climb;
     }else if(keys.down&&!move){
       p.vy=PHYS.climb;
-      if(handType!==12){rayTombe(p);p.airPhase='fall';} // r23 vine bottom fall gravity2
+      if(handType!==12){rayTombe(p);p.airPhase='walkOff';p.jumpTime=0;} // r25 vine bottom 2/24 mode6
     }
     p.lookUp=false;
   }else{
@@ -2748,7 +2816,8 @@ function updatePlayer(){
     // crouch state (duck 3/6 9f -> 0/15) + down+jump+direction.
     if(p.onGround&&!p.hang){
       if(p.crawling){
-        if(!keys.down||!keys.jump){p.crawling=false;p.crawlStopT=9;p.crouchState='crouch';} // r23 crawl dir release keeps crawling
+        if(move&&move!==p.dir){p.crawling=false;p.crouchState='crouchTurn';p.crouchT=28;p.crawlRev=true;p.dir=move;} // r25 crawl reverse 0/50 turn
+        else if(!keys.down||!keys.jump){p.crawling=false;p.crawlStopT=9;p.crouchState='crouch';}
       }else if(p.crouchState==='duck'&&p.crouchT<=0)p.crouchState='crouch';
       else if(p.crouchState==='crouchTurn'&&p.crouchT<=0)p.crouchState='crouch';
       else if(p.crouchState==='crouchUp'&&p.crouchT<=0)p.crouchState='';
@@ -2756,14 +2825,15 @@ function updatePlayer(){
         if(keys.down&&move&&keys.jump&&p.crouchState==='crouch'&&!p.charge){
           if(move===p.dir){p.crawling=true;p.crawlRev=false;p.crouchState='';}
           else{p.crouchState='crouchTurn';p.crouchT=28;p.dir=move;} // 0/51 28f
-        }else if(keys.down&&!move&&!p.charge&&p.faceT<=0&&p.yeahT<=0&&
-                 !p.crouchState&&p.landT<=0){
+        }else if(keys.down&&!move&&!p.charge&&p.faceT<=0&&
+                 !p.crouchState){p.yeahT=0;p.landT=0;p.punchT=0; // r25 DOWN interrupts land/yeah/throw
           p.crouchState='duck';p.crouchT=9; // 3/6 anim27 9f -> 0/15
         }else if(!keys.down&&p.crouchState==='crouch'&&!move&&
                  !(blockFlags(blockTypeAt(p.x+10,p.y+16))&0x10)){ // r23 headroom calc_typ
           p.crouchState='crouchUp';p.crouchT=9; // 0/60 9f, headroom gate flags0x40
-        }else if(!keys.down&&move&&(p.crouchState==='crouch'||p.crouchState==='duck')){
-          p.crouchState='';p.crouchT=0; // DIR sub15 no-down: walk at once
+        }else if(!keys.down&&move&&(p.crouchState==='crouch'||p.crouchState==='duck')&&
+                 !(blockFlags(blockTypeAt(p.x+10,p.y+16))&0x10)){
+          p.crouchState='';p.crouchT=0; // r25 DIR sub15 headroom gate
         }
       }
     }else if(!p.onGround){p.crawling=false;}
@@ -2781,7 +2851,7 @@ function updatePlayer(){
     const airPrev=m=>{const eta=m>0?(p.airRight||32):(p.airLeft||-32);
       return eta*16*(Math.abs(eta)>=48?PHYS.run/3:PHYS.walk/2);};
     const doInertia=(m)=>{
-      if(windForce){p.nbCmd=1;p.vx=(p.decalage||0)/256;return;}
+      if(windForce)p.nbCmd=1; // r25 wind via inertia a4, no fixed vx
       if(p._hurtVx>0){return;} // F33 one-frame knockback, vx preset
       if(!p.onGround){ // air (F11)
         if(p.hurtT>0){rayInertia(p,0,0,0);return;}
@@ -2789,30 +2859,31 @@ function updatePlayer(){
           const sub15=p.superHelico>0&&curAnimName==='superHelico2';
           if(p.nbCmd||sub15){
             let a1=(p.dir>0?(p.decalage>0?12:8):(p.decalage<0?12:8))*accelScale();
-            rayInertia(p,a1,0,airPrev(m));
-          }else{p.decalage=0;rayInertia(p,0,0,airPrev(m));}
+            rayInertia(p,a1,0,airPrev(m),windForce);
+          }else{p.decalage=0;rayInertia(p,0,0,airPrev(m),windForce);}
         }else if(p.nbCmd||(p.superHelico>0&&curAnimName==='superHelico2')){
-          rayInertia(p,8*accelScale(),0,0);
+          rayInertia(p,8*accelScale(),0,0,windForce);
         }else rayInertia(p,0,0,0);
         return;
       }
       // ground
-      if(p.charge>0||fistStart||p.faceT>0||p._faceStart||crouchLock){
+      if(p.charge>0||fistStart||p.faceT>0||p._faceStart||crouchLock||(p.punchT>0&&!p.throwAir)){ // r25 throw sub13 no walk
         rayInertia(p,groundA1,xAccel,0);return; // RAY_STOP / ETA speed 0
       }
-      if(p.crawling&&m){rayInertia(p,groundA1,xAccel,m*256*PHYS.crawl);return;}
+      if(p.crawling&&m){rayInertia(p,slipperyGround?groundA1:255,xAccel,m*256*PHYS.crawl);return;} // r25 crawl a1=255
       if(m){
         if(p.yeahT>0)p.yeahT=0; // direction interrupts yeah (DIR case0)
         if(p.landT>0&&p.landKind!=='runLand')p.landT=0; // land interruptible
         const prev=p.turnT>0?m*256*(PHYS.walk/2)
           :p.runState?m*768*(PHYS.run/3):m*512*(PHYS.walk/2);
-        rayInertia(p,groundA1,xAccel,prev);return;
+        rayInertia(p,groundA1,xAccel,prev,windForce);return; // r25 wind a4
       }
       if(p.yeahT>0){ // F08 skid: ETA +-1 read as 1px/f, symmetric (see fixes)
         rayInertia(p,groundA1,xAccel,p.yeahDir*16);return; // r23 yeah eta speed1
       }
       rayInertia(p,groundA1,xAccel,0); // walk release: instant stop / slippery decay
     };
+    if(bothDirs&&(slipperyGround||!p.onGround))doInertia(1); // r25 ALL_DIRS right first
     doInertia(move);
     if(bothDirs&&(slipperyGround||!p.onGround&&(p.nbCmd||p.hurtT<=0))){
       // F02: ALL_DIRS calls DIR right then left; inertia steps twice.
@@ -2829,10 +2900,11 @@ function updatePlayer(){
       if(p.superHelico>0){
         if(curAnimName==='superHelico2'){ // clic only in sub15
           p.vy=-1;p.buttonReleased=2;p.gv1=0;p.gvPeriod=20;
-          if((p.clic||0)>=1&&p.betweenClic>0){
+          if((p.clic||0)>=1&&p.betweenClic>=0){ // r25 clic window includes 0
             if(p.dir>0&&preVx>1&&keys.right)rayInertia(p,255,0,768);
             else if(p.dir<0&&preVx<-1&&keys.left)rayInertia(p,255,0,-768);
             else if(preVx===0){p.vy=-2;rayInertia(p,255,0,0);}
+            else rayInertia(p,255,0,Math.round(preVx*256)); // r25 clic inertia always speed_x<<4
             p.helicoT=70;p.clic=0;
           }else{p.clic=1;p.betweenClic=20;}
         }
@@ -2842,14 +2914,14 @@ function updatePlayer(){
       }
       p.jumpPressed=false;
     }
-    if(p.betweenClic>0)p.betweenClic--;
+    if(p.betweenClic>-1)p.betweenClic--; // r25 between_clic to -1
     if(!p.onGround&&!p.hang&&!p.grapin){
       const super2=p.superHelico>0&&curAnimName==='superHelico2';
       const mode=p.helicoOn?(super2?10:3)
         :p.airPhase==='helicoEnd'&&p.helicoEndT>0?3
         :(p.airPhase==='walkOff'||p.airPhase==='runOff')&&p.jumpTime<6?6
         :['rollTop','rollFall'].includes(curAnimName)?1
-        :curAnimName==='airThrow'?2
+        :curAnimName==='airThrow'?(p._airThrowMode||2)
         :p.hurtT>0?2 // r23 eta gravity
         :(p.airPhase==='jump'||p.airPhase==='rollJump')&&p.vy<0?1:2;
       if(mode!==10&&mode!==11){ // RAY_IN_THE_AIR counters, every air frame
@@ -2869,9 +2941,9 @@ function updatePlayer(){
       if(p.helicoOn){
         p.helico=true;
         if(p.helicoT>0){p.helicoT--;
-          if(p.helicoT===0){gravityStep(p,3,p.superHelico>0?PHYS.superHelico:PHYS.helico);p.helicoOn=false;p.helicoT=-1;p.buttonReleased=4;p.link=0; // r23 expiry mode3 frame
-            p.airPhase='helicoEnd';p.helicoEndT=18;
-            setAnim(p.superHelico>0?'superHelicoEnd':'helicoEnd');}}
+          if(p.helicoT===0&&p.superHelico>0){p.helicoT=-1;} // r25 super 70f window expiry does not end (ray.c:874)
+          else if(p.helicoT===0){gravityStep(p,3,PHYS.helico);p.helicoOn=false;p.helicoT=-1;p.buttonReleased=4;p.link=0;
+            p.airPhase='helicoEnd';p.helicoEndT=18;setAnim('helicoEnd');}}
         if(p.helicoOn)gravityStep(p,mode,p.superHelico>0?PHYS.superHelico:PHYS.helico);
       }else if(keys.jump&&p.jumpHeld&&p.jumpTime<=12&&!p.inAirBecauseHit&&
                !(p.climbTopT>0)&&(p.airPhase==='jump'||p.airPhase==='rollJump')){
@@ -2886,7 +2958,7 @@ function updatePlayer(){
     // crouch/crawl/face/plant states do (eta flags&1).
     const stNow=rayState(curAnimName);
     if(p.onGround&&(keys.jump||p.jumpPressed)&&(p.buttonReleased&1)&&stNow&&(stNow.flags&1)&&
-       !p.charge&&!p.crawling&&!crouchLock&&p.faceT<=0&&!p._faceStart){
+       !p.charge&&!p.crawling&&!crouchLock&&(p.faceT<=0||(p.plantAnimT>0&&p.plantAnimT<=20))&&!p._faceStart&&!(keys.down&&Math.abs(preVx)<=0.3)){ // r25 down+jump suppress main0
       const followVy=p.standingOn?p.standingOn.vy:0;
       p.vy=-PHYS.jump;p.onGround=false;p.helicoOn=false;p.jumpHeld=!!keys.jump;
       p.jumpTime=1;p.buttonReleased=0;p.gv1=1;p.gv2=1;
@@ -2908,11 +2980,10 @@ function updatePlayer(){
        else if(p.vx<0){p.airLeft=-Math.max(base,mag);p.airRight=16;}
        else{p.airRight=base;p.airLeft=-base;}}
       p.posStack=[Math.round(p.x)];
-      spawnPool(208,p.x+p.w/2-64,p.y+p.h-64,0,0);spawnPool(208,p.x+p.w/2-64,p.y+p.h-64,0,1);
     }
     if((keys.jump||p.jumpPressed)&&!p.hang&&!p.grapin){ // r23 helico held
-      if(!p.onGround&&evts.helico&&p.buttonReleased===1&&stNow&&(stNow.flags&4)&&!p.charge&&p.hurtT<=0){
-        p.helicoOn=true;p.helicoT=p.superHelico>0?-1:50;p.buttonReleased=2;p.clic=0;
+      if(!p.onGround&&(evts.helico||p.superHelico>0)&&p.buttonReleased===1&&stNow&&(stNow.flags&4)&&!p.charge&&p.hurtT<=0){ // r25 super independent gate; r26 helico checkbox folds into evts via applySkills
+        p.helicoOn=true;p.helicoT=p.superHelico>0?-1:50;p.buttonReleased=2;p.clic=0;p.gv1=0;p.gvPeriod=20; // r25 super gv reset
         if(p.superHelico>0)setAnim('superHelico');
       }
       p.jumpPressed=false;
@@ -2974,7 +3045,7 @@ function updatePlayer(){
     if(p.onGround&&p.slippery)p.decalage=(p.decalage||0)-p.dir*charge*16;
     else if(p.onGround)p.decalage=0;
     playSound(53);p.charge=0;p.chargeAge=0;
-    p.throwAir=!p.onGround&&!p.climb&&!p.hang;
+    p.throwAir=!p.onGround&&!p.climb&&!p.hang;p._airThrowMode=p.vy>0?2:1;if(p.throwAir){p.rolling=false;p.airPhase='fall';} // r25 air fist gravity/rolling
     p.punchT=p.climb?22:p.hang?29:p.throwAir?23:22; // r13 F24 ETA throw lengths
     setAnim(p.climb?'climbThrow':p.hang?'hangThrow':p.throwAir?'airThrow':'throwFist');
   }
@@ -3018,21 +3089,23 @@ function updatePlayer(){
     {const a=Math.max(0,((Math.round(g.angle)||1)-1)>>3); // RAY_BALANCE_ANIM
      p.animFrame=a<32?(p.dir>0?Math.abs(32-a):a+31):(p.dir>0?Math.abs(95-a):a-31);
      p.animFrame=clamp(p.animFrame,0,63);}
-    if(p.jumpPressed){ // ray_jump main7: decalage=speed_x<<7, speed_y-=2
-      p.grapin=null;p.decalage=Math.round(p.vx*128);p.vy=Math.max(-10,p.vy-2);
+    if(keys.jump&&(p.buttonReleased&1)){ // r25 grapin held FIRE1 ray_jump main7
+      p.grapin=null;p.helicoOn=false;p.helicoT=-1;p.decalage=Math.round(p.vx*128); // r25 grapin jump helico_time=-1
+      p.vy=Math.max(-10,p.vy-2);
       p.jumpPressed=false;p.jumpTime=1;p.buttonReleased=0;p.jumpHeld=!!keys.jump;
       p.gv1=1;p.gv2=1;p.rolling=Math.abs(p.decalage)>512;
       p.airPhase=p.rolling?'rollJump':'jump';determineAirInertia(p);
-      p.airRight=p.rolling?48:32;p.airLeft=-p.airRight;}
+      {const base=p.rolling?48:32,mag=Math.min(112,Math.abs(p.decalage||0)>>4);if(p.vx>0){p.airRight=Math.max(base,mag);p.airLeft=-16;}else if(p.vx<0){p.airLeft=-Math.max(base,mag);p.airRight=16;}else{p.airRight=base;p.airLeft=-base;}}} // r25 grapin set_air_speed mag
     else{
       const feetT=blockTypeAt(p.x+10,p.y+48);
       const sideT=blockTypeAt(p.x+10+(p.dir>0?8:-8),p.y+48);
       const wallT1=blockTypeAt(p.x+2,p.y+48),wallT2=blockTypeAt(p.x+18,p.y+48); // r23 fin balance feet row
       if((blockFlags(feetT)&2)&&(blockFlags(sideT)&2)&&p.vy>0){ // landing
-        p.grapin=null;p.onGround=true;p.vy=0;p.landT=60;p.landKind='land';p.link=-1;playSound(19);
+        p.grapin=null;p.helicoOn=false;p.helicoT=-1;p.onGround=true;p.vy=0;p.landT=60; // r25 grapin land helico clear
+        p.landKind='land';p.link=-1;playSound(19);
         const gh=groundHeightAt(p.x+10,p.y+48,true);if(gh)p.y=gh.y-p.h;
       }else if((blockFlags(wallT1)&0x10)||(blockFlags(wallT2)&0x10)){ // RAY_FIN_BALANCE
-        p.dir=g.angle<256?1:-1;p.x-=p.vx;p.vy=0;p.link=-1;p.grapin=null;p.jumpTime=0;
+        p.dir=g.angle<256?1:-1;p.x-=p.vx;p.vy=0;p.link=-1;p.grapin=null;p.helicoOn=false;p.helicoT=-1;p.jumpTime=0; // r25 fin balance helico clear
       }
     }
     updateFist();updateParticles();updateInteractions();
@@ -3061,7 +3134,7 @@ function updatePlayer(){
       }
     }
   }
-  p.x=clamp(p.x,0,level.w*16-p.w);
+  p.x=clamp(p.x,Math.max(0,cam.x-60),Math.min(level.w*16-p.w,cam.x+320-10)); // r25 RAY_TO_THE_LEFT/RIGHT logical window approx
   // integrate Y
   const prevBottom=p.y+p.h;
   const prevStanding=p.standingOn; // ray.follow_id from previous frame
@@ -3102,7 +3175,7 @@ function updatePlayer(){
       p.y=best.y-p.h;p.vy=0;p.onGround=true;p.slippery=SLIPPERY.has(best.type);
       p.lastGroundSlippery=p.slippery;p.lastGroundType=best.type;p.jumpHeld=false;
       if(blockFlags(best.type)&0x40) // slope landing decalage +-16*speed_y
-        p.decalage=(p.decalage||0)+((blockFlags(best.type)&0x80)?16:-16)*Math.max(0,p.vy); // r23 slope decalage current vy
+        p.decalage=(p.decalage||0)+((blockFlags(best.type)&0x80)?16:-16)*Math.max(0,prevVy); // r25 slope decalage pre-land speed_y (ray.c:1904)
       if(wasAir){
         // r13 F12 pos_stack: nb_cmd=0 landing keeps >=256 decalage if the
         // last 10 frames moved, else clears it (no residual slide).
@@ -3119,7 +3192,7 @@ function updatePlayer(){
         else if(p.rolling){p.landT=42;p.landKind='rollLand';p.runState=false;}
         else{p.landT=60;p.landKind='land';}
         p.justLanded=true;
-        if(p.link>=200)spawnPool(208,p.x+p.w/2-64,best.y-64,0,0);spawnPool(208,p.x+p.w/2-64,best.y-64,0,1);
+        if(p.link>=200){const sm=spawnPool(83,p.x+p.w/2-80,best.y-96,0,1);if(sm)setObjState(sm,0,1);} // r25 allocateRayLandingSmoke single 83/0/1 link>=200
         playSound(19);
         if(p.hurtT>0){p.invuln=Math.min(p.invuln,90);p.hurtT=0;} // F34
       }
@@ -3159,7 +3232,7 @@ function updatePlayer(){
           else if(p.rolling){p.landT=42;p.landKind='rollLand';}
           else{p.landT=60;p.landKind='land';}
           if(p.hurtT>0){p.invuln=Math.min(p.invuln,90);p.hurtT=0;}
-          if(p.link>=200)spawnPool(208,p.x+p.w/2-64,top-64,0,0);spawnPool(208,p.x+p.w/2-64,top-64,0,1);
+          if(p.link>200&&p.landKind!=='runLand'){const sm=spawnPool(83,p.x+p.w/2-80,top-96,0,1);if(sm)setObjState(sm,0,1);} // r25 platform smoke link>200 non-runland
           playSound([1,4].includes(level.world)?19:242);
         }
         if(!wasGround&&mapTime%2)mapTime++; // r23 rayMayLandOnAnObject parity
@@ -3195,7 +3268,7 @@ function updatePlayer(){
     p.vx=0;p.vy=0;
     if(move&&move!==p.dir)rayTombe(p);
     else if(keys.down&&!p.charge){p.y+=14;rayTombe(p);}
-    else if(keys.jump&&!p.charge){p.hang=false; // r23 hang jump heldp.vy=-PHYS.jump;p.jumpPressed=false;
+    else if(keys.jump&&!p.charge){p.hang=false;p.vy=-PHYS.jump;p.jumpPressed=false; // r25 hang jump vy restored (ray.c:408)
       p.jumpTime=1;p.buttonReleased=0;p.jumpHeld=!!keys.jump;p.link=0;p.gv1=1;p.gv2=1;
       p.rolling=false;p.airPhase='jump';p.airRight=32;p.airLeft=-32;determineAirInertia(p);}
     else if(keys.up&&!move)p.lookUp=true; else p.lookUp=false;
@@ -3210,7 +3283,7 @@ function updatePlayer(){
      if(p.vx>0){p.airRight=Math.max(base,mag);p.airLeft=-16;}
      else if(p.vx<0){p.airLeft=-Math.max(base,mag);p.airRight=16;}
      else{p.airRight=base;p.airLeft=-base;}}
-    if(p.crawling){p.y+=16;p.dir=-p.dir;p.airPhase='fall';} // r23 crawl fin bloc y+16
+    if(p.crawling||p.crouchState||p.crawlStopT>0){p.y+=16;p.airPhase='walkOff';p.jumpTime=0;if(p.crawlRev)p.dir=-p.dir;} // r25 TEST_FIN_BLOC y+16 2/33 mode6 flip only reverse crawl
     if(p.link===-1)p.link=0;
   }
   // r11-41/42/43 tile effects by grid coordinates
@@ -3234,7 +3307,7 @@ function updatePlayer(){
   p._wasWater=p.inWater;
   for(const o of objects){ // TEST_SIGNPOST (r11o-48)
     if(o.type===42&&o.alive&&o.spawned&&o.active&&objBox(o).some(b=>zdcOverlap(b))){ // r23 signpost via DO_COLLISIONS actobj
-      if(!p.onGround&&!p.climb&&!p.hang&&!p.grapin&&p.hurtT<=0&&curAnimName!=='rollFall'){if(p.vx!==0&&!p.decalage)p.x-=p.vx;p.vx=0;p.decalage=0;if(p.vy<=-1)p.vy=0;}
+      if(!p.onGround&&!p.climb&&!p.hang&&!p.grapin&&curAnimName!=='hurt'){if(p.vx!==0&&!p.decalage)p.x-=p.vx;p.vx=0;p.decalage=0;if(p.vy<=-1)p.vy=0;} // r25 signpost air incl rollFall
       else if(p.onGround&&p.invuln<0&&gele===0){lifeBecozWiz=0;levelComplete();} // r23 signpost branches
     }
   }
@@ -3247,7 +3320,7 @@ function updatePlayer(){
         if(!((cur.flags&F.Bonus)&&bonusTaken.has(levelIdx+':'+cur.idx))){ // collectible+bonus_taken skip
           cur.dormant=false;cur.alive=true;cur.spawned=true;cur.active=true;cur.activeFlag=0;
           cur.x=cur.homeX;cur.y=cur.homeY;cur.hp=cur.initHp;cur.cmdPc=0;cur.cmdTimer=0;
-          cur.param=0;cur.timer=0;cur.iframes=-1;cur.followId=-1;cur.config=cur.type===123?cur.config:0;
+          cur.param=0;cur.timer=0;cur.iframes=-1;cur.followId=-1;cur.config=cur.type===123?cur.config:0;cur.detectFlag=0;cur.gravity1=0;cur.gravity2=0;cur.cmdDir=0;cur.cmdDirY=0;cur.currentCmd=30;cur.hitT=0;cur._splashFlag=false;cur._gerbe=false;cur.prioOverride=undefined;cur.activeTimer=0;cur.testFlag=false;if(cur.type===0){cur.offsetHY=30;cur.followEnabled=false;} // r25 gendoor obj_init fields
           cur.vx=0;cur.vy=0;cur.frame=0;cur.readCommands=cur.cmds.length>0;cur.suppressLink=true;
           cur.group=[cur];cur.linkHasGendoor=false; // suppressFromLinkList (moteur.c:2066): unleashed obj link=self, link_has_gendoor=0, so water-death/out-of-zone REINIT is not blocked by dead door (r22)
           setObjState(cur,cur.initMain,cur.initSub);allocateNova(cur); // make_active(nova)
@@ -3317,8 +3390,8 @@ function updatePlayer(){
   else if(p.yeahT>0)setAnim(p.yeahT>21?'yeah':p.yeahT>20?'yeah2':'yeah3');
   else if(p.landT>0&&(!move||p.landKind==='runLand'))
     setAnim(p.landKind==='runLand'?'runLand':p.landKind==='rollLand'?'rollLand':'land');
-  else if(p.slippery&&Math.abs(p.vx)>3)setAnim(curAnimName==='surf'?'surf':'surfStart'); // F14 |speed_x|>3
-  else if(p.slippery&&curAnimName==='surf'&&Math.abs(p.vx)<3)setAnim('surfStop');
+  else if(p.slippery&&Math.abs(p.vx)>3){p._surfRev=Math.sign(p.vx)!==p.dir;setAnim(curAnimName==='surf'?'surf':'surfStart');} // r25 DO_SURF_CHANGE_HAIRS anim79/80 override
+  else if(p.slippery&&curAnimName==='surf'&&Math.abs(p.vx)<3){p._surfRev=false;setAnim('surfStop');}
   else if(p.turnT>0&&move)setAnim(p.turnT>8?'turn':'turn2'); // F09 7+8f
   else if(p.runState&&Math.abs(p.vx)>0.3){idleWait=0;setAnim('run');}
   else if(Math.abs(p.vx)>0.3){idleWait=0;setAnim('walk');}
@@ -3349,8 +3422,8 @@ function angleRayman(dx,dy){ // special.c ANGLE_RAYMAN: 0-511 via scaled atan ta
   if(ax===0&&ay===0)a=0;
   else if(ay>=ax){const r=Math.round(ax/Math.max(1,ay)*64)/64;a=Math.atan(r)/(Math.PI*2)*512;}
   else{const r=Math.round(ay/Math.max(1,ax)*64)/64;a=128-Math.atan(r)/(Math.PI*2)*512;}
-  if(dx>=0&&dy>=0)a=256-a;else if(dx<0&&dy>=0)a=256+a;
-  else if(dx<0&&dy<0)a=512-a;
+  if(dx>=0&&dy>=0)a=256+a;else if(dx<0&&dy>=0)a=256-a;
+  else if(dx<0&&dy<0)a=a;else a=512-a; // r25 ANGLE_RAYMAN quadrants RD320 LD192 LU64 RU448 (special.c:815)
   return ((Math.round(a)%512)+512)%512;}
 function fistBox(){ // GET_SPRITE_POS(poing,0) approx from fist state/frame
   const fst=stateOf(1,2,5,fist.initSub||1);
@@ -3381,7 +3454,7 @@ function updateFist(){
     if(fist.chargeQ8<=0)fist.decel=true;
     if(fist.decel){ // r13 F27 alter_fist_speed integer steps, horloge[2] phase
       const mag=Math.abs(fist.vx);
-      const dec=mag>10?2:mag>7?1:(tick%2!==0?1:0);
+      const dec=mag>10?2:mag>7?1:(horloge[2]!==0?1:0); // r25 poing horloge[2]
       fist.vx=fist.dir*Math.max(0,mag-dec);
       if(fist.vx===0){fist.returning=true;fist.rspd=1;}
     }
@@ -3392,9 +3465,9 @@ function updateFist(){
       for(const o of objects)if(o._grabbed&&o.alive){o._grabbed=false;o.alive=false;o.spawned=false;finishCling('1up',true);allocateNova(o);bonusTaken.add(levelIdx+':'+o.idx);fixontemp=300;startCling('1up',o);playSound(194);} // r23 fist 1up full collect flow
       fist=null;return;
     }
-    if(blockFlags(blockTypeAt(fist.x,fist.y))&2){fist.boum=true;fist.boumPause=1;fist.vx=0;spawnBoum(fist);finPoingFollow(true);return;} // r23 return wall boum
+    // r25 return boum skips wall collision (collision.c:1034)
     let rspd=fist.rspd||1;
-    if(rspd<(fist.initSpeed||5))rspd=Math.min(fist.initSpeed||5,rspd+(rspd>10?2:rspd>7?1:(tick%2!==0?1:0))); // F27 horloge[2]!=0
+    if(rspd<(fist.initSpeed||5))rspd=Math.min(fist.initSpeed||5,rspd+(rspd>10?2:rspd>7?1:(horloge[2]!==0?1:0))) // r25 poing return horloge; // F27 horloge[2]!=0
     fist.rspd=rspd;
     const dx=rayDiffX-fist.x,step=Math.min(rspd,Math.abs(dx));
     fist.x+=-fist.dir*step; // r23 return direction fixed
@@ -3483,7 +3556,7 @@ function updateFist(){
     else if(o.hp>0&&o.hp<100&&(o.flags&F.HitRay)){
       fist.returning=true;o.hitT=12;
       if(o.type===12){ // DoChasseurPoingCollision (r11o-25)
-        if(o.state&&(o.state.flags&1)){objHurt(o,fist.damage);o.vx=0;
+        if(o.state&&(o.state.flags&1)){objHurt(o,fist.damage);o.vx=0;if(o.hp>0)o.vy=0; // r25 hunter speed_y=0
           setObjState(o,0,o.hp>0?1:3);o.cmdDir=o.flip?1:-1;o.currentCmd=o.flip?1:0;} // r21 cmd=flip?GO_RIGHT:GO_LEFT (objupdate.c DoChasseurPoingCollision)
       }else if(o.type===0){ // DoBadGuy1PoingCollision (r11o-23)
         objHurt(o,fist.damage);if(fist.vx>0)skipToLabel(o,3);else if(fist.vx<0)skipToLabel(o,2);o.vx=0;o.y-=2; // r21 speed_x==0 no skip (objupdate.c DoBadGuy1PoingCollision)
@@ -3501,8 +3574,8 @@ function updateFist(){
       }else if(o.type===123){ // blacktoon poing (r11o-26)
         objHurt(o,fist.damage);
         if(o.hp===0){setObjState(o,0,4);o.vy=0;o.flip=!(fist.vx>=0&&(fist.vx!==0||fist.flip));o.dir=o.flip?1:-1;
-          const e=objects.find(q=>q.type===130&&!q.spawned);
-          if(e){e.alive=true;e.spawned=true;e.x=o.x;e.y=o.y;e.vx=0;e.vy=0;e.cmdPc=-1;e.cmdTimer=0;
+          const e=objects.find(q=>q.type===130&&!q.active); // r25 eyes !is_active
+          if(e){e.alive=true;e.spawned=true;e.active=true;e.frame=0;e._prevSpdX=0;e.x=o.x;e.y=o.y;e.vx=0;e.vy=0;e.cmdPc=-1;e.cmdTimer=0; // r25 eyes frame/cmd reset
             setObjState(e,e.initMain,e.initSub);calcObjDir(e);}
           skipToLabel(o,o.flip?2:3);o.dyingT=0;}
       }else{
@@ -3520,7 +3593,7 @@ function updateFist(){
         const len=Math.hypot(dx,dy);
         player.grapin={x:c.x,y:c.y,obj:o,angle,len:Math.round(len),going:len*len<=4512,pause:0, // r23 anchor follows ring
           link:(angle>256||(angle===256&&player.dir<0))?-1:1};
-        player.buttonReleased=1;player.vy=0;player.link=0;player.decalage=0;player.charge=0;player.gv1=0;player.gv2=0;if(o.main===0&&o.sub===0)skipToLabel(o,0); // SET_RAY_BALANCE gv clear
+        player.buttonReleased=1;player.vy=0;player.link=0;player.decalage=0;player.charge=0;player.helicoOn=false;player.helicoT=-1;player.gv1=0; // r25 grapin clears helicoplayer.gv2=0;if(o.main===0&&o.sub===0)skipToLabel(o,0); // SET_RAY_BALANCE gv clear
         if(player.hurtT>0)player.invuln=Math.min(player.invuln,90); // F34 SET_RAY_BALANCE cap
         finPoingFollow(false);fist=null;playSound(0);return; // fin_poing_follow(false)
       }
@@ -3546,7 +3619,7 @@ function updateParticles(){ // do_pix_gerbes (called from updatePlayer, DO_MOTEU
     for(const it of g){
       if(it.unk1<128)continue;
       it.x+=it.spdX-hs;it.y+=it.spdY-vs;
-      if(it.x>(320<<6)||it.x<(4<<6)||it.y>(200<<6))it.unk1=0;else any=true;
+      if(it.x>((320+viewExtra)<<6)||it.x<((-viewHalf+4)<<6)||it.y>(200<<6)||it.y<0)it.unk1=0;else any=true; // r25 Bloc_lim bounds + wide view
       it.spdY+=it.yAccel;
     }
     g.active=any;
@@ -3589,7 +3662,7 @@ function updateInteractions(){
       playSound(14,{owner:'obj'+o.idx,x:o.x+o.offsetBX,y:o.y+o.offsetBY,subEtat:o.sub});
       setObjState(o,5,23);tings++;
       if(tings>99){allocateNova(o);lifeBecozWiz=1;tings-=100;startCling('1up',null,true);} // DoWiz: no settle old
-      spawnPixGerbe(o.x-cam.x+10,o.y-cam.y+10);}
+      spawnPixGerbe(o.x-cam.x+18,o.y-cam.y+10);} // r25 screen_x+10 with +8 origin
     else if(t===142){finishCling('1up',true); // r23 only own cling settles
       // DoOneUpRaymanCollision (r11o-44); 31 is pool, not pickup
       allocateNova(o);playSound(194,{owner:'obj'+o.idx,x:o.x+o.offsetBX,y:o.y+o.offsetBY});
@@ -3658,13 +3731,13 @@ function updateCamera(){
   const unkY1=((zdcH>>1)-78)+114;
   const ymapmax0=Math.max(0,level.h*16-200);
   const camSt=rayState(curAnimName);const inAir=camSt&&camSt.main===2&&!(camSt.sub===15&&player.superHelico>0); // r23 main2 branch
-  if(inAir&&!(player.superHelico>0)){
+  if(inAir){ // r25 recale air except sub15 super (inAir already)
     // air: edge follow only, no easing (v_scroll_speed cleared per frame)
     vScrollSpeed=0;
     if((cam.y<ymapmax0&&unkY1<screenY-speedY&&speedY>0)||
        (cam.y>0&&-20-16>=screenY&&speedY<0)) // r23 -offset_hy-16, offset_hy=20
       vScrollSpeed=speedY<=16?speedY:0;
-  }else if(player.lookUp){ // r23 look-up v_scroll=255, main!=1
+  }else if(player.lookUp&&!player.decalage){ // r25 look-up decalage==0
     vScrollSpeed=screenY<unkY1+48?-4:0; // v_scroll_speed=255 look-up
   }else{
     const unkY2=screenY-unkY1;
@@ -3937,7 +4010,8 @@ function drawPlayer(){
   const st=stateOf(1,0,main,sub);if(!st)return;
   // object box origin: anchor (80,78) = feet centre of the collision box
   const objX=Math.round(p.x+p.w/2-80)-cam.x+8+viewHalf,objY=Math.round(p.y+p.h-78)-cam.y; // screen_x +8
-  drawAnimBox(ctx,1,1,st.anim,p.animFrame,objX,objY,80,palette,'lv'+levelIdx+'p'+palIdx,p.dir>0,{scale:p.scale||0,projCenter:[objX+80,objY+78]});
+  drawAnimBox(ctx,1,1,(curAnimName==='surf'&&p._surfRev)?80:st.anim,p.animFrame,objX,objY,80, // r25 surf anim80
+    palette,'lv'+levelIdx+'p'+palIdx,p.dir>0,{scale:p.scale||0,projCenter:[objX+80,objY+78]});
   if(fist){
     const subMap={1:2,3:4,5:6,8:9,10:11,12:13};
     const fst=stateOf(1,2,5,fist.returning?(subMap[fist.initSub]||2):(fist.initSub||1)); // 31 fist_U_turn
@@ -4067,8 +4141,9 @@ function displayPrio(o){
   return 4;
 }
 let grpStars=null; // grp_stars[30] {timer,length,dist,sprite_table_index}
-function drawGrpStars(){ // display_grp_stars: ray main7 grapin, Bresenham star chain, before objects
+function drawGrpStars(){ // display_grp_stars
   if(!player.grapin||player.deadT>0)return;
+  const mutate=drawGrpStars._tick!==tick;drawGrpStars._tick=tick; // r25 grp-star once per logic frame
   if(!grpStars)grpStars=Array.from({length:30},()=>({timer:0,length:0,dist:0,idx:0}));
   const st=rayState(curAnimName);
   const sp=st?spritePos({x:player.x-70,y:player.y-30,des:1,eta:0,state:st,
@@ -4078,8 +4153,7 @@ function drawGrpStars(){ // display_grp_stars: ray main7 grapin, Bresenham star 
   const dist=Math.hypot(dx-ox,dy-oy),steps=Math.min(30,Math.max(1,Math.floor(dist/5)));
   const sprTab=[21,22,23,24,21,25,22,21];
   for(let i=0;i<steps;i++){
-    const star=grpStars[i];star.timer++;
-    if(star.timer>star.length){const r=myRand(7);star.timer=0;star.length=myRand(5);star.dist=r;star.idx=r;}
+    const star=grpStars[i];if(mutate){star.timer++;if(star.timer>star.length){const r=myRand(7);star.timer=0;star.length=myRand(5);star.dist=r;star.idx=r;}} // r25 RNG logic only
     const inX=ox+(dx-ox)*i/steps,inY=oy+(dy-oy)*i/steps;
     const drawX=Math.round(star.dist+(inX-cam.x)-8)+viewHalf,drawY=Math.round(star.dist+(inY-cam.y));
     if(drawX>0&&drawX<viewW&&drawY>0&&drawY<200)
@@ -4134,7 +4208,7 @@ function drawLevel(){
   }
   drawGrpStars();
   const visible=objects.filter(o=>o.alive&&o.spawned&&displayPrio(o)>0&&o.active);
-  visible.sort((a,b)=>displayPrio(b)-displayPrio(a)||a.idx-b.idx);
+  visible.sort((a,b)=>displayPrio(b)-displayPrio(a)||b.idx-a.idx); // r25 actobj reverse same prio
   let playerDrawn=false,bossDrawn=false;
   for(const o of visible){
     if(!playerDrawn&&displayPrio(o)<3){drawPlayer();playerDrawn=true;}
@@ -4176,16 +4250,12 @@ function drawHUD(){
   // DISPLAY_FIXE (affiche.c): gate fixon||fixontemp||time==0; fixontemp
   // auto-reset 300 when dead_time!=64. fixon default 1 (data.c) => HUD
   // resident, no black backing except luciole CLEAR_FIXE_LUCIOLE boxes.
-  if(fixonT>0){fixontemp=Math.max(fixontemp,fixonT);fixonT=0;} // r23 fixonT merged
-  if(player.deadT!==64&&fixontemp===0)fixontemp=300;
-  const showFixe=settings.fixon||fixontemp!==0||leftTime===0;
-  if(fixontemp>0)fixontemp--; // r23 DISPLAY_FIXE decrement
+  const showFixe=settings.fixon||fixontemp!==0||leftTime===0; // r25 fixontemp logic-step, draw readonly
   if(!showFixe)return;
   const palId='lv'+levelIdx+'p'+palIdx;
   if(luc){ // CLEAR_FIXE_LUCIOLE (only CAVE RAY4)
     ctx.fillStyle='#000';
-    const clingOld=Object.keys(clings).length>0;
-    ctx.fillRect(13,0,clingOld?85:77,clingOld?65:35);
+    ctx.fillRect(13,0,77,35); // r25 CLEAR_FIXE_LUCIOLE default, no sustained cling enlarge
     ctx.fillRect(241+viewExtra,4,68,23);
   }
   const spr=(i,x,y)=>drawSpriteRaw(ctx,1,2,i,x,y,palette,palId,{flipped:true});
@@ -4303,8 +4373,7 @@ function drawCredits(){ // DISPLAY_CREDITS_MENU 8 vignette groups; text/vignette
   const vig=vigCanvas(5,D.vignettes[5].pal,'ubi');drawVigExtended(vig);
   ctx.save();ctx.translate(viewHalf,0);
   drawText(ctx,'/credits/',160,60,menuPal,'menu',1,1);
-  drawText(ctx,'group '+(creditVig+1)+' of 8',160,100,menuPal,'menu',2,5);
-  drawText(ctx,'/vignette not in demo export/',160,128,menuPal,'menu',2,5);
+  // r25 credits vignette/text not in demo export: no invented text
   ctx.restore();
 }
 function drawLevels(){ // non-original select (world map assets absent); user-requested entry retained
@@ -4327,7 +4396,7 @@ function drawComplete(){ // R16: demo has no next level/world map/easter-egg sce
   drawText(ctx,'/great/',160+viewHalf,80,menuPal,'menu',2,1);
   drawText(ctx,'/see you soon/',160+viewHalf,120,menuPal,'menu',1,5);}
 function drawContinue(){
-  ctx.fillStyle='#100';ctx.fillRect(0,0,viewW,VH);
+  ctx.fillStyle='#000';ctx.fillRect(0,0,viewW,VH);try{const vig=vigCanvas(11,D.vignettes[11].pal,'vig11');drawVigExtended(vig);}catch(e){} // r25 DISPLAY_FOND_CONTINUE vig11
   drawBray(ctx,4,brayFrame(4,1,50),-40+viewHalf,-20,menuPal,false);
   ctx.save();ctx.translate(viewHalf,0);
   if(continueState&&continueState.phase==='over'){
@@ -4343,37 +4412,37 @@ function drawExited(){ctx.fillStyle='#000';ctx.fillRect(0,0,viewW,VH);
   drawText(ctx,'/the end/',160+viewHalf,100,menuPal,'menu',1,5);} // browser adaptation of exit to DOS
 // ---------- fixed-timestep loop (60 Hz logic, display-rate independent) ----------
 let lastTs=0,acc=0;
-function menuRepeatStep(){ // TestCompteur/TestButtonReleased: delay12, repeat every6, max100
-  const held=keys.up||keys.down||keys.left||keys.right||keys.jump||keys.fist||keys.enter;
-  if(menuCompteur<100&&buttonReleasedMenu)menuCompteur++;
-  else menuCompteur=buttonReleasedMenu?0:13;
-  if(!buttonReleasedMenu&&menuCompteur>12&&menuCompteur%6===0&&!confirmState&&!keyCapture){
-    if(keys.up)onPress('up',true);else if(keys.down)onPress('down',true);
-    else if(screen==='options'&&menuSel===1&&keys.left)onPress('left',true);
-    else if(screen==='options'&&menuSel===1&&keys.right)onPress('right',true);}
-  if(held)buttonReleasedMenu=0;else{buttonReleasedMenu=1;menuCompteur=0;}}
+function menuRepeatStep(){ // r25 TestCompteur display.c: held increments, delay12 repeat6 max100
+  const held=keys.up||keys.down||keys.left||keys.right;
+  if(held){buttonReleasedMenu=0;menuCompteur++;if(menuCompteur>100)menuCompteur=13;}
+  else{buttonReleasedMenu=1;menuCompteur=0;}
+  if(held&&menuCompteur>12&&menuCompteur%6===0&&!keyCapture){
+    if(keys.up&&!keys.down)onPress('up',true);else if(keys.down&&!keys.up)onPress('down',true);
+    else if(keys.left&&!keys.right)onPress('left',true);
+    else if(keys.right&&!keys.left)onPress('right',true);}} // r25 repeat incl confirm/graphics/saves/options
 function step(){
   if(panelOpen)return; // hamburger open: paused (non-original)
   if(screen!=='game'){ // menus: game tick/horloge/weather/palette-special frozen (S10)
     menuTick++;menuRepeatStep();refreshPalette();
     if(screen==='title'){tempsDemo++;
       if(tempsDemo>=1800){tempsDemo=0;screen='credits';creditVig=0;creditT=0;}} // RunTimeDemo; recording absent, credits placeholder (S04 partial)
-    else if(screen==='credits'){creditT++;
+    else if(screen==='credits'){horloges();if(horloge[2]===0)creditT++; // r25 credits horloge rhythm
       if(creditVig>=7){if(creditT>120){screen='title';menuSel=2;}}
       else if(creditT>=240){creditVig++;creditT=0;}} // 8 groups, logic-frame timed
     else if(screen==='continue'&&continueState){continueState.frames++;
       if(continueState.phase==='wait'&&continueState.frames%60===0){
         if(--continueState.t<0)endContinueToTitle();} // loop_timing 10s
-      else if(continueState.phase==='over'&&continueState.frames>360)endContinueToTitle();}
+      /* r25 game over no auto timeout */}
     return;}
-  tick++; // game logic tick only (horloge phase separate, S16)
+  tick++;if(keys.esc&&canOpenOptions()){openOptions(true);playSoundOld(68);return;} // r25 Esc polled
   const anyInput=keys.left||keys.right||keys.up||keys.down||keys.jump||keys.fist||keys.face;
   if(anyInput)mapTimePause=0;else if(++mapTimePause>=21600&&canOpenOptions()){openOptions(true);return;} // 6min idle pause
   if(gele!==1)updateSoundQueue(); // manage_snd before DO_MOTEUR, skipped gele1
-  if(player.deadT===0||player.deadT>=32)doPaletteSpecial(); // palette special dead_time>=32 && !gele (approx)
+  if(gele===0&&(player.deadT===0||player.deadT>=32))doPaletteSpecial(); // r25 palette !gele
   refreshPalette();
-  horloges(); // r23 gele1 horloges too (cage.c:58)
-  if(gele===0&&settings.background)driftStep(bandeDef());
+  horloges();if(fixonT>0){fixontemp=Math.max(fixontemp,fixonT);fixonT=0;}if(player.deadT>0&&fixontemp===0)fixontemp=300;if(fixontemp>0)fixontemp--; // r25 DISPLAY_FIXE timer in logic, dead only
+  if(player.deadT>0)updateParticles(); // r25 pix-gerbe during death
+  if(settings.background)driftStep(bandeDef()); // r25 bande drift during gele
   if(gele===0&&level&&level.world===5&&level.file==='RAY10.LEV')heatPhase=(heatPhase+1)&15;
   if(gele===1){ // DO_MEDAILLON_TOON_GELE
     if(!objects.some(o=>o.type===197&&o.spawned))gele=0;
@@ -4383,23 +4452,22 @@ function step(){
         if(o.sub>=32&&o.sub<=37&&o.frame===64&&o._medF!==64)playSound(193,{owner:'obj'+o.idx});
         o._medF=o.frame;
         if(o.sub===38){o.alive=false;o.spawned=false;gele=0;playSound(61);muteSndBouclant();}}
-      else if(o.spawned&&((o.type===5&&o.sub===23)||(o.type===83&&o.sub===1)))advanceAnim(o);} // switchOff subset
-    updateWeather(cam);cam.x=camOld.x;cam.y=camOld.y;
+      else if(o.spawned&&((o.type===5&&o.sub===23)||(o.type===83&&o.sub===1)||o.type===123))advanceAnim(o);} // r25 gele switchOff can_jump 123
+    updateWeather(); // r25 gele1 weather old-cam displacement
   }else if(gele===2){ // DO_MOTEUR_GELE gele2: horloges+TEST_SIGNPOST+DO_ANIM(ray) only
     if(player.winT>0){player.winT--;advancePlayerAnim();
-      if(player.winT===0){startFadeOut();player.winFadeT=16;}}
-    else if(player.winFadeT>0){if(--player.winFadeT===0){gele=0;advanceAfterLevel();}}
-    for(const o of objects)if(o.spawned&&((o.type===5&&o.sub===23)||(o.type===83&&o.sub===1)))advanceAnim(o);
+      if(player.winT===0){startFadeOut();gele=0;advanceAfterLevel();}} // r25 signpost EOA fade+change same frame
+    for(const o of objects)if(o.spawned&&((o.type===5&&o.sub===23)||(o.type===83&&o.sub===1)||o.type===123))advanceAnim(o); // r25 gele2 switchOff 123
     updateWeather();
   }else{
     updateLuciole();
     if(pendingLidol&&tick>=pendingLidol.at){allocateToons(pendingLidol.src,pendingLidol.count);pendingLidol=null;}
+    updateClings(); // r25 DO_CLING_ANIMS before objects
     for(let i=objects.length-1;i>=0;i--)updateObject(objects[i]);
     for(const o of objects)flushPendingSnd(o);
     updatePlayer();
     updateAutoScroll();
     updateWeather();
-    updateClings(); // r23 fixontemp decrements in DISPLAY_FIXE
     if(windForce!==0)windForce=0;
   }
 }
@@ -4426,11 +4494,12 @@ function frame(ts){
   else if(screen==='complete')drawComplete();
   else if(screen==='continue'||screen==='gameover')drawContinue();
   else if(screen==='exited')drawExited();
+  if(screen!=='game'&&nbFade>0){ctx.fillStyle='rgba(0,0,0,'+(fadeState===1?nbFade/16:1-nbFade/16)+')';ctx.fillRect(0,0,viewW,VH);} // r25 menu fade visible
 }
 resizeView();
 requestAnimationFrame(frame);
 buildSettingsPanel();
-window.__ray={get screen(){return screen;},startLevel,onPress,PHYS,PHYS_DEFS,cheat,togglePanel,
+window.__ray={get screen(){return screen;},startLevel,onPress,PHYS,PHYS_DEFS,cheat,skillOverride,SKILL_DEFS,applySkills,togglePanel,
   get panelOpen(){return panelOpen;},
   get player(){return player;},get level(){return level;},keys,
   get objects(){return objects;},get cam(){return cam;},get view(){return{viewW,viewExtra,viewHalf,canvasW:cv.width,canvasH:cv.height};},resizeView,get fist(){return fist;},
