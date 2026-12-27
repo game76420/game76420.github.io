@@ -1777,7 +1777,7 @@
    * 已與目前盒重疊則跳過(0x489994)、移動量夾擠部分移動(0x489f6f)，
    * 格判定0x413160不分主人、無passId概念。證據round22_evidence。 */
   function solidOverlap(e, px, py) {
-    var r = 16, out = {}, et = tileOf(e); /* R42 碰撞半徑13->16:原版盒40x40(Fx0x4896fd)半寬20,人物內容寬約34;26px盒使視覺穿入方塊約7px,32px盒貼近內容且走廊40px仍可通行(吸附對齊) */
+    var r = e.isPlayer ? 14 : 16, out = {}, et = tileOf(e); /* R68 玩家半徑14(轉彎容忍±6,雪克式;AI維持16不動) R42 碰撞半徑13->16:原版盒40x40(Fx0x4896fd)半寬20,人物內容寬約34;26px盒使視覺穿入方塊約7px,32px盒貼近內容且走廊40px仍可通行(吸附對齊) */
     var x0 = Math.floor((px - r) / TILE), x1 = Math.floor((px + r) / TILE);
     var y0 = Math.floor((py - r) / TILE), y1 = Math.floor((py + r) / TILE);
     for (var gy = y0; gy <= y1; gy++) for (var gx = x0; gx <= x1; gx++) {
@@ -1813,9 +1813,10 @@
       /* R50 前緣兩角各查Passable出/進格旗標(0x489a3d四角查0x49ddd0/0x49de70;
        * 舊版只查中心軸前緣格,角落切入單向門格不擋) */
       var horiz49 = Math.abs(dx49) >= Math.abs(dy49);
+      var rr68 = e.isPlayer ? 14 : 16; /* R68 玩家旗標角落同半徑14 */
       var corners49 = horiz49
-        ? [[px + Math.sign(dx49) * 16, py - 16], [px + Math.sign(dx49) * 16, py + 16]]
-        : [[px - 16, py + Math.sign(dy49) * 16], [px + 16, py + Math.sign(dy49) * 16]];
+        ? [[px + Math.sign(dx49) * rr68, py - rr68], [px + Math.sign(dx49) * rr68, py + rr68]]
+        : [[px - rr68, py + Math.sign(dy49) * rr68], [px + rr68, py + Math.sign(dy49) * rr68]];
       for (var ci49 = 0; ci49 < 2; ci49++) {
         var fx49 = Math.floor(corners49[ci49][0] / TILE);
         var fy49 = Math.floor(corners49[ci49][1] / TILE);
@@ -1847,6 +1848,15 @@
     }
   }
   function moveEntity(e, dirName, dt) {
+    /* R68 轉彎修順(對照雪克星球2):玩家dt切<=1/60小步,低幀率
+     * 不跳過轉彎對齊窗(雪克切1/30步);AI不切,決策/時序不動。 */
+    if (e.isPlayer && dt > 1 / 60 && !e._sub68) {
+      e._sub68 = true;
+      var n68 = Math.ceil(dt / (1 / 60));
+      for (var si68 = 0; si68 < n68; si68++) moveEntity(e, dirName, dt / n68);
+      e._sub68 = false;
+      return;
+    }
     e.moving = false;
     if (!dirName) return;
     if (e.reverse > 0) /* R46 香蕉只滑倒動畫8tick,不反轉輸入(0x48a990) */
@@ -1903,6 +1913,50 @@
     }
     var cy = Math.floor(e.y / TILE) * TILE + 20;
     var cx = Math.floor(e.x / TILE) * TILE + 20;
+    /* R68 有界轉角輔助(玩家走路中換向才啟動):提早/過晚轉彎時
+     * 靠攏目標改32px內在按壓方向通暢的最近格中心(最多滑32px);
+     * 站著按方向撞牆不自動側移(使用者R65裁決),不選遠處通暢
+     * 行/列(不恢復R63最大174px)。AI不啟動。 */
+    if (e.isPlayer && e._assistDir68 === dirName &&
+        elapsed < (e._assistUntil68 || 0)) {
+      /* 輔助鎖定:轉彎途中主移動成功會改_lastDir,目標須保持到滑完 */
+      if (d[0] === 0 && e._assistCx68 != null) cx = e._assistCx68;
+      if (d[0] !== 0 && e._assistCy68 != null) cy = e._assistCy68;
+    } else if (e.isPlayer && e._lastDir68 && e._lastDir68 !== dirName &&
+        elapsed - (e._lastMoveAt68 || -9) < 0.3) {
+      var perp68 = (d[0] !== 0) !== (DIRS[e._lastDir68][0] !== 0);
+      if (perp68 && d[0] === 0) {
+        var bestCx68 = cx, bestDist68 = 33;
+        [cx - TILE, cx, cx + TILE].forEach(function (cand68) {
+          var dist68 = Math.abs(cand68 - e.x);
+          if (dist68 < bestDist68 &&
+              gridAt(Math.floor(cand68 / TILE),
+                     Math.floor(e.y / TILE) + d[1]) === 0) {
+            bestCx68 = cand68; bestDist68 = dist68;
+          }
+        });
+        cx = bestCx68;
+        if (bestCx68 !== Math.floor(e.x / TILE) * TILE + 20) {
+          e._assistDir68 = dirName; e._assistCx68 = bestCx68;
+          e._assistCy68 = null; e._assistUntil68 = elapsed + 0.6;
+        }
+      } else if (perp68) {
+        var bestCy68 = cy, bestDistY68 = 33;
+        [cy - TILE, cy, cy + TILE].forEach(function (cand68) {
+          var dist68 = Math.abs(cand68 - e.y);
+          if (dist68 < bestDistY68 &&
+              gridAt(Math.floor(e.x / TILE) + d[0],
+                     Math.floor(cand68 / TILE)) === 0) {
+            bestCy68 = cand68; bestDistY68 = dist68;
+          }
+        });
+        cy = bestCy68;
+        if (bestCy68 !== Math.floor(e.y / TILE) * TILE + 20) {
+          e._assistDir68 = dirName; e._assistCy68 = bestCy68;
+          e._assistCx68 = null; e._assistUntil68 = elapsed + 0.6;
+        }
+      }
+    }
     /* R23 A 子步進夾擠：主移動/吸附切<=2px子步逐段過blockedAt，
      * 貼近原版移動量夾擠部分移動 (Fx 0x489f6f)，被擋貼到邊界為止
      * 非整步取消；不動盒尺寸/passIds。證據round23 A_movement。 */
@@ -1927,11 +1981,22 @@
     var off66 = d[0] !== 0 ? cy - e.y : cx - e.x;
     var snap66 = Math.sign(off66) * Math.min(sp, Math.abs(off66));
     var pvx66 = d[0] !== 0 ? 0 : snap66, pvy66 = d[0] !== 0 ? snap66 : 0;
-    var mag66 = Math.hypot(pvx66 + d[0] * sp, pvy66 + d[1] * sp);
-    var sc66 = mag66 > sp ? sp / mag66 : 1;
-    var startX66 = e.x, startY66 = e.y;
-    if (pvx66 || pvy66) tryMove23(pvx66 * sc66, pvy66 * sc66);
-    if (tryMove23(d[0] * sp * sc66, d[1] * sp * sc66)) { e.moving = true; }
+    var startX66 = e.x, startY66 = e.y, mainMoved68 = false;
+    if (e.isPlayer) {
+      /* R68 玩家轉彎修順(使用者指定對照雪克星球2 movePlayer):
+       * 中心靠攏額外疊加全速+主移動全速(雪克寫法),不再R66合成
+       * 縮放各70.7%拖速;合成上限sqrt2倍僅偏離修正短暫期間,
+       * 只往目前格中心、不選別的行/列(不恢復R63自動側移)。
+       * AI維持R66恆速縮放原樣,避免AI自殺回歸。 */
+      if (pvx66 || pvy66) tryMove23(pvx66, pvy66);
+      mainMoved68 = tryMove23(d[0] * sp, d[1] * sp);
+    } else {
+      var mag66 = Math.hypot(pvx66 + d[0] * sp, pvy66 + d[1] * sp);
+      var sc66 = mag66 > sp ? sp / mag66 : 1;
+      if (pvx66 || pvy66) tryMove23(pvx66 * sc66, pvy66 * sc66);
+      mainMoved68 = tryMove23(d[0] * sp * sc66, d[1] * sp * sc66);
+    }
+    if (mainMoved68) { e.moving = true; }
     else {
       /* 貼牆滑行:往目前格中心靠攏避免AI卡轉角,只用剩餘額度 */
       var used66 = Math.hypot(e.x - startX66, e.y - startY66);
@@ -1945,6 +2010,7 @@
       }
     }
     if (e.x !== startX66 || e.y !== startY66) e.moving = true;
+    if (mainMoved68) { e._lastDir68 = dirName; e._lastMoveAt68 = elapsed; }
     sweepPassIds(e);
   }
 
@@ -3331,7 +3397,7 @@
         var gx = ent.x, gy = ent.y, cell = ent.cell;
         if (cell.kind === 0 && !STATIC_FP50[cell.object] &&
             cell.object !== 'Tile02_Event/Snowman00_c') {
-          if (grid[gy][gx] !== 0 || burnedDeco52[gx + ',' + gy]) return; /* R52 已燒毀不畫 */
+          if ((grid[gy][gx] !== 0 && !(grid[gy][gx] === 2 && movableAt50(gx, gy))) || burnedDeco52[gx + ',' + gy]) return; /* R52 已燒毀不畫;R68 可推箱佔passable格(grid=2)屋頂/草叢仍畫,不整格消失 */
           var passer = passer40[gy * COLS + gx], deco = null;
           if (passer) {
             var vert = passer.dir === 'up' || passer.dir === 'down';
@@ -3350,6 +3416,8 @@
             ctx.fillStyle = '#c47b3a';
             ctx.fillRect(gx * TILE + 2, gy * TILE + 2, TILE - 4, TILE - 4);
           }
+          occlude68(gx * TILE + 20, (gy + 1) * TILE - 1,
+            gx * TILE - 4, gy * TILE - 8, 48, 48); /* R68 固定箱在房子後被蓋 */
           if (hiddenItems[gx + ',' + gy] &&
               [player, player2].some(function (pp) {
                 if (!pp || !pp.alive || !(pp.scanner > 0)) return false;
@@ -3412,6 +3480,92 @@
       return !!(c && c.object && /_Passable\/|_Passble\//.test(c.object) &&
         !burnedDeco52[gx + ',' + gy]);
     }
+    /* R68 公墓04遮擋重繪(使用者指定適配,與原版不同揭露):
+     * 原版證據(DECOMPILE68):人物0x48fa80/水球0x4830b0/水柱
+     * 0x494440/飛鏢0x47dd60/口香糖0x47de00/陷阱0x47dea0/
+     * 可推箱0x49d0d0進valid type3格整體跳過繪製(突然不見);
+     * 固定箱0x49caf0/道具0x4983e0/腳印0x47bde0不隱藏畫屋頂上。
+     * 使用者要求改「被房子蓋住」:動態物件照畫,畫完重繪蓋住它
+     * 的passable物件圖(alpha邊緣漸進遮擋,進出不整體消失/彈出;
+     * 完全在內看不見同原版結果)。深度判定:地面點在遮擋群
+     * 矩形內、或在群北側(後方)且圖重疊才重繪;南側前景/東西
+     * 側旁不重繪,維持壓屋頂底緣。被困(原版31-34例外)/ghost/
+     * dying不重繪。自標箭頭重繪後再畫(保留定位,追加揭露)。
+     * 只改繪製,不動grid/碰撞/AI。 */
+    function occluderGroups68() {
+      if (mapData._occ68) return mapData._occ68;
+      var cells68 = {}, list68 = [];
+      cells40.deco.forEach(function (ent) {
+        if (/_Passable\/|_Passble\//.test(ent.cell.object || '')) {
+          cells68[ent.x + ',' + ent.y] = ent; list68.push(ent);
+        }
+      });
+      var seen68 = {}, groups68 = [];
+      list68.forEach(function (ent) {
+        var k68 = ent.x + ',' + ent.y;
+        if (seen68[k68]) return;
+        var stack68 = [ent], comp68 = [];
+        seen68[k68] = 1;
+        while (stack68.length) {
+          var cur68 = stack68.pop(); comp68.push(cur68);
+          [[1,0],[-1,0],[0,1],[0,-1]].forEach(function (dd68) {
+            var nk68 = (cur68.x + dd68[0]) + ',' + (cur68.y + dd68[1]);
+            if (cells68[nk68] && !seen68[nk68]) {
+              seen68[nk68] = 1; stack68.push(cells68[nk68]);
+            }
+          });
+        }
+        var xs68 = comp68.map(function (c) { return c.x; });
+        var ys68 = comp68.map(function (c) { return c.y; });
+        groups68.push({ cells: comp68,
+          x0: Math.min.apply(null, xs68) * TILE,
+          y0: Math.min.apply(null, ys68) * TILE,
+          x1: (Math.max.apply(null, xs68) + 1) * TILE,
+          y1: (Math.max.apply(null, ys68) + 1) * TILE });
+      });
+      mapData._occ68 = groups68;
+      return groups68;
+    }
+    function redrawOccluderCell68(ent) {
+      var gx = ent.x, gy = ent.y, cell = ent.cell;
+      if ((grid[gy][gx] !== 0 && !(grid[gy][gx] === 2 && movableAt50(gx, gy))) || burnedDeco52[gx + ',' + gy]) return; /* R68 同上 */
+      var passer = passer40[gy * COLS + gx], deco = null;
+      if (passer) {
+        var vert = passer.dir === 'up' || passer.dir === 'down';
+        deco = cellImage(cell.object, vert ? 'ShakenVert' : 'ShakenHorz') ||
+          cellImage(cell.object, 'Pressed') || cellImage(cell.object, 'Glitter');
+      }
+      deco = deco || cellImage(cell.object,
+        ent.isStart && Math.floor(elapsed / 2) % 2 ? 'Goal' : 'Glitter') ||
+        cellImage(cell.object);
+      if (deco) drawObj56(deco, cell.object, gx, gy);
+    }
+    /* 地面點(gpx,gpy)+圖矩形(rx,ry,rw,rh):被遮擋群蓋住部分重繪 */
+    function occlude68(gpx, gpy, rx, ry, rw, rh) {
+      var groups68 = occluderGroups68();
+      if (!groups68.length) return;
+      var prevAlpha68 = ctx.globalAlpha;
+      ctx.globalAlpha = 1;
+      groups68.forEach(function (g68) {
+        /* R68 入口過渡帶:南/西/東外20px內即開始被蓋,露出部分
+         * 隨進入逐漸縮小,不整體突然消失;北側本來後方遮擋。 */
+        var inside68 = gpx >= g68.x0 - 20 && gpx < g68.x1 + 20 &&
+          gpy >= g68.y0 && gpy < g68.y1 + 20;
+        var behind68 = gpy < g68.y0 && gpx >= g68.x0 - 30 &&
+          gpx < g68.x1 + 30;
+        if (!inside68 && !behind68) return;
+        if (rx + rw <= g68.x0 - 8 || rx >= g68.x1 + 8 ||
+            ry + rh <= g68.y0 - 24 || ry >= g68.y1 + 8) return;
+        g68.cells.forEach(function (ent) {
+          /* 只重繪與圖矩形重疊的格(高圖上溢24px容差) */
+          if (ent.x * TILE + TILE + 8 < rx || ent.x * TILE - 8 > rx + rw ||
+              ent.y * TILE + TILE + 8 < ry || ent.y * TILE - 24 > ry + rh)
+            return;
+          redrawOccluderCell68(ent);
+        });
+      });
+      ctx.globalAlpha = prevAlpha68;
+    }
     function drawFootprint25(fp) {
       var dirCap = fp.dir[0].toUpperCase() + fp.dir.slice(1);
       var sprite = fp.kind === 'sand' ? 'Game/KartSand_' + dirCap + '00'
@@ -3425,7 +3579,6 @@
     }
     /* 水柱：原版 Bomb/Fire00 影格（Flame/Flame 定義），依方向取影格組 */
     function drawSplashTile25(s, t) {
-        if (passableCell66(t.x, t.y)) return; /* R66 水柱進passable格隱藏 */
         /* Flame/Flame OT 50 動畫：FireC<威力>/Fire<LURD><距離> 影格序（每幀1 tick） */
         var idx = flameFrameIndex(s, t);
         if (idx < 0) return; /* R37 該格動畫已結束 */
@@ -3438,8 +3591,6 @@
         }
     }
     function drawDart25(d) {
-      if (passableCell66(Math.floor(d.x / TILE),
-          Math.floor(d.y / TILE))) return; /* R66 飛鏢進passable格隱藏(格換算推定) */
       var idx = { left: 0, up: 1, right: 2, down: 3 }[d.dir];
       /* 推定補幀 Shadow 007：飛鏢小影 */
       var dsh = frameImage('Shadow/Shadow', 7);
@@ -3463,8 +3614,6 @@
       if (img) ctx.drawImage(img, it.gx * TILE, it.gy * TILE - 27);
     }
     function drawHazard25(h) {
-      if ((h.kind === 'trap' || h.kind === 'bond') &&
-          passableCell66(h.gx, h.gy)) return; /* R66 陷阱/口香糖進passable格隱藏 */
       var sprite = h.kind === 'banana' ? 'Item/BananaGround'
         : h.kind === 'bond' ? 'Item/BondGround'
         : h.kind === 'pin' ? 'Item/PushpinGround' : 'Item/TrapGround';
@@ -3480,8 +3629,6 @@
       if (img) drawSprite(img, h.gx * TILE + 20, (h.gy + 1) * TILE, 40); /* R52 B 危害地面原生寬40(frames.json) */
     }
     function drawBalloon25(b) {
-      if (!(b.airT > 0 && b.airTo) &&
-          passableCell66(b.gx, b.gy)) return; /* R66 地面水球進passable格隱藏,不畫屋頂上 */
       /* 推定補幀 Shadow：遙控011 方影、空心008 小影、滑動004-006 輪替、一般010 圓影 */
       var bshF = b.remote ? 11 : b.hollow ? 8 : b.slide
         ? [4, 5, 6][Math.floor(elapsed * 10) % 3] : 10;
@@ -3541,53 +3688,35 @@
       COLS * TILE + GAME_PAD_L + GAME_PAD_R,
       ROWS * TILE + GAME_PAD_T + GAME_PAD_B); ctx.clip();
     function drawDynamic55(d) {
-      if (d.kind === 'item') { drawItem25(d.it); return; }
-      if (d.kind === 'splash') { drawSplashTile25(d.s, d.t); return; }
-      if (d.kind === 'hazard') { drawHazard25(d.h); return; }
-      if (d.kind === 'balloon') { drawBalloon25(d.b); return; }
-      if (d.kind === 'dart') { drawDart25(d.d); return; }
-      if (d.kind === 'footprint') { drawFootprint25(d.fp); return; }
+      /* R68 每種動態畫完重繪遮擋群蓋住重疊部分(見occlude68) */
+      if (d.kind === 'item') { drawItem25(d.it);
+        occlude68(d.it.gx * TILE + 20, (d.it.gy + 1) * TILE - 1,
+          d.it.gx * TILE, d.it.gy * TILE - 27, 41, 68); return; }
+      if (d.kind === 'splash') { drawSplashTile25(d.s, d.t);
+        occlude68(d.t.x * TILE + 20, (d.t.y + 1) * TILE - 1,
+          d.t.x * TILE - 1, d.t.y * TILE - 1, TILE + 2, TILE + 2); return; }
+      if (d.kind === 'hazard') { drawHazard25(d.h);
+        occlude68(d.h.gx * TILE + 20, (d.h.gy + 1) * TILE - 1,
+          d.h.gx * TILE, d.h.gy * TILE, TILE, TILE); return; }
+      if (d.kind === 'balloon') { drawBalloon25(d.b);
+        occlude68(d.b.gx * TILE + 20, (d.b.gy + 1) * TILE - 1,
+          d.b.gx * TILE - 3, d.b.gy * TILE - 10, 46, 50); return; }
+      if (d.kind === 'dart') { drawDart25(d.d);
+        occlude68(d.d.x, d.d.y + 14, d.d.x - 20, d.d.y - 20, 40, 40); return; }
+      if (d.kind === 'footprint') { drawFootprint25(d.fp);
+        occlude68(d.fp.x, d.fp.y + 8, d.fp.x - 30, d.fp.y - 12, 60, 40); return; }
       if (d.kind === 'movable50') {
         var mbd50 = d.mb50, mimg50 = mbd50 && cellImage(mbd50.object);
         if (mbd50 && mimg50) { var ma56 = OBJ_OXOY56[mbd50.object];
           if (ma56) ctx.drawImage(mimg50, mbd50.px - ma56[0], mbd50.py + 39 - ma56[1]); /* R56 原版錨點 */
           else drawSprite(mimg50, mbd50.px + 20, mbd50.py + TILE, mimg50.naturalWidth || TILE); }
+        if (mbd50) occlude68(mbd50.px + 20, mbd50.py + 39,
+          mbd50.px - 4, mbd50.py - 8, 48, 48);
         return;
       }
       var e = d.e;
-      /* R62 公墓04左下房子「穿牆」查證(網友反映):不是碰撞穿牆
-       * (四角旗標[0,0,0,0]進不去、十字[1,1,1,1]可走,探針證實),
-       * 是缺原版「躲進passable物件整人隱藏」:人物Draw 0x48fa80
-       * 取樣點(m_nX+20,m_nY-15)/(m_nX+20,m_nY)任一在valid的
-       * type3 CGOTilePassable格且狀態非31-34(被困推定)直接return
-       * 不畫本體,影子0x48b480同理。適用全部type3(Building/
-       * IceHouse十字、Herb、帳篷、Plant、GasRight、BasicBlock_
-       * pass、Shower),不分玩家/AI。HTML換算gx=floor(e.x/40)、
-       * gy1=floor((e.y+4)/40)、gy2=floor((e.y+19)/40)(推定);
-       * 已燒毀deco不隱藏(valid對應推定)。自標箭頭原版是否另層
-       * 顯示未解,保留讓玩家知道躲藏位置,揭露非原版證實。
-       * 證據round62_evidence/CEMETERY04_EVIDENCE.md。 */
-      if (e.alive && e.trapped <= 0 && mapData && mapData.grid) {
-        var gx62 = Math.floor(e.x / TILE);
-        var hit62 = [Math.floor((e.y + 4) / TILE),
-                     Math.floor((e.y + 19) / TILE)].some(function (gy62) {
-          var c62 = mapData.grid[gy62] && mapData.grid[gy62][gx62];
-          return c62 && c62.object &&
-            /_Passable\/|_Passble\//.test(c62.object) &&
-            !burnedDeco52[gx62 + ',' + gy62];
-        });
-        if (hit62) {
-          if (e.isPlayer) {
-            var indSeq62 = [0,1,2,3,4,5,6,7,8,7,6,5,4,3,2,1,0];
-            var indF62 = indSeq62[Math.floor(elapsed / 0.09) % 17];
-            var ind62 = frameImage(e === player2 ?
-              'Game/SelfIndicator01' : 'Game/SelfIndicator00', indF62) ||
-              frameImage('Game/SelfIndicator', indF62);
-            if (ind62) ctx.drawImage(ind62, e.x - 15, e.y - 88);
-          }
-          return;
-        }
-      }
+      /* R68 人物不整體隱藏,改畫完由occlude68重繪房子蓋住
+       * (使用者指定適配;原版0x48fa80整人不畫,揭露不同)。 */
       /* R37 SelfIndicator改頭頂繪製(原位置腳下被遮,頭頂為圖面推定) */
       /* 推定補幀 Shadow 依狀態切幀（逐幀用途未證實）：幽靈007/008 輪替、
        * 死亡009、被困001 環影、坐騎003 寬影、脫困/無敵004-006 輪替、
@@ -3660,13 +3789,6 @@
         ctx.beginPath(); ctx.arc(e.x, e.y - 8, 16, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
-      if (e.isPlayer && e.alive) {
-        var indSeq50 = [0,1,2,3,4,5,6,7,8,7,6,5,4,3,2,1,0]; /* R50 OT SelfIndicator 17序delay3 */
-        var indF50 = indSeq50[Math.floor(elapsed / 0.09) % 17];
-        var ind = frameImage(e === player2 ? 'Game/SelfIndicator01' : 'Game/SelfIndicator00', indF50) ||
-          frameImage('Game/SelfIndicator', indF50);
-        if (ind) ctx.drawImage(ind, e.x - 15, e.y - 88); /* 原生32x48 ox15,箭尖落頭頂上方(推定) */
-      }
       /* First（擊殺領先）/FinalFlag（剩1敵）特效，觸發條件推定 */
       var killLeader = drawLeader;
       if (e.alive && e === killLeader && (e.kills || 0) > 0) {
@@ -3686,6 +3808,18 @@
         if (bubble) drawSprite(bubble, e.x, e.y + 20, 72); /* R52 B Bubble00原生72x72 oy65(frames.json) */
         ctx.globalAlpha = 1;
 /* 被困紅色倒數條為自創 HUD，第四輪移除；泡泡動畫表示被困 */
+      }
+      /* R68 人物遮擋:被困(原版31-34例外)/ghost/dying不蓋;
+       * 自標箭頭在遮擋後畫,玩家知道躲藏位置(追加揭露) */
+      if (e.alive && e.trapped <= 0 && !(e.ghost > 0) && !(e.dying > 0))
+        occlude68(e.x, e.y + 19, e.x - 28, e.y - 47, 57, 68);
+      if (e.isPlayer && e.alive && !(e.ghost > 0)) {
+        var indSeq68 = [0,1,2,3,4,5,6,7,8,7,6,5,4,3,2,1,0];
+        var indF68 = indSeq68[Math.floor(elapsed / 0.09) % 17];
+        var ind68 = frameImage(e === player2 ?
+          'Game/SelfIndicator01' : 'Game/SelfIndicator00', indF68) ||
+          frameImage('Game/SelfIndicator', indF68);
+        if (ind68) ctx.drawImage(ind68, e.x - 15, e.y - 88);
       }
     }
     drawList40.sort(function (a, b) {
@@ -3707,25 +3841,28 @@
              Math.floor((drawList40[di55].y - 1) / TILE) <= row55)
         drawDynamic55(drawList40[di55++]);
     }
-    passerUsed40.forEach(function (pi40) { passer40[pi40] = null; });
     balloons.forEach(function (b) { /* R25 空中水球晚期層 Fx 0x413f1e */
       if (b.airT > 0 && b.airTo) drawBalloon25(b); });
     entities.forEach(function (e) { /* R14 ExpLive/ExpKill 泡泡爆裂可達 */
       if (e.bubbleFx) { var bf = e.bubbleAnim.image();
         if (bf) { ctx.globalAlpha = 196 / 256; /* R52 B ExpLive/ExpKill alpha0xc4(0x4840f0) */
-          drawSprite(bf, e.x, e.y + 20, 72); ctx.globalAlpha = 1; } }
+          drawSprite(bf, e.x, e.y + 20, 72); ctx.globalAlpha = 1;
+          occlude68(e.x, e.y + 19, e.x - 36, e.y - 52, 72, 72); } }
     });
     effects.forEach(function (fx) {
       if (fx.anim) {
         var aimg = fx.anim.image();
         if (aimg) drawSprite(aimg, fx.x, fx.y, TILE);
+        occlude68(fx.x, fx.y - 1, fx.x - 24, fx.y - 48, 48, 48); /* R68 Broken等特效被房子蓋 */
         return;
       }
       var img = fx.frames ? frameImage(fx.sprite, fx.frames[Math.min(fx.frames.length - 1, Math.floor(fx.t / 0.03))]) : frameImage(fx.sprite, fx.kind50 === 'nice' ? 0 : Math.min(21, Math.floor(fx.t / 0.03))) || frameImage(fx.sprite, 0); /* R50 CoinEffImg22幀逐tick;R52 B SmallNice單幀(frames.json) */
       var fxY50 = fx.y + 16;
       if (fx.kind50 === 'coin') { var ct50 = Math.floor(fx.t / 0.03), cq50 = 4 - Math.floor(ct50 / 2); fxY50 = fx.y - 67 + 2 * cq50 * cq50 + 16; } /* R50 拋物線y=base-0x43+2*(4-(t>>1))^2(0x47bed9) */
       if (img) drawSprite(img, fx.x, fxY50, fx.kind50 === 'coin' ? 13 : fx.kind50 === 'nice' ? 27 : 34); /* R52 B 原生寬CoinEffImg13/SmallNice27(frames.json) */
+      occlude68(fx.x, fx.y - 1, fx.x - 24, fxY50 - 40, 48, 56); /* R68 Coin/Nice被房子蓋 */
     });
+    passerUsed40.forEach(function (pi40) { passer40[pi40] = null; });
     ctx.restore(); /* R41-A */
     if (bats49 && bats49.length) { /* R49 原版舞台座標(800x600)換算畫布本地:扣地圖原點 */
       var batOx49 = 20 + (15 - COLS) * 20, batOy49 = 40 + (13 - ROWS) * 20;
