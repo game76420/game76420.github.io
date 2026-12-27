@@ -16,7 +16,7 @@
   img.id='gameCursor';img.alt='';img.draggable=false;
   img.setAttribute('aria-hidden','true');
   img.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACFElEQVR4nO2UO2hTURjHf+fc24paBSFSCVIQB7V1EKxCdBHRxUfBohYEF6cOdddJcDJ0VRAnpwzFCg1Y6GMsBCIu4gMEl5aqeTQmuTeP3tx7PocLQdSKQ246mP904Ptz/r/vOw/47yXBpEgwKduVrwGEMubbzW2B0PMvNsJVrIa8vdh1CC2rBRAHADnmUMskugqhXaVpvC6BhJPYOSrUl091DUKXii6q5gOgrFIIcb5Cfu54VyB0JTAUnRZf01XSI7oNsf+qx/rscOQQ2rib1N0mTt0wZnzSIxoAMS7xaz4fZwYjhdDlqodpVHEaPjguY6k6T4fcNsSRcYsPz+KRQehGq8xawcf3HD5bCi57v5mO3oHM42gmYTfr4b7VitC/6YNt0Wz5gM29k6228dGbPjIMSmIqpzoK4LYsSm6A3mPwJoVsUbj7wEblv3DobIzdlqFvwObVw00OH9zRyewQQOk82je8fDIAwPgtl+zzQRK34cSwRWKq2NGOf5VW5YDVqtUOn5gWNZfNQW6IlpuPMjsEyBM2OHqlwcS0tLtdWlzn9KUDLCatSJ+h3dyA5RVh4X3QDk/OigIjo2dyfC9G+xfZK59EQfDH4lJauHHdAgL5eTqdlN6qkJwV9a6gKXuGfbEtbdEBAOzyhIX5GBfOqcjuwl8B7qeMKpUKqP54FNkA2P9imkmtYe2N7hh66qmnnrZVPwAUbOTyYnFx4QAAAABJRU5ErkJggg==';
-  var ready=false,failed=false,visible=false;
+  var ready=false,failed=false,visible=false,lastX=null,lastY=null,lastType='mouse';
   function markReady(){ if(img.naturalWidth>0){ready=true;} }
   img.addEventListener('load',markReady);
   img.addEventListener('error',function(){failed=true;hide();});
@@ -49,8 +49,14 @@
     document.body.classList.add('cursor-custom');
   }
   function onPointer(e){
+    lastX=e.clientX;lastY=e.clientY;lastType=e.pointerType;
     if(e.pointerType==='touch'){hide();return;} /* 觸控不出現假游標 */
     show(e);
+  }
+  function refresh(){ /* 換畫面/縮放後滑鼠未動也要更新 hover 與尺寸 */
+    if(lastX==null||lastType==='touch'||!visible)return;
+    var t=document.elementFromPoint(lastX,lastY);
+    show({clientX:lastX,clientY:lastY,target:t});
   }
   function mount(){
     if(!document.body)return;
@@ -64,10 +70,11 @@
       if(!e.relatedTarget)hide();
     });
     window.addEventListener('blur',hide);
+    window.addEventListener('resize',refresh);
     document.addEventListener('visibilitychange',function(){
       if(document.hidden)hide();
     });
-    window.__gameCursor={el:img,
+    window.__gameCursor={el:img,refresh:refresh,
       isVisible:function(){return visible&&img.classList.contains('cursor-on');},
       isReady:function(){return ready&&!failed;},hide:hide};
   }

@@ -85,13 +85,14 @@
     }else{
       const tx=document.createElement('div');tx.className='pt-text';
       tx.textContent=st.text||'';card.appendChild(tx);
-      requestAnimationFrame(()=>{tx.scrollTop=tx.scrollHeight;}); /* 自動捲到最新 */
+      requestAnimationFrame(()=>{tx.scrollTop=st.scroll==='bottom'?tx.scrollHeight:0;}); /* 從頭讀，清單/確認不藏開頭 */
     }
     if(st.hint){
       const h=document.createElement('div');h.className='pt-hint';
       h.textContent=st.hint;card.appendChild(h);
     }
     box.appendChild(card);
+    if(window.__fitTouch)window.__fitTouch();
   }
   window.PortraitText={
     show:function(st){base=st;render();},
