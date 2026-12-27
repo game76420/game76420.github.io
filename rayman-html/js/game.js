@@ -922,7 +922,21 @@ let level=null,levelIdx=0,palette=null,palIdx=0,objects=[],cam={x:0,y:0};
 let lives=3,tings=0,cages=0,cagesTotal=0,boss=null;
 let continues=9,gele=0,worldCages={},bonusTaken=new Set(),save1=null,save2=null,fixonT=0;let helpedMusician=false;
 let eauState=null,sko=null,windForce=0,pendingLidol=null;
-const evts={poing:1,hang:1,helico:1,grap:1,run:1,super_helico:0,magicseed:0,tiny:0,squashed:0}; // RayEvts; demo attract sets poing/hang/helico/grap/run=1 (display.c)
+const evts={poing:1,hang:0,helico:0,grap:0,run:0,super_helico:0,magicseed:0,tiny:0,squashed:0};
+// r24 RayEvts per demo level by full-game progression (derived): fee.c:190-211
+// grants poing 1/3, hang 1/8, grap 1/17, helico 2/11, run 3/11; demo has no
+// fee objects (8 levels scanned, TYPE_153/238 = 0) and README lists X=face
+// (ray.c:1510 face needs !run). Old all-1 values were InitDemoJeu attract
+// recording values (display.c:749-758), which dead-locked the face key.
+const LEVEL_EVTS=[ // idx: folder/file world/level
+ {poing:1,hang:0,grap:0,helico:0,run:0}, // 0 JUNGLE/RAY4 1/4
+ {poing:1,hang:1,grap:0,helico:0,run:0}, // 1 JUNGLE/RAY9 1/9
+ {poing:1,hang:1,grap:1,helico:0,run:0}, // 2 MUSIC/RAY7 2/7
+ {poing:1,hang:1,grap:1,helico:0,run:0}, // 3 MUSIC/RAY8 2/8
+ {poing:1,hang:1,grap:1,helico:1,run:0}, // 4 MOUNTAIN/RAY7 3/7
+ {poing:1,hang:1,grap:1,helico:1,run:1}, // 5 IMAGE/RAY1 4/1
+ {poing:1,hang:1,grap:1,helico:1,run:1}, // 6 CAVE/RAY4 5/4
+ {poing:1,hang:1,grap:1,helico:1,run:1}];// 7 CAVE/RAY10 5/10
 const player={x:0,y:0,vx:0,vy:0,w:20,h:48,dir:1,onGround:false,state:'idle',
   animFrame:0,animTick:0,hp:2,maxHp:2,invuln:0,charge:0,helico:false,superHelico:0,climb:false,
   jumpPressed:false,fistPressed:false,facePressed:false,faceT:0,deadT:0,spawnX:0,spawnY:0,
@@ -1123,9 +1137,11 @@ function startLevel(idx,reset){
   if(reset){lives=3;tings=0;cages=0;continues=9;worldCages={};bonusTaken=new Set();save1=null;save2=null;
     player.fistGold=false;player.fistSpeed=0;player.fistPower=1;player.magicSeed=false;player.poingInitSub=1;
     player.hp=2;player.maxHp=2;helpedMusician=false;lifeBecozWiz=0;fixontemp=0;randIndex=0;
-    // INIT_MOTEUR_BEGIN/INIT_RAY_BEGIN; abilities stay granted: demo levels are mid-game
-    // excerpts and fairy granting points are absent (unresolved, not demo-attract claim)
-    Object.assign(evts,{poing:1,hang:1,helico:1,grap:1,run:1,super_helico:0,magicseed:0,tiny:0,squashed:0});}
+    // INIT_MOTEUR_BEGIN/INIT_RAY_BEGIN
+    Object.assign(evts,{super_helico:0,magicseed:0,tiny:0,squashed:0});}
+  // r24: apply progression abilities on EVERY level entry (advance/continue
+  // use reset=false); respawn does not re-apply (in-level super/seed kept).
+  Object.assign(evts,LEVEL_EVTS[idx]||LEVEL_EVTS[0]);
   cagesTotal=level.objects.filter(o=>o[0]===58).length;
   cages=worldCages[level.world]||0;
   // INIT_RAY: hp/maxHp and tings carry across levels; super-helico cleared;
@@ -2684,7 +2700,11 @@ function updatePlayer(){
     p.onGround&&!p.climb&&!p.hang&&(p.charge>0||(stPre&&(stPre.flags&2)));
   const standing=Math.abs(preVx)<0.3&&!p.runState&&!p.crawling;
   p._faceStart=!!(p.facePressed&&p.onGround&&!p.climb&&!p.hang&&standing&&
-    p.hurtT<=0&&!p.charge&&p.yeahT<=0&&p.punchT<=0&&(!evts.run||p.magicSeed)); // r23 BUTTON3 gates
+    !p.crouchState&&p.crawlStopT<=0&&p.landT<=0&&
+    p.hurtT<=0&&!p.charge&&p.yeahT<=0&&p.punchT<=0&&(!evts.run||p.magicSeed));
+  // r24 BUTTON3 (ray.c:1490-1516): main0 subs {0,1,2,63,59,62,3,8} enter,
+  // magicseed plants first, face sub18 only if !run and sub!=8; crouch
+  // sub15 / crawl are not in the list, so no face while crouching.
   // run entry: button3 while walking (1/0 -> 1/3); first frame walks 2px,
   // second frame runs 3px (F07). Reverse direction exits run (DIR 1/0).
   if(evts.run&&keys.face&&move&&p.onGround&&!p.crawling&&!p.crouchState&&Math.abs(preVx)>0.3&&Math.sign(preVx)===move&&!p._faceStart){ // r23 run only walk sub0
@@ -3055,7 +3075,17 @@ function updatePlayer(){
         if(gh&&gh.y>=prevBottom-6&&(!best||gh.y<best.y))best=gh;}
     }
     // r11-8 passthrough only from above; landing jump_time>=3 gate
-    const landOk=best&&(p.y+p.h>=best.y||(wasGround&&SLOPE[best.type]&&best.y-prevBottom<=6))&&(best.type===14?prevBottom<=best.y:prevBottom<=best.y+16)&&
+    // r24 ground follow (blocs.c CALC_MOV_ON_BLOC:442-589): original sets
+    // speed_y BEFORE moving so feet track the surface (slope exit drop1
+    // speed_y=+1, slope top onto type14 feet 1px below top speed_y=-1).
+    // Post-move snap must mirror that while grounded: drop<=6 onto ANY
+    // ground type stays grounded (was slope-only -> dip/walkOff at slope
+    // bottoms), and walking onto type14 with feet <=6px below its top
+    // lands (was prevBottom<=best.y strict -> ran through the platform
+    // and fell). Airborne (!wasGround) gates unchanged: jump up through
+    // type14 and fall onto it exactly as before.
+    const landOk=best&&(p.y+p.h>=best.y||(wasGround&&best.y-prevBottom<=6))&&
+      (best.type===14?(wasGround?prevBottom<=best.y+6:prevBottom<=best.y):prevBottom<=best.y+16)&&
       (wasGround||p.jumpTime>=3||best.type===9);
     if(landOk&&best.type===9){ // ressort: button_released=1 then ray_jump sets 0 (F18)
       p.y=best.y-p.h;p.vy=-PHYS.spring;p.onGround=false;p.jumpTime=12;p.buttonReleased=0;
