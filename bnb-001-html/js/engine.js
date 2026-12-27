@@ -1912,9 +1912,7 @@
         }
       }
     }
-    var cy = Math.floor(e.y / TILE) * TILE + 20;
-    var cx = Math.floor(e.x / TILE) * TILE + 20;
-    /* R23 A 子步進夾擠：主移動/吸附切<=2px子步逐段過blockedAt，
+    /* R23 A 子步進夾擠：主移動切<=2px子步逐段過blockedAt，
      * 貼近原版移動量夾擠部分移動 (Fx 0x489f6f)，被擋貼到邊界為止
      * 非整步取消；不動盒尺寸/passIds。證據round23 A_movement。 */
     var tryMove23 = function (dx, dy) {
@@ -1928,77 +1926,16 @@
       }
       return moved;
     };
-    /* R63 十字路口轉彎改善(使用者:都要剛好走到定位才能轉彎):
-     * 原版轉角輔助0x48d080/0x48d270往通側對齊(證據R23§4),
-     * 本版舊snap只往目前格中心靠:過了路口中心就被拉回目前格
-     * 中心,該行/列前方是牆角時永遠轉不過去(實測過衝44px
-     * 按上5秒卡住)。改:對齊目標選前方通暢行/列中最近的格
-     * 中心(+-2格內,gridAt=0且Passable旗標允許),偏移時輔助滑向中心(R64改總速恆定,見下),
-     * 仍逐子步過blockedAt不穿牆。提早/過晚按轉彎皆自動滑向
-     * 路口中心再轉,不必剛好定位。 */
-    var tx63 = cx, ty63 = cy;
-    /* R64 輔助候選行/列須與目前行/列連通:逐格查中間格grid=0且
-     * Passable旗標可跨,否則吸附會隔著房子四角把人拉穿牆
-     * (公墓04:列1往右候選列3隔列2四角,舊版照選)。 */
-    var laneOk64 = function (fx, fy, tx2, ty2) {
-      var sx = Math.sign(tx2 - fx), sy = Math.sign(ty2 - fy);
-      var x = fx, y = fy;
-      while (x !== tx2 || y !== ty2) {
-        var nx = x + sx, ny = y + sy;
-        if (gridAt(nx, ny) !== 0 || !passStepOk49(x, y, nx, ny)) return false;
-        x = nx; y = ny;
-      }
-      return true;
-    };
-    if (d[1] !== 0) {
-      var gy63 = Math.floor(e.y / TILE), best63 = 1e9;
-      for (var gx63 = Math.floor(e.x / TILE) - 2;
-           gx63 <= Math.floor(e.x / TILE) + 2; gx63++) {
-        if (gridAt(gx63, gy63 + d[1]) !== 0) continue;
-        if (!passStepOk49(gx63, gy63, gx63, gy63 + d[1])) continue;
-        if (!laneOk64(Math.floor(e.x / TILE), gy63, gx63, gy63)) continue;
-        var cc63 = gx63 * TILE + 20;
-        if (Math.abs(cc63 - e.x) < best63) { best63 = Math.abs(cc63 - e.x); tx63 = cc63; }
-      }
-    } else {
-      var gx63b = Math.floor(e.x / TILE), best63b = 1e9;
-      for (var gy63b = Math.floor(e.y / TILE) - 2;
-           gy63b <= Math.floor(e.y / TILE) + 2; gy63b++) {
-        if (gridAt(gx63b + d[0], gy63b) !== 0) continue;
-        if (!passStepOk49(gx63b, gy63b, gx63b + d[0], gy63b)) continue;
-        if (!laneOk64(gx63b, Math.floor(e.y / TILE), gx63b, gy63b)) continue;
-        var cc63b = gy63b * TILE + 20;
-        if (Math.abs(cc63b - e.y) < best63b) { best63b = Math.abs(cc63b - e.y); ty63 = cc63b; }
-      }
-    }
-    /* R64 使用者:控制會突然加速。根因R63輔助2倍速與主速疊加:
-     * 斜向合成sqrt(1+4)=2.24倍,主移動被擋時吸附+貼牆滑行
-     * 各2倍速同幀疊加=4倍(實測單幀位移11.1px,正常2.78px)。
-     * 修:每幀總位移上限=sp(恆速),吸附與主移動合成向量
-     * 超過sp等比縮放;貼牆滑行只用剩餘額度。轉彎輔助保留
-     * (提早/過晚仍自動滑向路口中心),但不再加速。 */
-    var off64 = d[0] !== 0 ? ty63 - e.y : tx63 - e.x;
-    var snap64 = Math.sign(off64) * Math.min(sp, Math.abs(off64));
-    var pvx64 = d[0] !== 0 ? 0 : snap64, pvy64 = d[0] !== 0 ? snap64 : 0;
-    var mvx64 = d[0] * sp, mvy64 = d[1] * sp;
-    var mag64 = Math.hypot(pvx64 + mvx64, pvy64 + mvy64);
-    var sc64 = mag64 > sp ? sp / mag64 : 1;
-    var startX64 = e.x, startY64 = e.y;
-    if (pvx64 || pvy64) tryMove23(pvx64 * sc64, pvy64 * sc64);
-    if (tryMove23(mvx64 * sc64, mvy64 * sc64)) { e.moving = true; }
-    else {
-      /* 貼牆滑行:只用本幀剩餘位移額度,總速不超過sp */
-      var used64 = Math.hypot(e.x - startX64, e.y - startY64);
-      var remain64 = Math.max(0, sp - used64);
-      var offNow64 = d[0] !== 0 ? ty63 - e.y : tx63 - e.x;
-      if (remain64 > 0 && Math.abs(offNow64) > 2) {
-        var slide64 = Math.sign(offNow64) *
-          Math.min(remain64, Math.abs(offNow64));
-        if (d[0] !== 0) { if (tryMove23(0, slide64)) e.moving = true; }
-        else if (tryMove23(slide64, 0)) e.moving = true;
-      }
-    }
-    if (e.x !== startX64 || e.y !== startY64) e.moving = true;
+    /* R65 使用者影片(村莊10)裁決:「控制太刻意了我往下然後人物
+     * 自動往右走，應該是讓我一直撞牆才對」。移除R63轉彎自動
+     * 吸附與貼牆側滑(及其R64恆速合成):按方向只往該方向移動,
+     * 垂直軸位移恆為0,不自動往右/左/上下側移對齊走道;前方
+     * 是牆就子步進夾擠貼牆停住。恆速保留:每幀位移=sp,不疊加。
+     * 使用者指定控制方式,揭露為單機適配;原版轉角輔助證據
+     * (0x48d080/0x48d270,R23)不再套用於移動。 */
+    var startX65 = e.x, startY65 = e.y;
+    if (tryMove23(d[0] * sp, d[1] * sp)) e.moving = true;
+    if (e.x !== startX65 || e.y !== startY65) e.moving = true;
     sweepPassIds(e);
   }
 

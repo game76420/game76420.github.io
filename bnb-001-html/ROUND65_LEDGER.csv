@@ -1,0 +1,68 @@
+類別,項目,結果
+實質修正,移除轉彎自動吸附:Village10全格掃描696試次垂直側移max=0px(fixed64為174px),PASS
+實質修正,影片情境出生點按往下300幀 dx=0 dy=83.33 停y=103.33撞箱停住不往右,PASS
+實質修正,偏移+14按往下垂直側移maxPerp=0px(fixed64為14px)撞牆停住,PASS
+實質修正,偏移-14按往下垂直側移maxPerp=0px(fixed64為14px)撞牆停住,PASS
+實質修正,偏移按往上垂直側移maxPerp=0px(fixed64為14px)撞牆停住,PASS
+實質修正,偏移按往左垂直側移maxPerp=0px(fixed64為0px)撞牆停住,PASS
+實質修正,偏移按往右垂直側移maxPerp=0px(fixed64為66px)撞牆停住,PASS
+實質修正,恆速保留:掃描每幀最大位移2.778px=速度/60不疊加,PASS
+驗證,掃描中心進實體格0次,PASS
+驗證,預設1VS3PC保留 玩家1+電腦3 電腦隊[1] 玩家隊0,PASS
+驗證,公墓04碰撞保留 732試次中心進四角0/實體0/出界0,PASS
+驗證,公墓04四角推入220試次進入0 火焰61格進四角/實體0,PASS
+驗證,file://解壓雙擊桌機到結算+豎版暫停中間最底 FILE PASS,PASS
+驗證,橫版844 build=fixed65 playing,PASS
+驗證,橫版844 畫面置中左方向右水球暫停不擋,PASS
+驗證,橫版844 水球與搖桿同高 balloonCY=215.9 joyCY=215.9 diff=0.0px(fixed62約53-57),PASS
+驗證,橫版844 八人側欄直列 n=8,PASS
+驗證,橫版844搖桿 死區 dead=7px<=10(fixed61豎20/橫16),PASS
+驗證,橫版844搖桿 反向換向 reverse=10px<=16(fixed61約110),PASS
+驗證,橫版844搖桿 垂直轉向 turn=10px<=16(fixed61約91),PASS
+驗證,橫版844搖桿 斜向45度抖動 flips=0/5掃(fixed61為9),PASS
+驗證,橫版844搖桿 回中心停止/放開停止,PASS
+驗證,橫版844搖桿 第二指接管不中斷,PASS
+驗證,橫版刻意點暫停 paused,PASS
+驗證,橫版點畫面繼續 playing,PASS
+驗證,橫版844 JS錯誤=0 404=0,PASS
+驗證,橫版915 build=fixed65 playing,PASS
+驗證,橫版915 畫面置中左方向右水球暫停不擋,PASS
+驗證,橫版915 水球與搖桿同高 balloonCY=227.1 joyCY=227.1 diff=0.0px(fixed62約53-57),PASS
+驗證,橫版915 八人側欄直列 n=8,PASS
+驗證,橫版915 JS錯誤=0 404=0,PASS
+驗證,豎版390 主畫面滿寬 mapW=388/390,PASS
+驗證,豎版390 八人同一排 n=8,PASS
+驗證,豎版390 左方向右水球,PASS
+驗證,豎版390 不動(水球中心仍低於搖桿 diff=31.2px),PASS
+驗證,豎版390 三顆上移暫停中間最底 pauseY=788 actionsBottom=756,PASS
+驗證,豎版390搖桿 死區 dead=8px<=10(fixed61豎20/橫16),PASS
+驗證,豎版390搖桿 反向換向 reverse=12px<=16(fixed61約110),PASS
+驗證,豎版390搖桿 垂直轉向 turn=12px<=16(fixed61約91),PASS
+驗證,豎版390搖桿 斜向45度抖動 flips=0/5掃(fixed61為9),PASS
+驗證,豎版390搖桿 回中心停止/放開停止,PASS
+驗證,豎版390搖桿 第二指接管不中斷,PASS
+驗證,豎版390搖桿 多點觸控搖桿+水球同時,PASS
+驗證,豎版真實觸控回滑24px換向 dir=left,PASS
+驗證,豎版真實觸控放開停止,PASS
+驗證,豎版刻意點暫停 paused,PASS
+驗證,豎版點畫面繼續 playing,PASS
+驗證,豎版390 JS錯誤=0 404=0,PASS
+驗證,豎版360 主畫面滿寬 mapW=358/360,PASS
+驗證,豎版360 八人同一排 n=8,PASS
+驗證,豎版360 左方向右水球,PASS
+驗證,豎版360 不動(水球中心仍低於搖桿 diff=29.4px),PASS
+驗證,豎版360 三顆上移暫停中間最底 pauseY=746 actionsBottom=712,PASS
+驗證,豎版360 JS錯誤=0 404=0,PASS
+驗證,桌機迴歸八人側欄直列 stageW=1067,PASS
+驗證,205地圖載入 205/205,PASS
+驗證,AI第1場 Forest10 到結算 62.0s(20s後加速),PASS
+驗證,AI第2場 Kart09 到結算 58.7s(20s後加速),PASS
+驗證,AI第3場 Mine11 到結算 54.5s(20s後加速),PASS
+驗證,AI第4場 Patrit12 到結算 57.1s(20s後加速),PASS
+驗證,AI第5場 Village06 到結算 55.7s(20s後加速),PASS
+驗證,AI第6場 Factory11 到結算 51.5s(20s後加速),PASS
+驗證,AI第7場 Cemetery02 到結算 55.6s(20s後加速),PASS
+驗證,AI第8場 Dessert08 到結算 51.2s(20s後加速),PASS
+驗證,桌機 JS錯誤=0 404=0,PASS
+驗證,"橫版844搖桿 多點觸控搖桿+水球同時(重測,AI凍結)",PASS
+驗證,"豎版真實觸控右拖方向right人物移動 dx=83 dy=0(重測,拖曳2.5s)",PASS
