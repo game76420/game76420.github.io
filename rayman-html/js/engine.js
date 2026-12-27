@@ -64,7 +64,7 @@ function frameCanvas(desId,des,animIdx,frame,palette,palId,flip,opts){
     const sp=des.sprites[si];if(!sp||sp[1]===0||sp[2]===0||sp[3]===0)continue;
     let left=flip?2*offsetBX-lx-sp[2]:lx;
     if(flip&&opts.scale===256&&li===5&&animIdx>=14&&animIdx<=16)left-=16; // display2 special
-    layers.push({sp,left,top:ly,rev:!!flip!==!!lflip});
+    layers.push({sp,si,left,top:ly,rev:!!flip!==!!lflip}); // r27R-5 per-layer proj needs sprite index
     if(left<minX)minX=left; if(ly<minY)minY=ly;
     if(left+sp[2]>maxX)maxX=left+sp[2]; if(ly+sp[3]>maxY)maxY=ly+sp[3];
   }
@@ -88,10 +88,28 @@ function frameCanvas(desId,des,animIdx,frame,palette,palId,flip,opts){
     }
   }
   ctx.putImageData(im,0,0);
-  const out={cv,ox:minX,oy:minY,w:fr[2],h:fr[3],fr,cropX:fr[0]-minX,cropY:fr[1]-minY};
+  const out={cv,ox:minX,oy:minY,w:fr[2],h:fr[3],fr,cropX:fr[0]-minX,cropY:fr[1]-minY,layers};
   while(imgCache.size>4000){ // evict oldest entries (vig has own cache)
     const k0=imgCache.keys().next().value;if(k0===undefined)break;imgCache.delete(k0);}
   imgCache.set(key,out);return out;
+}
+const layerSprCache=new Map();
+function layerSpriteCanvas(desId,des,si,palette,palId,rev,mode){
+  const key=desId+'|lspr'+si+'|'+palId+'|v'+palVersion+'|'+(rev?1:0)+'|'+mode;
+  let cv=layerSprCache.get(key);if(cv)return cv;
+  const sp=des.sprites[si];if(!sp||!sp[2]||!sp[3])return null;
+  cv=document.createElement('canvas');cv.width=sp[2];cv.height=sp[3];
+  const c2=cv.getContext('2d');const im=c2.createImageData(sp[2],sp[3]);const img=desImg(des);
+  for(let yy=0;yy<sp[3];yy++){let xx=0;
+    while(xx<sp[2]){const v=img[sp[0]+yy*sp[2]+xx];
+      if(mode!=='256'&&v>=160){xx+=Math.max(1,v-160);continue;}
+      if(v!==0){const c=palette[v]||[255,0,255];
+        const q=(yy*sp[2]+(rev?sp[2]-1-xx:xx))*4;
+        im.data[q]=c[0];im.data[q+1]=c[1];im.data[q+2]=c[2];im.data[q+3]=255;}
+      xx++;}}
+  c2.putImageData(im,0,0);
+  while(layerSprCache.size>2000)layerSprCache.delete(layerSprCache.keys().next().value);
+  layerSprCache.set(key,cv);return cv;
 }
 function drawAnim(ctx,world,desIdx,animIdx,frame,x,y,palette,palId,flip,opts){
   const g=getDES(world,desIdx);if(!g)return null;
@@ -99,12 +117,19 @@ function drawAnim(ctx,world,desIdx,animIdx,frame,x,y,palette,palId,flip,opts){
   if(f){
     const scale=opts&&opts.scale?opts.scale:0;
     if(!scale)ctx.drawImage(f.cv,Math.round(x+f.ox),Math.round(y+f.oy));
-    else{ // display2 per-layer proj approximated on bbox: factor=(65536/(scale+256))/256
-      const factor=(65536/(scale+256))/256;
+    else{ // r27R-5 display2: per-layer get_proj_x/y (basic.c:161, integer trunc);
+      // get_proj_dist returns outer_dim when zoom_mode==0 (all tiny/continue paths set zoom 0).
       const c=(opts&&opts.projCenter)||[160,100];
-      const dx=c[0]+(x+f.ox-c[0])*factor,dy=c[1]+(y+f.oy-c[1])*factor;
-      ctx.drawImage(f.cv,Math.round(dx),Math.round(dy),
-        Math.max(1,Math.round(f.cv.width*factor)),Math.max(1,Math.round(f.cv.height*factor)));
+      const projK=Math.trunc(65536/(scale+256)); // (256*256)/(scale+256) integer first
+      const proj=(v,center)=>center+Math.trunc(projK*(v-center)/256);
+      const zoom=opts&&opts.zoomMode;
+      for(const L of f.layers){
+        const cv=layerSpriteCanvas(g.id,g.des,L.si,palette,palId,L.rev,(opts&&opts.mode)||'normal');
+        if(!cv)continue;
+        const px=proj(x+L.left,c[0]),py=proj(y+L.top,c[1]);
+        if(zoom)ctx.drawImage(cv,px,py,Math.max(1,Math.trunc(projK*L.sp[2]/256)),Math.max(1,Math.trunc(projK*L.sp[3]/256)));
+        else ctx.drawImage(cv,px,py);
+      }
     }
   }
   return f;
@@ -134,17 +159,17 @@ function glyphIndex(ch){
   if(ch>='0'&&ch<='9')return ch.charCodeAt(0)-18;
   return{'?':1,'!':2,'.':3,':':40,"'":41,'|':49,'~':46,'#':47,'%':45,'*':48}[ch]||0;
 }
-function glyphSprite(fontSize,numLet){
+function glyphSprite(fontSize,numLet){ // r27R-18 sprite exists (even outer_w=0) => advance applies
   const f=FONT[fontSize]||FONT[2];
   const des=D.allfix.des[f.des];const s=des.sprites[numLet+f.add];
-  return s&&s[2]?{des,s}:null;
+  return s?{des,s}:null; // null only when sprite data absent (unexported, e.g. alpha_numbers)
 }
 const glyphCache=new Map();
 function glyphCanvas(fontSize,numLet,palette,palId,color){
   const key=fontSize+'|'+numLet+'|'+palId+'|v'+palVersion+'|c'+(color||0);
   if(glyphCache.has(key))return glyphCache.get(key);
   const g=glyphSprite(fontSize,numLet);if(!g)return null;
-  const{des,s}=g;
+  const{des,s}=g;if(!s[2]||!s[3])return null; // zero-size glyph: no pixels, advance handled by caller
   const cv=document.createElement('canvas');cv.width=s[2];cv.height=s[3];
   const ctx=cv.getContext('2d');const im=ctx.createImageData(s[2],s[3]);const img=desImg(des);
   const orv=((color||0)*8)&0xFF;
