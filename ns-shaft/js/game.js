@@ -30,6 +30,9 @@ function defaultRecords(){return [0,1,2].map(()=>[5,4,3,2,1].map(f=>({floor:f,na
 let save={difficulty:2,floorFlag:7,music:1,sound:1,fast:0,records:defaultRecords(),lastName:"NAGI-P SOFT",regName:"",regId:""};
 try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&s.records)save=Object.assign(save,s);}catch(e){}
 function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}}
+/* 第四版 BGM 修復遷移：舊版 BGM 排程錯誤實際無聲，若舊存檔音樂被關閉，
+   一次性重置為原版預設「開」（0x4011a0），之後使用者仍可自行關閉。 */
+if(!save.bgmFixV4){save.music=1;save.bgmFixV4=1;persist();}
 window.addEventListener("beforeunload",persist);
 
 /* ---------- 原版亂數 LCG（0x401000，種子 GetTickCount @0x402620） ---------- */
@@ -116,7 +119,7 @@ function startGame(twoPlayer){
   $("#title-dialog").style.display="none";
   $("#touch2").classList.toggle("playing2",twoPlayer);
   updateMenu();
-  if(save.music)bgmPlay();
+  if(save.music)bgmPlay(true);
   draw();
 }
 function toTitle(){
@@ -137,73 +140,34 @@ function playSound(id,markDeath){
   if((id===112||id===113)&&markDeath)G.lastDeathSound=now;
 }
 
-/* ---------- BGM：BGM.MID 音符以 WebAudio 合成（音高/節奏照原檔，音色近似） ----------
+/* ---------- BGM：原版 BGM.MID 離線渲染音訊檔 + HTMLAudio loop（第四版修復） ----------
    原版時機（MCI）：開始/暫停恢復/音樂開關開啟時播放（0x408358/0x4084db/0x4088cb），
-   暫停/中止/死亡/關閉音樂時停止，播完由 MM_MCINOTIFY 重播（0x402fcf）；標題無 BGM。 */
-let audioCtx=null,bgmTimer=null,bgmNodes=[],bgmStartAt=0,bgmPlaying=false,bgmMaster=null,bgmAnalyser=null;
-function ensureAudio(){
-  if(!audioCtx){
-    try{
-      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-      // 主鏈：增益→壓縮→分析器→輸出（避免多聲道疊加破音，音量拉到可聽水準）
-      bgmMaster=audioCtx.createGain();bgmMaster.gain.value=0.9;
-      const comp=audioCtx.createDynamicsCompressor();
-      comp.threshold.value=-18;comp.ratio.value=8;
-      bgmAnalyser=audioCtx.createAnalyser();bgmAnalyser.fftSize=2048;
-      bgmMaster.connect(comp);comp.connect(bgmAnalyser);bgmAnalyser.connect(audioCtx.destination);
-    }catch(e){audioCtx=null;}
-  }
-  if(audioCtx&&audioCtx.state==="suspended")return audioCtx.resume().catch(()=>{});
-  return Promise.resolve();
+   暫停/中止/死亡/關閉音樂時停止，播完由 MM_MCINOTIFY 重播（0x402fcf）；標題無 BGM。
+   舊版根因：音符資料第一欄是絕對 tick，舊程式誤當 delta 累加排程，音符被排到
+   越來越遠（數秒後只剩零星單音），真機聽不到音樂；headless 分析器只量到開頭
+   和弦而誤判有聲。本版把 2,106 音符照原合成參數離線渲染成 sound/bgm.ogg
+   （Chrome/Android，loop 無縫）與 sound/bgm.mp3（Safari 相容），106.7 秒循環，
+   音量正規化 RMS 約 -16dBFS。主路徑只有 HTMLAudio，不再用 WebAudio 合成。
+   play() 必須在使用者手勢的同步呼叫鏈內執行（開始按鈕/選單/暫停恢復皆是），
+   否則手機瀏覽器自動播放政策會擋下。 */
+const bgmAudio=new Audio();
+bgmAudio.loop=true;
+bgmAudio.preload="auto";
+bgmAudio.volume=1;
+bgmAudio.src=bgmAudio.canPlayType('audio/ogg; codecs="vorbis"')?"sound/bgm.ogg":"sound/bgm.mp3";
+let bgmWanted=false; // 應播放狀態（遊玩中且音樂開）；實際狀態看 bgmAudio.paused
+function bgmPlay(restart){
+  bgmWanted=true;
+  if(restart){try{bgmAudio.currentTime=0;}catch(e){}}
+  try{const p=bgmAudio.play();if(p)p.catch(()=>{});}catch(e){}
 }
 function bgmStop(){
-  bgmPlaying=false;
-  if(bgmTimer){clearTimeout(bgmTimer);bgmTimer=null;}
-  for(const n of bgmNodes){try{n.stop();}catch(e){}}
-  bgmNodes=[];
+  bgmWanted=false;
+  try{bgmAudio.pause();}catch(e){}
 }
-function bgmPlay(){
-  if(bgmPlaying||!window.NS_BGM)return;
-  bgmPlaying=true;
-  ensureAudio().then(()=>{
-    if(!bgmPlaying||!audioCtx){bgmPlaying=false;return;}
-    startBgmLoop();
-  });
-}
-function startBgmLoop(){
-  const secPerTick=(window.NS_BGM.tempo/1e6)/window.NS_BGM.division;
-  const totalSec=window.NS_BGM.endTick*secPerTick;
-  const scheduleLoop=(startAt)=>{
-    if(!bgmPlaying)return;
-    let tick=0;
-    for(const [dt,dur,ch,pitch,vel] of window.NS_BGM.notes){
-      tick+=dt;
-      const t=startAt+tick*secPerTick,d=Math.max(0.05,dur*secPerTick);
-      if(ch===9){ // 鼓組：噪聲
-        const len=Math.min(0.2,d);
-        const buf=audioCtx.createBuffer(1,audioCtx.sampleRate*len,audioCtx.sampleRate);
-        const data=buf.getChannelData(0);
-        for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(1-i/data.length);
-        const src=audioCtx.createBufferSource();src.buffer=buf;
-        const f=audioCtx.createBiquadFilter();f.type=pitch<40?"lowpass":"highpass";f.frequency.value=pitch<40?300:6000;
-        const g=audioCtx.createGain();g.gain.value=vel/127*0.4;
-        src.connect(f).connect(g).connect(bgmMaster);
-        src.start(t);bgmNodes.push(src);
-      }else{
-        const o=audioCtx.createOscillator();
-        o.type=ch===3?"triangle":(ch===1?"sine":"square");
-        o.frequency.value=440*Math.pow(2,(pitch-69)/12);
-        const g=audioCtx.createGain();
-        const v=vel/127*(ch===0?0.14:0.24);
-        g.gain.setValueAtTime(v,t);
-        g.gain.exponentialRampToValueAtTime(0.0001,t+d);
-        o.connect(g).connect(bgmMaster);
-        o.start(t);o.stop(t+d+0.02);bgmNodes.push(o);
-      }
-    }
-    bgmTimer=setTimeout(()=>{bgmNodes=[];scheduleLoop(startAt+totalSec);},Math.max(0,(startAt+totalSec-audioCtx.currentTime-1)*1000));
-  };
-  scheduleLoop(audioCtx.currentTime+0.05);
+function ensureAudio(){
+  /* 手勢解鎖補啟動：遊玩中 BGM 若被自動播放政策擋下，任何手勢時同步補 play() */
+  if(bgmWanted&&save.music&&G.mode===0&&bgmAudio.paused)bgmPlay(false);
 }
 
 /* ---------- 平台捲動與回收（0x4053e3） ---------- */
@@ -789,12 +753,8 @@ function bindTouch(id,bit){
 bindTouch("#touch-left",1);bindTouch("#touch-right",2);
 bindTouch("#touch2-left",4);bindTouch("#touch2-right",8);
 $("#touch-pause").addEventListener("click",()=>{ensureAudio();togglePause();});
-/* 音訊解鎖（平台適配）：瀏覽器自動播放政策下，任何手勢都嘗試 resume；
-   遊玩中若 BGM 因政策未啟動，手勢時補啟動（空間 iframe/手機觸控皆適用） */
-function unlockAudio(){
-  ensureAudio();
-  if(G.mode===0&&save.music&&!bgmPlaying)bgmPlay();
-}
+/* 音訊解鎖（平台適配）：遊玩中 BGM 若被自動播放政策擋下，任何手勢同步補 play() */
+function unlockAudio(){ensureAudio();}
 document.addEventListener("pointerdown",unlockAudio,true);
 document.addEventListener("keydown",unlockAudio,true);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)unlockAudio();});
@@ -856,13 +816,11 @@ requestAnimationFrame(loop);
 window.__ns={G,save,startGame,tickPlay,verifyRegId,draw,TICK_MS,renderPositions,
   get renderAlpha(){return Math.min(acc/TICK_MS,1);},
   get portraitLayout(){return portraitLayout;},
-  get audioState(){return audioCtx?audioCtx.state:null;},
-  get bgmPlaying(){return bgmPlaying;},
-  get bgmNodeCount(){return bgmNodes.length;},
-  bgmLevel(){ // 分析器 RMS（測試用，證明 BGM 真的在輸出）
-    if(!bgmAnalyser)return 0;
-    const a=new Float32Array(bgmAnalyser.fftSize);
-    bgmAnalyser.getFloatTimeDomainData(a);
-    let s=0;for(const v of a)s+=v*v;
-    return Math.sqrt(s/a.length);
-  }};
+  get bgmPaused(){return bgmAudio.paused;},
+  get bgmTime(){return bgmAudio.currentTime;},
+  get bgmDuration(){return bgmAudio.duration;},
+  get bgmReady(){return bgmAudio.readyState;},
+  get bgmSrc(){return bgmAudio.currentSrc||bgmAudio.src;},
+  get bgmWanted(){return bgmWanted;},
+  bgmAudio,
+};
