@@ -1662,3 +1662,49 @@ canvas#game{will-change:transform}
    只借掌機排列法,無遊戲機造型。 */
 #joystick::before{content:'';position:absolute;inset:-14px;border-radius:50%}
 #joystick-knob{will-change:transform}
+
+/* ===== R66 熱修:橫版水球按鍵與搖桿同高(使用者指定保留) =====
+   僅 pointer:coarse + landscape,豎版與桌機不動。
+   R62 橫版右欄道具在上、水球在下整串靠底,水球中心比搖桿
+   中心低約53px(844x390)。R66:右欄改只占中列(與搖桿同列),
+   欄高=搖桿高、水球在欄內垂直置中,故水球中心與搖桿中心
+   同高;道具鈕改絕對定位在欄上方,不再把水球往下推。
+   只借掌機排列法,無遊戲機造型。手機排列屬 HTML 適配,
+   非原版規則,揭露。搖桿順滑(R62)不變。 */
+@media (pointer:coarse) and (orientation:landscape){
+  #wrap:has(#touch-game:not(.hidden)){
+    grid-template-areas:"pause stage ." "left stage right" "left stage actions"}
+  #wrap:has(#touch-game:not(.hidden)) #touch-right{
+    align-self:center;position:relative;
+    height:min(17vw,34dvh);justify-content:center;
+    padding-bottom:0;
+    /* 搖桿跨中列+動作列置中,右欄只占中列,中心差=動作列高/2 */
+    transform:translateY(calc((min(9vw,15dvh) + 1.5vh)/2))}
+  #wrap:has(#touch-game:not(.hidden)) .touch-item{
+    position:absolute;left:50%;bottom:calc(100% + .8vh);
+    transform:translateX(-50%)}
+}
+
+/* ===== R67 十字鍵(雪克星球2寫法移植,HTML適配非原版規則) =====
+   使用者指定:把雪克星球2(shake2_html)十字鍵寫法改給本遊戲用。
+   雪克原寫法只有豎版十字、橫版圓形;本輪依使用者要求橫豎版
+   都十字(適配差異,揭露)。#joystick 尺寸/位置/排列完全不變,
+   只換外觀:外框透明無邊,十字本體 #joystick-base inset:6px
+   深藍 rgba(52,64,140,.85) clip-path 十字多邊形(34%/66%),
+   四向白箭頭15px,中心小圓鈕26%深藍 rgba(16,22,64,.9)。
+   #joystick::before 仍為 R62 感應區外擴14px,不與箭頭衝突
+   (箭頭為 base 內 i 元素,位於十字臂內不被 clip 裁掉)。
+   只借掌機排列法,無遊戲機造型。 */
+#joystick{background:none;border:none;border-radius:0;box-shadow:none}
+#joystick-base{position:absolute;inset:6px;background:rgba(52,64,140,.85);
+  clip-path:polygon(34% 0,66% 0,66% 34%,100% 34%,100% 66%,66% 66%,66% 100%,34% 100%,34% 66%,0 66%,0 34%,34% 34%);
+  pointer-events:none}
+#joystick.pressed #joystick-base{filter:brightness(1.35)}
+.dpad-arrow{position:absolute;font-style:normal;font-size:15px;line-height:1;
+  color:rgba(255,255,255,.85);pointer-events:none}
+.dpad-up{left:50%;top:7%;transform:translateX(-50%)}
+.dpad-down{left:50%;bottom:7%;transform:translateX(-50%)}
+.dpad-left{left:7%;top:50%;transform:translateY(-50%)}
+.dpad-right{right:7%;top:50%;transform:translateY(-50%)}
+#joystick-knob{width:26%;height:26%;background:rgba(16,22,64,.9);
+  border:2px solid rgba(255,255,255,.5);box-shadow:0 1px 4px rgba(0,0,0,.5);z-index:1}

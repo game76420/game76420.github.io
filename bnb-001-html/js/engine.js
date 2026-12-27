@@ -144,8 +144,8 @@
   var roomPage = 0, shopPage = 0, shopCat = 'item', shopSubSel = {}, readyFlag = false, startGlyphUntil = 0, hurryGlyphUntil = 0;
   var seatOpen = null, aiTeam = [null,null,null,null,null,null,null,null], /* R29 AI隊別: null=敵隊預設, 0-7指定(單機控制,原版座位/ImgTeam素材) */ aiColor = [null,null,null,null,null,null,null,null], /* R39 AI顏色: null=跟隨隊伍, 0-7指定後與隊伍獨立(單機功能揭露;同隊可不同色/不同隊可同色,敵我判定只看隊伍) */ buyAllArmed = false, buyAllTimer = 0, cartEmptyArmed = false, chatBalloonUntil = 0, roundTrapped = false;
   var loadInFlight = false, lastDlgFocus = null, aiLevelSeatCursor = null;
-  function aiTeamOf(i){ if (aiTeam[i] != null) return aiTeam[i]; var rel35 = i - (mode === '2p' ? 2 : 1); return rel35 % 2 === 0 ? (teamSel + 1) % 8 : teamSel; } /* R35 預設交錯分隊(敵/隊友/敵,預設3AI=2v2合原版等額),非固定一隊;單機預設揭露 */
-  function aiColorOf(i){ return aiColor[i] != null ? aiColor[i] : aiTeamOf(i); } /* R39 顏色未指定跟隨隊伍,指定後獨立 */
+  function aiTeamOf(i){ if (aiTeam[i] != null) return aiTeam[i]; return (teamSel + 1) % 8; } /* R66 使用者指定預設1VS3PC:全部電腦同一敵隊(取代R35交錯2v2預設);仍可點隊徽自由改隊,單機預設揭露 */
+  function aiColorOf(i){ if (aiColor[i] != null) return aiColor[i]; var rel66 = i - (mode === '2p' ? 2 : 1); return (teamSel + 1 + ((rel66 % 7) + 7) % 7) % 8; } /* R66 預設每台電腦顏色不同且異於玩家(隊伍同為敵隊,顏色獨立R39);點人物仍可改色 */
   var spectateMode = false; /* R42 觀戰加速保底;不再拆隊互獵 */
   var lastWinTeam42 = null; /* R42 結算勝隊(多隊正確標籤) */
   var startLockUntil = 0, timerGoAt = 0, shopPickedOffset = {}, lastQuickMap = '', chanSelRow = 0, loadErrorShown = false, titlePlayed = false;
@@ -1917,24 +1917,34 @@
       }
       return moved;
     };
-    if (d[0] !== 0) { /* R14 吸附逐幀靠攏不瞬移穿牆角 */
-      var dySnap = Math.sign(cy - e.y) * Math.min(sp, Math.abs(cy - e.y)) /* R24 S1 輔助量<=剩餘距離 Fx0x48d080 */;
-      if (dySnap) tryMove23(0, dySnap);
-    } else {
-      var dxSnap = Math.sign(cx - e.x) * Math.min(sp, Math.abs(cx - e.x)) /* R24 S1 */;
-      if (dxSnap) tryMove23(dxSnap, 0);
-    }
-    if (tryMove23(d[0] * sp, d[1] * sp)) { e.moving = true; }
+    /* R66 控制恆速重做(基準R62;使用者指定保留恆速、轉彎吸附不要):
+     * 不加R63選通暢行/列的轉彎吸附(不自動滑向別的行/列),
+     * 只保留R62原有往目前格中心靠攏(Fx0x48d080,R24 S1輔助量
+     * <=剩餘距離;R65全刪吸附後AI自殺,故不刪)。R62吸附sp與
+     * 主移動sp同幀疊加,斜向合成最高sqrt2倍、貼牆吸附+滑行
+     * 最高2倍,感覺突然加速。修:每幀總位移上限=sp,吸附與
+     * 主移動合成向量等比縮放,貼牆滑行只用剩餘額度。 */
+    var off66 = d[0] !== 0 ? cy - e.y : cx - e.x;
+    var snap66 = Math.sign(off66) * Math.min(sp, Math.abs(off66));
+    var pvx66 = d[0] !== 0 ? 0 : snap66, pvy66 = d[0] !== 0 ? snap66 : 0;
+    var mag66 = Math.hypot(pvx66 + d[0] * sp, pvy66 + d[1] * sp);
+    var sc66 = mag66 > sp ? sp / mag66 : 1;
+    var startX66 = e.x, startY66 = e.y;
+    if (pvx66 || pvy66) tryMove23(pvx66 * sc66, pvy66 * sc66);
+    if (tryMove23(d[0] * sp * sc66, d[1] * sp * sc66)) { e.moving = true; }
     else {
-      /* 貼牆滑行：往格中心靠攏，避免 AI 卡在轉角 */
-      if (d[0] !== 0 && Math.abs(e.y - cy) > 2) {
-        var sy = e.y + Math.sign(cy - e.y) * Math.min(sp, Math.abs(cy - e.y));
-        if (!blockedAt(e, e.x, sy)) { e.y = sy; e.moving = true; }
-      } else if (d[1] !== 0 && Math.abs(e.x - cx) > 2) {
-        var sx = e.x + Math.sign(cx - e.x) * Math.min(sp, Math.abs(cx - e.x));
-        if (!blockedAt(e, sx, e.y)) { e.x = sx; e.moving = true; }
+      /* 貼牆滑行:往目前格中心靠攏避免AI卡轉角,只用剩餘額度 */
+      var used66 = Math.hypot(e.x - startX66, e.y - startY66);
+      var remain66 = Math.max(0, sp - used66);
+      var offNow66 = d[0] !== 0 ? cy - e.y : cx - e.x;
+      if (remain66 > 0 && Math.abs(offNow66) > 2) {
+        var slide66 = Math.sign(offNow66) *
+          Math.min(remain66, Math.abs(offNow66));
+        if (d[0] !== 0) { if (tryMove23(0, slide66)) e.moving = true; }
+        else if (tryMove23(slide66, 0)) e.moving = true;
       }
     }
+    if (e.x !== startX66 || e.y !== startY66) e.moving = true;
     sweepPassIds(e);
   }
 
@@ -3387,6 +3397,21 @@
      * 「水球/道具/人物不被下方屋頂切」(LAYER_ORDER_EVIDENCE:
      * Fx CGameMap::Draw 0x4139c0 分段、static Draw 0x49c940 只畫
      * 閃爍,主圖非逐列繪製)。實際繪製點見 drawMidLayer40。 */
+    /* R66 公墓04穿牆重做(基準R62,fixed63-65作廢不沿用):
+     * R62只補人物隱藏,水球放進房子十字通道仍畫在屋頂上
+     * (使用者影片左下/右下房子屋頂藍水球),水柱/飛鏢/陷阱/
+     * 口香糖同理。原版證據:水球Draw 0x4830b0、水柱0x494440、
+     * 飛鏢0x47dd60、陷阱0x47dea0、口香糖0x47de00皆查所在格
+     * passable tile(0x412ce0取格驗類別3),valid時跳過繪製,
+     * 與人物0x48fa80同一套躲藏機制。空中水球不隱藏。
+     * 已燒毀deco不隱藏(valid對應推定,同R62)。只改繪製,
+     * 不動移動/碰撞/AI。 */
+    function passableCell66(gx, gy) {
+      var c = mapData && mapData.grid && mapData.grid[gy] &&
+        mapData.grid[gy][gx];
+      return !!(c && c.object && /_Passable\/|_Passble\//.test(c.object) &&
+        !burnedDeco52[gx + ',' + gy]);
+    }
     function drawFootprint25(fp) {
       var dirCap = fp.dir[0].toUpperCase() + fp.dir.slice(1);
       var sprite = fp.kind === 'sand' ? 'Game/KartSand_' + dirCap + '00'
@@ -3400,6 +3425,7 @@
     }
     /* 水柱：原版 Bomb/Fire00 影格（Flame/Flame 定義），依方向取影格組 */
     function drawSplashTile25(s, t) {
+        if (passableCell66(t.x, t.y)) return; /* R66 水柱進passable格隱藏 */
         /* Flame/Flame OT 50 動畫：FireC<威力>/Fire<LURD><距離> 影格序（每幀1 tick） */
         var idx = flameFrameIndex(s, t);
         if (idx < 0) return; /* R37 該格動畫已結束 */
@@ -3412,6 +3438,8 @@
         }
     }
     function drawDart25(d) {
+      if (passableCell66(Math.floor(d.x / TILE),
+          Math.floor(d.y / TILE))) return; /* R66 飛鏢進passable格隱藏(格換算推定) */
       var idx = { left: 0, up: 1, right: 2, down: 3 }[d.dir];
       /* 推定補幀 Shadow 007：飛鏢小影 */
       var dsh = frameImage('Shadow/Shadow', 7);
@@ -3435,6 +3463,8 @@
       if (img) ctx.drawImage(img, it.gx * TILE, it.gy * TILE - 27);
     }
     function drawHazard25(h) {
+      if ((h.kind === 'trap' || h.kind === 'bond') &&
+          passableCell66(h.gx, h.gy)) return; /* R66 陷阱/口香糖進passable格隱藏 */
       var sprite = h.kind === 'banana' ? 'Item/BananaGround'
         : h.kind === 'bond' ? 'Item/BondGround'
         : h.kind === 'pin' ? 'Item/PushpinGround' : 'Item/TrapGround';
@@ -3450,6 +3480,8 @@
       if (img) drawSprite(img, h.gx * TILE + 20, (h.gy + 1) * TILE, 40); /* R52 B 危害地面原生寬40(frames.json) */
     }
     function drawBalloon25(b) {
+      if (!(b.airT > 0 && b.airTo) &&
+          passableCell66(b.gx, b.gy)) return; /* R66 地面水球進passable格隱藏,不畫屋頂上 */
       /* 推定補幀 Shadow：遙控011 方影、空心008 小影、滑動004-006 輪替、一般010 圓影 */
       var bshF = b.remote ? 11 : b.hollow ? 8 : b.slide
         ? [4, 5, 6][Math.floor(elapsed * 10) % 3] : 10;
@@ -6191,9 +6223,9 @@
      * (敵數/難度/時限/掉率為單機自設,非原版證據,報告標明) */
     if (lastChannelApplied === channel && seatOpen) return;
     enemyCountSetting = 3; difficulty = 'normal'; timeLimit = 180; dropRate = 0.38;
-    if (channel === 'normal') { enemyCountSetting = 2; difficulty = 'easy'; }
-    if (channel === 'special') { enemyCountSetting = 5; }
-    if (channel === 'premium') { enemyCountSetting = 4; } /* 單機預設差別，非原版證據 */
+    if (channel === 'normal') { difficulty = 'easy'; }
+    /* R66 使用者指定:進入遊戲預設1玩家VS3電腦,各頻道皆3台
+     * (取代舊頻道敵數2/5/4單機預設);座位仍可手動增減。 */
     /* H11：切換頻道時重建座位預設，同頻道重進保留玩家座位設定 */
     if (!seatOpen || lastChannelApplied !== channel) {
       seatOpen = [true,true,true,true,true,true,true,true].map(function (v, i) {
@@ -7454,131 +7486,112 @@
       });
     });
   }
-  /* R62 手機方向搖桿順滑化(HTML 適配,非原版規則;使用者反映
-   * 「用手機玩方向鍵很卡不好操控」)。改前實測(fixed61,合成
-   * PointerEvent 量測,見 round62_evidence/bench_before.log):
-   * 死區 max(10,寬*12%)=豎版20px,占搖桿頭行程49px的41%,拇指
-   * 要拖很遠才開始動;固定圓心判定,拖到右邊再反向要滑110px、
-   * 轉向上要滑91px才換向;45度附近無遲滯,斜向來回掃方向翻轉
-   * 9次,人物在轉角抖動;每次 pointermove 都 getBoundingClientRect
-   * +knob.offsetWidth 強制版面讀取。
-   * 改法:死區縮至寬*4.5%(豎版約8px,放開/回中心仍停止);
-   * 換向改錨點滑動判定——以目前方向確立點為錨,拇指再滑約
-   * 寬*7%(約12px)且新方向占優(軸遲滯1.25倍防斜向抖動)即換向,
-   * 不必滑回圓心另一側;版面尺寸只在按下/旋轉時量一次快取,
-   * move 用 getCoalescedEvents 取最新點、passive 監聽,不逐次量
-   * 版面;第二指壓上搖桿時登記,主指放開由第二指接管不中斷;
-   * 搖桿頭 translate3d 合成層。放開停止、回中心停止、多點觸控
-   * 與水球同時按、被困掙脫計數語意不變。 */
+  /* R67 十字鍵(雪克星球2寫法移植,HTML適配非原版規則;使用者
+   * 指定「把雪克星球2的十字鍵寫法改成給這個遊戲用」)。
+   * 判定照雪克 stickMove(shake2_html/game/js/main.js):固定
+   * 圓心向量 dx,dy;dist<8px 死區無方向(回中心停止);方向
+   * 遲滯1.25倍——目前水平時垂直須 |dy|>|dx|*1.25 才換軸,
+   * 反之亦然,對角附近不抖;圓鈕跟隨手指、位移夾限
+   * max=寬/2-14;pointer capture、滑動不放開即可換向、放開/
+   * 取消重置圓鈕與方向。移除 R62 錨點滑動判定(refX/refY)。
+   * 保留 BnB 語意:touchDir、joy.dataset.dir、被困掙脫計數
+   * (方向改變時 player.escape+=1.6)、第二指登記接管、
+   * getCoalescedEvents、版面快取(按下/旋轉才量)、translate3d
+   * 圓鈕、多點觸控同時按水球、blur/visibility reset。
+   * 雪克原寫法只有豎版十字、橫版圓形;本輪橫豎版都十字
+   * (使用者要求,適配差異揭露)。尺寸/位置/排列不變。 */
   (function () {
     var joy = $('joystick'), knob = $('joystick-knob');
     if (!joy || !knob) return;
-    var activeId = null, pointers62 = {};
-    var cx62 = 0, cy62 = 0, w62 = 0, travel62 = 0;
-    var cur62 = null, refX62 = 0, refY62 = 0, knobX62 = 0, knobY62 = 0;
-    function refresh62() {
+    var activeId = null, pointers67 = {};
+    var cx67 = 0, cy67 = 0, w67 = 0;
+    var cur67 = null, knobX67 = 0, knobY67 = 0;
+    function refresh67() {
       var r = joy.getBoundingClientRect();
-      cx62 = r.left + r.width / 2; cy62 = r.top + r.height / 2;
-      w62 = r.width;
-      travel62 = Math.max(0, r.width / 2 - knob.offsetWidth / 2);
+      cx67 = r.left + r.width / 2; cy67 = r.top + r.height / 2;
+      w67 = r.width;
     }
-    function setKnob62(dx, dy) {
-      if (Math.abs(dx - knobX62) < 0.5 && Math.abs(dy - knobY62) < 0.5)
+    function setKnob67(dx, dy) {
+      if (Math.abs(dx - knobX67) < 0.5 && Math.abs(dy - knobY67) < 0.5)
         return;
-      knobX62 = dx; knobY62 = dy;
+      knobX67 = dx; knobY67 = dy;
       knob.style.transform = 'translate(-50%,-50%) translate3d(' +
         dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0)';
     }
-    function applyDir62(dir) {
-      if (dir !== cur62 && dir && state === 'playing' &&
+    function applyDir67(dir) {
+      if (dir !== cur67 && dir && state === 'playing' &&
           screen === 'main' && player && player.trapped > 0)
         player.escape += 1.6;
-      cur62 = dir;
+      cur67 = dir;
       touchDir = (state === 'playing') ? dir : null;
       joy.dataset.dir = dir || '';
     }
-    function dominant62(dx, dy) {
-      return Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left')
-                                           : (dy > 0 ? 'down' : 'up');
-    }
-    function update62(x, y) {
-      var dx = x - cx62, dy = y - cy62;
-      var len = Math.hypot(dx, dy);
+    function update67(x, y) {
+      var dx = x - cx67, dy = y - cy67;
+      var dist = Math.hypot(dx, dy), max67 = w67 / 2 - 14;
       var kx = dx, ky = dy;
-      if (len > travel62 && len > 0) {
-        kx = dx / len * travel62; ky = dy / len * travel62;
+      if (dist > max67 && dist > 0) {
+        kx = dx * max67 / dist; ky = dy * max67 / dist;
       }
-      setKnob62(kx, ky);
-      var deadIn62 = Math.max(7, w62 * 0.045);
-      if (len <= deadIn62 * 0.6) { /* 回中心停止 */
-        refX62 = x; refY62 = y;
-        if (cur62) applyDir62(null);
+      setKnob67(kx, ky);
+      if (dist < 8) { /* 死區8px:回中心停止 */
+        if (cur67) applyDir67(null);
         return;
       }
-      if (!cur62) {
-        if (len >= deadIn62) {
-          refX62 = x; refY62 = y;
-          applyDir62(dominant62(dx, dy));
-        }
-        return;
+      /* 方向遲滯1.25倍:斜滑不抖動換軸(雪克 stickMove) */
+      var horiz = Math.abs(dx) > Math.abs(dy), dir;
+      if (cur67 === 'left' || cur67 === 'right') {
+        dir = (!horiz && Math.abs(dy) > Math.abs(dx) * 1.25)
+          ? (dy > 0 ? 'down' : 'up') : (dx > 0 ? 'right' : 'left');
+      } else if (cur67 === 'up' || cur67 === 'down') {
+        dir = (horiz && Math.abs(dx) > Math.abs(dy) * 1.25)
+          ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+      } else {
+        dir = horiz ? (dx > 0 ? 'right' : 'left')
+                    : (dy > 0 ? 'down' : 'up');
       }
-      var ux = x - refX62, uy = y - refY62;
-      var thresh62 = Math.max(10, w62 * 0.07);
-      if (Math.hypot(ux, uy) < thresh62) return;
-      var cand62 = dominant62(ux, uy);
-      var curHoriz62 = (cur62 === 'left' || cur62 === 'right');
-      var candHoriz62 = (cand62 === 'left' || cand62 === 'right');
-      if (cand62 !== cur62 && curHoriz62 !== candHoriz62) {
-        /* 軸遲滯:新軸須占優1.25倍才換軸,45度附近不抖動 */
-        var curAxis62 = curHoriz62 ? Math.abs(ux) : Math.abs(uy);
-        var candAxis62 = candHoriz62 ? Math.abs(ux) : Math.abs(uy);
-        if (candAxis62 <= curAxis62 * 1.25) cand62 = cur62;
-      }
-      refX62 = x; refY62 = y;
-      if (cand62 !== cur62) applyDir62(cand62);
+      if (dir !== cur67) applyDir67(dir);
     }
     function resetJoy() {
-      activeId = null; pointers62 = {};
-      joy.classList.remove('pressed'); setKnob62(0, 0);
-      if (cur62) applyDir62(null);
+      activeId = null; pointers67 = {};
+      joy.classList.remove('pressed'); setKnob67(0, 0);
+      if (cur67) applyDir67(null);
       touchDir = null; joy.dataset.dir = '';
     }
     joy.addEventListener('pointerdown', function (ev) {
       ev.preventDefault();
-      pointers62[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      pointers67[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
       if (activeId !== null) return; /* 第二指登記待接管 */
       activeId = ev.pointerId;
       try { joy.setPointerCapture(ev.pointerId); } catch (e) {}
       joy.classList.add('pressed');
-      refresh62();
-      refX62 = ev.clientX; refY62 = ev.clientY;
-      update62(ev.clientX, ev.clientY);
+      refresh67();
+      update67(ev.clientX, ev.clientY);
     });
     joy.addEventListener('pointermove', function (ev) {
-      var rec62 = pointers62[ev.pointerId];
-      if (rec62) { rec62.x = ev.clientX; rec62.y = ev.clientY; }
+      var rec67 = pointers67[ev.pointerId];
+      if (rec67) { rec67.x = ev.clientX; rec67.y = ev.clientY; }
       if (ev.pointerId !== activeId) return;
       var x = ev.clientX, y = ev.clientY;
       if (ev.getCoalescedEvents) {
-        var list62 = ev.getCoalescedEvents();
-        if (list62 && list62.length) {
-          var last62 = list62[list62.length - 1];
-          x = last62.clientX; y = last62.clientY;
+        var list67 = ev.getCoalescedEvents();
+        if (list67 && list67.length) {
+          var last67 = list67[list67.length - 1];
+          x = last67.clientX; y = last67.clientY;
         }
       }
-      update62(x, y);
+      update67(x, y);
     }, { passive: true });
     ['pointerup', 'pointercancel'].forEach(function (type) {
       joy.addEventListener(type, function (ev) {
-        delete pointers62[ev.pointerId];
+        delete pointers67[ev.pointerId];
         if (ev.pointerId !== activeId) return;
-        var rest62 = Object.keys(pointers62);
-        if (rest62.length) { /* 主指放開,第二指接管不中斷 */
-          activeId = isNaN(+rest62[0]) ? rest62[0] : +rest62[0];
-          var p62 = pointers62[rest62[0]];
-          refX62 = p62.x; refY62 = p62.y;
-          cur62 = null;
-          update62(p62.x, p62.y);
+        var rest67 = Object.keys(pointers67);
+        if (rest67.length) { /* 主指放開,第二指接管不中斷 */
+          activeId = isNaN(+rest67[0]) ? rest67[0] : +rest67[0];
+          var p67 = pointers67[rest67[0]];
+          cur67 = null;
+          update67(p67.x, p67.y);
           return;
         }
         ev.preventDefault(); resetJoy();
@@ -7586,7 +7599,7 @@
     });
     window.addEventListener('blur', resetJoy);
     window.addEventListener('resize', function () {
-      if (activeId !== null) refresh62();
+      if (activeId !== null) refresh67();
     });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) resetJoy();
