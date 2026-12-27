@@ -1,0 +1,225 @@
+/* 《賭神2000》game2：原版 640x480 邏輯畫布，整體等比縮放。
+   原畫面內不放自創 UI；手機按鈕列只在畫面下方外加（使用者追加適配）。 */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#000;color:#fff;height:100%;overflow:hidden;
+  font-family:"MingLiU","PMingLiU","細明體","Noto Serif TC","Songti TC",serif}
+#wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100dvh;width:100vw;background:#000}
+#stage{position:relative;flex:none;background:#000;overflow:hidden}
+#canvas{position:absolute;left:0;top:0;width:640px;height:480px;transform-origin:0 0;background:#000;
+  overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;
+  cursor:auto}
+.el{position:absolute;background-repeat:no-repeat}
+img.el{display:block}
+.txt{position:absolute;white-space:pre-wrap;word-break:break-all;line-height:1.35;pointer-events:none}
+button.hot{position:absolute;background:transparent;border:0;padding:0;margin:0;color:transparent;
+  font-size:1px;cursor:pointer}
+button.hot:disabled{cursor:default}
+.dim{filter:brightness(.45)}
+/* 對話框固定化（使用者追加適配）：框內文字捲軸區，框與按鈕不隨文字變動 */
+.dlg-scroll{position:absolute;overflow-y:auto;overflow-x:hidden;
+  white-space:pre-wrap;word-break:break-all;pointer-events:auto;
+  scrollbar-width:thin;scrollbar-color:#8a6d2f rgba(0,0,0,.35);
+  -webkit-overflow-scrolling:touch;touch-action:pan-y}
+.dlg-scroll::-webkit-scrollbar{width:8px}
+.dlg-scroll::-webkit-scrollbar-thumb{background:#8a6d2f;border-radius:4px}
+.dlg-scroll::-webkit-scrollbar-track{background:rgba(0,0,0,.35)}
+video.el{object-fit:fill;background:#000}
+#touchBar{display:none}
+@media (orientation:portrait){
+  #wrap{justify-content:flex-start}
+  /* 豎版大按鈕排列（使用者追加適配）：同類選擇成組在上方捲動區；
+     底列左=返回/離開/取消/危險、右=主要操作（最大最亮、右下拇指區），
+     兩者拉開距離防誤觸；底列永遠看得到，不被捲動區擠掉。 */
+  #touchBar{display:flex;flex-direction:column;width:100vw;min-height:0;
+    padding:2.5vw 2vw calc(3vw + env(safe-area-inset-bottom,0px));background:#000;flex:1;min-height:0;overflow:hidden}
+  .tb-scroll{display:flex;flex-wrap:wrap;gap:2vw;justify-content:center;
+    align-content:flex-start;overflow:hidden;flex:1 1 auto;min-height:0;width:100%;align-content:space-evenly;
+    padding:0.5vw 0.5vw 4vw;scroll-padding-bottom:4vw;
+    touch-action:manipulation}
+  /* 按鈕不得被切：捲動區可縮、底列常駐完整（flex:none 在 .tb-bottom），
+     最後一顆捲到底完整露出並留底部間距；不設固定 max-height 擠掉底列 */
+  .tb-bottom{display:flex;justify-content:space-between;align-items:flex-end;
+    gap:4vw;width:100%;flex:none;padding-top:2vw;margin-top:auto}
+  .tb-left,.tb-center,.tb-right{display:flex;flex-wrap:nowrap;gap:2vw;align-items:flex-end}
+  .tb-bottom.tb-many{flex-wrap:wrap}
+  .tb-bottom.tb-many .tb-center{order:-1;flex:1 1 100%;justify-content:center}
+  .tb-left{flex:none}.tb-center{flex:1 1 auto;min-width:0}.tb-right{flex:none}
+  #touchBar .tb-center button{flex:1 1 auto;min-width:0;padding-left:1.5vw;padding-right:1.5vw;font-size:3.8vw}
+  #touchBar .tb-bottom button.tb-primary{min-width:24vw;padding-left:3vw;padding-right:3vw}
+  .tb-center{justify-content:center;margin:0 auto}
+  .tb-right{margin-left:auto;justify-content:flex-end}
+  #touchBar button{font-family:inherit;font-size:4.9vw;line-height:1.25;
+    padding:2.2vw 4.2vw;min-height:min(12vw,7dvh);background:#2a1c10;color:#ffe680;
+    border:1px solid #8a6d2f;border-radius:2vw;touch-action:manipulation;white-space:nowrap}
+  #touchBar button:disabled{opacity:.35}
+  #touchBar button.tb-primary{font-size:5.8vw;font-weight:bold;
+    padding:3vw 7vw;min-height:min(14.5vw,8dvh);min-width:30vw;background:#7a5510;
+    color:#fff3b0;border:2px solid #ffd83d;box-shadow:0 0 10px rgba(255,216,61,.35)}
+  #touchBar button.tb-back{background:#1c140c;color:#cbb26a}
+  #touchBar button.tb-secondary{background:#241a0e;color:#ffe680}
+  #touchBar button.tb-danger{background:#33120e;color:#ff9d8a;border-color:#a03a2a}
+  #touchBar button.tb-sub{font-size:4.2vw;min-height:10.5vw;padding:2vw 3vw;
+    color:#cbb26a}
+  #touchBar button.tb-active{outline:3px solid #ffd83d;outline-offset:-1px;
+    background:#5a3d0d;color:#fff3b0}
+  #touchBar button.tb-chip{flex:1 1 28%}
+  /* 密度分級一屏排完：按鈕多改多欄縮高，不捲動不切掉 */
+  #touchBar[data-density="2"] .tb-scroll button{flex:1 1 30%;
+    min-height:min(10vw,6dvh);font-size:4.3vw;padding:1.6vw 1.5vw}
+  #touchBar[data-density="3"] .tb-scroll button{flex:1 1 22%;
+    min-height:min(9vw,5.5dvh);font-size:3.5vw;padding:1.2vw .8vw}
+  #touchBar[data-density="4"] .tb-scroll button{flex:1 1 22%;
+    min-height:min(8vw,5dvh);font-size:3.6vw;padding:1vw .6vw}
+  /* 選單型頁面：直列大按鈕，符合玩家習慣 */
+  #touchBar[data-screen="menu"] .tb-scroll,
+  #touchBar[data-screen="rpgmenu"] .tb-scroll,
+  #touchBar[data-screen="quiz"] .tb-scroll{
+    flex-direction:column;flex-wrap:nowrap;align-items:center;
+    justify-content:flex-start}
+  #touchBar[data-screen="quiz"] .tb-scroll button{
+    min-height:min(10.5vw,6dvh);padding:1.6vw 4.2vw}
+  #touchBar[data-screen="menu"] .tb-scroll button,
+  #touchBar[data-screen="rpgmenu"] .tb-scroll button,
+  #touchBar[data-screen="quiz"] .tb-scroll button{width:78vw}
+  /* 挑戰選人：四欄成組 */
+  #touchBar[data-screen="series"] .tb-scroll button{flex:1 1 21%}
+  /* 城鎮場所：兩欄成組 */
+  #touchBar[data-screen="town"] .tb-scroll button{flex:1 1 42%}
+  /* 生辰八字：年月日時成對橫排四列（年減|年加…），縮高同屏完整可見，
+     時加減與底列確定/放棄不被切（使用者回報修正） */
+  #touchBar[data-screen="birth"] .tb-scroll button{
+    flex:1 1 42%;min-height:10vw;padding:1.8vw 2vw;font-size:5vw}
+  #touchBar[data-screen="birth"]{padding-top:1.5vw}
+}
+
+/* 手機豎版大撲克牌（使用者追加適配，非原版畫面）：只在豎版、且有牌局手牌時
+   出現在原畫面＋按鈕列下方空白區（body.pc-active 由 js/portrait_cards.js
+   控制）；桌機與橫版 display:none，原畫面與按鈕列版面不變。 */
+#portraitCards{display:none}
+@media (orientation:portrait){
+  body.pc-active #touchBar{flex:none}
+  /* 大牌同屏高度預算（game10 修真機大牌被切+按鈕散亂）：按鈕列緊湊成組
+     提示3x2→輔助列→決策列(離開/過牌/出牌)，不直列置中佔高擠掉大牌 */
+  body.pc-active #touchBar{padding:1.2vw 2vw 1vw}
+  body.pc-active .tb-scroll{gap:1.6vw;padding:0 0 1.2vw;
+    align-content:flex-start}
+  body.pc-active #touchBar .tb-scroll button{
+    min-height:min(9.5vw,5.2dvh);font-size:4.3vw;padding:1.2vw 1vw}
+  body.pc-active .tb-bottom{padding-top:1.2vw;gap:2.5vw;align-items:stretch}
+  body.pc-active #touchBar .tb-bottom button{
+    min-height:min(11vw,6dvh);font-size:4.6vw;padding:1.4vw 2vw}
+  body.pc-active #touchBar .tb-bottom button.tb-primary{
+    min-height:min(12vw,6.5dvh);min-width:24vw;font-size:5.4vw;padding:1.6vw 4vw}
+  body.pc-active #touchBar .tb-left button{min-width:16vw;white-space:nowrap}
+  body.pc-active #touchBar .tb-center:has(>button:only-child){flex:0 1 38vw}
+  body.pc-active #touchBar .tb-center button{font-size:4.3vw}
+  #portraitCards{flex:1;min-height:0;width:100vw;flex-direction:column;
+    align-items:stretch;justify-content:flex-start;
+    padding:.6vw 2vw calc(1.5vw + env(safe-area-inset-bottom,0px));
+    background:#000;overflow:hidden;user-select:none;-webkit-user-select:none;
+    -webkit-touch-callout:none}
+  .pc-head{display:flex;align-items:baseline;gap:3vw;padding:0 1vw .6vw}
+  .pc-title{font-size:4.4vw;color:#ffe680;white-space:nowrap}
+  .pc-hint{font-size:3.6vw;color:#cbb26a;white-space:nowrap}
+  .pc-row{position:relative;flex:none;width:100%}
+  .pc-label{position:absolute;left:0;top:42%;width:60px;font-size:3.8vw;
+    color:#cbb26a;line-height:1.3}
+  .pc-label-active{color:#ffe680}
+  .pc-card{position:absolute;top:14px;padding:0;margin:0;border:0;
+    border-radius:6px;background-color:#fff;background-repeat:no-repeat;
+    box-shadow:0 2px 8px rgba(0,0,0,.75);cursor:pointer;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+    transition:transform .08s ease-out}
+  .pc-card.pc-selected{transform:translateY(-12px);
+    outline:3px solid #ffd83d;outline-offset:-1px;
+    box-shadow:0 0 0 2px #7a5b00,0 6px 14px rgba(0,0,0,.85)}
+  .pc-card.pc-dim{opacity:.62}
+  .pc-card.pc-static{cursor:default}
+}
+
+/* 手機豎版大文字框（使用者追加適配，非原版畫面）：只在豎版、且有對應
+   文字畫面時出現在原畫面＋大按鈕列下方（body.pt-active 由
+   js/portrait_text.js 控制），大撲克牌區在其下方；桌機與橫版
+   display:none，原畫面、按鈕列與大牌版面不變。 */
+#portraitText{display:none}
+@media (orientation:portrait){
+  body.pt-active #touchBar{flex:1;min-height:0}
+  body.pc-active.pt-active #touchBar{flex:none} /* 大牌同屏時按鈕列不搶高 */
+  #portraitText{flex:none;width:100vw;flex-direction:column;
+    align-items:stretch;justify-content:flex-start;padding:1vw 2vw;
+    background:#000}
+  .pt-box{width:100%;background:#1d130a;border:2px solid #8a6d2f;
+    border-radius:3vw;padding:2.6vw 4vw}
+  .pt-title{font-size:4.2vw;color:#cbb26a;margin-bottom:1.5vw}
+  .pt-input{width:100%;font-family:inherit;font-size:8vw;line-height:1.3;
+    background:#000;color:#ffe680;border:1px solid #8a6d2f;
+    border-radius:2vw;padding:2.4vw 3vw;min-height:14vw;outline:none}
+  .pt-input:focus{border-color:#ffd83d;box-shadow:0 0 0 2px #7a5b00}
+  /* 豎版大文字框固定高度+捲軸（追加適配）：不隨文字忽大忽小，
+     大按鈕列位置因此固定；字不夠框內跑捲軸 */
+  .pt-text{font-size:6vw;line-height:1.5;color:#fff;white-space:pre-wrap;
+    word-break:break-word;height:15dvh;overflow-y:auto;
+    scrollbar-width:thin;scrollbar-color:#8a6d2f rgba(0,0,0,.35)}
+  .pt-text::-webkit-scrollbar{width:6px}
+  .pt-text::-webkit-scrollbar-thumb{background:#8a6d2f;border-radius:3px}
+  body.pc-active .pt-text{height:15dvh}
+  .pt-compact .pt-text{height:auto;max-height:12dvh} /* 生辰等短文字不佔高，留給按鈕列 */
+  .pt-compact{padding:2vw 4vw} /* 與大牌同屏時固定較矮，不擠掉大牌 */
+  .pt-sub{font-size:4.5vw;color:#c6c600;margin-top:2vw;min-height:6vw;
+    white-space:pre-wrap;word-break:break-word}
+  .pt-hint{font-size:3.8vw;color:#cbb26a;margin-top:1.5vw}
+}
+
+/* 橫版大按鈕列（使用者追加）：原畫面右側空白直列，排列邏輯與豎版一致——
+   選擇類成組在上、次要操作置中、返回/危險與主要操作在最下方且
+   主要操作（右下拇指區）最底最大；僅觸控裝置橫版顯示，不擋原畫面 */
+@media (orientation:landscape) and (pointer:coarse){
+  #wrap{padding-right:18vw}
+  #touchBar{display:flex;flex-direction:column;position:fixed;right:1vw;top:1vh;
+    width:17vw;height:100dvh;max-height:100dvh;z-index:40;padding:1vh 0 calc(1vh + env(safe-area-inset-bottom,0px));background:transparent;
+    overflow:hidden}
+  .tb-scroll{display:flex;flex-direction:column;flex-wrap:nowrap;gap:1.2vh;
+    overflow:hidden;min-height:0;flex:1 1 auto;padding-bottom:1vh;align-content:space-evenly;
+    scroll-padding-bottom:3vh;scrollbar-width:thin;
+    scrollbar-color:#8a6d2f rgba(0,0,0,.35);-webkit-overflow-scrolling:touch}
+  .tb-scroll::-webkit-scrollbar{width:5px}
+  .tb-scroll::-webkit-scrollbar-thumb{background:#8a6d2f;border-radius:3px}
+  .tb-bottom{display:flex;flex-direction:column;gap:1.2vh;flex:none}
+  .tb-left,.tb-center,.tb-right{display:flex;flex-direction:column;gap:1.2vh}
+  .tb-center{order:1}.tb-left{order:2}.tb-right{order:3}
+  #touchBar button{font-family:inherit;font-size:3.6vh;line-height:1.2;
+    padding:1.6vh 1vw;min-height:10vh;background:rgba(42,28,16,.92);
+    color:#ffe680;border:1px solid #8a6d2f;border-radius:1.6vh;
+    touch-action:manipulation;width:100%}
+  #touchBar button:disabled{opacity:.35}
+  #touchBar button.tb-primary{font-size:4.4vh;font-weight:bold;min-height:11vh;
+    background:#7a5510;color:#fff3b0;border:2px solid #ffd83d}
+  #touchBar button.tb-back{background:rgba(28,20,12,.92);color:#cbb26a}
+  #touchBar button.tb-danger{background:rgba(51,18,14,.92);color:#ff9d8a;
+    border-color:#a03a2a}
+  #touchBar button.tb-secondary{background:rgba(36,26,14,.92)}
+  #touchBar button.tb-sub{font-size:3.2vh;min-height:7.5vh;color:#cbb26a}
+  #touchBar button.tb-active{outline:3px solid #ffd83d;outline-offset:-1px;
+    background:#5a3d0d;color:#fff3b0}
+  /* 橫版一屏排完不用捲軸：按鈕多縮高，提示六顆全露出不被切 */
+  #touchBar[data-density="2"] button{min-height:7.5vh;font-size:3.1vh;padding:1vh .6vw}
+  #touchBar[data-density="2"] button.tb-primary{min-height:8.5vh;font-size:3.8vh}
+  #touchBar[data-density="3"] button,#touchBar[data-density="4"] button{
+    min-height:6.5vh;font-size:2.8vh;padding:.8vh .5vw}
+  #touchBar[data-density="3"] button.tb-primary,
+  #touchBar[data-density="4"] button.tb-primary{min-height:7.5vh;font-size:3.4vh}
+}
+
+/* game11 游標修正（呈現層）：原版黃色箭頭改 DOM 元素跟隨（js/cursor.js，
+   內嵌 data URI 不依賴相對路徑）；系統游標只在自訂游標確認可見期間隱藏，
+   移出 iframe/失焦/觸控/文字框一律還原系統游標，永遠不消失、不被鎖。
+   無 pointer lock。 */
+html,body{cursor:auto}
+input,textarea,select{cursor:text}
+#gameCursor{position:fixed;left:0;top:0;width:32px;height:32px;display:none;
+  pointer-events:none;z-index:2147483647;image-rendering:pixelated;
+  filter:drop-shadow(0 0 2px rgba(0,0,0,.95)) drop-shadow(1px 1px 0 rgba(0,0,0,.6))}
+#gameCursor.cursor-on{display:block}
+#gameCursor.cursor-hover{filter:brightness(1.2)
+  drop-shadow(0 0 3px rgba(0,0,0,.95)) drop-shadow(1px 1px 0 rgba(0,0,0,.6))}
+body.cursor-custom,body.cursor-custom *{cursor:none!important}

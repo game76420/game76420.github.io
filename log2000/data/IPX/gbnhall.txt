@@ -1,0 +1,33 @@
+2
+1055777
+蕭十一狼
+9
+我
+是
+天
+空
+裡
+的
+一
+片
+雲
+1234567
+楚留香
+8
+白玉美人
+大沙漠　
+畫眉鳥　
+鬼戀傳奇
+蝙蝠傳奇
+桃花傳奇
+新月傳奇
+午夜蘭花
+
+; 1st line = number of hall fans (=n, n <= 5)
+; proceeding lines = fan data 1..n
+; 1st line of each fan data = photo id (right click photo of CreateRole dialog can see it.)
+; 2nd line of each fan data = name
+; 3rd line of each fan data = number of note lines (=m, m <= 10)
+; 4..(3+m)th lines of each fan data = note lines
+; note line length <= 12 (6 chinese words)
+; note line must not contain space character (' ')

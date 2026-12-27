@@ -1,0 +1,111 @@
+'use strict';
+/* 《賭神2000》手機豎版大文字框（使用者追加適配，非原版畫面／非原版規則）
+   使用者 2026-12-27 附豎版姓名輸入截圖追加：
+   「底下幫我做相同對應的文字框給豎版」。
+   本模組只在手機豎版（orientation:portrait，與既有 #touchBar／大撲克牌
+   同條件）於原畫面＋大按鈕列下方，顯示與原畫面對應的大文字框：
+   - 姓名輸入：大輸入框顯示目前姓名，點它叫出手機鍵盤輸入，
+     與原面板姓名欄雙向同步（同步邏輯在 game.js showNameInput，
+     本模組只負責呈現與把輸入事件交回，不自創任何規則）；
+   - 對話／訊息／確認／清單／生辰／開場捲字：大字顯示同一段文字。
+   桌機與橫版完全不顯示、不改變原畫面；大撲克牌與大按鈕保留，
+   文字框排在按鈕列與大牌區之間，互不重疊。
+
+   介面（game.js 掛鉤）：
+     PortraitText.show(state)       設定畫面層文字框（姓名/對話/生辰…）
+     PortraitText.overlay(state)    疊加層（訊息/確認/清單框），蓋住畫面層
+     PortraitText.hideOverlay()     關疊加層，回復畫面層（如姓名框）
+     PortraitText.clear()           換畫面時全清（clearScreen 呼叫）
+     PortraitText.focusInput()      聚焦大輸入框叫出手機鍵盤（豎版才有）
+   state：{kind:'name'|'text', title, text, value, sub, hint,
+           maxLength, onInput(value), onSubmit()} */
+(function(){
+  let base=null,overlay=null,inputEl=null,composing=false;
+
+  function isPortrait(){
+    return window.matchMedia('(orientation: portrait)').matches;
+  }
+  function current(){return overlay||base;}
+  function render(){
+    const box=document.getElementById('portraitText');
+    if(!box)return;
+    const st=current();
+    if(!st||!isPortrait()){
+      document.body.classList.remove('pt-active');
+      box.innerHTML='';box.style.display='none';inputEl=null;return;
+    }
+    document.body.classList.add('pt-active');
+    box.style.display='flex';
+    /* 姓名輸入中（聚焦/組字）不重建 DOM，避免手機鍵盤收起、游標跳動；
+       只更新組字/候選副行，姓名值以輸入框為準（game 端已同步）。 */
+    if(st.kind==='name'&&inputEl&&box.contains(inputEl)){
+      if(document.activeElement!==inputEl&&!composing&&inputEl.value!==st.value)
+        inputEl.value=st.value||'';
+      const sub=box.querySelector('.pt-sub');
+      if(sub)sub.textContent=st.sub||'';
+      return;
+    }
+    box.innerHTML='';inputEl=null;
+    const card=document.createElement('div');card.className='pt-box'+(st.compact?' pt-compact':'');
+    if(st.title){
+      const t=document.createElement('div');t.className='pt-title';
+      t.textContent=st.title;card.appendChild(t);
+    }
+    if(st.kind==='name'){
+      const inp=document.createElement('input');
+      inp.id='ptInput';inp.className='pt-input';inp.type='text';
+      inp.value=st.value||'';
+      inp.placeholder=st.placeholder||'請輸入姓名';
+      inp.maxLength=st.maxLength||9;
+      inp.autocomplete='off';inp.autocapitalize='off';
+      inp.spellcheck=false;inp.setAttribute('enterkeyhint','done');
+      inp.setAttribute('aria-label',st.title||'姓名輸入');
+      inp.addEventListener('compositionstart',()=>{composing=true;});
+      inp.addEventListener('compositionend',()=>{
+        composing=false;
+        const cur=current();
+        if(cur&&cur.onInput)cur.onInput(inp.value);
+      });
+      inp.addEventListener('input',()=>{
+        if(composing)return; /* 注音組字中不回寫，組字完成才同步 */
+        const cur=current();
+        if(cur&&cur.onInput)cur.onInput(inp.value);
+      });
+      inp.addEventListener('keydown',e=>{
+        if(e.key==='Enter'){
+          e.preventDefault();inp.blur();
+          const cur=current();
+          if(cur&&cur.onSubmit)cur.onSubmit();
+        }
+        e.stopPropagation(); /* 不讓遊戲鍵盤處理（注音查字）吃到輸入框按鍵 */
+      });
+      card.appendChild(inp);inputEl=inp;
+      const sub=document.createElement('div');sub.className='pt-sub';
+      sub.textContent=st.sub||'';card.appendChild(sub);
+    }else{
+      const tx=document.createElement('div');tx.className='pt-text';
+      tx.textContent=st.text||'';card.appendChild(tx);
+      requestAnimationFrame(()=>{tx.scrollTop=tx.scrollHeight;}); /* 自動捲到最新 */
+    }
+    if(st.hint){
+      const h=document.createElement('div');h.className='pt-hint';
+      h.textContent=st.hint;card.appendChild(h);
+    }
+    box.appendChild(card);
+  }
+  window.PortraitText={
+    show:function(st){base=st;render();},
+    overlay:function(st){overlay=st;render();},
+    hideOverlay:function(){if(overlay){overlay=null;render();}},
+    clear:function(){base=null;overlay=null;render();},
+    focusInput:function(){
+      if(!isPortrait()||!inputEl)return false;
+      inputEl.focus();
+      try{inputEl.setSelectionRange(inputEl.value.length,inputEl.value.length);}catch(e){}
+      return true;
+    },
+    refresh:function(){render();}
+  };
+  addEventListener('resize',render);
+  addEventListener('orientationchange',()=>setTimeout(render,60));
+})();

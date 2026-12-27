@@ -797,6 +797,14 @@
                 歡迎來到我的遊戲世界！這裡有各種有趣的遊戲，讓您在忙碌之餘放鬆心情。
             </p>
             <div class="games-grid">
+                <div class="game-card" onclick="openLog2000()">
+                    <img src="icon/log2000.jpg" alt="賭神2000" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
+                    <h3>賭神2000</h3>
+                    <p>1998 台灣經典賭博遊戲 HTML5 重製，賭神之旅、挑戰模式、休閒模式，黑傑克、大老二、輪盤等賭局，手機橫豎版都能玩！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
                 <div class="game-card" onclick="openSleepwalker()">
                     <img src="icon/sleepwalker.png" alt="夢遊先生" style="width:100%;height:150px;object-fit:cover;border-radius:6px;margin:0 auto 1rem auto;display:block">
                     <h3>夢遊先生</h3>
@@ -1335,6 +1343,10 @@
         }
 
         // 雷曼超人遊戲
+        function openLog2000() {
+            window.open("log2000/index.html", "_blank");
+        }
+
         function openRayman() {
             window.open("rayman-html/index.html", "_blank");
         }
