@@ -1,0 +1,66 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#111;color:#eee;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;overscroll-behavior:none}
+body{min-height:100dvh;display:flex;justify-content:center}
+#app{display:flex;flex-direction:column;align-items:center;width:min(100vw,calc((100dvh - 24px)*634/436));max-width:1268px}
+#menubar{align-self:stretch;display:flex;gap:2px;background:#d4d0c8;color:#111;padding:2px 4px;font-size:14px;position:relative;z-index:30;user-select:none}
+.menu{position:relative}
+.menu-title{background:none;border:1px solid transparent;padding:2px 10px;font:inherit;cursor:pointer;color:#111}
+.menu-title:hover,.menu.open .menu-title{background:#0a246a;color:#fff}
+.menu-items{display:none;position:absolute;top:100%;left:0;min-width:190px;background:#d4d0c8;border:2px outset #fff;box-shadow:2px 2px 6px rgba(0,0,0,.5);padding:2px;z-index:40}
+.menu.open .menu-items{display:block}
+.menu-items button{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border:none;padding:4px 18px 4px 22px;font:inherit;cursor:pointer;color:#111;position:relative}
+.menu-items button:hover:not(:disabled){background:#0a246a;color:#fff}
+.menu-items button:disabled{color:#888;cursor:default}
+.menu-items hr{border:none;border-top:1px solid #999;margin:3px 2px}
+.menu-items .check{position:absolute;left:6px}
+.menu-items button.checked .check::before{content:"✓"}
+#stage{position:relative;width:100%;line-height:0;background:#000}
+#game{width:100%;height:auto;display:block;/* canvas 已超取樣繪製，平滑縮放避免非整數比例像素閃爍 */touch-action:none;user-select:none;-webkit-user-select:none}
+.dialog{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#d4d0c8;color:#111;border:2px outset #fff;box-shadow:4px 4px 14px rgba(0,0,0,.7);padding:10px;line-height:1.4;z-index:20;width:min(92%,340px);user-select:none}
+.dialog.hidden{display:none}
+#title-canvas{width:100%;height:auto;display:block;background:#000;image-rendering:pixelated}
+.dialog button{font:inherit;background:#d4d0c8;border:2px outset #fff;padding:5px 10px;cursor:pointer;color:#111;min-height:34px}
+.dialog button:active{border-style:inset}
+.dialog button.default{outline:1px solid #111;outline-offset:-4px;font-weight:700}
+.wide-btn{width:100%;margin-top:8px}
+.btn-row{display:flex;gap:8px;margin-top:8px;justify-content:space-between}
+.btn-row button{flex:1}
+#modal-title{font-weight:700;margin:-10px -10px 10px;padding:5px 10px;background:linear-gradient(90deg,#0a246a,#a6caf0);color:#fff}
+#modal-body{font-size:14px;white-space:pre-wrap;max-height:55dvh;overflow:auto}
+#modal-body img{width:100%;height:auto;display:block}
+#modal-body input[type=text]{width:100%;padding:6px;font:inherit;margin:4px 0 10px}
+#modal-body label{display:block;margin:6px 0}
+#touch,#touch2{display:none;width:100%;gap:8px;padding:8px;user-select:none;-webkit-user-select:none;touch-action:none}
+.touch-side{flex:1;min-height:76px;background:#222;border:2px solid #555;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:34px;color:#fff;touch-action:none}
+.touch-side small{font-size:12px;color:#bbb}
+.touch-side.active{background:#0a246a}
+.touch-side.small{min-height:56px;font-size:24px}
+.touch-mid{display:flex;align-items:flex-start}
+#touch-pause{background:#222;color:#bbb;border:1px solid #444;border-radius:8px;padding:6px 10px;font-size:12px}
+@media (pointer:coarse){
+  #touch{display:flex}
+  #touch2.playing2{display:flex}
+  #app{width:100vw}
+  #menubar{font-size:13px}
+  .menu-title{padding:6px 8px}
+  .menu-items button{padding:10px 18px 10px 22px}
+}
+/* 手機豎版（張書維指定比照爆爆王）：右側資訊欄改畫面底下一排（canvas 內繪製），
+   主畫面拉到豎版寬度最大；左右大鍵一排、暫停鍵在下方置中遠離左右鍵 */
+@media (orientation:portrait) and (pointer:coarse){
+  #app{width:min(100vw,calc((100dvh - 196px)*464/500))}
+  #touch{flex-wrap:wrap;padding:8px 8px 4px}
+  #touch-left{order:1;flex:1 1 40%}
+  #touch-right{order:2;flex:1 1 40%}
+  .touch-mid{order:3;flex-basis:100%;justify-content:center;padding-top:6px}
+  #touch-pause{padding:8px 22px;font-size:13px}
+  .dialog{width:min(94%,340px)}
+}
+@media (orientation:landscape) and (pointer:coarse){
+  #app{width:min(100vw,calc((100dvh - 24px)*634/436))}
+  #touch{position:fixed;left:0;right:0;bottom:0;pointer-events:none}
+  .touch-side{pointer-events:auto;opacity:.55;min-height:64px}
+  .touch-mid{pointer-events:auto}
+  #touch2{position:fixed;left:0;right:0;bottom:80px;pointer-events:none}
+  #touch2 .touch-side{pointer-events:auto}
+}

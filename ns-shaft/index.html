@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>NS-SHAFT 下樓梯</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <nav id="menubar" aria-label="主選單">
+    <div class="menu"><button class="menu-title" data-menu="file">檔案(F)</button>
+      <div class="menu-items" id="menu-file">
+        <button data-action="start1">遊戲開始(N)</button>
+        <button data-action="start2">2人遊玩(D)</button>
+        <hr>
+        <button data-action="pause" id="menu-pause">暫停(P)</button>
+        <button data-action="abort" id="menu-abort">中止遊戲(A)</button>
+        <hr>
+        <button data-action="exit">結束(X)</button>
+      </div>
+    </div>
+    <div class="menu"><button class="menu-title" data-menu="diff">難易度(D)</button>
+      <div class="menu-items" id="menu-diff">
+        <button data-action="diff1">簡單(E)<span class="check"></span></button>
+        <button data-action="diff2">普通(N)<span class="check"></span></button>
+        <button data-action="diff3">困難(H)<span class="check"></span></button>
+        <hr>
+        <button data-action="floor1">輸送帶(C)<span class="check"></span></button>
+        <button data-action="floor2">跳躍台(S)<span class="check"></span></button>
+        <button data-action="floor4">翻轉地板(R)<span class="check"></span></button>
+      </div>
+    </div>
+    <div class="menu"><button class="menu-title" data-menu="opt">選項(O)</button>
+      <div class="menu-items" id="menu-opt">
+        <button data-action="music">音樂(M)<span class="check"></span></button>
+        <button data-action="sound">音效(S)<span class="check"></span></button>
+        <button data-action="fast">高速化(P)<span class="check"></span></button>
+        <hr>
+        <button data-action="clearbest">清除最佳5(C)...</button>
+      </div>
+    </div>
+    <div class="menu"><button class="menu-title" data-menu="help">說明(H)</button>
+      <div class="menu-items" id="menu-help">
+        <button data-action="howto">玩法說明(H)</button>
+        <button data-action="about">版本資訊(A)...</button>
+      </div>
+    </div>
+  </nav>
+
+  <div id="stage">
+    <canvas id="game" width="634" height="436"></canvas>
+
+    <div id="title-dialog" class="dialog" role="dialog" aria-label="NS-SHAFT 標題">
+      <canvas id="title-canvas" width="288" height="140"></canvas>
+      <button id="btn-register" class="wide-btn">共享軟體登錄...</button>
+      <div class="btn-row">
+        <button id="btn-exit">結束</button>
+        <button id="btn-start2">2人遊玩</button>
+        <button id="btn-start1" class="default">遊戲開始</button>
+      </div>
+    </div>
+
+    <div id="modal" class="dialog hidden" role="dialog" aria-modal="true">
+      <div id="modal-title"></div>
+      <div id="modal-body"></div>
+      <div id="modal-buttons" class="btn-row"></div>
+    </div>
+  </div>
+
+  <div id="touch" aria-hidden="true">
+    <div class="touch-side" id="touch-left"><span>◀</span><small>1P 左</small></div>
+    <div class="touch-mid">
+      <button id="touch-pause" type="button">暫停</button>
+    </div>
+    <div class="touch-side" id="touch-right"><span>▶</span><small>1P 右</small></div>
+  </div>
+  <div id="touch2" aria-hidden="true">
+    <div class="touch-side small" id="touch2-left"><span>◀</span><small>2P 左(Z)</small></div>
+    <div class="touch-side small" id="touch2-right"><span>▶</span><small>2P 右(X)</small></div>
+  </div>
+</div>
+<script src="js/bgm.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
