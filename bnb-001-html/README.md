@@ -2,10 +2,10 @@
 
 網頁直接玩：https://game76420.github.io/bnb-001-html/
 
-目前版本：第六十八輪 fixed68（公墓04五房子漸進遮擋＋走路轉彎修順）。
-Ledger 180 項全 PASS，205 張地圖。
+目前版本：第六十九輪 fixed69（查證搭飛碟無法吃道具為原版規則）。
+Ledger 82 項全 PASS，205 張地圖。
 
-下載完整版 `bnb_all_in_one_rerun_round68.zip`，解壓後雙擊 `index.html` 即可玩（勿在壓縮檔內直接點開）。
-SHA-256：`2a4d144c089c351da691465bf68b804501765d852c90d8ea6f64b0a847bd7e2d`
+下載完整版 `bnb_all_in_one_rerun_round69.zip`，解壓後雙擊 `index.html` 即可玩（勿在壓縮檔內直接點開）。
+SHA-256：`9baca55c1298ad986793a42801f76cbdd1e0695352bdfc6ed209876beb7e0d18`
 
-本輪：公墓04人物/可推箱/道具/水球等進房子改漸進被屋頂蓋住，不再突然消失；走路轉彎修順（中心靠攏疊加、玩家碰撞半徑14、有界轉角輔助，AI不動）。明細見 `ROUND68_REPORT.md`。
+本輪：反編譯查證騎飛碟／破損飛碟無法吃道具是原版規則（m_fAbNotEatItem），玩法不改；騎烏龜、卡丁車、貓頭鷹等照常吃道具，下碟後恢復拾取。明細見 `ROUND69_REPORT.md`。
