@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zeek the Geek 主線 45 關整合版</title>
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=">
-<link rel="stylesheet" href="css/style-v10.css">
+<link rel="stylesheet" href="css/style-v11.css">
 </head>
 <body class="in-game">
 <main>
@@ -16,6 +16,8 @@
       <span id="game-title">第 1/45 關・Part One 第 1/15 關</span>
       <span id="key-indicator" title="鑰匙"></span>
       <span id="pill-indicator"></span>
+      <!-- 加速減速按鈕（使用者指定追加）：循環 1x→1.5x→2x→0.5x，桌機/手機工具列皆可點 -->
+      <button id="btn-speed" class="topbtn speed-btn" aria-label="遊戲速度：點按切換倍率" title="遊戲速度（點按切換 1x／1.5x／2x／0.5x）">速度 1x</button>
     </div>
     <div id="stage-wrap">
       <canvas id="stage" width="1264" height="904" role="img" aria-label="Zeek the Geek 遊戲畫面"></canvas>
@@ -38,6 +40,7 @@
       </div>
       <div class="gba-center">
         <button id="btn-select" class="gba-small" aria-label="自由選關">選關</button>
+        <button id="btn-speed-touch" class="gba-small speed-btn" aria-label="遊戲速度：點按切換倍率">速度 1x</button>
         <button id="btn-start" class="gba-small" aria-label="選單：選擇系列">選單</button>
       </div>
     </div>
@@ -53,7 +56,7 @@
   </div>
 </div>
 
-<script src="js/levels-v10.js"></script>
-<script src="js/game-v10.js"></script>
+<script src="js/levels-v11.js"></script>
+<script src="js/game-v11.js"></script>
 </body>
 </html>

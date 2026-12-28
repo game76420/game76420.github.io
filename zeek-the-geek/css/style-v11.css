@@ -167,8 +167,8 @@ main { width: 100%; margin: 0; padding: 0; }
 .gba-a { right: 0; top: 4%; }
 .gba-b { left: 0; bottom: 4%; }
 .gba-btn:active { background: #a8a8a8; transform: translateY(2px); box-shadow: 0 1px 4px rgba(0,0,0,.45), inset 0 0 0 2px rgba(0,0,0,.35); }
-/* 下方中央 Start/Select 位：兩顆小膠囊按鈕 */
-.gba-center { display: flex; gap: 22px; justify-content: center; }
+/* 下方中央 Start/Select 位：小膠囊按鈕（選關／速度／選單） */
+.gba-center { display: flex; gap: 14px; justify-content: center; }
 .gba-small {
   font: inherit; font-size: 15px; font-weight: bold; line-height: 1;
   width: 78px; height: 38px; border-radius: 999px; padding: 0;
@@ -212,7 +212,15 @@ main { width: 100%; margin: 0; padding: 0; }
       calc(10px + env(safe-area-inset-bottom, 0px)) 4px;
   }
   .gba-small { width: 62px; height: 34px; font-size: 13px; }
+  /* 橫版右欄放不下三顆小按鈕，速度改用工具列按鈕 */
+  #btn-speed-touch { display: none; }
 }
+/* 加速減速按鈕（使用者指定追加）：工具列版桌機/手機皆顯示，標籤顯示倍率 */
+#game-head .speed-btn {
+  font-weight: bold; white-space: nowrap; min-height: 40px;
+  padding: 4px 10px; flex: 0 0 auto;
+}
+.gba-center .speed-btn { width: 84px; }
 
 #dialog-backdrop {
   position: fixed; inset: 0; background: rgba(0,0,0,.4);

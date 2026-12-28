@@ -10,6 +10,9 @@
    MIDI WebAudio 合成、繪製插值平滑（邏輯仍 tick 對齊）。 */
 const W = 17, H = 12, TILE = 36, OX = 10, OY = 10;
 const TICK_MS = 100;
+/* 加速減速（使用者指定追加，非原版規則）：一顆按鈕循環切換倍率，
+   等比縮放 tick 間隔（1x=100ms 原版速度），規則/幀序不變，BGM 不變速。 */
+const SPEED_LEVELS = [1, 1.5, 2, 0.5];
 const RULES = {
   bonusFirst: 8050, bonusNext: 8001,
   score: { flower: 50, egg: 100, gate: 200, crystalEach: 200, chest: 1000 },
@@ -138,7 +141,7 @@ const Music = {
       if (window.ZEEK_MUSIC) this.playTrack();
       else {
         const sc = document.createElement('script');
-        sc.src = 'js/music-data-v10.js';
+        sc.src = 'js/music-data-v11.js';
         sc.onload = () => { if (musicOn && this.synthMode) this.playTrack(); };
         document.head.appendChild(sc);
       }
@@ -272,7 +275,7 @@ const G = {
           moving: false, progress: 0, push: null, consumed: null },
   piclasops: [], purple: {}, fuses: {}, animCells: {}, eyeFrames: {},
   inputStack: [], pendingDir: null, pendingSource: null, pendingAt: 0, mouseTarget: null, blurPaused: false,
-  tick: 0, tickAcc: 0, lastTs: 0, gameTime: 0, dialogOpen: false,
+  tick: 0, tickAcc: 0, lastTs: 0, gameTime: 0, dialogOpen: false, speedIdx: 0,
   transitionTimer: 0, lastPillSec: -1, pressedBtn: -1,
 };
 function cellAt(x, y) {
@@ -907,7 +910,7 @@ function picRenderPos(p, frac) {
 const canvas = $('#stage');
 // 第四輪真機修正：backing 由 JS 自己設定，不依賴 index.html 的 width/height 屬性。
 // 第三版 index 改 1264x904＋transform 2 倍，但真機空間快取到第二版 game.js（無 transform）
-// 時，內容只畫左上四分之一、右下露白底。JS 自設 backing＋檔名 -v10 破快取，版本錯位也不縮小。
+// 時，內容只畫左上四分之一、右下露白底。JS 自設 backing＋檔名 -v11 破快取，版本錯位也不縮小。
 canvas.width = 1264;
 canvas.height = 904;
 const ctx = canvas.getContext('2d');
@@ -1127,6 +1130,21 @@ function drawScorepad() {
   });
 }
 
+/* ---------------- 加速減速（使用者指定追加） ---------------- */
+function gameSpeed() { return SPEED_LEVELS[G.speedIdx]; }
+function speedLabel() { return '速度 ' + gameSpeed() + 'x'; }
+function updateSpeedButtons() {
+  document.querySelectorAll('.speed-btn').forEach(b => {
+    b.textContent = speedLabel();
+    b.setAttribute('aria-label', '遊戲速度 ' + gameSpeed() + ' 倍：點按切換倍率');
+  });
+}
+function cycleSpeed() {
+  G.speedIdx = (G.speedIdx + 1) % SPEED_LEVELS.length;
+  updateSpeedButtons();
+  return gameSpeed();
+}
+
 /* ---------------- 主迴圈（固定步長 accumulator） ---------------- */
 function loop(ts) {
   requestAnimationFrame(loop);
@@ -1135,23 +1153,25 @@ function loop(ts) {
   G.lastTs = ts;
   if ($('#game').hidden || G.dialogOpen || G.blurPaused) { G.tickAcc = 0; return; }
   if (G.state === 'transition') {
-    G.transitionTimer -= Math.min(elapsed, 250) / 1000;
+    G.transitionTimer -= Math.min(elapsed, 250) * gameSpeed() / 1000;
     if (G.transitionTimer <= 0) { G.state = 'playing'; hideOverlay(); }
     draw(0);
     return;
   }
   if (G.state !== 'playing') { draw(0); return; }
   elapsed = Math.min(elapsed, 250); // 掉幀補跑上限，超過視為暫停不跳格
-  G.tickAcc += elapsed;
-  G.gameTime += elapsed / 1000;
+  const scaled = elapsed * gameSpeed(); // 加速減速：等比縮放 tick 間隔，規則不變
+  G.tickAcc += scaled;
+  G.gameTime += scaled / 1000;
+  const maxSteps = Math.ceil(3 * gameSpeed());
   let steps = 0;
-  while (G.tickAcc >= TICK_MS && steps < 3) {
+  while (G.tickAcc >= TICK_MS && steps < maxSteps) {
     G.tickAcc -= TICK_MS;
     tickGame();
     steps++;
     if (G.state !== 'playing') { G.tickAcc = 0; break; }
   }
-  if (steps === 3) G.tickAcc = Math.min(G.tickAcc, TICK_MS - 1);
+  if (steps === maxSteps) G.tickAcc = Math.min(G.tickAcc, TICK_MS - 1);
   draw(Math.min(1, G.tickAcc / TICK_MS));
 }
 
@@ -1275,7 +1295,8 @@ function showHelp() {
     '隱形藥丸（短時間隱形）。\n\n' +
     '本版不需要存檔：主線 45 關與 6 個謎題包全部關卡都可自由選關、自由跳關，' +
     '跳關不扣分（原版跳關扣分且含存檔功能，此為本版設計）。計分板第二顆按鈕' +
-    '（原磁碟圖示）改為選關入口。\n\n' +
+    '（原磁碟圖示）改為選關入口。「速度」按鈕可切換遊戲速度' +
+    '（1x／1.5x／2x／0.5x，預設 1x 原版速度，此為本版追加）。\n\n' +
     '（譯自原版 exe 內「ALL ABOUT ZEEK」說明；概念與設計 Paul H. Smith，' +
     '音樂 John B. Rodwig，© 2000 Sidewalk Software。主線合併、自由選關與繁中介面為本版設計。）',
     [{ label: '確定' }]);
@@ -1615,6 +1636,9 @@ function init() {
   const btnSelect = $('#btn-select'), btnStart = $('#btn-start');
   if (btnSelect) btnSelect.onclick = () => showLevelSelect();
   if (btnStart) btnStart.onclick = () => showHamburgerMenu();
+  // 加速減速按鈕（工具列＋手機中央列，標籤同步顯示倍率）
+  document.querySelectorAll('.speed-btn').forEach(b => b.onclick = () => cycleSpeed());
+  updateSpeedButtons();
   document.querySelectorAll('button').forEach(b =>
     b.addEventListener('click', () => b.blur()));
   window.addEventListener('resize', fitStage);
@@ -1641,4 +1665,5 @@ window.__zeek = { G, loadLevel, startPack, restartLevel, cellAt, setCell,
                   explode, tickGame, levelInfo, trackFor, showLevelSelect,
                   jumpToLevel, nextLevelFree, levelLabel, levelShortLabel,
                   showHamburgerMenu, backToMenu, tryStep, advanceZeek, updatePurple, updatePiclasops, updateEyes, hazardCheck, zeekBmp,
-                  SFX, RULES, Music, inputDown, inputUp, heldDir };
+                  SFX, RULES, Music, inputDown, inputUp, heldDir,
+                  SPEED_LEVELS, gameSpeed, cycleSpeed };
