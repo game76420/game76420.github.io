@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Super Depth ＋ WinDepth 網頁版</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <!-- 選單（使用者指定追加：選擇要玩哪一款） -->
+  <section id="menu">
+    <h1>選擇遊戲</h1>
+    <div class="cards">
+      <button class="card" id="pick-super" type="button">
+        <span class="card-img"><img src="image/super_logo.png" alt="Super Depth"></span>
+        <span class="card-title">Super Depth</span>
+        <span class="card-sub">ver1.00a（1999）・深海／天空／宇宙／魔王</span>
+        <span class="card-desc">軍艦與直升機投下深水炸彈，擊沉潛艇與海怪。</span>
+      </button>
+      <button class="card" id="pick-win" type="button">
+        <span class="card-img"><img src="image/win_logo.png" alt="WinDepth"></span>
+        <span class="card-title">WinDepth</span>
+        <span class="card-sub">0.41 版（1999）・20 關</span>
+        <span class="card-desc">經典炸潛艇：普通關、挑戰關與魔王關。</span>
+      </button>
+    </div>
+    <p class="menu-note">操作：← → 移動、Z／空白鍵與 X 分別從左右側投彈／射擊。手機用左邊圓形搖桿移動、右邊圓形按鈕投彈／射擊，也可拖曳畫面移動軍艦。原作 © Bio_100%（alty &amp; tacox），本頁為非官方 HTML 重製。</p>
+  </section>
+
+  <!-- 遊戲畫面 -->
+  <section id="stage" hidden>
+    <div id="topbar">
+      <button id="btn-menu" type="button">☰ 選單</button>
+      <span id="game-title"></span>
+      <button id="btn-sound" type="button">🔊 音效</button>
+      <button id="btn-pause" type="button">⏸ 暫停</button>
+    </div>
+    <div id="canvas-wrap">
+      <canvas id="game" width="640" height="480"></canvas>
+      <div id="overlay" hidden></div>
+    </div>
+    <!-- 觸控控制（使用者指定追加，第四輪：圓形搖桿左、圓形按鈕右斜排，
+         豎版比照 Game Boy 排列與高度比例、橫版比照 GBA 兩側排列；
+         只有排列與比例，不做遊戲機外觀/機身/邊框裝飾） -->
+    <div id="touch">
+      <div class="touch-left">
+        <div id="joystick" role="application" aria-label="圓形搖桿：推左右移動，宇宙面推上下">
+          <span class="joy-arrow joy-l" aria-hidden="true">◀</span>
+          <span class="joy-arrow joy-r" aria-hidden="true">▶</span>
+          <span class="joy-arrow joy-u" aria-hidden="true">▲</span>
+          <span class="joy-arrow joy-d" aria-hidden="true">▼</span>
+          <div id="joy-knob"></div>
+        </div>
+      </div>
+      <div id="touch-hint" aria-hidden="true">圓形搖桿左右推移動・也可拖曳畫面</div>
+      <div class="touch-right">
+        <button id="t-sub" type="button" aria-label="特殊武器">特殊</button>
+        <button id="t-fire" type="button" aria-label="投彈">投彈</button>
+      </div>
+      <div id="touch-center">
+        <button id="t-menu" type="button">選單</button>
+        <button id="t-pause" type="button">暫停</button>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="js/sprites.js"></script>
+<script src="js/data.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/windepth.js"></script>
+<script src="js/superdepth.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

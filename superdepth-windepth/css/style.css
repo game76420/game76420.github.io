@@ -1,0 +1,299 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0; height: 100dvh; overflow: hidden;
+  background: #000818; color: #eaf2ff;
+  font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+body { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+input { user-select: text; -webkit-user-select: text; }
+#app { height: 100dvh; display: flex; flex-direction: column; }
+
+/* ---------- 選單 ---------- */
+#menu {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 18px; padding: 20px 14px;
+  background: linear-gradient(#7fd4ff 0%, #1a6fd4 18%, #063a8f 42%, #021a4d 75%, #000818 100%);
+}
+#menu h1 { margin: 0; font-size: clamp(26px, 6vw, 40px); letter-spacing: .2em; text-shadow: 0 2px 8px #000a; }
+.cards { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; width: 100%; max-width: 920px; }
+.card {
+  flex: 1 1 300px; max-width: 440px; cursor: pointer; text-align: center;
+  background: rgba(2, 16, 48, .82); color: #eaf2ff;
+  border: 2px solid #4da3ff; border-radius: 14px; padding: 18px 14px 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  font-family: inherit;
+}
+.card:hover, .card:focus-visible { border-color: #ffd94d; background: rgba(6, 32, 84, .92); outline: none; }
+.card-img {
+  width: 100%; min-height: 92px; display: flex; align-items: center; justify-content: center;
+  background: #000; border-radius: 8px; padding: 8px;
+}
+.card-img img { max-width: 100%; max-height: 120px; image-rendering: pixelated; }
+.card-title { font-size: 26px; font-weight: 700; }
+.card-sub { color: #9fd0ff; font-size: 14px; }
+.card-desc { color: #d6e8ff; font-size: 15px; line-height: 1.5; }
+.menu-note { max-width: 860px; text-align: center; color: #cfe6ff; font-size: 14px; line-height: 1.7; margin: 0; }
+
+/* ---------- 遊戲 ---------- */
+#stage { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+#stage[hidden], #menu[hidden] { display: none; }
+#topbar {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  background: #02102e; flex: 0 0 auto;
+}
+#topbar button {
+  background: #0a2a66; color: #eaf2ff; border: 1px solid #4da3ff;
+  border-radius: 8px; padding: 8px 14px; font-size: 15px; cursor: pointer; font-family: inherit;
+}
+#game-title { flex: 1; text-align: center; font-weight: 700; font-size: 17px; }
+#canvas-wrap {
+  flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+  position: relative; background: #000;
+}
+#game {
+  image-rendering: pixelated; image-rendering: crisp-edges;
+  width: min(100%, calc((100dvh - 64px) * var(--ar, 1.3333)));
+  height: auto; max-height: 100%;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#overlay {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 4, 20, .72); z-index: 5; padding: 14px;
+}
+#overlay[hidden] { display: none; }
+.panel {
+  touch-action: pan-y;
+  background: rgba(2, 16, 48, .96); border: 2px solid #4da3ff; border-radius: 14px;
+  padding: 20px 22px; max-width: min(560px, 94vw); max-height: 92%; overflow-y: auto; text-align: center;
+}
+.panel h2 { margin: 0 0 10px; font-size: 26px; }
+.panel p { line-height: 1.75; margin: 8px 0; text-align: left; }
+.panel .center { text-align: center; }
+.panel button {
+  background: #1450b4; color: #fff; border: 1px solid #7db9ff; border-radius: 10px;
+  padding: 12px 22px; font-size: 17px; margin: 6px 4px 0; cursor: pointer; font-family: inherit; min-height: 48px;
+}
+.panel button:hover { background: #1c66d8; }
+.panel input[type="text"] {
+  font-size: 20px; padding: 8px 10px; border-radius: 8px; border: 1px solid #4da3ff;
+  background: #000; color: #ffe94d; text-align: center; width: 220px; max-width: 80vw;
+  text-transform: uppercase;
+}
+.rank-table { margin: 10px auto; border-collapse: collapse; font-size: 16px; }
+.rank-table td { padding: 3px 12px; text-align: left; }
+.rank-table td.score { text-align: right; color: #ffe94d; font-variant-numeric: tabular-nums; }
+
+/* ---------- 觸控控制（第四輪：圓形搖桿左、圓形按鈕右斜排） ----------
+   使用者指定追加：排列與高度比例比照 Game Boy（豎版）/ GBA（橫版），
+   只有排列與比例——不做遊戲機外觀：無機身外殼、無螢幕邊框裝飾、
+   無仿造型配色，背景維持原本深色。 */
+#touch {
+  display: none; flex: 0 0 auto; position: relative;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  background: #02102e; justify-content: space-between; align-items: center; gap: 12px;
+}
+.touch-left { display: flex; align-items: center; justify-content: center; }
+
+/* 圓形搖桿：圓底座＋圓搖桿頭 */
+#joystick {
+  position: relative; flex: 0 0 auto;
+  width: 136px; height: 136px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, #123a7d 0%, #0a2a66 62%, #061c46 100%);
+  border: 2px solid #4da3ff;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; cursor: pointer;
+}
+#joystick.active { border-color: #ffd94d; }
+#joy-knob {
+  position: absolute; left: 50%; top: 50%;
+  width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #7db9ff 0%, #1c66d8 58%, #0d3f8f 100%);
+  border: 2px solid #bfe0ff;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .55);
+  pointer-events: none;
+  transition: transform .16s ease-out; /* 放開彈回中心 */
+}
+#joystick.active #joy-knob { transition: none; } /* 推動中跟隨手指不延遲 */
+.joy-arrow {
+  position: absolute; color: #5f87b8; font-size: 15px; line-height: 1;
+  pointer-events: none; opacity: .45;
+}
+.joy-l { left: 7px; top: 50%; transform: translateY(-50%); }
+.joy-r { right: 7px; top: 50%; transform: translateY(-50%); }
+.joy-u { top: 6px; left: 50%; transform: translateX(-50%); }
+.joy-d { bottom: 6px; left: 50%; transform: translateX(-50%); }
+/* 目前軸向的箭頭較亮，推動方向亮黃 */
+#joystick[data-axis="x"] .joy-l, #joystick[data-axis="x"] .joy-r,
+#joystick[data-axis="y"] .joy-u, #joystick[data-axis="y"] .joy-d { opacity: 1; color: #9fd0ff; }
+#joystick.push-l .joy-l, #joystick.push-r .joy-r,
+#joystick.push-u .joy-u, #joystick.push-d .joy-d { color: #ffd94d; opacity: 1; }
+
+/* 圓形按鈕斜排（掌機 A/B 式）：左側動作偏左下、右側動作偏右上 */
+.touch-right { position: relative; flex: 0 0 auto; width: 172px; height: 172px; }
+#touch .touch-right button {
+  position: absolute; width: 80px; height: 80px; border-radius: 50%;
+  font-size: 20px; font-weight: 700; color: #fff; font-family: inherit;
+  border: 2px solid #4da3ff; background: #0a2a66;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .5);
+}
+#touch .touch-right button.btn-left-action { left: 0; bottom: 14px; }
+#touch .touch-right button.btn-right-action {
+  right: 0; top: 14px; background: #8f1d1d; border-color: #ff7d7d;
+}
+#touch .touch-right button:active, #touch .touch-right button.on {
+  background: #1c66d8; border-color: #ffd94d; transform: scale(.93);
+}
+#touch .touch-right button.btn-right-action:active,
+#touch .touch-right button.btn-right-action.on { background: #c22e2e; }
+
+/* 底部中央小顆選單/暫停（Start/Select 式位置與大小，繁中文字） */
+#touch-center {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 14px; pointer-events: none;
+}
+#touch-center button {
+  pointer-events: auto; min-width: 64px; height: 34px; padding: 0 14px;
+  border-radius: 17px; font-size: 14px; font-family: inherit; color: #cfe6ff;
+  background: rgba(10, 42, 102, .85); border: 1px solid #4da3ff;
+  touch-action: manipulation; cursor: pointer;
+}
+#touch-center button:active { background: #1c66d8; border-color: #ffd94d; }
+#touch-hint { display: none; }
+
+/* ---------- 手機豎版（第四輪：Game Boy 式排列與高度比例） ----------
+   螢幕佔上半部（滿寬等比，約 40% 高度），下半部整片控制區：
+   圓形搖桿左、圓形按鈕右斜排、底部中央小顆選單/暫停。
+   只有排列與比例，無遊戲機外觀。 */
+@media (orientation: portrait) and (max-width: 900px) {
+  #menu {
+    justify-content: flex-start; gap: 12px;
+    padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+  }
+  #menu h1 { font-size: 28px; }
+  .cards { flex: 1; flex-direction: column; flex-wrap: nowrap; gap: 12px; min-height: 0; }
+  .card { flex: 1; max-width: none; width: 100%; justify-content: center; padding: 14px; }
+  .card-img { min-height: 64px; }
+  .card-img img { max-height: 76px; }
+  .card-title { font-size: 24px; }
+  .menu-note { font-size: 13px; line-height: 1.6; }
+
+  /* 頂列精簡；選單/暫停移到控制區底部中央（小顆），頂列只留標題與音效 */
+  #topbar { padding: calc(4px + env(safe-area-inset-top)) 8px 4px; gap: 6px; }
+  #topbar button { padding: 6px 10px; font-size: 14px; min-height: 40px; }
+  #btn-menu, #btn-pause { display: none; }
+  #game-title { font-size: 15px; white-space: nowrap; overflow: hidden; text-align: left; }
+
+  /* 螢幕佔上半部：滿寬等比貼頂 */
+  #canvas-wrap { align-items: flex-start; flex: 0 0 auto; }
+  #game { width: 100vw; height: auto; max-height: none; }
+  #overlay { position: fixed; inset: 0; z-index: 20; }
+  .panel { max-height: calc(100dvh - 28px); width: min(560px, 94vw); }
+  .panel button { min-height: 52px; }
+
+  /* 下半部整片控制區：搖桿與圓鈕群落在中下拇指區，底部中央小顆按鈕 */
+  #touch {
+    display: flex; flex: 1; min-height: 0; position: relative;
+    align-items: center; justify-content: space-between;
+    padding: 34px calc(16px + env(safe-area-inset-right))
+             calc(64px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    background: linear-gradient(#02102e, #000818);
+  }
+  #touch-hint {
+    display: block; position: absolute; top: 12px; left: 0; right: 0;
+    text-align: center; color: #5f87b8; font-size: 14px; pointer-events: none;
+  }
+  #joystick { width: clamp(124px, 35vw, 140px); height: clamp(124px, 35vw, 140px); }
+  .touch-right { width: clamp(156px, 44vw, 176px); height: clamp(156px, 44vw, 176px); }
+  #touch .touch-right button {
+    width: clamp(72px, 20.5vw, 84px); height: clamp(72px, 20.5vw, 84px); font-size: 20px;
+  }
+  #touch-center { bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- 手機橫版（第四輪：GBA 式兩側排列） ----------
+   螢幕置中佔中央，圓形搖桿在左側、圓形按鈕在右側，
+   控制區與螢幕同高分居兩側；底部中央小顆選單/暫停。
+   只有排列與比例，無遊戲機外觀。 */
+@media (orientation: landscape) and (max-height: 600px) {
+  #menu {
+    justify-content: center; gap: 8px;
+    padding: calc(8px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right))
+             calc(8px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+  }
+  #menu h1 { font-size: 24px; }
+  .cards { flex-wrap: nowrap; gap: 12px; }
+  .card { flex: 1 1 0; padding: 10px; gap: 5px; }
+  .card-img { min-height: 48px; padding: 5px; }
+  .card-img img { max-height: 56px; }
+  .card-title { font-size: 21px; }
+  .card-sub { font-size: 13px; }
+  .card-desc { font-size: 13px; line-height: 1.4; }
+  .menu-note { font-size: 12px; line-height: 1.5; }
+
+  /* 頂列不佔高度：只留音效小鈕半透明疊右上角，
+     選單/暫停改到底部中央小顆（Start/Select 式位置） */
+  #stage { position: relative; }
+  #topbar {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 10;
+    background: transparent; pointer-events: none;
+    padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right))
+             0 calc(10px + env(safe-area-inset-left));
+  }
+  #game-title, #btn-menu, #btn-pause { display: none; }
+  #topbar button {
+    pointer-events: auto; padding: 4px 8px; font-size: 12px; min-height: 32px;
+    background: rgba(10, 42, 102, .55); border-color: rgba(77, 163, 255, .7);
+  }
+  #btn-sound { margin-left: auto; }
+
+  /* 螢幕置中、盡量大，兩側留得下搖桿與圓鈕（各約 150px） */
+  #canvas-wrap { flex: 1; min-height: 0; }
+  #game {
+    width: min(calc(100vw - 308px), calc(100dvh * var(--ar, 1.3333)));
+    height: auto; max-height: 100dvh;
+  }
+  #overlay { position: fixed; inset: 0; z-index: 20; }
+  .panel { max-height: calc(100dvh - 20px); padding: 14px 18px; }
+  .panel button { min-height: 48px; }
+
+  /* 兩側控制區與螢幕同高：搖桿左側垂直置中、圓鈕右側垂直置中斜排 */
+  #touch {
+    display: flex; position: fixed; inset: 0; z-index: 9;
+    background: transparent; pointer-events: none;
+    align-items: center; justify-content: space-between;
+    padding: 8px calc(12px + env(safe-area-inset-right))
+             calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  }
+  .touch-left, .touch-right { pointer-events: none; }
+  #joystick {
+    pointer-events: auto;
+    width: clamp(116px, 34dvh, 132px); height: clamp(116px, 34dvh, 132px);
+    background: radial-gradient(circle at 50% 42%, rgba(18, 58, 125, .55) 0%, rgba(10, 42, 102, .5) 62%, rgba(6, 28, 70, .5) 100%);
+    border-color: rgba(77, 163, 255, .75);
+  }
+  #joy-knob {
+    width: 56px; height: 56px; margin: -28px 0 0 -28px;
+    background: radial-gradient(circle at 38% 32%, rgba(125, 185, 255, .95) 0%, rgba(28, 102, 216, .92) 58%, rgba(13, 63, 143, .92) 100%);
+  }
+  .touch-right { width: clamp(140px, 40dvh, 156px); height: clamp(140px, 40dvh, 156px); }
+  #touch .touch-right button {
+    pointer-events: auto;
+    width: clamp(68px, 19.5dvh, 78px); height: clamp(68px, 19.5dvh, 78px);
+    font-size: 18px; background: rgba(10, 42, 102, .55); border-color: rgba(77, 163, 255, .75);
+  }
+  #touch .touch-right button.btn-right-action { background: rgba(143, 29, 29, .6); }
+  #touch .touch-right button:active, #touch .touch-right button.on { background: rgba(28, 102, 216, .85); }
+  #touch .touch-right button.btn-right-action:active,
+  #touch .touch-right button.btn-right-action.on { background: rgba(194, 46, 46, .9); }
+  #touch-center { bottom: calc(8px + env(safe-area-inset-bottom)); }
+  #touch-center button { background: rgba(10, 42, 102, .55); height: 30px; min-width: 58px; font-size: 13px; }
+}
+/* 桌機也顯示觸控鈕的情況：有觸控螢幕的平板 */
+@media (hover: none) and (min-width: 901px) and (orientation: portrait) {
+  #touch { display: flex; }
+  #touch-center { bottom: calc(10px + env(safe-area-inset-bottom)); }
+}

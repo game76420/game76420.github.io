@@ -797,6 +797,14 @@
                 歡迎來到我的遊戲世界！這裡有各種有趣的遊戲，讓您在忙碌之餘放鬆心情。
             </p>
             <div class="games-grid">
+                <div class="game-card" onclick="openSuperDepthWinDepth()">
+                    <img src="icon/superdepth-windepth.png" alt="Super Depth＋WinDepth" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
+                    <h3>Super Depth＋WinDepth</h3>
+                    <p>經典炸潛艇遊戲 HTML5 重製，Super Depth 12 面加 WinDepth 20 關選單切換，繁體中文介面，手機圓形搖桿橫豎版都能玩！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
                 <div class="game-card" onclick="openPrehistorik2()">
                     <img src="icon/prehistorik2.png" alt="PC原人 Prehistorik 2" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
                     <h3>PC原人 Prehistorik 2</h3>
@@ -1416,6 +1424,9 @@
             window.open("shake2-html/index.html", "_blank");
         }
         // 痞四與大頭蛋之狂吐口水大作戰遊戲
+        function openSuperDepthWinDepth() {
+            window.open("superdepth-windepth/index.html", "_blank");
+        }
         function openPrehistorik2() {
             window.open("prehistorik2/index.html", "_blank");
         }
