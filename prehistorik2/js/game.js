@@ -464,7 +464,7 @@
   function toMenu() {
     stopMusic();
     score = 0; lives = 2; energy = 3; subEnergy = 0;
-    weapon = 0; bonusMask = 0; toolMask = 0; toolTimer = 0;
+    weapon = 0; curDmg = 20; bonusMask = 0; toolMask = 0; toolTimer = 0;
     foodInv = new Array(110).fill(0); castleNext = null;
     setState('menu');
     playMusic('PRES');
@@ -616,6 +616,7 @@
   var player = null, enemies = [], items = [], platforms = [], popups = [];
   var projectiles = [], particles = [], kong = null, boss = null;
   var weapon = 0, checkpoint = null, levelTimer = 0;
+  var curDmg = 20; // DS:0x7B15 目前傷害凍結值，開局初值20（0x344）
   var hasLighter = false, darkness = 0, darknessTarget = 0, shake = 0;
   var secretState = {}, secretCooldown = 0, gateWindow = 0;
   var shiftingState = [], type10Rot = 0, type0Alt = 1;
@@ -940,17 +941,25 @@
   function ceilingAt(px, py) { // p2 低 nibble 1（0x687A）
     return (propAt(Math.floor(px / 16), Math.floor(py / 16), 2) & 15) === 1;
   }
-  // 即死磚三路徑（0x67B6，不扣 energy），採樣照原版 0x5CA6：
-  // p1=6 只查腳下磚 (xtile,ytile)；p2 低 nibble=2 查頭列 (xtile,ytile-1)
-  // 且 vy<=0；p0=2 查側欄 x±9（vx=0 查中心欄）ytile-1..ytile-3 列。
-  // 第十輪修正：舊版兩點各查三表，頭列 p1=6 假陽性（擊退掃過尖刺即死）。
-  function deadlyTileCheck(p) {
-    var xt = Math.floor(p.x / 16), yt = Math.floor(p.y / 16);
+  // 即死磚三路徑（0x67B6，不扣 energy 不擊退、無敵/翅膀不擋），
+  // 採樣照原版 0x5CA6 入口索引（積分後、snap 前）：
+  // p1=6 查腳下磚 (xtile,ytile)；p2 低 nibble=2 查頭列 (xtile,ytile-2)
+  // 且 vy<=0、ytile>=2（第十一輪更正第十輪 yt-1）；p0=2 查側欄
+  // x+sign(vx)*9（vx=0 中心欄），列數=ceil(玩家sprite高/16)（1-3列），
+  // y<=0 不查 p0。碰刺即死是原版行為（熊HP15一擊亦原版，見清單）。
+  function deadlyTileCheck(p, sample) {
+    var sx0 = sample ? sample.x : p.x, sy0 = sample ? sample.y : p.y;
+    var side = sample ? sample.side : (p.vx > 0 ? 9 : p.vx < 0 ? -9 : 0);
+    var xt = Math.floor(sx0 / 16), yt = Math.floor(sy0 / 16);
     if (propAt(xt, yt, 1) === 6) return true;
-    if (p.vy <= 0 && (propAt(xt, yt - 1, 2) & 15) === 2) return true;
-    var sx = Math.floor((p.x + (p.vx > 0 ? 9 : p.vx < 0 ? -9 : 0)) / 16);
-    for (var r = yt - 1; r >= yt - 3; r--)
-      if (propAt(sx, r, 0) === 2) return true;
+    if (p.vy <= 0 && yt >= 2 && (propAt(xt, yt - 2, 2) & 15) === 2) return true;
+    if (p.y > 0) {
+      var sx = Math.floor((sx0 + side) / 16);
+      var h = (window.SPRITE_META.sizes[p.curSprite] || [16, 35])[1];
+      var rows = Math.ceil(h / 16);
+      for (var r = yt - 1; r >= Math.max(0, yt - rows); r--)
+        if (propAt(sx, r, 0) === 2) return true;
+    }
     return false;
   }
   function addScore(v) {
@@ -1055,6 +1064,7 @@
   function attackEvent() {
     // 末格旗標 0x40：冷卻/音效/衝量/投射物（0x61D3-0x6285）
     var p = player;
+    curDmg = WEAPON_DMG[weapon] * (p.charge !== 0 ? 4 : 1); // 7B15先寫後事件
     p.attackCd = Math.round((WEAPON_CD[weapon] || 2) * PHYS.atkCd / 100); // 追加參數，預設100%
     playSfx(WEAPON_SFX[weapon]);
     if (!p.onPlatform) {
@@ -1072,7 +1082,7 @@
         x: (we ? we.x : p.x) + (vx >> 4), y: (we ? we.y : p.y - 24) + (vy >> 4),
         vx: vx, vy: vy, type: weapon === 2 ? 0 : 1,
         sprite: weapon === 2 ? 67 : 274, t: 0,
-        dmg: WEAPON_DMG[weapon] * (p.charge !== 0 ? 4 : 1) });
+        dmg: curDmg });
     }
   }
   function updatePlayerAnim() {
@@ -1216,7 +1226,7 @@
     } else if (p.wing && stateId !== 1 && stateId !== 2) {
       // 翅膀地面：其餘輸入走蹲下 handler（DS:0x7D6B），無攻擊
       applyFriction();
-      p.charge = Math.min(50, p.charge + 2);
+      if (p.charge <= 48) p.charge += 2; // 上限50（0x60C7 >48不加）
       gateWindow = 4; gateSet = true;
       p.crouch = true;
     } else {
@@ -1229,14 +1239,14 @@
           break;
         case 4: // 蹲走
           p.moveTime = 0;
-          p.charge = Math.min(50, p.charge + 2);
+          if (p.charge <= 48) p.charge += 2; // 上限50（0x60C7 >48不加）
           gateWindow = 4; gateSet = true;
           if (Math.abs(p.vx) > crouchSpd) applyFriction();
           else p.vx = clamp(p.vx + p.dir * accel, -crouchSpd, crouchSpd);
           break;
         case 5: // 蹲下（含空中）
           applyFriction();
-          p.charge = Math.min(50, p.charge + 2);
+          if (p.charge <= 48) p.charge += 2; // 上限50（0x60C7 >48不加）
           gateWindow = 4; gateSet = true;
           break;
         case 2: // 跳躍水平段（0x6180 無號比較夾48）
@@ -1247,7 +1257,7 @@
               p.y -= 3; p.onGround = false; p.vy = -64;
             } else if (p.onGround) {
               applyFriction();
-              p.charge = Math.min(50, p.charge + 2);
+              if (p.charge <= 48) p.charge += 2; // 上限50（0x60C7 >48不加）
               p.crouch = true;
             }
           } else if (dirHeld && !(keys.right && keys.left) &&
@@ -1257,7 +1267,8 @@
             p.vx += (p.vx > 0 ? -friction : friction);
           }
           break;
-        case 3: case 6: case 7: // 攻擊 handler 摩擦（0x61AC）
+        case 3: case 6: case 7: // 攻擊 handler（0x61A3）：每幀重算7B15
+          curDmg = WEAPON_DMG[weapon] * (p.charge !== 0 ? 4 : 1);
           applyFriction();
           p.moveTime = Math.min(255, p.moveTime + 1);
           if (!p.attackState && !p.wing) {
@@ -1299,7 +1310,8 @@
       }
     }
 
-    // 水平積分 + 側牆
+    // 水平積分 + 側牆（側欄符號照原版入口保存，牆壁預檢清vx前）
+    var sideOff = p.vx > 0 ? 9 : p.vx < 0 ? -9 : 0;
     var nx = p.x + (p.vx >> 4);
     function wallAt(px) {
       return solidAt(px, p.y - 4) || solidAt(px, p.y - 20) || solidAt(px, p.y - 34);
@@ -1319,6 +1331,7 @@
     if (!p.onGround && p.vy > 0) { p.fallFrames++; p.landRecover = 6; }
     if (wasGround) p._fallStartY = p.y;
     p.y += p.vy >> 4;
+    var sample = { x: p.x, y: p.y, side: sideOff }; // 0x5CA6入口索引
     var gy = groundYAt(p.x, p.y);
     var plat = platformUnder(p);
     p.onPlatform = !!plat;
@@ -1371,7 +1384,7 @@
         frame % 4 === 0) {
       particles.push({ x: p.x, y: p.y - 2, sprite: 53, vx: -p.dir * 16, vy: -16, t: 0, life: 16 });
     }
-    if (deadlyTileCheck(p)) { killPlayer(); return; }
+    if (deadlyTileCheck(p, sample)) { killPlayer(); return; }
     var camTileX = Math.floor(camX / 16), camTileY = Math.floor(camY / 16);
     var pTileX = Math.floor(p.x / 16), pTileY = Math.floor(p.y / 16);
     if (Math.abs(pTileY - camTileY) > 11 || Math.abs(pTileX - camTileX) > 20 ||
@@ -1445,38 +1458,34 @@
     if (energy < 0) killPlayer();
   }
   function attackHit(dmg) {
-    // 武器實體 AABB（0x8FA5：左緣 x-anchorX、寬/2、頂 y-高）
+    // 武器實體走原版 AABB 0x8FA5 武器模式（全寬、左緣x-anchorX不鏡射、
+    // 預檢|dx|<64|dy|<70）；第十一輪移除自製box（敵半寬，揮空/隔空差異）
     var we = player.weaponEnt;
     if (!we) return false;
-    var meta = window.SPRITE_META;
-    var wsz = meta.sizes[we.sprite] || [16, 16];
-    var wan = meta.anchors[we.sprite] || [8, 16];
-    var wax = wan[0] > 127 ? wan[0] - 256 : wan[0];
-    var wleft = player.dir < 0 ? we.x + wax - wsz[0] : we.x - wax;
-    var wbox = { left: wleft, right: wleft + wsz[0], // 武器全寬（0x8FA5 [0xA30E]=1）
-                 top: we.y - wsz[1], bottom: we.y };
+    var wsz = window.SPRITE_META.sizes[we.sprite] || [16, 16];
     var hx = we.x, hy = we.y - wsz[1] / 2;
     if (!player.wing) {
       for (var i = 0; i < enemies.length; i++) {
         var e = enemies[i];
         if (!e.spawned || e.deadState || (e.b4 & 0x10)) continue;
-        var b = enemyBox(e);
-        if (wbox.left < b.right && wbox.right > b.left &&
-            wbox.top < b.bottom && wbox.bottom > b.top) {
+        if (aabbHit(we, { x: e.x, y: e.y, sprite: e.curSprite }, true).hit) {
           damageEnemy(e, dmg, player.dir);
           if (player.vy !== 0) player.vy = -80; // 空中命中反彈（0x8B39）
           return true; // 一擊一敵、武器消耗
         }
       }
       if (kong && !kong.dead) {
-        var kr = kongWeaponHit({ x: hx, y: hy, sprite: sprite }, dmg);
-        if (kr !== null) return kr; // arm消耗true/head命中或冷卻
+        var kr = kongWeaponHit(we, dmg);
+        if (kr !== null) {
+          if (kr && player.vy !== 0) player.vy = -80;
+          return kr; // arm消耗true/head命中或冷卻
+        }
       }
       // LEVEL A boss 僅投射物可打；LEVEL6 近戰打 stage 部件（0x71EC）
       if (boss && boss.active && !boss.dead && boss.kind === 'level6') {
         var part = boss.parts[boss.stage === 0 ? 0 : boss.stage === 1 ? 2 : 4];
-        if (part && part.sprite >= 0 &&
-            aabbHit({ x: we.x, y: we.y, sprite: we.sprite }, part, true).hit) {
+        if (part && part.sprite >= 0 && aabbHit(we, part, true).hit) {
+          if (player.vy !== 0) player.vy = -80;
           damageBoss(dmg); return true;
         }
       }
@@ -2161,8 +2170,7 @@
                         { x: e.x, y: e.y, sprite: e.curSprite }, false);
       if (!hit.hit) continue;
       if (toolTimer > 0) {
-        killEnemy(e, WEAPON_DMG[weapon] * (player.charge !== 0 ? 4 : 1),
-                  player.dir);
+        killEnemy(e, curDmg, player.dir); // 飛出速度用7B15（0x8F1F）
         continue;
       }
       if (!hit.stomp || player.vy < 0) {
@@ -2207,6 +2215,34 @@
     }
     return false;
   }
+  // 投射物命中檢查在敵人/投射物移動之前（原版主迴圈0x8B01先於
+  // 敵移動0x6A2A與投射物移動0x6417），傷害一律7B15凍結值curDmg，
+  // 幾何走0x8FA5武器模式全寬（第十一輪移除點入半寬box與命中當下重算）
+  function projectileHitCheck() {
+    projectiles = projectiles.filter(function (pr) {
+      for (var i = 0; i < enemies.length; i++) {
+        var e = enemies[i];
+        if (!e.spawned || e.deadState || (e.b4 & 0x10)) continue;
+        if (aabbHit(pr, { x: e.x, y: e.y, sprite: e.curSprite }, true).hit) {
+          damageEnemy(e, curDmg, pr.vx > 0 ? 1 : -1);
+          return false;
+        }
+      }
+      if (kong && !kong.dead) {
+        var kr2 = kongWeaponHit(pr, curDmg);
+        if (kr2 !== null) return !kr2; // 冷卻中不消耗
+      }
+      if (boss && boss.active && !boss.dead && boss.kind === 'level6') {
+        var part6 = boss.parts[boss.stage === 0 ? 0 : boss.stage === 1 ? 2 : 4];
+        if (part6 && part6.sprite >= 0 && aabbHit(pr, part6, true).hit) {
+          damageBoss(curDmg);
+          return false;
+        }
+      }
+      checkSecretsHit(pr.x, pr.y);
+      return true;
+    });
+  }
   function updateProjectiles() {
     projectiles = projectiles.filter(function (pr) {
       pr.t++;
@@ -2215,34 +2251,7 @@
       if (pr.type === 0) pr.vy += 32;       // 武器2 type0（0x6417）
       else pr.vy -= 16;                      // 武器3 type1
       if (pr.x < camX - 32 || pr.x > camX + 352 ||
-          pr.y < camY - 32 || pr.y > camY + 208) return false; // 離屏移除
-      for (var i = 0; i < enemies.length; i++) {
-        var e = enemies[i];
-        if (!e.spawned || e.deadState || (e.b4 & 0x10)) continue;
-        var b = enemyBox(e);
-        if (pr.x >= b.left && pr.x <= b.right && pr.y >= b.top && pr.y <= b.bottom) {
-          damageEnemy(e, WEAPON_DMG[weapon] * (player.charge !== 0 ? 4 : 1), pr.vx > 0 ? 1 : -1);
-          return false;
-        }
-      }
-      if (kong && !kong.dead) {
-        var kr2 = kongWeaponHit(pr, pr.dmg);
-        if (kr2 !== null) return !kr2; // 冷卻中不消耗
-      }
-      if (boss && boss.active && !boss.dead && boss.kind === 'level6') {
-        var part6 = boss.parts[boss.stage === 0 ? 0 : boss.stage === 1 ? 2 : 4];
-        if (part6 && part6.sprite >= 0 &&
-            aabbHit({ x: pr.x, y: pr.y, sprite: pr.sprite }, part6, true).hit) {
-          damageBoss(pr.dmg);
-          return false;
-        }
-      }
-      // LEVEL A 投射物框判定在 updateBoss（0x6D74，每幀一發、不消耗）
-      if (boss && boss.kind === 'levelA' &&
-          pr.x >= 185 && pr.x < 235 && pr.y >= 30 && pr.y < 80) {
-        return true;
-      }
-      checkSecretsHit(pr.x, pr.y);
+          pr.y < camY - 32 || pr.y > camY + 208) return false; // 未繪製移除
       return true;
     });
   }
@@ -2936,7 +2945,7 @@
         var drawn = e.x > camX - 32 && e.x < camX + 352 &&
                     e.y > camY - 32 && e.y < camY + 208;
         if (e.spawned && !e.deadState && !(e.b4 & 0x10) && drawn)
-          killEnemy(e, 25, player.dir);
+          killEnemy(e, curDmg, player.dir); // 222飛出用7B15封頂25
       });
       return;
     }
@@ -2945,7 +2954,9 @@
       playSfx(0); shake = Math.max(shake, 9);
       addPopupSprite(231, it.x, it.y - 16);
       enemies.forEach(function (e) {
-        if (e.spawned && !e.deadState) {
+        var drawn223 = e.x > camX - 32 && e.x < camX + 352 &&
+                       e.y > camY - 32 && e.y < camY + 208;
+        if (e.spawned && !e.deadState && !(e.b4 & 0x10) && drawn223) {
           e.deadState = true; e.state = 0xFF; e.curSprite = -1;
           spawnParticles(e.x, e.y - 16, 6, 70);
           finishEnemyDeath(e);
@@ -3393,8 +3404,9 @@
         levelTimer++;
         // 原版主迴圈順序（0x408）：武器命中->敵移動->投射->平台->玩家
         // ->敵碰撞->道具->傳送門
+        projectileHitCheck(); // 0x8B01先掃投射物、再近戰
         if (player.attackState && !player.attackHitDone && player.weaponEnt) {
-          if (attackHit(WEAPON_DMG[weapon] * (player.charge !== 0 ? 4 : 1))) {
+          if (attackHit(curDmg)) {
             player.attackHitDone = true;
             player.weaponEnt = null;
           }
@@ -3471,7 +3483,7 @@
                onGround: player ? player.onGround : null,
                attackCd: player ? player.attackCd : null,
                attackState: player ? player.attackState : null,
-               charge: player ? player.charge : null,
+               charge: player ? player.charge : null, curDmg: curDmg,
                interpOn: interpOn, adlibSpeed: adlibSpeed,
                cheat: Object.assign({}, cheat), phys: Object.assign({}, PHYS),
                attackTime: player ? player.attackTime : null,
