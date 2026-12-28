@@ -141,7 +141,7 @@ const Music = {
       if (window.ZEEK_MUSIC) this.playTrack();
       else {
         const sc = document.createElement('script');
-        sc.src = 'js/music-data-v11.js';
+        sc.src = 'js/music-data-v12.js';
         sc.onload = () => { if (musicOn && this.synthMode) this.playTrack(); };
         document.head.appendChild(sc);
       }
@@ -910,7 +910,7 @@ function picRenderPos(p, frac) {
 const canvas = $('#stage');
 // 第四輪真機修正：backing 由 JS 自己設定，不依賴 index.html 的 width/height 屬性。
 // 第三版 index 改 1264x904＋transform 2 倍，但真機空間快取到第二版 game.js（無 transform）
-// 時，內容只畫左上四分之一、右下露白底。JS 自設 backing＋檔名 -v11 破快取，版本錯位也不縮小。
+// 時，內容只畫左上四分之一、右下露白底。JS 自設 backing＋檔名 -v12 破快取，版本錯位也不縮小。
 canvas.width = 1264;
 canvas.height = 904;
 const ctx = canvas.getContext('2d');

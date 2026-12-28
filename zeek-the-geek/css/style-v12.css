@@ -180,9 +180,18 @@ main { width: 100%; margin: 0; padding: 0; }
 @media (pointer: coarse), (max-width: 760px) {
   #touch-controls { display: grid; }
 }
-/* 手機豎版：主畫面貼齊工具列正下方（使用者指定），下方空間給搖桿 */
+/* 手機豎版：主畫面貼齊工具列正下方（使用者指定）；
+   控制區緊接主畫面下方上移至拇指舒適區，不要貼底邊（使用者回報按鈕太低） */
 @media (orientation: portrait) and (pointer: coarse) {
-  #stage-wrap { align-items: flex-start; }
+  #game { grid-template-rows: auto auto auto; align-content: start; }
+  #stage-wrap {
+    align-items: flex-start;
+    height: min(calc(100vw * 452 / 632), calc(100dvh - 310px));
+  }
+  #touch-controls {
+    margin-top: clamp(16px, 4vh, 36px);
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* 手機橫版：主畫面高度滿版最大，搖桿左、功能鈕右，不遮主畫面 */
@@ -193,23 +202,24 @@ main { width: 100%; margin: 0; padding: 0; }
   }
   #game-head { grid-column: 1 / -1; }
   #touch-controls { display: contents; }
+  /* 橫版按鈕上移（使用者回報太低）：搖桿/A/B 垂直置中偏上，不貼底邊 */
   #joystick {
     --joy: clamp(104px, 34vh, 132px);
-    grid-column: 1; grid-row: 2; align-self: end; justify-self: start;
-    margin: 0 4px calc(10px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px));
+    grid-column: 1; grid-row: 2; align-self: center; justify-self: start;
+    margin: 0 4px 0 calc(8px + env(safe-area-inset-left, 0px));
   }
   #stage-wrap { grid-column: 2; grid-row: 2; }
-  /* 右下 A/B 斜排，下方中央小按鈕收在右欄底部，不遮主畫面 */
+  /* 右邊 A/B 斜排置中偏上，下方中央小按鈕收在右欄、不貼底邊，不遮主畫面 */
   .gba-actions {
     --gba: clamp(112px, 36vh, 140px);
-    grid-column: 3; grid-row: 2; align-self: end; justify-self: end;
-    margin: 0 calc(8px + env(safe-area-inset-right, 0px)) 58px 4px;
+    grid-column: 3; grid-row: 2; align-self: center; justify-self: end;
+    margin: 0 calc(8px + env(safe-area-inset-right, 0px)) 44px 4px;
   }
   .gba-btn { font-size: 14px; }
   .gba-center {
     grid-column: 3; grid-row: 2; align-self: end; justify-self: end;
     gap: 10px; margin: 0 calc(8px + env(safe-area-inset-right, 0px))
-      calc(10px + env(safe-area-inset-bottom, 0px)) 4px;
+      calc(22px + env(safe-area-inset-bottom, 0px)) 4px;
   }
   .gba-small { width: 62px; height: 34px; font-size: 13px; }
   /* 橫版右欄放不下三顆小按鈕，速度改用工具列按鈕 */
