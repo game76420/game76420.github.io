@@ -1,29 +1,26 @@
-cat,item,result
-實質修正,進遊戲清殘留焦點 prep-chat(prep-chat)->BODY,PASS
-驗證,桌機空白按住150ms放水球 balloons=1,PASS
-實質修正,桌機空白極短按5次放水球成功=5/5(佇列不遺失),PASS
-實質修正,同幀keydown+keyup合成5次放水球成功=5/5,PASS
-實質修正,鍵碼缺失(key=' ')空白仍放水球 balloons=1,PASS
-實質修正,隱藏輸入欄焦點殘留空白仍放水球 balloons=1 focus=BODY,PASS
-驗證,按鈕焦點空白放水球且不暫停 balloons=1 state=playing,PASS
-實質修正,E鍵同幀短按用針脫困 trapped=0 needle=0,PASS
-迴歸,"遊戲聊天欄打字空白不放球 value=""a b"" balloons=0",PASS
-實質修正,聊天Enter送出後不重開不暫停 hidden=true state=playing,PASS
-實質修正,聊天Esc關閉不誤觸暫停 state=playing,PASS
-迴歸,聊天關閉後空白放水球 balloons=1,PASS
-迴歸,暫停中空白不誤放 balloons=0,PASS
-迴歸,桌機 JS錯誤=0 404=0,PASS
-驗證,新玩家等級=1 wins=0 kills=0 build=fixed74,PASS
-實質修正,"擊殺當下存檔 kills=1 level=2 stored={""wins"":0,""kills"":1}",PASS
-實質修正,中途重開網頁等級保留 level=2 kills=1,PASS
-實質修正,敗場擊殺重開保留 kills=2->2 level=3 wins=0,PASS
-驗證,勝場重開保留 wins=1->1 level=6,PASS
-實質修正,平手場擊殺重開保留 kills=3 level=7,PASS
-迴歸,等級線 JS錯誤=0 404=0,PASS
+category,item,result
+證據查證,原版空白鍵=放/投擲同鍵 action4 (Fx 0x402570/0x4426e0),PASS
+證據查證,投擲道具 Punch 手套 m_fAbThrowBomb+0xf0 不消耗騎乘不可丟,PASS
+證據查證,現行Q丟球非原版 E/Q/R/F/WASD為單機改編,PASS
+證據查證,原版完整鍵位表單人/雙人解碼,PASS
+驗證,進遊戲 build=fixed75 state=playing,PASS
+驗證,無手套空白放水球 n=1,PASS
+實質修正,"無手套站球上空白不投擲(原版需Punch) n=1 cell=0,0",PASS
+實質修正,有手套能放時空白先放球不投擲 n=1 air=0,PASS
+實質修正,"有手套站自己球上空白投擲(客人情境) from=0,0 to=8,0 airT=1.00",PASS
+驗證,投擲後手套不消耗 glove=1,PASS
+實質修正,"球數滿(1/1)站球上空白投擲 from=0,0 to=8,0",PASS
+實質修正,"騎乘中站球上空白不投擲 ride=turtle cell=0,0",PASS
+迴歸,"Q丟球保留(單機追加) from=0,0 to=8,0",PASS
+迴歸,同幀短按空白放球=5/5(R74佇列),PASS
+迴歸,"等級擊殺存檔重載保留 kills 1->1 level=2 stored={""wins"":0,""kills"":1}",PASS
+驗證,JS錯誤=0 404=0,PASS
+迴歸,after_portrait 進遊戲 state=playing errs=0,PASS
+迴歸,after_landscape 進遊戲 state=playing errs=0,PASS
 迴歸,預設1VS3不回退 enemy=3 座位開=4/8,PASS
-迴歸,205地圖載入 205/205 build=fixed74,PASS
+迴歸,205地圖載入 205/205 build=fixed75,PASS
 迴歸,桌機 JS錯誤=0 404=0,PASS
-迴歸,橫版 build=fixed74 playing,PASS
+迴歸,橫版 build=fixed75 playing,PASS
 迴歸,橫版排列不變:左十字右水球暫停不擋 joy=132.6px(fixed70同132.6),PASS
 迴歸,橫版水球與十字同高 diff=0.0px,PASS
 迴歸,"橫版十字鍵往左移 joyX=9.7(fixed71為26.5,左移約17px)不貼邊不擋舞台",PASS
@@ -61,7 +58,12 @@ cat,item,result
 迴歸,豎版真實觸控滑動換向至上 dir=up,PASS
 迴歸,豎版真實觸控放開停止,PASS
 迴歸,豎版 JS錯誤=0 404=0,PASS
-驗證,AI預設1VS3隨機8場全到結算開局12秒24/24存活未被困自陷0自殺0,PASS
-驗證,file://解壓雙擊桌機到結算+豎版暫停中間最底JS錯誤0,PASS
-驗證,file://空白同幀短按放球+擊殺重載等級保留 level=2,PASS
-迴歸,ai.js與fixed73逐字相同,PASS
+迴歸,AI 1VS3 第1場 Factory14 到結算,PASS
+迴歸,AI 1VS3 第2場 Patrit15 到結算,PASS
+迴歸,AI 1VS3 第3場 Factory17 到結算,PASS
+迴歸,AI 1VS3 第4場 Xmas02 到結算,PASS
+迴歸,AI 1VS3 第5場 Village15 到結算,PASS
+迴歸,AI 1VS3 第6場 Patrit11 到結算,PASS
+迴歸,AI 1VS3 第7場 Factory17 到結算,PASS
+迴歸,AI 1VS3 第8場 Kart02 到結算,PASS
+迴歸,file:// 解壓雙擊桌機到結算+豎版暫停中間最底 JS錯誤0,PASS

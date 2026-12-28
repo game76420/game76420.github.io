@@ -2561,7 +2561,7 @@
      * ms 強推定);本地空中動畫 phase 門檻 3/14/11/11 tick 驅動,
      * airDur=(3+14+11+11)*0.03 屬單機詮釋,不直接以 time 計時。
      * 能力欄位 m_fAbThrowBomb(手套為能力不消耗,A12-054)且非被困。 */
-    if (!e.glove || !e.alive || e.trapped > 0 || e.stuck > 0 || (e.throwCd || 0) > 0) return false; /* R14 */
+    if (!e.glove || !e.alive || e.trapped > 0 || e.stuck > 0 || e.ride || (e.throwCd || 0) > 0) return false; /* R14; R75 騎乘不可投擲 Fx 0x487e20 查+0x1fc */
     var t = tileOf(e), b = balloonAt(t.x, t.y);
     if (!b || b.owner !== e) return false;
     var d = DIRS[e.dir];
@@ -2600,6 +2600,19 @@
     entities.forEach(function (o) { sweepPassIds(o); });
     b.slide = null; setAction(e, 'Throw'); e.throwCd = 0.3; /* R14 滑動中丟球落地不續滑 */
     return true;
+  }
+  function placeOrThrow75(e) {
+    /* R75 原版 action4 語意(Fx 0x402570 空白->action4; 0x4426e0):
+       先放球; 放不了(球數>=上限 0x442768 / 腳下格被擋或已有球
+       0x413160,0x44279a)自動改投擲 0x4427ef->0x483730。
+       投擲需 Punch(手套)能力 m_fAbThrowBomb+0xf0、未騎乘、腳下有球;
+       無手套站球上按空白原版也不丟。Q丟球為單機追加保留揭露。 */
+    if (!e.alive || e.trapped > 0 || e.stuck > 0) return false;
+    var t = tileOf(e);
+    var canPlace = gridAt(t.x, t.y) === 0 && !balloonAt(t.x, t.y) &&
+      world.balloonCount(e) < e.maxBalloons;
+    if (canPlace) return placeBalloon(e);
+    return throwBalloon(e);
   }
   var dirOrder = [];
   function lastDir(primary, secondary) { /* A10-106 最後按下方向優先 */
@@ -2713,7 +2726,7 @@
     if (player.alive && elapsed >= startLockUntil) { /* A11-110 開局鎖定 */
       moveEntity(player, dir, dt);
       /* H01：動作鍵消費後一律清除（觸控點按佇列語意），不殘留自動連放 */
-      if (keys.Space) { keys.Space = false; placeBalloon(player); }
+      if (keys.Space) { keys.Space = false; placeOrThrow75(player); } /* R75 空白放/丟同鍵原版 */
       if (keys.KeyE) { keys.KeyE = false; if (player.cooldown <= 0) useItem(player); }
       if (keys.KeyQ) { keys.KeyQ = false; throwBalloon(player); }
       if (keys.KeyR) { keys.KeyR = false; detonateRemote(player); }
@@ -2734,7 +2747,7 @@
       var dir2 = lastDir(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'], []);
       moveEntity(player2, dir2, dt);
       if (keys.Enter || keys.NumpadEnter) {
-        keys.Enter = keys.NumpadEnter = false; placeBalloon(player2); }
+        keys.Enter = keys.NumpadEnter = false; placeOrThrow75(player2); } /* R75 P2放球鍵同fallback(鍵位改編揭露) */
       if (keys.ShiftRight) { keys.ShiftRight = false;
         if (player2.cooldown <= 0) useItem(player2); }
       /* P2 丟球/引爆/彈簧鑽頭鍵（鍵位非原版證據，報告揭露） */
@@ -9429,7 +9442,7 @@
     get movableBoxes50() { return movableBoxes50; },
     get bats49() { return bats49; },
     get hiddenItems() { return hiddenItems; }, get mapData() { return mapData; },
-    throwBalloon: throwBalloon, moveEntity: moveEntity, pickup: pickup,
+    throwBalloon: throwBalloon, placeOrThrow75: placeOrThrow75, placeBalloon: placeBalloon, moveEntity: moveEntity, pickup: pickup,
     get items2() { return items; }, get hazards() { return hazards; },
     renderShop2: renderShop,
     assetExists: assetExists, frameImage: frameImage,
