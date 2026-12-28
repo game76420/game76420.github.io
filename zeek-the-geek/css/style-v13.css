@@ -181,17 +181,23 @@ main { width: 100%; margin: 0; padding: 0; }
   #touch-controls { display: grid; }
 }
 /* 手機豎版：主畫面貼齊工具列正下方（使用者指定）；
-   控制區緊接主畫面下方上移至拇指舒適區，不要貼底邊（使用者回報按鈕太低） */
+   搖桿/A/B 在主畫面下方（使用者回報還有點高，再往下移一些）；
+   下方中央小按鈕列（選關/速度/選單）放畫面最底下，
+   與搖桿/A/B 拉開距離避免誤觸（使用者指定） */
 @media (orientation: portrait) and (pointer: coarse) {
-  #game { grid-template-rows: auto auto auto; align-content: start; }
+  #game { grid-template-rows: auto auto minmax(0, 1fr); }
   #stage-wrap {
     align-items: flex-start;
-    height: min(calc(100vw * 452 / 632), calc(100dvh - 310px));
+    height: min(calc(100vw * 452 / 632), calc(100dvh - 340px));
   }
   #touch-controls {
-    margin-top: clamp(16px, 4vh, 36px);
-    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    min-height: 0;
+    margin-top: clamp(40px, 7vh, 64px);
+    grid-template-rows: auto minmax(24px, 1fr);
+    align-items: start; row-gap: 24px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
+  .gba-center { align-self: end; }
 }
 
 /* 手機橫版：主畫面高度滿版最大，搖桿左、功能鈕右，不遮主畫面 */
