@@ -427,3 +427,253 @@ button.hot{touch-action:manipulation} /* 雙擊不縮放/不延遲 */
 /* game17 HELP真實文字：逐行原位置，nowrap不重排原斷行 */
 .help-line{white-space:nowrap;line-height:1.15;pointer-events:none}
 .help-layer{pointer-events:none}
+
+/* game18 D 手機UI複核 */
+/* 麻將打牌標籤「打二筒（第1張）」在密度3欄寬被省略號截斷：
+   改換行兩行完整顯示（追加大按鈕呈現，不改標籤文字） */
+@media (orientation:portrait){
+  #touchBar[data-screen="mahjong"] .tb-scroll button{
+    white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+}
+/* 大豎版（折疊機展開/平板 512-1024寬）：vw字級/間距無上限使按鈕字
+   37px、padding 17px，fitTouchBar 被迫把按鈕壓到22px/字11px
+   （768x1024生辰/CD/清單實測，時＋列與底列重疊）。字級/間距設上限，
+   按鈕回到大按鈕尺寸一屏完整；手機寬度(<480)不受影響 */
+@media (orientation:portrait) and (min-width:480px){
+  #touchBar{gap:0;padding:12px calc(10px + env(safe-area-inset-right,0px))
+    calc(14px + env(safe-area-inset-bottom,0px))
+    calc(10px + env(safe-area-inset-left,0px))}
+  .tb-scroll{gap:10px;padding:4px 4px 8px}
+  .tb-bottom{gap:16px;padding-top:10px}
+  .tb-left,.tb-center,.tb-right{gap:10px}
+  #touchBar button{font-size:22px;padding:10px 20px;min-height:52px;
+    border-radius:12px}
+  #touchBar button.tb-primary{font-size:26px;padding:12px 32px;
+    min-height:60px;min-width:150px}
+  #touchBar button.tb-sub{font-size:19px;min-height:48px;padding:8px 14px}
+  #touchBar[data-density="2"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-screen="menu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-screen="rpgmenu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-screen="quiz"] .tb-scroll button{
+    font-size:20px;min-height:50px;padding:8px 10px}
+  #touchBar[data-density="3"] .tb-scroll button{font-size:18px;
+    min-height:48px;padding:7px 8px}
+  #touchBar[data-density="4"] .tb-scroll button,
+  #touchBar[data-density="5"] .tb-scroll button{font-size:17px;
+    min-height:46px;padding:6px 6px}
+  #touchBar[data-screen="menu"] .tb-scroll button,
+  #touchBar[data-screen="rpgmenu"] .tb-scroll button,
+  #touchBar[data-screen="quiz"] .tb-scroll button{width:min(78vw,520px);
+    max-width:min(78vw,520px)}
+  #touchBar[data-screen="birth"] .tb-scroll button{font-size:22px;
+    min-height:52px;padding:9px 12px}
+  #portraitText{padding:8px calc(10px + env(safe-area-inset-right,0px)) 8px
+    calc(10px + env(safe-area-inset-left,0px))}
+  .pt-box{padding:14px 22px;border-radius:16px}
+  .pt-title{font-size:19px;margin-bottom:8px}
+  .pt-text{font-size:28px}
+  .pt-compact .pt-text{font-size:23px}
+  .pt-compact{padding:10px 22px}
+  .pt-compact .pt-title{font-size:17px}
+  .pt-compact .pt-hint{font-size:15px}
+  .pt-input{font-size:36px;padding:12px 16px;min-height:64px}
+  .pt-sub{font-size:20px;min-height:28px}
+  .pt-hint{font-size:17px}
+  .pc-title{font-size:20px}.pc-hint{font-size:17px}.pc-label{font-size:17px}
+  #portraitCards{padding:4px calc(10px + env(safe-area-inset-right,0px))
+    calc(8px + env(safe-area-inset-bottom,0px))
+    calc(10px + env(safe-area-inset-left,0px))}
+}
+/* 矮橫版（568x320/653x280）：間距/內距縮小，把高度還給按鈕，
+   不再被 fitTouchBar 壓到24-28px */
+@media (orientation:landscape) and (pointer:coarse) and (max-height:360px){
+  #touchBar{padding-top:calc(.4vh + env(safe-area-inset-top,0px));
+    padding-bottom:calc(.4vh + env(safe-area-inset-bottom,0px))}
+  .tb-scroll{gap:.7vh;padding-bottom:.5vh}
+  .tb-bottom,.tb-left,.tb-center,.tb-right{gap:.7vh}
+  #touchBar.tb-wide .tb-scroll{gap:.7vh .8vw}
+}
+/* game18 D：大豎版清單型（menu/rpgmenu/quiz多按鈕）改三欄，
+   512x717清單12項由兩欄6列23px回到三欄4列34px一屏 */
+@media (orientation:portrait) and (min-width:480px){
+  #touchBar.tb-many-scroll[data-screen="menu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-screen="rpgmenu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-screen="quiz"] .tb-scroll button{
+    flex:1 1 30%;max-width:32%}
+}
+/* game18 D：橫版麻將打牌標籤同豎版換行不截斷（三欄化後欄寬變窄） */
+@media (orientation:landscape) and (pointer:coarse){
+  #touchBar[data-screen="mahjong"] .tb-scroll button{
+    white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+}
+
+/* ===== game18 D2 手機UI第二波深挖（多尺寸逐頁量測） ===== */
+/* 豎版窄屏字級下限：vw字級在280寬折疊機僅10.6-11.8px
+   （休閒/挑戰/各賭局說明、城鎮上一區/下一區、籌碼關閉）；
+   下限12-13px，密度3長標籤改換行不截斷 */
+@media (orientation:portrait) and (max-width:479px){
+  #touchBar button{font-size:max(13px,4.9vw)}
+  #touchBar button.tb-primary{font-size:max(15px,5.8vw)}
+  #touchBar button.tb-sub{font-size:max(12px,4.2vw)}
+  #touchBar .tb-center button{font-size:max(12.5px,3.8vw)}
+  .tb-bottom.tb-many button.tb-primary{font-size:max(14px,5.2vw)}
+  #touchBar[data-density="2"] .tb-scroll button{font-size:max(12.5px,4.4vw)}
+  #touchBar[data-density="3"] .tb-scroll button{font-size:max(12px,3.9vw);
+    white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+  #touchBar[data-density="4"] .tb-scroll button{font-size:max(12px,3.6vw)}
+  #touchBar[data-density="5"] .tb-scroll button{font-size:max(12px,3.5vw)}
+  #touchBar[data-screen="birth"] .tb-scroll button{font-size:max(13px,5vw)}
+}
+@media (orientation:portrait){
+  /* 欄寬上限差1px使三欄變兩欄（512x717 CD清單11項6列23px）：
+     max-width由32/32.5/24%收至31.5/31.5/23.5%，gap含入仍三/四欄 */
+  #touchBar[data-density="2"] .tb-scroll button{max-width:31.5%}
+  #touchBar[data-density="3"] .tb-scroll button{max-width:23.5%}
+  #touchBar[data-density="4"] .tb-scroll button{max-width:31.5%}
+  #touchBar .tb-scroll button.tb-chip{max-width:31.5%}
+  #touchBar[data-screen="series"] .tb-scroll button{max-width:23.5%}
+  /* 選單型清單>=23項（商店/道具清單）改密度欄數，
+     改前many-scroll兩欄13列僅22px、320x480末列被切 */
+  #touchBar.tb-many-scroll[data-density="4"][data-screen="menu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-density="4"][data-screen="rpgmenu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-density="4"][data-screen="quiz"] .tb-scroll button{
+    flex:1 1 29%;max-width:31.5%;font-size:clamp(12px,3.6vw,17px);
+    white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+  #touchBar.tb-many-scroll[data-density="5"][data-screen="menu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-density="5"][data-screen="rpgmenu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-density="5"][data-screen="quiz"] .tb-scroll button{
+    flex:1 1 21%;max-width:23.5%;font-size:clamp(12px,3.5vw,17px);
+    white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+  /* 麻將吃牌23顆密度4改四欄6列，改前三欄8列280寬僅29px/字10px */
+  #touchBar[data-screen="mahjong"][data-density="4"] .tb-scroll button{
+    flex:1 1 21%;max-width:23.5%}
+}
+@media (orientation:portrait) and (max-width:479px){
+  /* 大牌同屏按鈕高下限：320x480提示/玩法/整理僅29px、底列31px */
+  body.pc-active #touchBar .tb-scroll button{min-height:max(34px,min(11vw,6dvh))}
+  body.pc-active #touchBar .tb-bottom button{min-height:max(36px,min(12vw,6.5dvh))}
+  body.pc-active #touchBar .tb-bottom button.tb-primary{
+    min-height:max(38px,min(12vw,6.5dvh))}
+  /* 大文字框/大牌標題字級下限（280寬原10-12px）與姓名輸入框觸控高 */
+  .pt-title{font-size:max(12.5px,4.2vw)}
+  .pt-hint{font-size:max(12px,3.8vw)}
+  .pt-text{font-size:max(17px,6vw)}
+  .pt-compact .pt-text{font-size:max(15px,5.2vw)}
+  .pt-compact .pt-title{font-size:max(12px,3.8vw)}
+  .pt-compact .pt-hint{font-size:max(12px,3.4vw)}
+  .pt-sub{font-size:max(13px,4.5vw)}
+  .pt-input{font-size:max(24px,8vw);min-height:max(46px,14vw)}
+  .pc-title{font-size:max(13px,4.3vw)}
+  .pc-hint{font-size:max(12px,3.6vw)}
+  .pc-label{font-size:max(12px,3.8vw)}
+}
+/* 大豎版中矮屏compact大文字框縮高（512x717 CD框159px擠壓按鈕至23px；
+   字級/行數上限縮小，固定高+框內捲軸規格不變） */
+@media (orientation:portrait) and (min-width:480px) and (max-height:860px){ /* game18 D2：480x800 CD框158px與底列重疊 */
+  .pt-compact{padding:8px 18px}
+  .pt-compact .pt-title{font-size:15px;margin-bottom:4px}
+  .pt-compact .pt-text{font-size:19px;max-height:2.2em}
+  .pt-compact .pt-hint{font-size:13px;margin-top:4px}
+  #touchBar.tb-many-scroll[data-screen="menu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-screen="rpgmenu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-screen="quiz"] .tb-scroll button{
+    max-width:31.5%}
+}
+/* 橫版字級下限+上限：vh字級矮橫版僅9-11.5px（653x280休閒字9px）、
+   平板橫版達24-27px截斷（1024x768 CD/麻將）；clamp夾在12-20px */
+@media (orientation:landscape) and (pointer:coarse){
+  #wrap{padding-left:env(safe-area-inset-left,0px)}
+  #touchBar{width:min(17vw,200px)}
+  #wrap{padding-right:calc(min(17vw,200px) + 1vw + env(safe-area-inset-right,0px))}
+  #touchBar.tb-wide{width:min(34vw,330px)}
+  #wrap:has(#touchBar.tb-wide){
+    padding-right:calc(min(34vw,330px) + 1vw + env(safe-area-inset-right,0px))}
+  #touchBar button{font-size:clamp(12.5px,3.6vh,20px)}
+  #touchBar button.tb-primary{font-size:clamp(14px,4.4vh,23px)}
+  #touchBar button.tb-sub{font-size:clamp(12px,3.4vh,18px)}
+  #touchBar[data-density="2"] button{font-size:clamp(12.5px,3.4vh,19px)}
+  #touchBar[data-density="2"] button.tb-primary{font-size:clamp(13.5px,4vh,21px)}
+  #touchBar[data-density="3"] button,#touchBar[data-density="4"] button,
+  #touchBar[data-density="5"] button{font-size:clamp(12px,3.2vh,18px)}
+  #touchBar[data-density="3"] button.tb-primary,
+  #touchBar[data-density="4"] button.tb-primary,
+  #touchBar[data-density="5"] button.tb-primary{
+    font-size:clamp(13px,3.8vh,20px)}
+  /* 底列鈕最小寬高：寬列底列離開/退出/放棄原僅26-35px寬 */
+  #touchBar.tb-wide .tb-bottom button{min-width:min(54px,10vw);flex-shrink:1} /* game18 D2：480寬三顆底列不溢出右緣 */
+  #touchBar[data-density] .tb-bottom button{min-height:max(36px,9vh)}
+  #touchBar[data-density] .tb-bottom button.tb-primary{min-height:max(40px,10vh)}
+  /* 捲動區鈕高上限72：系統選單653x280存檔/讀取被flex撐到80px、
+     取消被擠到28px */
+  #touchBar .tb-scroll button{max-height:72px}
+  /* 三/四欄長標籤換行（覆寫game16 tb-wide nowrap）不截斷 */
+  #touchBar.tb-wide3 .tb-scroll button,
+  #touchBar.tb-wide4 .tb-scroll button{
+    white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+}
+/* 超寬比橫版（>=2:1，高度受限）右欄加寬不縮原畫面：
+   653x280寬列222->248px，說明標籤/底列不再擠壓 */
+@media (orientation:landscape) and (pointer:coarse) and (min-aspect-ratio:2/1){
+  #touchBar{width:min(20vw,200px)}
+  #wrap{padding-right:calc(min(20vw,200px) + 1vw + env(safe-area-inset-right,0px))}
+  #touchBar.tb-wide{width:min(38vw,330px)}
+  #wrap:has(#touchBar.tb-wide){
+    padding-right:calc(min(38vw,330px) + 1vw + env(safe-area-inset-right,0px))}
+}
+/* 停留提示不超出視窗高；停用鈕對比提高（HELP首/末頁） */
+#hoverTip{max-height:calc(100dvh - 16px);overflow:hidden}
+#touchBar button:disabled{opacity:.45}
+
+/* game18 D2：三/四欄按鈕左右padding縮小，標籤少換一行
+   (480x320休閒說明原3行48px、短列28px) */
+@media (orientation:landscape) and (pointer:coarse){
+  #touchBar.tb-wide3 .tb-scroll button,
+  #touchBar.tb-wide4 .tb-scroll button{padding-left:.3vw;padding-right:.3vw}
+}
+
+/* game18 D2：小橫版(<=600寬)寬列34->38vw，欄寬52->58px，
+   說明/麻將打牌標籤由3行變2行、短列回到32px以上 */
+@media (orientation:landscape) and (pointer:coarse) and (max-width:600px){
+  #touchBar.tb-wide{width:min(38vw,330px)}
+  #wrap:has(#touchBar.tb-wide){
+    padding-right:calc(min(38vw,330px) + 1vw + env(safe-area-inset-right,0px))}
+}
+
+/* game18 D2：超寬比>=2.2寬列42vw(653x280欄寬80->89px標籤少換行)；
+   矮橫版底列最小高36/40->32/36，還高給捲動區 */
+@media (orientation:landscape) and (pointer:coarse) and (min-aspect-ratio:11/5){
+  #touchBar.tb-wide{width:min(42vw,360px)}
+  #wrap:has(#touchBar.tb-wide){
+    padding-right:calc(min(42vw,360px) + 1vw + env(safe-area-inset-right,0px))}
+}
+@media (orientation:landscape) and (pointer:coarse) and (max-height:300px){
+  #touchBar[data-density] .tb-bottom button{min-height:32px}
+  #touchBar[data-density] .tb-bottom button.tb-primary{min-height:36px}
+}
+/* game18 D2：極小豎版(240-280寬)底列高28-31px、大牌同屏字10.3px、
+   選單清單字10.6px下限 */
+@media (orientation:portrait) and (max-width:479px){
+  #touchBar button{min-height:max(34px,min(12vw,7dvh))}
+  #touchBar button.tb-primary{min-height:max(38px,min(14.5vw,8dvh))}
+  #touchBar button.tb-sub{min-height:max(32px,10.5vw)}
+  #touchBar.tb-many-scroll[data-screen="menu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-screen="rpgmenu"] .tb-scroll button,
+  #touchBar.tb-many-scroll[data-screen="quiz"] .tb-scroll button{
+    font-size:max(12.5px,4.4vw)}
+  body.pc-active #touchBar .tb-scroll button{font-size:max(12px,4.3vw)}
+  body.pc-active #touchBar .tb-bottom button{font-size:max(12.5px,4.6vw)}
+  body.pc-active #touchBar .tb-bottom button.tb-primary{
+    font-size:max(15px,5.4vw)}
+  body.pc-active #touchBar .tb-center button{font-size:max(12px,4.3vw)}
+}
+
+/* game18 D2：矮豎版大牌標題列縮距，大牌不被切 */
+@media (orientation:portrait) and (max-height:460px){
+  .pc-head{padding-bottom:2px;line-height:1.2}
+  #portraitCards{padding-top:2px}
+}
+/* game18 D2：生辰成對兩欄/城鎮兩欄不被密度欄寬上限改成三欄 */
+@media (orientation:portrait){
+  #touchBar[data-screen="birth"] .tb-scroll button,
+  #touchBar[data-screen="town"] .tb-scroll button{max-width:48%}
+}

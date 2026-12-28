@@ -35,7 +35,7 @@ function clearScreen(name){
   if(window.__gameCursor)requestAnimationFrame(()=>window.__gameCursor.refresh());
 }
 function fit(){
-  const portrait=innerHeight>innerWidth;
+  const portrait=innerHeight>=innerWidth; /* game18 D2：正方形與CSS orientation:portrait一致，改前stage/pt/tb溢出 */
   /* 豎版大牌同屏（game10 使用者回報大牌被切）：高度預算先保按鈕列+
      大撲克牌完整，原畫面等比縮小讓位（上限約34dvh），不切牌不捲軸 */
   const pc=portrait&&document.body.classList.contains('pc-active');
@@ -48,8 +48,23 @@ function fit(){
   const dense=portrait&&+(document.querySelector('#touchBar')?.dataset.density||0)>=4;
   const sparse=portrait&&!pc&&!pt&&
     +(document.querySelector('#touchBar')?.dataset.density||0)<=2;
-  const availH=portrait?innerHeight*(pc?(innerHeight<560?0.27:0.34)
-    :pt?(innerHeight<560?0.22:innerHeight<700?0.33:0.42)
+  /* game18 D2：生辰/問答/姓名雖需看原圖，中矮豎版(512x717生辰鈕24px、
+     320x480生辰26px/問答30px)原畫面全寬使大文字框+按鈕被擠壓；
+     高<760時畫面讓位， tall平板不變 */
+  const ptNamed=portrait&&document.body.classList.contains('pt-active')&&
+    ['birth','quiz','name'].includes(screenName)&&innerHeight<900; /* game18 D2：800x800姓名底列被切 */
+  const availH=portrait?innerHeight*(pc?(innerHeight<460?0.15:(innerHeight<560||(innerWidth>=480&&innerHeight<660))?0.27:0.34) /* game18 D2 大牌矮屏/方形不切牌 */
+    :ptNamed?(screenName==='name'?(innerHeight<460?0.30:innerHeight<900?0.36:0.42):innerHeight<460?0.26:innerHeight<560?0.34:0.40) /* game18 D2 鍵盤矮屏 */
+    :pt?(innerHeight<560?
+      /* game18 D2：320x480 CD清單鈕30px畫面再讓位0.22->0.19；
+         少按鈕訊息/確認畫面放大0.22->0.26(改前stage僅141x106) */
+      (+(document.querySelector('#touchBar')?.dataset.density||0)>=4?0.17:+(document.querySelector('#touchBar')?.dataset.density||0)>=2?0.19:0.26) /* game18 D2 密度>=4清單再讓位 */
+      :innerHeight<700?
+      /* game18 D：矮屏大文字框+多按鈕（CD清單320x568鈕31px）畫面再讓位 */
+      (+(document.querySelector('#touchBar')?.dataset.density||0)>=4?0.27:+(document.querySelector('#touchBar')?.dataset.density||0)>=2?0.30:0.33)
+      :innerHeight<860&&+(document.querySelector('#touchBar')?.dataset.density||0)>=4?0.34:innerHeight<860&&+(document.querySelector('#touchBar')?.dataset.density||0)>=2?0.38:0.42)
+    /* game18 D2：密度>=3矮豎版(320x480休閒/麻將鈕31px)畫面讓位 */
+    :portrait&&+(document.querySelector('#touchBar')?.dataset.density||0)>=3&&innerHeight<560?0.34
     :dense&&innerHeight<560?0.30
     :sparse&&innerHeight<700?0.44 /* game16 D：360少按鈕頁畫面324->360滿寬，鈕仍>=40px */
     :innerHeight<700?0.38:0.62):innerHeight;
@@ -57,9 +72,18 @@ function fit(){
      商店/清單按鈕不被擠到23-31px，一屏完整 */
   /* 橫版觸控：右側留大按鈕列寬度，原畫面等比縮小讓位不重疊（追加） */
   const tbWide=document.querySelector('#touchBar.tb-wide');
+  /* game18 D2：橫版可用寬以大按鈕列實際寬計算（css同式：窄欄
+     min(17vw,200px)、寬列min(34vw,330px)，超寬比>=2時寬列38vw/
+     窄欄20vw——高度受限時右欄加寬不縮畫面，標籤不再擠成9px字）；
+     改前固定0.64/0.82使平板寬列畫面偏小、右欄過寬字過大截斷 */
+  const tbW=tbWide?Math.min(innerWidth*(innerWidth>=innerHeight*2.2?0.42:(innerWidth>=innerHeight*2||innerWidth<=600)?0.38:0.34),360) /* game18 D2：小橫版寬列38vw */
+    :Math.min(innerWidth*(innerWidth>=innerHeight*2?0.20:0.17),200);
   const availW=(!portrait&&matchMedia('(pointer:coarse)').matches)
-    ?innerWidth*(tbWide?0.64:0.82):innerWidth;
-  const s=Math.min(availW/640,availH/480);
+    ?innerWidth-tbW-Math.max(12,innerWidth*0.02):innerWidth;
+  /* game18 D：豎版縮放上限1（原版640寬）——平板768寬時stage放大至
+     768x576，剩餘高使大按鈕被壓到22px；上限後stage640x480，
+     按鈕/大文字框回到大尺寸一屏完整，手機寬度不受影響 */
+  const s=Math.min(availW/640,availH/480,portrait?1:Infinity);
   const st=$('#stage');st.style.width=(640*s)+'px';st.style.height=(480*s)+'px';
   canvas.style.transform='scale('+s+')';
 }
@@ -385,10 +409,17 @@ function buildTouch(){
   bar.dataset.bottomcount=bottomEntries.length;
   bar.classList.toggle('tb-many-scroll',scrollEntries.length>=7);
   const wasWide=bar.classList.contains('tb-wide');
+  /* game18 D2：捲動區8顆(功能選項)橫版改寬列兩欄4列，改前窄欄
+     直列8列653x280僅25-28px；大老二提示8顆維持窄欄兩欄成組
+     (原畫面不縮小) */
   bar.classList.toggle('tb-wide',scrollEntries.length>=9||
-    (screenName==='town'&&scrollEntries.length>=8)); /* game14 D 橫版城鎮寬列 */
-  bar.classList.toggle('tb-wide3',scrollEntries.length>=19);
-  bar.classList.toggle('tb-wide4',scrollEntries.length>=24); /* game16 D：21-23顆改三欄，說明標籤不逐字斷行（休閒22/押寶21）；>=24仍四欄 */
+    (scrollEntries.length>=7&&screenName!=='big2') /* game18 D2：功能選項7顆寬列 */||
+    (screenName==='town'&&scrollEntries.length>=8)||
+    screenName==='birth'); /* game14 D 橫版城鎮寬列；game18 D 生辰年月日時成對兩欄（改前橫版窄欄8列27px） */
+  /* game18 D2：捲動區>=13三欄（場所14/輪盤15改前兩欄7-8列31px/字9px；
+     三欄5列），>=23四欄（麻將吃牌23顆改前三欄8列30px） */
+  bar.classList.toggle('tb-wide3',scrollEntries.length>=13);
+  bar.classList.toggle('tb-wide4',scrollEntries.length>=19); /* game18 D2：麻將19/押寶20/休閒21四欄，矮橫版列高27->40px */
   bar.appendChild(scroll);
   if(hasBottom)bar.appendChild(bottom);
   if(wasWide!==bar.classList.contains('tb-wide'))fit(); /* 橫版寬列時原畫面讓位 */
@@ -399,10 +430,16 @@ function buildTouch(){
    按鈕高/字級/上下 padding（下限字級11px）使全部按鈕與底列同屏完整
    露出、不重疊、不被切；豎版有餘裕時反向長高（上限64px）填滿空白，
    不再小按鈕＋大片黑空。文字比按鈕寬時縮字不截斷。底列永遠保留。 */
-let fitTouchQueued=false,fitTouchBusy=false;
+let fitTouchBusy=false,fitTouchLate=0,fitTouchTimer=0;
 function scheduleFitTouch(){
-  if(fitTouchQueued)return;fitTouchQueued=true;
-  requestAnimationFrame(()=>{fitTouchQueued=false;fitTouchBar();});
+  /* game18 D2：晚到版面(圖片/大文字框/大牌渲染/CD曲長標籤變長)
+     再量一次；改前只rAF一次，低幀/背景時標籤截斷停留數百ms。
+     timer去抖(同tick多次buildTouch只量一次)+90ms晚到重量，
+     fitTouchBar每次先清inline樣式，冪等可重跑 */
+  clearTimeout(fitTouchLate);
+  fitTouchLate=setTimeout(()=>fitTouchBar(),90);
+  clearTimeout(fitTouchTimer);
+  fitTouchTimer=setTimeout(()=>fitTouchBar(),16);
 }
 function fitTouchBar(){
   const bar=$('#touchBar');if(!bar||fitTouchBusy)return;
@@ -414,28 +451,50 @@ function fitTouchBar(){
     const all=[...bar.querySelectorAll('button')];
     all.forEach(b=>{b.style.minHeight='';b.style.height='';b.style.fontSize='';
       b.style.paddingTop='';b.style.paddingBottom='';
-      b.style.whiteSpace='';b.style.overflowWrap='';b.style.lineHeight='';});
-    if(!btns.length)return;
-    const portrait=innerHeight>innerWidth;
+      b.style.whiteSpace='';b.style.overflowWrap='';b.style.lineHeight='';b.style.letterSpacing='';}); /* game18 D2 */
+    scroll.style.rowGap='';
+    if(!btns.length){ /* game18 D：只有底列的頁（開場忽略/訊息確定）
+       原直接return，矮橫版底列鈕僅28px；依列高長高至56px上限 */
+      const bb=[...bar.querySelectorAll('.tb-bottom button')];
+      if(bb.length&&innerWidth>innerHeight){
+        const bh=Math.min(56,Math.floor((bar.clientHeight-16)/bb.length));
+        bb.forEach(b=>{if(b.getBoundingClientRect().height<bh){
+          b.style.minHeight=bh+'px';b.style.height=bh+'px';}});}
+      return;}
+    const portrait=innerHeight>=innerWidth; /* game18 D2：正方形與CSS orientation:portrait一致，改前stage/pt/tb溢出 */
     const avail=scroll.clientHeight;
     if(avail<=0)return;
+    /* game18 D2：內容高以各列高+列距實算——align-content:space-evenly
+       把列距撐滿捲動區時，改前以首尾座標量高誤判零餘裕，按鈕不長高
+       (280x653休閒列高31px、列距60px；橫版少按鈕同理) */
     const contentH=()=>{
-      const sr=scroll.getBoundingClientRect();
-      return Math.max(...btns.map(b=>b.getBoundingClientRect().bottom))-sr.top;};
+      const rowsMap=new Map();
+      btns.forEach(b=>{const r=b.getBoundingClientRect();
+        const k=Math.round(r.top);
+        rowsMap.set(k,Math.max(rowsMap.get(k)||0,r.height));});
+      const gap=parseFloat(getComputedStyle(scroll).rowGap)||0;
+      const pad=parseFloat(getComputedStyle(scroll).paddingTop)+
+        parseFloat(getComputedStyle(scroll).paddingBottom);
+      return [...rowsMap.values()].reduce((a,b)=>a+b,0)+
+        gap*Math.max(0,rowsMap.size-1)+pad;};
     /* game13 D：列數感知縮高——原等比縮放不扣固定 gap，CD清單6列被
        過度縮到24px；改以 (可用高-gap)/列數 直接定高，一次到位不超縮 */
     const rowTops=()=>new Set(btns.map(b=>
       Math.round(b.getBoundingClientRect().top))).size||1;
     if(contentH()>avail+1){
       const rows=rowTops();
-      const gap=parseFloat(getComputedStyle(scroll).rowGap)||0;
+      let gap=parseFloat(getComputedStyle(scroll).rowGap)||0;
+      /* game18 D：需縮高時先縮列間距再縮按鈕（原gap固定佔高，
+         矮屏按鈕被多壓數px） */
+      if((avail-gap*(rows-1)-2)/rows<36&&gap>5){
+        gap=Math.max(4,Math.floor(gap/2));scroll.style.rowGap=gap+'px';}
       const target=Math.max(24,Math.floor((avail-gap*(rows-1)-2)/rows));
       btns.forEach(b=>{
         const h=b.getBoundingClientRect().height;
         if(h>target){
           const fs=parseFloat(getComputedStyle(b).fontSize);
           b.style.minHeight=target+'px';b.style.height=target+'px';
-          b.style.fontSize=Math.max(11,Math.floor(fs*target/h))+'px';
+          b.style.fontSize=Math.max(12,Math.floor(fs*target/h))+'px'; /* game18 D2：縮高字級下限11->12(存檔清單/生辰原11px) */
           b.style.paddingTop='2px';b.style.paddingBottom='2px';
         }});
       let guard=0;
@@ -448,15 +507,17 @@ function fitTouchBar(){
       }
     }
     /* game13 D：橫版少按鈕頁也長高填滿（原僅豎版；橫版選單/問答/接龍
-       按鈕39px+大片空白），上限72px；大牌同屏不搶高 */
-    if(!document.body.classList.contains('pc-active')){
+       按鈕39px+大片空白），上限72px。
+       game18 D2：大牌同屏也長高(320x480大老二提示29px)，增高量
+       以捲動區實餘裕0.72倍為限，大牌區只少數px不被切 */
+    {
       const slack=avail-contentH();
       const rows=rowTops();
-      if(slack>rows*6){
-        const grow=Math.min(28,Math.floor(slack/rows*0.72));
+      if(slack>rows*4){ /* game18 D2：餘裕門檻降低，320x480休閒鈕31px差3px長高 */
+        const grow=Math.min(28,Math.floor(slack/rows*0.8));
         /* game13 D：同時定 height——橫版兩欄 flex stretch 會把按鈕
            撐到72px超出預算、長高被誤判溢出而還原（大老二提示33px） */
-        if(grow>=4){
+        if(grow>=3){ /* game18 D2 */
           /* 先擷取全部高度再套用：逐顆量測時同列按鈕已被 flex
              stretch 撐高，量到的假高度會使長高超出預算被還原 */
           const hs=btns.map(b=>b.getBoundingClientRect().height);
@@ -470,36 +531,93 @@ function fitTouchBar(){
             const bb=[...bar.querySelectorAll('.tb-bottom button')];
             /* 橫版底列直列堆疊：增高量是每顆增高總和（大老二3顆），
                只算單顆會擠切捲動區玩法列（實測） */
-            const deltaB=bb.reduce((a,b)=>a+Math.max(0,
-              bh-b.getBoundingClientRect().height),0);
-            if(bb.length&&contentH()+deltaB<=avail-2)
+            /* game18 D：底列部分長高（原全有全無，矮橫版底列鈕
+               停在28px而捲動區已長高）；以剩餘高均分每顆 */
+            if(bb.length){
+              const room=Math.max(0,avail-2-contentH());
+              const per=Math.floor(room/bb.length);
               bb.forEach(b=>{
-                if(b.getBoundingClientRect().height<bh){
-                  b.style.minHeight=bh+'px';b.style.height=bh+'px';}});}}
+                const cur=b.getBoundingClientRect().height;
+                const nh=Math.min(bh,Math.round(cur)+per);
+                if(nh>cur){b.style.minHeight=nh+'px';
+                  b.style.height=nh+'px';}});}}}
         if(contentH()>avail+1)btns.forEach(b=>{
           b.style.minHeight='';b.style.height='';});
+      }
+    }
+    /* game18 D2：列高均等化——短標籤列28px、長標籤換行列48px並存
+       (480x320休閒)，只用捲動區實際餘裕拉齊最矮按鈕，不超可用高 */
+    {
+      let guard2=0;
+      while(guard2++<6){
+        const avail2=scroll.clientHeight;
+        const slack2=avail2-contentH();
+        if(slack2<btns.length*0.5)break;
+        const hs=btns.map(b=>b.getBoundingClientRect().height);
+        const minH=Math.min(...hs);
+        if(minH>=72)break;
+        const nextH=Math.min(72,...hs.filter(h=>h>minH+1),minH+12);
+        const low=btns.filter((b,i)=>hs[i]<=minH+1);
+        const raise=Math.min(nextH-minH,Math.floor(slack2/low.length));
+        if(raise<2)break;
+        low.forEach(b=>{
+          const nh=Math.round(minH+raise);
+          b.style.minHeight=nh+'px';b.style.height=nh+'px';});
+        if(contentH()>scroll.clientHeight+1)break;
       }
     }
     /* 長標籤縮字塞入按鈕，不截斷不溢出；縮到11px仍溢出改換行
        （game13 D：銀行槽位字原在10px仍被截斷） */
     all.forEach(b=>{let g=0;
-      while(b.scrollWidth>b.clientWidth+1&&g++<5){
+      /* game18 D：換行標籤（麻將打牌）高度溢出也縮字，原只查寬度，
+         1024x768兩行字高97>鈕高70被切。
+         game18 D2：縮字比例取寬/高較小者——改前只用寬比，寬度剛好
+         高度溢出時比例=1縮不動(長清單標籤653x280字高35>鈕29)；
+         字級到12仍溢出先縮上下padding/行高，再改換行 */
+      while((b.scrollWidth>b.clientWidth+1||
+        b.scrollHeight>b.clientHeight+1)&&g++<6){
         const fs=parseFloat(getComputedStyle(b).fontSize);
-        if(fs<=12){b.style.whiteSpace='normal';
-          b.style.overflowWrap='anywhere';b.style.lineHeight='1.15';break;}
-        b.style.fontSize=Math.max(12,Math.floor(fs*b.clientWidth/b.scrollWidth))+'px';}});
+        if(fs<=12){
+          if(b.style.paddingTop!=='1px'){
+            b.style.paddingTop='1px';b.style.paddingBottom='1px';
+            b.style.lineHeight='1.1';continue;}
+          if(b.style.whiteSpace!=='normal'){
+            b.style.whiteSpace='normal';
+            b.style.overflowWrap='anywhere';b.style.lineHeight='1.1';continue;}
+          /* game18 D2：換行+縮padding仍溢出(商店買入長價格標籤
+             653x280截斷)最後手段字級降至10px完整顯示，不截斷數字 */
+          if(fs<=9.5)break;
+          b.style.letterSpacing='-0.5px';
+          const r2=Math.min(b.clientWidth/Math.max(1,b.scrollWidth),
+            b.clientHeight/Math.max(1,b.scrollHeight));
+          b.style.fontSize=Math.max(9.5,Math.floor(fs*r2*2)/2)+'px';continue;}
+        const ratio=Math.min(b.clientWidth/Math.max(1,b.scrollWidth),
+          b.clientHeight/Math.max(1,b.scrollHeight));
+        b.style.fontSize=Math.max(12,Math.floor(fs*ratio))+'px';}});
+    /* game18 D2：按鈕列長高使大牌區變矮時同步重算大牌尺寸，
+       改前牌以舊高度排版底部被切(240x400大老二6/13張) */
+    const pcBox=document.getElementById('portraitCards');
+    if(pcBox&&document.body.classList.contains('pc-active')&&
+       window.PortraitCards&&Math.abs(pcBox.clientHeight-(fitTouchBar._pcH||0))>2){
+      fitTouchBar._pcH=pcBox.clientHeight;
+      setTimeout(()=>window.PortraitCards.refresh(),30);
+    }
   }finally{fitTouchBusy=false;}
 }
 window.__fitTouch=scheduleFitTouch;
 addEventListener('resize',scheduleFitTouch);
 if(window.ResizeObserver){
   let lastBarH=0;
-  const ro=new ResizeObserver(()=>{
+  const ro=new ResizeObserver(entries=>{
     const bar=$('#touchBar');if(!bar)return;
-    const h=bar.clientHeight;
+    const h=bar.clientHeight+
+      entries.reduce((a,e)=>a+Math.round(e.contentRect.height),0);
     if(Math.abs(h-lastBarH)>2){lastBarH=h;scheduleFitTouch();}
   });
   const barEl=$('#touchBar');if(barEl)ro.observe(barEl);
+  /* game18 D2：大文字框/大牌區高度改變也觸發重量(改前只看按鈕列) */
+  ['portraitText','portraitCards','stage'].forEach(id=>{
+    const e=document.getElementById(id);if(e)ro.observe(e);});
 }
 
 
@@ -531,11 +649,13 @@ function savedName(key){
 
 /* ---------- 音樂：CD 場景群組（A63/D37），手動選曲鎖定 ---------- */
 const TRACKS=[5,9,3,2,11,4,7,8,6,10,12],COUNTS=[1,2,2,2,2,1,2,2,2,2,1];
-const musicEl=$('#music');let pendingTrack=0,curTrack=0,musicHold=false; /* 結束畫面暫停不得被手勢補播喚醒 */
+const musicEl=$('#music');let pendingTrack=0,curTrack=0,musicHold=false,musicLock=false; /* 結束畫面暫停不得被手勢補播喚醒；game18 C2 musicLock=原版手動CD鎖定旗標[0x48fc40] */
 /* 原版 0x432710/0x416470：播放中 sceneMusic 只寫 pending 曲號（0x48fc3c），
-   曲終播 pending；pending 初值=目前曲故單曲循環。手動 CD 選曲立即播
-   （0x432542 清播放旗標）但非永久鎖定，後續場景仍覆寫 pending。
-   曲號在呼叫當下決定（群組內隨機），曲終不重抽。 */
+   曲終播 pending；pending 初值=目前曲故單曲循環。game18 C2：手動
+   CD 選曲立即播並設鎖定 [0x48fc40]=1（0x432559），playTrack/
+   sceneMusic 在鎖定期間直接返回（0x432710），場景不覆寫 pending、
+   手動曲播一次曲終靜默；開啟 CD 清單時清鎖定（0x4323f0）。改前無鎖定，
+   切場景即覆寫手動選曲。曲號在呼叫當下決定，曲終不重抽。 */
 function playTrack(t){
   if(!Number.isInteger(t)||t<2||t>12)return; /* CD曲號僅02-12，壞值不污染cur/pending */
   if(!settings.music){pendingTrack=t;return;} /* 音樂關選曲只記pending，不換cur/src、不重置播放位置（0x460ca0閘門） */
@@ -548,6 +668,7 @@ function playTrack(t){
   if(settings.music)musicEl.play().catch(()=>{});
 }
 function sceneMusic(offset){
+  if(musicLock)return; /* game18 C2：手動CD鎖定期間場景音樂不覆寫（0x432710） */
   if(!Number.isInteger(offset)||offset<0||offset>=TRACKS.length)return;
   const t=TRACKS[offset+Math.floor(Math.random()*COUNTS[offset])];
   if(!settings.music){pendingTrack=t;return;} /* 音樂關：只記 pending（0x460ca0 閘門） */
@@ -557,19 +678,33 @@ function sceneMusic(offset){
     if(curTrack)musicEl.play().catch(()=>{});else playTrack(t);}
   else pendingTrack=t; /* 播放中切場景：曲終才換 */
 }
-musicEl.onerror=()=>{if(pendingTrack===curTrack)pendingTrack=0;curTrack=0;}; /* 壞曲連pending一併清，曲終不重播壞檔；下次場景音樂可重試 */
+musicEl.onerror=()=>{ /* 壞曲連pending一併清，曲終不重播壞檔 */
+  const bad=curTrack;curTrack=0;
+  if(pendingTrack===bad)pendingTrack=0;
+  /* game18 C：已有下一首 pending（切場景排隊）時直接播它，
+     改前 onerror 後 onended 不觸發、音樂永久靜默到下次切場景 */
+  else if(pendingTrack&&settings.music&&!musicHold)playTrack(pendingTrack);};
 musicEl.onended=()=>{
+  /* game18 C2：手動CD鎖定期間曲終不重播（原版 poll 0x416470
+     清播放旗標後呼叫 0x432710 被鎖定擋下，手動曲播一次即靜默，
+     開CD清單清鎖定後場景音樂才恢復） */
+  if(musicLock)return;
   if(!settings.music)return; /* pending 保留，開音樂時播 pending（0x42aa9f） */
   playTrack(pendingTrack||curTrack); /* pending 或單曲循環 */
 };
-/* 音效模板快取＋clone 播放：首播免等載入、同音效可疊播（瀏覽器適配） */
+/* 音效模板快取＋clone 播放（瀏覽器適配）。game18 C2：原版單通道
+   [0x48fc60]——新音效（0x460990）/語音（0x4607d0）先停舊 buffer
+   再播，同索引重啟同一 buffer（0x460920）。改前不同音效/語音可
+   疊播（籌碼＋發牌＋語音同時響），與原版不符，改為全停舊再播。 */
 const sfxCache={};const activeSfx=new Set(),activeVoice=new Set();
 function playSfxFile(name,kind){
   const src=A(name,'opus');if(!src)return;
   let base=sfxCache[name];
   if(!base){base=new Audio(src);base.preload='auto';sfxCache[name]=base;
     base.onerror=()=>{if(sfxCache[name]===base)delete sfxCache[name];};} /* 壞檔不毒化快取 */
-  const a=base.cloneNode();const set=kind==='voice'?activeVoice:activeSfx;
+  const set=kind==='voice'?activeVoice:activeSfx;
+  stopSfxKind('sfx');stopSfxKind('voice'); /* game18 C2 單通道：新音停舊音/舊語音 */
+  const a=base.cloneNode();a._sfxName=name;
   set.add(a);a.onended=()=>set.delete(a);
   a.onerror=()=>{set.delete(a);if(sfxCache[name]===base)delete sfxCache[name];};
   a.play().catch(()=>set.delete(a)); /* clone壞檔也逐出快取 */
@@ -577,11 +712,22 @@ function playSfxFile(name,kind){
 function stopSfxKind(kind){const set=kind==='voice'?activeVoice:activeSfx;
   set.forEach(a=>{try{a.pause();}catch(e){}});set.clear();}
 function sfx(name){if(settings.sfx)playSfxFile(name,'sfx');}
-function voice(name){if(settings.voice)playSfxFile(name,'voice');}
+/* game18 C：語音原版雙閘門——入口 0x4607d0 查語音旗標 [0x48fc50]，
+   實際播放 0x460770 再查音效旗標 [0x48fc48]；改前只查語音，
+   關音效後語音仍播，與原版不符。 */
+function voice(name){if(settings.voice&&settings.sfx)playSfxFile(name,'voice');}
+let sfxWarmed=false;
 /* 自動播放被瀏覽器擋下時，下一次使用者手勢補播目前場景曲（追加適配） */
 addEventListener('pointerdown',()=>{
   if(settings.music&&!musicHold&&curTrack&&musicEl.paused&&!musicEl.ended)
     musicEl.play().catch(()=>{});
+  /* game18 C：首次手勢預載常用 UI 音效模板，首播不延遲（適配） */
+  if(!sfxWarmed&&settings.sfx){sfxWarmed=true;
+    ['menu','query','bubble','info','start','enter','exit','chipdrop','pokdraw']
+      .forEach(n=>{const src=A(n,'opus');
+        if(src&&!sfxCache[n]){const b=new Audio(src);b.preload='auto';
+          sfxCache[n]=b;
+          b.onerror=()=>{if(sfxCache[n]===b)delete sfxCache[n];};}});}
 });
 
 /* ---------- 確認框／訊息框／清單框（E：0x4175c0/0x42c540/0x42be20） ----------
@@ -689,8 +835,8 @@ function confirmBox(msg,onYes,onNo){
     text:String(msg).replaceAll('@','\n').replaceAll('#',''),
     hint:'點下方「是」或「否」'}); /* 豎版大文字框對應顯示（追加） */
 }
-function msgBox(msg,cb){ /* 0x42c6c0 type3 變體：單顆勾置中（推定） */
-  sfx('bubble'); /* 索引音效9=bubble.wav */
+function msgBox(msg,cb,opt){ /* 0x42c6c0 type3 變體：單顆勾置中（推定） */
+  if(!(opt&&opt.silent))sfx('bubble'); /* 索引音效9=bubble.wav；game18 C2 silent供原版僅info/文字繪製處，不以bubble切掉info */
   const w=DLG_W,h=DLG_H; /* 固定尺寸（追加適配） */
   const d=dialogBase(w,h);
   const t=scrollText(d.x+12,d.y+8,w-24,h-44,
@@ -849,11 +995,25 @@ function showMenu(){
     acts[i]();
   },{hover:on=>{if(!optionsOpen)hovers[i].style.color=on?COL_GOLD:'#b9a7e6';},
      touchRole:i===4?'danger':'normal',touchOrder:i}));
+  /* game18 C：鍵盤焦點同步金字（改前 Tab 到透明熱區字仍紫色、
+     看不出焦點在哪）＋上下鍵循環選項（呈現適配，非原版規則） */
+  hots.forEach((b,i)=>{
+    b.addEventListener('focus',()=>{if(!optionsOpen)hovers[i].style.color=COL_GOLD;});
+    b.addEventListener('blur',()=>{if(!optionsOpen)hovers[i].style.color='#b9a7e6';});});
+  document.onkeydown=e=>{
+    if(optionsOpen||screenName!=='menu'||canvas.querySelector('.dlg'))return;
+    if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+    e.preventDefault();
+    const cur=hots.indexOf(document.activeElement);
+    const nxt=cur<0?(e.key==='ArrowDown'?0:hots.length-1)
+      :(cur+(e.key==='ArrowDown'?1:-1)+hots.length)%hots.length;
+    hots[nxt].focus();};
   buildTouch();
 }
 function askExit(onCancel){
   confirmBox(STR(1000),()=>{
     musicHold=true;musicEl.pause();
+    stopSfxKind('sfx');stopSfxKind('voice'); /* game18 C2：離開畫面停音效/語音（原版結束程式，改前長語音在結束畫面續播） */
     /* 保留 curTrack/pendingTrack：HTML 結束畫面點回主選單時恢復
        （原版結束即關程式，返回為追加適配） */
     clearScreen('exit');rect(0,0,640,480,'#000');
@@ -885,6 +1045,7 @@ function openOptions(menuHots){
     s.style.letterSpacing='2px';rows.push(s);
   }
   const close=()=>{showMenu();};
+  const optHots=[]; /* game18 C：選項列鍵盤焦點/上下鍵導覽用 */
   let optBusy=false; /* 確認框開啟期間防連點疊框（畫布鈕+豎版鈕雙觸發） */
   OPT_ROWS.forEach((o,i)=>{
     const b=hot(522,OPT_Y[i]-3,116,33,o[0],()=>{ /* C高涵蓋列文字下緣+D觸控放大（列距33） */
@@ -895,11 +1056,14 @@ function openOptions(menuHots){
       confirmBox(msg,()=>{
         settings[o[1]]=!cur;
         if(!saveSettings())msgBox(STR(2026).replace('%s','gbplay.sav'));
-        if(o[1]==='sfx'&&!settings.sfx)stopSfxKind('sfx'); /* 關音效即停正在播的音效 */
+        if(o[1]==='sfx'&&!settings.sfx){stopSfxKind('sfx');stopSfxKind('voice');}
+        /* game18 C：關音效即停音效＋語音（語音播放亦受音效旗標閘門 0x460770） */
         if(o[1]==='voice'&&!settings.voice)stopSfxKind('voice'); /* 關語音即停正在播的語音 */
         if(o[1]==='music'){if(settings.music){
-            /* 開音樂播 pending 曲（0x42aa9f/0x427997 sceneMusic(0)） */
-            if(pendingTrack||curTrack)playTrack(pendingTrack||curTrack);
+            /* 開音樂播 pending 曲（0x42aa9f/0x427997 sceneMusic(0)）；
+               game18 C2：手動CD鎖定期間原版 playTrack 直接返回不播 */
+            if(musicLock){}
+            else if(pendingTrack||curTrack)playTrack(pendingTrack||curTrack);
             else sceneMusic(0);}
           else musicEl.pause(); /* 關音樂停播但保留 cur/pending（0x4279ab） */}
         if(o[1]==='anim'){ /* 立即作用於主選單骰子/展開動畫（gating 推定） */
@@ -915,13 +1079,24 @@ function openOptions(menuHots){
        touchRightLabel:o[1]==='music'?'選擇CD曲目':undefined,touchOrder:i,
        touchLabel:o[0]+'：'+(o[1]==='fast'
          ?(settings.fast?'加速':'正常'):(settings[o[1]]?'開':'關'))});
-    b.dataset.opt=o[1];
+    b.dataset.opt=o[1];optHots.push(b);
   });
-  hot(522,OPT_Y[6]-3,116,33,'回主選單',close,
+  optHots.push(hot(522,OPT_Y[6]-3,116,33,'回主選單',close,
     {touchOrder:6,touchRole:'back',
-     hover:on=>rows[6].classList.toggle('hover-on',on)});
-  document.onkeydown=e=>{if(e.key==='Escape'&&optionsOpen&&!canvas.querySelector('.dlg'))close();};
-  /* Esc關功能選項回主選單（呈現適配；確認框開啟時由modal鍵盤接管） */
+     hover:on=>rows[6].classList.toggle('hover-on',on)}));
+  /* game18 C：焦點同步 hover 亮度（改前 Tab 焦點不可見）＋上下鍵循環 */
+  optHots.forEach((b,i)=>{
+    b.addEventListener('focus',()=>rows[i].classList.add('hover-on'));
+    b.addEventListener('blur',()=>rows[i].classList.remove('hover-on'));});
+  document.onkeydown=e=>{
+    if(!optionsOpen||canvas.querySelector('.dlg'))return;
+    if(e.key==='Escape')close(); /* Esc關功能選項（確認框開啟時modal接管） */
+    else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      const cur=optHots.indexOf(document.activeElement);
+      const nxt=cur<0?(e.key==='ArrowDown'?0:optHots.length-1)
+        :(cur+(e.key==='ArrowDown'?1:-1)+optHots.length)%optHots.length;
+      optHots[nxt].focus();}};
   buildTouch();
 }
 const cdDur={},cdLoading=new Set();let cdListGen=-1;
@@ -931,10 +1106,11 @@ function openCdList(e){ /* 右鍵音樂控制開 CD 列表（D10；handler 0x432
   /* 音樂關閉時原版仍可開清單選曲（handler 0x432500 無音樂旗標檢查），
      選曲只記 pending、開音樂後播放（0x460ca0 閘門） */
   if(cdListGen===clearGen&&canvas.querySelector('.txt.dlg'))return; /* 清單已開不疊第二層 */
+  musicLock=false; /* game18 C2：開啟CD清單清手動鎖定（0x4323f0），取消後場景音樂恢復 */
   const items=[];for(let t=2;t<=12;t++)items.push(t+'');
   const gen=clearGen;cdListGen=gen;
   listBox('',items.map(t=>t.padStart(2,'0')),cp.x,cp.y,280,i=>{
-    cdListGen=-1;playTrack(i+2); /* 手動選曲立即播（音樂關則只記 pending） */
+    cdListGen=-1;playTrack(i+2);musicLock=true; /* game18 C2：手動選曲設鎖定（0x432559；音樂關只記pending亦鎖定） */
   },()=>{cdListGen=-1;},items.map(t=>'CD曲目'+t.padStart(2,'0')));
   /* 補上曲目時長（格式推定） */
   const applyDur=()=>{ /* 僅全部曲長已知才算起始偏移，缺一首不給錯誤累計 */
@@ -943,12 +1119,14 @@ function openCdList(e){ /* 右鍵音樂控制開 CD 列表（D10；handler 0x432
       let acc=0;const starts={};
       for(let k=2;k<=12;k++){starts[k]=acc;acc+=cdDur[k]||0;}
       canvas.querySelectorAll('.txt.dlg').forEach(e=>{
-        const m=/^(\d\d)(?:\)|$)/.exec(e.textContent);
+        const m=/^\s*(\d\d?)(?:\)|$)/.exec(e.textContent); /* game18 C2：%2d空格補位後重套用仍可解析 */
         if(!m||!cdDur[+m[1]])return;
         const d=cdDur[+m[1]],st=starts[+m[1]];
         const f=v=>{const r=Math.round(v);return String(Math.floor(r/60)).padStart(2,'0')+':'+
           String(r%60).padStart(2,'0');}; /* 起始偏移以累計秒四捨五入，不逐曲截斷漂移 */
-        e.textContent=m[1]+') '+f(d)+(allKnown?' ('+f(st)+')':'');
+        /* game18 C2：原版格式 "%2d) %02d:%02d (%02d:%02d)"（0x47a104），
+           曲號空格補位；起始偏移為累計推定（原版含資料軌絕對位置） */
+        e.textContent=String(+m[1]).padStart(2,' ')+') '+f(d)+(allKnown?' ('+f(st)+')':'');
       });
       canvas.querySelectorAll('button.hot.dlg').forEach(e=>{
         const m=/^(\d\d)$/.exec(e.dataset.label||'');
@@ -974,8 +1152,11 @@ function openCdList(e){ /* 右鍵音樂控制開 CD 列表（D10；handler 0x432
 
 /* ---------- HUD（A48-A56）：panel/photo/attrib/pnltime 原圖＋程式繪條繪字 ---------- */
 const ATTR_NAMES=['智能','敏捷','透視','預知','念力','體力'];
-function drawBars(attrib,cur){
-  const xs=[112,112,112,242,242,242],ys=[414,437,460,414,437,460];
+function drawBars(attrib,cur,ox,oy){
+  /* ox/oy：屬性條原點偏移（HUD 預設 0；EVENT type28 屬性畫面
+     attrib 圖在 (200,200) 時傳入相對 HUD 的位移，條位同公式） */
+  const xs=[112,112,112,242,242,242].map(v=>v+(ox||0)),
+        ys=[414,437,460,414,437,460].map(v=>v+(oy||0));
   const spec=new Image();spec.src=A('spectrum');
   const pending=[];
   for(let i=0;i<6;i++){
@@ -1137,7 +1318,7 @@ function showHelp(g,back){
   img('helpframe',80,60,480,320);
   const HELP_COL={g:'#e6d488',r:'#ff2a2a',y:'#ffe600',w:'#ffffff',
     o:'#ff9a1f',b:'#4db2ff',p:'#ff7ab0'};
-  let layer=null;
+  let layer=null,prevHot=null,nextHot=null;
   const render=()=>{
     if(layer)layer.remove();
     layer=el('div',80,60,480,320);layer.className='el help-layer';
@@ -1157,20 +1338,28 @@ function showHelp(g,back){
         requestAnimationFrame(()=>{const avail=443-L.x;
           if(e.scrollWidth>avail)e.style.fontSize=
             Math.max(10,Math.floor((L.s||14)*avail/e.scrollWidth))+'px';});});
-      if(window.PortraitText)PortraitText.overlay({kind:'text',
-        title:'玩法說明',text:(d.lines||[]).map(L=>
-          (L.seg||[]).map(sg=>sg[0]).join('')).join('\n')});
+      /* game18 D：HELP為畫面層用show（改前overlay每翻一頁疊一層，
+         關框回復舊頁文字）；純圖示頁（HELP01-5無文字行）不顯示
+         空白大文字框，畫面讓給說明圖 */
+      if(window.PortraitText)PortraitText.show((d.lines||[]).length?
+        {kind:'text',title:'玩法說明',text:(d.lines||[]).map(L=>
+          (L.seg||[]).map(sg=>sg[0]).join('')).join('\n')}:null);
     }
+    /* game18 D：首頁上一頁/末頁下一頁大按鈕停用，不再按了沒反應
+       誤認卡住（原畫面圖示不變） */
+    if(prevHot){prevHot.dataset.disabled=page<=1?'1':'';
+      nextHot.dataset.disabled=page>=HELP_PAGES[g]?'1':'';
+      buildTouch();}
   };
   render();
   const prev=sprite('helpbtn',525,275,25,25,0,100);
   img('goball',525,305,25,25);
   const next=sprite('helpbtn',525,335,25,25,50,100);
-  hot(508,272,48,30,'上一頁',()=>{if(page>1){page--;render();}}, /* game16 D：15->29x18px(390) */
+  prevHot=hot(508,272,48,30,'上一頁',()=>{if(page>1){page--;render();}}, /* game16 D：15->29x18px(390) */
     {tip:'上一頁',hover:on=>prev.style.backgroundPosition='0 '+(on?-25:0)+'px',
      touchRole:'back',touchOrder:0});
   hot(508,302,48,30,'關閉',back,{touchRole:'secondary',tip:'關閉'});
-  hot(508,332,48,30,'下一頁',()=>{if(page<HELP_PAGES[g]){page++;render();}},
+  nextHot=hot(508,332,48,30,'下一頁',()=>{if(page<HELP_PAGES[g]){page++;render();}},
     {tip:'下一頁',hover:on=>next.style.backgroundPosition='0 '+(on?-75:-50)+'px',
      touchRole:'primary'});
   hot(80,60,240,320,'上一頁',()=>{if(page>1){page--;render();}},
@@ -1182,7 +1371,7 @@ function showHelp(g,back){
     else if(e.key==='PageDown'||e.key==='ArrowRight'){if(page<HELP_PAGES[g]){page++;render();}}
     else if(e.key==='Escape')back(); /* Esc 為追加適配 */
   };
-  buildTouch();
+  render(); /* 同步首頁上一頁停用狀態＋大按鈕 */
 }
 function showBank(){ /* rocbank＋rocbankb（B19/D16）；存款/提款對應存讀檔為推定 */
   showLeisureBase();
@@ -1194,7 +1383,10 @@ function showBank(){ /* rocbank＋rocbankb（B19/D16）；存款/提款對應存
     const s=ovalBtn(139+49+i*87,118+118,86,47,visLabels[i],21);
     hot(139+49+i*87,118+118,86,47,lb,()=>{
       if(i===2)return showLeisure();
-      if(!leisure.name||byteLen(leisure.name)<=2)return msgBox(STR(1043));
+      /* game18 C2：原版僅存款查姓名非空（0x452ff0 strlen==0→1043），
+         提款不查（0x452fc4 直接讀檔）；改前兩者皆查 byteLen<=2，
+         單字姓名存不了、無姓名也提不了款 */
+      if(i===0&&!leisure.name)return msgBox(STR(1043));
       rocSaveLoad(i===0);
     },{hover:on=>s.classList.toggle('hover-on',on),
        touchLabel:visLabels[i]}); /* game16 D：大按鈕與畫面鈕面同字(存款/提款/離開) */
@@ -1556,6 +1748,7 @@ function finishCreate(answers){
   if(!Array.isArray(rpg.birth))rpg.birth=[80,1,1,1]; /* 無生辰直入問答不崩潰（防護） */
   rpg.attrib=calcAttrib(rpg.birth,answers);
   rpg.cur=rpg.attrib.slice();rpg.cash=2000;rpg.category=0;rpg.talkDone=false;
+  rpg.nextPerson=1; /* game18 A：新局事件鏈回到 person1（改前沿用上一局nextPerson，開局守衛失效） */
   rpg.place=-1;rpg.prevPlace=-1;rpg.flags={};rpg.items={};
   rpg.housesClosed=[];rpg.housesOwned=[];rpg.nextPerson=1;
   rpg.coupons=0;rpg.eventPart=null;evCtx=null;
@@ -1593,10 +1786,17 @@ function showNight(){ /* 夜景（A40-A43）：rpgintro＋兩支 FLC 轉檔 mp4�
   const totalH=()=>inner.scrollHeight||lines.length*20;
   const finishScroll=()=>{if(done)return;done=true;y=-totalH()+420;
     inner.style.top=y+'px';buildTouch();};
-  /* 整合裁決：夜景快轉採C（捲完判定用換行後實際總高，B同功能去重）；
-     第一下點畫面/繼續快轉捲完、第二下進老史對話，忽略鈕上層不誤觸 */
+  /* game18 A 原版查證：0x404450 夜景 handler 點擊分派 0x404777——
+     捲字完成旗標 [0x48000c] 未成立時回傳 0x7f94 停留夜景，
+     成立才回傳 1 結束進城鎮事件；原版點畫面不快轉、不跳過。
+     改前點一下快轉捲完、再點進對話，問答後連點即穿透夜景與
+     對話直達城鎮（使用者截圖）。改回原版：捲完才可點繼續；
+     豎版「快轉」大按鈕（追加適配）仍可加速捲字，忽略鈕保留。
+     進夜景 600ms 內不接受點擊，擋問答最後一題的連點穿透。 */
+  const nightT0=Date.now();
   const contBtn=hot(0,0,640,480,'繼續',()=>{
-    if(done)startOpeningEvent();else finishScroll();},
+    if(Date.now()-nightT0<600)return;
+    if(done)startOpeningEvent();},
     {tip:'繼續',tipDelay:0});
   every(50,()=>{
     if(done)return;
@@ -1610,6 +1810,7 @@ function showNight(){ /* 夜景（A40-A43）：rpgintro＋兩支 FLC 轉檔 mp4�
      D 區 (28,392) 兩顆同名忽略並存（豎版大按鈕亦兩顆），只留一顆；
      狀態同看完開場選「不是」並保留 place=-1/evCtx=null 清理 */
   const skip=hot(28,392,116,54,'忽略',()=>{
+    if(Date.now()-nightT0<600)return; /* 同上：進夜景連點不誤觸忽略直達城鎮 */
     rpg.talkDone=true;rpg.nextPerson=2;rpg.category=0;
     rpg.place=-1;evCtx=null;showTown();
   },{touchRole:'back',touchOrder:-1});
@@ -1617,7 +1818,7 @@ function showNight(){ /* 夜景（A40-A43）：rpgintro＋兩支 FLC 轉檔 mp4�
   buildTouch();
   if(window.PortraitText)PortraitText.show({kind:'text',title:'開場',
     text:lines.filter(s=>s&&s.trim()).join('\n'),
-    hint:'點「繼續」快轉捲字、捲完再點進對話，或點「忽略」直接進城鎮'}); /* 豎版大文字框對應顯示（追加） */
+    hint:'捲字結束後點「繼續」進對話，或點「忽略」直接進城鎮'}); /* 豎版大文字框對應顯示（追加） */
 }
 
 /* TALK00 第12、5-11段原文（C 附錄A；第1-4段在 gamedata.js） */
@@ -1787,30 +1988,34 @@ function playTalk(seg,category,done){
   };
   step();
 }
-function startOpeningEvent(){ /* EVENT person1（C01-C20） */
+function startOpeningEvent(){ /* EVENT person1 全段（game18 A 查證修復）
+   原版順序（g2k 0x402670 新遊戲）：姓名 handler 0x4528a0 →
+   生辰 handler 0x4027a0（確定後 0x402fa0 屬性生成，內含十題
+   問答 0x403a90）→ 夜景 handler 0x404450（捲字完成才可點，
+   0x404777）→ 城鎮共同 handler 初始化事件檢查觸發 EVENT
+   person1（cond_arg=-1、目前場景類別1/值0、next=2）：
+   part0 說明「經過短暫的密集訓練之後…」→ part1 type28
+   屬性畫面 (200,200) → part2 set_place[1,0,500] 城鎮 →
+   part3 TALK00 第12段獨白 → part4 老史選擇「小兄弟，你是
+   初來此地的嗎？是的/不是」→ 不是：part6 結束鏈 person2
+   進城鎮自由操作；是的：TALK00 第1-11段導覽，段間
+   set_place 切換場所背景（社區休閒中心 house00/夜市
+   house01/廟會 house02/十方賭坊 house03/自助旅社 house04），
+   第2段後 type5 大老二五局（fields[15,1,-1,1,5,…] mode1
+   param5），結束鏈 person2。
+   改前手寫簡化版漏 part1 屬性畫面、場所段全用 scene21
+   城鎮圖代替 house 室內圖、老史頭像編碼與對話背景皆不符。
+   改走既有 EVENT 引擎（js/rpg4.js evStep 全指令）逐 part
+   執行，與原版資料一致；本函式只負責進場狀態與結束落點。 */
   sceneMusic(8); /* RPG 事件音樂群組（A63） */
+  rpg.category=0;rpg.place=-1;rpg.prevPlace=-1;evCtx=null;
   townBase(0);
-  dialogBox(2,'經過短暫的密集訓練之後，$0$學到了一些基本的賭技。',()=>{
-    playTalk(12,0,()=>{
-      townBase(0);
-      dialogBox(1,'小兄弟，你是初來此地的嗎？',null,{
-        options:['是的','不是'],
-        onPick:i=>{ if(i===1){rpg.talkDone=true;rpg.nextPerson=2;showTown();}
-                     else openingTour(); }});
-    });
+  const h=(typeof eventHeader==='function')&&eventHeader(1);
+  if(!h){rpg.talkDone=true;rpg.nextPerson=2;return showTown();}
+  runEvent(h,()=>{
+    rpg.talkDone=true;
+    if(rpg.place>=0)showPlace(rpg.place);else showTown();
   });
-}
-function openingTour(){ /* 是的：TALK00 第1-11段＋大老二五局（C07-C19） */
-  const seq=[
-    [1,0],[2,1],'big2',[3,1],[4,0],[5,1],[6,0],[7,1],[8,0],[9,1],[10,0],[11,1]];
-  let i=0;
-  const next=()=>{
-    if(i>=seq.length){rpg.talkDone=true;rpg.category=0;rpg.nextPerson=2;return showTown();}
-    const s=seq[i++];
-    if(s==='big2')return startBig2('rpg-opening',5,next);
-    playTalk(s[0],s[1],next);
-  };
-  next();
 }
 /* ---------- 第三輪 RPG 推進（證據見 work_game3/rpg/evidence.md） ----------
    場所清單/矩形：gbdata 表頭 4 組×6（0x4284d5）＋B4 +20..+32 矩形；
@@ -2415,7 +2620,8 @@ function bjSplit(){
   if(h.cards.length!==2||h.cards[0].r!==h.cards[1].r||seat.hands.length>=4)return;
   if(bjWallet.cash<h.bet){bj.msg='哎呀，錢不夠！';return renderBj();}
   bjWallet.cash-=h.bet;seat.bet+=h.bet;
-  const back={cards:[h.cards.pop()],bet:h.bet};
+  const back={cards:[h.cards.pop()],bet:h.bet,split:true};
+  h.split=true; /* game18 A2：分牌後兩張湊21非起手黑傑克（HELP09-6起手），結算不套正統/副統/黑傑克倍率 */
   seat.hands.splice(bj.curHand+1,0,back);
   h.cards.push(bjDraw());back.cards.push(bjDraw()); /* 兩組各補一張 HELP09分牌二 */
   sfx('pokdraw');renderBj();
@@ -2451,13 +2657,15 @@ function bjSettle(){
   bj.seats.forEach((seat,si)=>{
     let gain=0;
     seat.hands.forEach(h=>{
-      const v=bjVal(h.cards),t=bjType(h.cards);
+      const v=bjVal(h.cards),t=h.split?null:bjType(h.cards); /* game18 A2：分牌21點只作21點比牌 */
       if(v>21){}
-      /* 特殊賠倍 HELP09-8：六張/七張/777 須未爆且勝莊家才賠，
-         莊家黑傑克或點數較大時不賠（改前無條件賠付） */
-      else if(!dType&&(dv>21||v>dv)&&h.cards.length>=7)gain+=h.bet*15;
-      else if(!dType&&(dv>21||v>dv)&&h.cards.length===6)gain+=h.bet*6;
-      else if(!dType&&(dv>21||v>dv)&&h.cards.length===3&&h.cards.every(c=>c.r===7))gain+=h.bet*6;
+      /* game18 A2 HELP09-8：六張/七張只載「未爆炸可贏得六/十五倍」，
+         未載須勝莊家（正統/副統/黑傑克才明載玩家勝）；牌型碼
+         0x40d170 亦先判爆牌再判6/7/777。改前莊家點數較大時
+         六/七張不賠、777遇莊家21點不賠，改未爆即賠。 */
+      else if(h.cards.length>=7)gain+=h.bet*15;
+      else if(h.cards.length===6)gain+=h.bet*6;
+      else if(h.cards.length===3&&h.cards.every(c=>c.r===7))gain+=h.bet*6;
       else if(t&&(!dType||t.mult>dType.mult))gain+=h.bet*(1+t.mult);
       else if(t&&dType&&t.mult===dType.mult)gain+=h.bet;
       else if(dType){}
@@ -2479,7 +2687,7 @@ function bjSettle(){
     }
   });
   /* 音效選擇器（D31）：只播真人與莊家 */
-  const h=bj.seats[2].hands[0],t=bjType(h.cards),v=bjVal(h.cards);
+  const h=bj.seats[2].hands[0],t=h.split?null:bjType(h.cards),v=bjVal(h.cards); /* game18 A2：分牌21不播黑傑克語音 */
   if(dType)voice('bj-bjd');
   else if(t)voice('bj-bj');
   else if(h.cards.length===3&&h.cards.every(c=>c.r===7))voice('bj-777');
@@ -2739,7 +2947,7 @@ function b2Settle(winner){ /* 賠率 C37 */
   big2.hands.forEach((h,i)=>{
     if(i===winner)return;
     const n=h.length;let mult=1;
-    if(n>=10&&n<=12)mult*=2;if(n===13)mult*=3;
+    if(n>10&&n<=12)mult*=2; /* game18 A2 HELP15-4：超過十張至十二張才加倍，剩10張不加倍（改前>=10） */if(n===13)mult*=3;
     h.forEach(c=>{if(c.r===2)mult*=2;});
     const pay=big2.base*n*mult;totalGain+=pay;
     notes.push('剩'+n+'張 輸'+fmt(pay));
@@ -2749,7 +2957,7 @@ function b2Settle(winner){ /* 賠率 C37 */
     big2.msg='贏 '+fmt(totalGain);
   }else{
     const n=big2.hands[0].length;let mult=1;
-    if(n>=10&&n<=12)mult*=2;if(n===13)mult*=3;
+    if(n>10&&n<=12)mult*=2; /* game18 A2 HELP15-4：超過十張至十二張才加倍，剩10張不加倍（改前>=10） */if(n===13)mult*=3;
     big2.hands[0].forEach(c=>{if(c.r===2)mult*=2;});
     const ownPay=big2.base*n*mult; /* 與贏家收入同一賠率公式（C37） */
     const wallet=big2.mode==='leisure'?leisure:
@@ -2759,6 +2967,14 @@ function b2Settle(winner){ /* 賠率 C37 */
     big2.msg='剩'+n+'張 輸'+fmt(paid);
   }
   if(window.rpgSettle)rpgSettle(15,winner===0?totalGain:-(big2._paid||0),big2.mode);
+  /* game18 A：事件比賽計局（改前大老二未計 _evMatch.rounds，
+     EVENT type5 again 以 rounds 未增判定離桌，開局「玩五局」
+     只打一局就結束；比照挑一張計局/勝負額） */
+  const _em=window._evMatch;
+  if(_em&&_em.game===15&&String(big2.mode).startsWith('rpg')){
+    _em.rounds++;
+    if(winner===0){_em.wins++;_em.winAmt+=totalGain;}
+    else{_em.losses++;_em.lossAmt+=(big2._paid||0);}}
   voice(winner===0?'mjwin':'mjlose');
   big2.round++;
   renderBig2();
@@ -2843,7 +3059,15 @@ let seriesState=null,seriesPick=null;
    連點不重複執行fn（如組別+1兩次跳組）。原350ms會吃掉快速真實點擊。 */
 function advanceHot(label,fn,opt){
   const t0=Date.now();let done=false;
-  return hot(0,0,640,480,label,()=>{if(done||Date.now()-t0<60)return;done=true;fn();},opt); /* game17 F：180ms吞真實點擊改60ms，done旗標防重複已足夠 */
+  const b=hot(0,0,640,480,label,()=>{if(done||Date.now()-t0<60)return;done=true;fn();},opt); /* game17 F：180ms吞真實點擊改60ms，done旗標防重複已足夠 */
+  /* game18 C：挑戰公告/賽程/分數/淘汰等全屏推進畫面補 Enter/空白
+     （改前只能滑鼠/觸控，鍵盤玩家卡在公告畫面；呈現適配）。
+     modal 開啟、焦點在按鈕（原生 Enter）、長按重複皆不雙觸發。 */
+  document.onkeydown=e=>{
+    if(done||e.repeat||canvas.querySelector('.dlg'))return;
+    if(e.target&&e.target.closest&&e.target.closest('button'))return;
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();b.click();}};
+  return b;
 }
 function srRankData(){ /* 名人堂讀回防護：損壞筆剔除、排序、只留五筆 */
   const clean=r=>{
@@ -2889,7 +3113,7 @@ function showSeries(){
     frame.style.display=seriesPick===i?'block':'none';
     hot(p[0],p[1],86,102,R3.series[i].name,()=>{
       if(seriesPick===i)return; /* 同一人重點不重繪/不重抽場景音樂pending */
-      seriesPick=i;sfx('menu');showSeries();
+      seriesPick=i;showSeries(); /* game18 C2：選人點擊原版無音效（0x4563b0 僅賭倍卷info），改前自創menu音 */
     },{hover:on=>frame.style.display=(on||seriesPick===i)?'block':'none',
        touchOrder:i,touchActive:seriesPick===i});
   });
@@ -2931,26 +3155,33 @@ function showSeries(){
     e.textContent=v[0];e.style.fontSize=v[5]+'px';});
   hot(388,283,138,32,'職業錦標名人堂',showSeriesRank,{touchOrder:90}); /* game16 D：觸控高16->20px(390) */
   hot(388,316,66,32,'參加',()=>{
-    if(seriesPick==null){ /* 0x456b41 字串3002 於 (260,230) */
-      msgBox(STR(3002));return;}
+    if(seriesPick==null){ /* 0x456b41 字串3002 於 (260,230) 文字繪製，無bubble音 */
+      msgBox(STR(3002),null,{silent:true});return;} /* game18 C2 */
     startSeries(R3.series[seriesPick]);
   });
   hot(458,316,66,32,'退出',showMenu); /* D觸控放大+C鍵盤返回並存 */
   document.onkeydown=e=>{ /* 挑戰選人鍵盤（呈現適配）：Esc退出、Enter參加 */
     if(screenName!=='series'||canvas.querySelector('.dlg'))return;
     if(e.key==='Escape')showMenu();
-    else if(e.key==='Enter'&&seriesPick!=null)startSeries(R3.series[seriesPick]);};
+    else if(e.key==='Enter'&&seriesPick!=null)startSeries(R3.series[seriesPick]);
+    /* game18 C：左右/上下鍵循環換人（改前鍵盤只能 Tab 逐個找人） */
+    else if(['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){
+      e.preventDefault();
+      const d=(e.key==='ArrowRight'||e.key==='ArrowDown')?1:-1;
+      seriesPick=seriesPick==null?(d>0?0:R3.series.length-1)
+        :(seriesPick+d+R3.series.length)%R3.series.length;
+      showSeries();}}; /* game18 C2 同上，方向鍵換人亦無音效 */
   /* 屬性鈕 id0x51a (111,280,280,70) 用途未解，不放無作用熱區擋點擊 */
   const couponInfo=()=>{sfx('info');
-    msgBox(STR(3001)+(seriesState?seriesState.coupons:10));};
+    msgBox(STR(3001)+(seriesState?seriesState.coupons:10),null,{silent:true});}; /* game18 C2：info後不疊bubble切音 */
   if(seriesPick!=null)hot(180,128,200,92,'賭倍卷',couponInfo,
     {noTouch:true,tip:'賭倍卷',tipDelay:0}); /* 點姓名/年齡/國籍文字區也可看賭倍卷（大按鈕不重複） */
   hot(110,131,60,80,'賭倍卷',()=>{ /* 0x456864：音效索引5=info，
       顯示「賭倍卷: N」；初始10張 0x428338。桌機點頭像區/經歷區皆可，
       豎版另有大按鈕（原 touchOnly 使桌機點不到） */
     sfx('info');
-    msgBox(STR(3001)+(seriesState?seriesState.coupons:10));
-  },{touchOrder:91});
+    msgBox(STR(3001)+(seriesState?seriesState.coupons:10),null,{silent:true});
+  },{touchOrder:91}); /* game18 C2 同上 */
   buildTouch();
 }
 function showSeriesRank(){ /* 0x456e80：sr_rank (83,92) 487x296；
@@ -3034,12 +3265,19 @@ function srGroup(){
   if(st.groupIdx>=groups.length){
     if(st.eliminated)return srFail();
     if(st.stage>=2)return srFinal();
-    /* 複賽分組：初賽四組晉級對依序兩兩成組（0x458620/0x4576d0 推定） */
+    /* 複賽分組：初賽四組晉級對依序兩兩成組（0x458620）；
+       game18 C2 決賽組每對依人物序號排序（0x4576d0 兩對各取
+       小者在前），改前照名次序，計分面板欄序與同分穩定序不同 */
     st.groups=st.stage===0?
       [st.nextGroups[0].concat(st.nextGroups[1]),
        st.nextGroups[2].concat(st.nextGroups[3])]:
-      [st.nextGroups[0].concat(st.nextGroups[1])];
-    return srStage(st.stage+1);
+      [[...st.nextGroups[0]].sort((a,b)=>a-b)
+        .concat([...st.nextGroups[1]].sort((a,b)=>a-b))];
+    /* game18 C2 晉級畫面：sr_raise (200,150)＋safe.wav，整階段
+       結束才顯示（0x459ca0），改前玩家組一結束只播 safe 音效 */
+    clearScreen('series-raise');rect(0,0,640,480,'#000');
+    img('sr_raise',200,150,221,125);sfx('safe'); /* 原圖221x125 */
+    advanceHot('繼續',()=>srStage(st.stage+1));buildTouch();return;
   }
   const group=groups[st.groupIdx];
   if(group.includes(st.playerIdx))return srAnnounce(group,1,[0,0,0,0]);
@@ -3052,30 +3290,31 @@ function srGroup(){
   });
 }
 function srSimGroup(group){
+  /* game18 C2 原版模擬（0x457948）：兩場皆逐回合依 rand(平均屬性+1)
+     排名給 10/6/4/2 分累加（平均屬性=五項平均寫入第六欄 0x456164）；
+     改前第二場改成現金/1000 比例縮放，與原版 AI 組分數口徑不符 */
   const scores=[0,0,0,0],pts=[10,6,4,2];
-  { /* game17 F：第二場分數=現金/1000，不再疊加每回合10/6/4/2分（改前AI組分數灌水、與玩家組口徑不一致） */
-    const g=seriesState.games[seriesState.stage][0];
-    const rounds=SR_ROUNDS[g];
+  for(let m=0;m<2;m++){
+    const rounds=SR_ROUNDS[seriesState.games[seriesState.stage][m]];
     for(let r=0;r<rounds;r++){
-      const order=group.map((idx,i)=>({i,v:Math.random()*(srAvg(R3.series[idx])+1)}))
+      const order=group.map((idx,i)=>({i,
+        v:Math.floor(Math.random()*(srAvg(R3.series[idx])+1))}))
         .sort((a,b)=>b.v-a.v);
       order.forEach((o,rank)=>scores[o.i]+=pts[rank]);
-    }
-    { /* 第二場分數=現金/1000，現金=分數x1000 起始；
-       AI第二場現金依屬性平均波動（推定明標；改前恆等於第一場分數、
-       AI名次永不變動，玩家第二場表現無法改變AI組晉級） */
-      for(let i=0;i<4;i++){
-        const avg=srAvg(R3.series[group[i]]);
-        scores[i]=Math.max(0,Math.round(scores[i]*(0.85+Math.random()*0.3*avg/8500)));}
     }
   }
   return scores;
 }
 function srFinishGroup(group,scores,done){
   const st=seriesState;
+  /* game18 C2：原版先依分數穩定排序，僅第1/2名與第2/3名同分時
+     以平均屬性決勝（0x458400）；改前全名次皆以平均屬性決勝 */
   const order=group.map((idx,i)=>({idx,score:scores[i]}))
-    .sort((a,b)=>b.score-a.score||
-      srAvg(R3.series[b.idx])-srAvg(R3.series[a.idx]));
+    .sort((a,b)=>b.score-a.score);
+  [[0,1],[1,2]].forEach(([a,b])=>{
+    if(order[a].score===order[b].score&&
+       srAvg(R3.series[order[b].idx])>srAvg(R3.series[order[a].idx]))
+      [order[a],order[b]]=[order[b],order[a]];});
   const top2=order.slice(0,2).map(o=>o.idx);
   top2.forEach(idx=>{const i=group.indexOf(idx);st.cum[idx]+=scores[i];});
   group.forEach(idx=>{if(!top2.includes(idx))
@@ -3083,7 +3322,8 @@ function srFinishGroup(group,scores,done){
   if(group.includes(st.playerIdx)){
     st.totalScore=st.cum[st.playerIdx];
     if(!top2.includes(st.playerIdx))st.eliminated=true;
-    else if(st.stage<2)sfx('safe'); /* safe.wav 晉級時機推定 */
+    /* game18 C2：safe 不在此播，原版整階段結束顯示 sr_raise 畫面
+       ＋safe.wav（0x4576b8/0x459ca0），見 srGroup 階段轉換 */
   }
   st.nextGroups.push(top2);
   st.lastOrder=order;
@@ -3095,7 +3335,9 @@ function srAnnounce(group,round,scores){
   srBracket(STR(round===1?3009:3011).replace('%s',stageName)
     .replace('%s',SR_GAME_NAMES[g]));
   advanceHot('繼續',()=>{
-    srBracket(STR(3014).replace('%d',SR_ROUNDS[g])+
+    /* game18 C2：公告第二畫面原版字串3026「比賽%d場」（0x458293），
+       改前誤用3014「錦標賽, 共 %d 回合」（該字串為賭局內橫幅） */
+    srBracket(STR(3026).replace('%d',SR_ROUNDS[g])+
       (st.stage<2?STR(3027):''));
     advanceHot('開始比賽',()=>srPlayMatch(group,round,scores));
     buildTouch();
@@ -3110,19 +3352,24 @@ function srPlayMatch(group,round,scores){
   st.cash=initCash;st.matchInit=initCash;
   sfx('enter'); /* 索引音效2=enter（0x457d12） */
   const rounds=Math.max(1,SR_ROUNDS[g]);
-  st.inMatch=true;couponUses=couponUses||0;
-  const finish=()=>{st.inMatch=false;clearInterval(quitPoll);
+  st.inMatch=true;couponUses=0;couponPreset=null;
+  /* game18 C2：每場（含QUIT重打）賭倍連用/preset歸零，改前重打
+     沿用已耗連用次數，可能整場無法再用賭倍卷 */
+  const finish=()=>{st.inMatch=false;couponUses=0;couponPreset=null;
+    /* game18 C2：本場結束賭倍連用不帶入下一場 */
+    clearInterval(quitPoll);if(typeof quitObs!=='undefined')quitObs.disconnect();
     sceneMusic(5);sfx('exit'); /* 對戰結束 0x457f9a 切挑戰音樂＋索引3=exit */
     const cash=[0,0,0,0];
     cash[pi]=Math.max(0,Number.isFinite(st.cash)?st.cash:0);st.cash=cash[pi];
     group.forEach((idx,i)=>{if(i===pi)return;
-      /* 對手現金原版由賭局 handler 演進；本實作五賭局 AI 現金未追蹤，
-         以屬性平均比例模擬增減（推定明標） */
+      /* game18 C2：對手起始現金原版各自計算——第一場100萬、
+         第二場各自第一場分數x1000（0x457c50）；改前全員以玩家
+         分數x1000為基準，玩家分數高低直接灌水/壓低對手第二場分數。
+         現金演進仍以屬性平均比例模擬（推定明標，±2%） */
       const avg=srAvg(R3.series[idx]);
-      /* 波動量級推定：原版對手同桌下注，淨額與下注量級相當；
-         舊 ±20% 遠超玩家可下注總額，玩家必墊底，改 ±2% */
-      const delta=Math.round((Math.random()-0.5)*0.04*initCash*avg/8500);
-      cash[i]=Math.max(0,initCash+delta);
+      const base=(round===1)?1000000:Math.max(0,scores[i]*1000);
+      const delta=Math.round((Math.random()-0.5)*0.04*base*avg/8500);
+      cash[i]=Math.max(0,base+delta);
     });
     const prev=scores.slice();
     if(round===1){
@@ -3145,23 +3392,42 @@ function srPlayMatch(group,round,scores){
   /* QUIT（0x457863）：比賽中離桌先確認字串3012；是→整屆結束 sr_fail，
      否→重打本場（原版 edi-- 重入本場）。離桌鈕由 poll 改接（適配）。 */
   let quitDone=false;
-  const quitPoll=setInterval(()=>{
-    if(quitDone||!st.inMatch)return clearInterval(quitPoll);
+  /* game18 C2：離桌鈕即時接線——改前每300ms輪詢，賭局重繪後
+     300ms內點離桌（畫布或豎版大按鈕轉發）會走原離桌流程直接
+     結束本場計分，繞過QUIT確認；改 MutationObserver 重繪後
+     microtask 即接線，輪詢保留作備援 */
+  const wireQuit=()=>{
+    if(quitDone||!st.inMatch)return;
+    /* game18 C：只在賭局畫面接離桌鈕；大老二結算「離開」不攔 */
+    if(!/^(bj|big2|roulette|yabao|soli|red0|dice2p\d|luosong)$/.test(screenName))return;
+    if(g===15&&typeof big2!=='undefined'&&big2&&big2.over)return;
     canvas.querySelectorAll('button.hot').forEach(b=>{
       const lb=b.dataset.label;
       if(!/^(回大廳|離開賭桌|離開場所|離開)$/.test(lb||''))return;
       if(b.dataset.quitWired)return;b.dataset.quitWired='1';
-      b.onclick=e=>{e.stopPropagation();
-        if(st.quitAsk)return;st.quitAsk=true;
-        confirmBox(STR(3012),()=>{quitDone=true;st.inMatch=false;st.quitAsk=false;
-          clearInterval(quitPoll);
-          /* 還原 srRunGame 攔截的休閒錢包/函式 */
-          if(window._srCleanup)window._srCleanup();
-          srFail();},
-        ()=>{quitDone=true;st.inMatch=false;st.quitAsk=false;clearInterval(quitPoll);
-          if(window._srCleanup)window._srCleanup();
-          srPlayMatch(group,round,scores);});};
+      b.onclick=e=>{e.stopPropagation();askQuit();};
     });
+  };
+  const askQuit=()=>{
+    if(st.quitAsk||quitDone)return;st.quitAsk=true;
+    confirmBox(STR(3012),()=>{quitDone=true;st.inMatch=false;st.quitAsk=false;
+      clearInterval(quitPoll);quitObs.disconnect();
+      if(window._srCleanup)window._srCleanup();
+      srFail();},
+    ()=>{quitDone=true;st.inMatch=false;st.quitAsk=false;
+      clearInterval(quitPoll);quitObs.disconnect();
+      if(window._srCleanup)window._srCleanup();
+      srPlayMatch(group,round,scores);});
+  };
+  const quitObs=new MutationObserver(wireQuit);
+  quitObs.observe(canvas,{childList:true});
+  const quitPoll=setInterval(()=>{
+    if(quitDone||!st.inMatch){clearInterval(quitPoll);quitObs.disconnect();return;}
+    wireQuit();
+    /* game18 C2：賭局動畫重繪 clearScreen 會清掉 QUIT 確認框，
+       改前 quitAsk 卡 true、之後離桌鈕永遠無反應；框被清掉就重開 */
+    if(st.quitAsk&&!canvas.querySelector('button.hot.dlg')){
+      st.quitAsk=false;askQuit();}
   },300);
   srRunGame(g,rounds,finish);
 }
@@ -3197,10 +3463,17 @@ function srRunGame(g,rounds,finish){
     if(isSettle&&!wasSettle)settled++;
     wasSettle=isSettle;
     if(isSettle&&settled>=rounds){
+      /* game18 C：只留一顆「繼續比賽」（改前結算「繼續」＋「回大廳」
+         兩顆都改名，豎版大按鈕出現兩顆同名同功能）；其餘同功能鈕
+         不進大按鈕列，畫布點擊仍結束本場。 */
+      let relabeled=false;
       canvas.querySelectorAll('button.hot').forEach(b=>{
         if(b.dataset.label===STR(1079)||b.dataset.label==='回大廳'){
-          b.dataset.label='繼續比賽';b.textContent='繼續比賽';
           b.onclick=e=>{e.stopPropagation();exit();};
+          if(!relabeled){relabeled=true;
+            b.dataset.label='繼續比賽';b.textContent='繼續比賽';
+            if(b.dataset.touchLabel)b.dataset.touchLabel='繼續比賽';}
+          else b.dataset.noTouch='1';
         }});
       buildTouch();
     }
@@ -3215,8 +3488,9 @@ function srScorePanel(group,scores,prev,round,done){
   group.forEach((idx,i)=>{
     const x=235+i*80;
     center(x,153,R3.series[idx].name);
-    if(round===2){center(x,173,String(scores[i]));
-      center(x,193,String(seriesState.cum[idx]+scores[i]));} /* 第二場也顯示累積（改前該列空白） */
+    if(round===2){center(x,173,String(scores[i]));}
+    /* game18 C2：第二場面板原版僅「總計分數」一列（0x459841），
+       改前多顯示累積列，與原版面板不符 */
     else{
       center(x,173,String(scores[i]-prev[i]));
       center(x,193,String(scores[i]));
@@ -3228,7 +3502,7 @@ function srScorePanel(group,scores,prev,round,done){
     txt(165,193,STR(3025).replace('%s',STR(3005+seriesState.stage)),
       {size:15,color:'#fff'});
     txt(165,213,STR(3024),{size:15,color:'#fff'});
-  }else txt(165,193,STR(3024),{size:15,color:'#fff'}); /* 累積列標籤（原版字串3024） */
+  } /* game18 C2：第二場無累積列標籤（同上） */
   advanceHot('繼續',done);buildTouch();
 }
 function srFail(){ /* 0x4590e0：sr_fail (200,150) 217x113 + out.wav */
@@ -3244,7 +3518,8 @@ function srFinal(){
      改前誤以槽位序比較決定排名資格。 */
   const st=seriesState;
   const champ=st.lastOrder[0].idx;
-  if(champ===st.playerIdx)sfx('champion');
+  /* game18 C2：champion.wav 原版在 sr_king 冠軍畫面播（0x459d6e，
+     名人堂寫入後），改前在勝利者公告即播且無冠軍畫面 */
   srBracket(STR(3008).replace('%s',R3.series[champ].name));
   advanceHot('繼續',()=>{
     if(champ!==st.playerIdx)return srFail();
@@ -3261,7 +3536,9 @@ function srRankCheck(){ /* 0x459110：累積分數與名人堂五筆比較，
   let pos=rank.rows.findIndex(r=>score>r.score);
   if(pos<0&&rank.rows.length<5)pos=rank.rows.length; /* 未滿五筆直接入榜 */
   if(pos<0){
-    msgBox(STR(3017).replace('%d',score),showSeriesRank);return;
+    /* game18 C2：未破紀錄原版僅訊息3017後返回（0x459281），
+       不顯示名人堂；改前訊息後仍進名人堂畫面 */
+    msgBox(STR(3017).replace('%d',score),showMenu);return;
   }
   const insert=name=>{
     if(!name||byteLen(name)<=2)name=st.player.name;
@@ -3270,7 +3547,17 @@ function srRankCheck(){ /* 0x459110：累積分數與名人堂五筆比較，
     rank.rows=rank.rows.slice(0,5);
     if(!storeSet('log2000_sr_rank',rank))
       return msgBox(STR(2026).replace('%s','sr_rank.enc'),showSeriesRank);
-    showSeriesRank();};
+    /* game18 C2 冠軍畫面（0x459d50）：sr_king＋champion.wav＋
+       頭像(292,157)/姓名/屆數/分數，之後才顯示名人堂（0x4595e6） */
+    clearScreen('series-king');rect(0,0,640,480,'#000');
+    img('sr_king',236,112,167,255);sfx('champion'); /* 原圖167x255於(236,112) 0x459d50 */
+    srPortrait(st.playerIdx,292,157);
+    txt(220,257,name,{size:15,w:200,align:'center',color:'#fff',fit:true});
+    txt(220,290,STR(3003).replace('%ld',st.edition),
+      {size:15,w:200,align:'center',color:'#fff'});
+    txt(220,323,String(score).padStart(3,'0'),
+      {size:15,w:200,align:'center',color:'#fff'});
+    advanceHot('繼續',showSeriesRank);buildTouch();};
   /* 破紀錄先顯示3018，再問更改登錄姓名3019（0x4592a2），是→姓名輸入 */
   msgBox(STR(3018).replace('%d',score),()=>{
     confirmBox(STR(3019).replace('%s',st.player.name),()=>{
@@ -3431,18 +3718,32 @@ function roulNumbersAt(x,y){
     .filter(r=>r>=0&&r<=2);
   if(x>=566)return{kind:'column',rows:[row],label:'2 to 1'};
   if(x<86){
+    /* game18 A2：0/00與1/2/3交界只產生合法組合。改前交界產生
+       {0,00,2}、{0,00,2,3}等HELP08範例不存在的組合；改交界
+       三角注{00,2,3}/{0,1,2}、貼邊分注{00,3}/{0,2}/{0,1}。 */
+    if(x>76){
+      if(rows.length===2)
+        return{kind:'numbers',nums:rows[0]===0?[37,2,3]:[0,1,2]};
+      return{kind:'numbers',nums:[row===0?37:0,3-row]};
+    }
     const nums=new Set();
     rows.forEach(r=>nums.add(r===0?37:0)); /* 37=00（handler 0x453b96 cmp 0x25） */
     if(y>110&&y<130){nums.add(0);nums.add(37);}
-    if(x>76)rows.forEach(r=>nums.add(3-r)); /* 貼近1/2/3欄邊界含鄰號（推定） */
-    return{kind:'numbers',nums:[...nums]};
+    return{kind:'numbers',nums:[...nums].sort((a,b)=>a-b)};
   }
   const col=Math.min(11,Math.floor((x-86)/40));
   const frac=(x-86)%40;
   const cols=frac<10?[col-1,col]:frac>30?[col,col+1]:[col];
   const nums=new Set();
-  cols.filter(c=>c>=0&&c<=11).forEach(c=>rows.forEach(r=>nums.add(3*c+3-r)));
-  if(col===0&&frac<10)rows.forEach(r=>nums.add(r===0?37:0));
+  /* game18 A2 HELP08-4/5：底邊街注（7,8,9三號一賠十二）與
+     底邊欄界六線注（1-6六號一賠六）改前幾何產生不出來；
+     號碼區底邊10px作街/六線注區（幾何推定，賠率照HELP）。 */
+  const useRows=y>=192?[0,1,2]:rows;
+  cols.filter(c=>c>=0&&c<=11).forEach(c=>useRows.forEach(r=>nums.add(3*c+3-r)));
+  /* game18 A2：左緣交界三角注{00,2,3}/{0,1,2}，底邊街注
+     不混入0/00（改前產生{0,00,2,3}、{0,1,2,3}非法組合） */
+  if(col===0&&frac<10&&y<192)
+    nums.add(rows.length===2?(rows[0]===0?37:0):(row===0?37:0));
   return{kind:'numbers',nums:[...nums].sort((a,b)=>a-b)};
 }
 function roulOutsideAt(x,y){
@@ -3798,7 +4099,7 @@ function soliSettle(){
   const tuoshou=!fourK&&soli.covered[winner].length===0;
   const tuoshou7=tuoshou&&soli.lastPlayed[winner]&&
     soli.lastPlayed[winner].r===7; /* 脫手七：最後所出之牌為7（HELP12-3b） */
-  let net=0;const notes=[];
+  let net=0;const notes=[];const notePp=[]; /* game18 A2：封底修正玩家列用 */
   const superCount=rank.slice(1).filter(pp=>scores[pp]>=50).length;
   rank.slice(1).forEach(pp=>{
     /* 超級並列大頭：失分50以上者不只一家時皆以大頭計（HELP12-3五a） */
@@ -3808,7 +4109,7 @@ function soliSettle(){
     else if(tuoshou)pay*=2; /* 脫手加倍 */
     if(fourK)pay*=2; /* 四張K輸額加倍（與超級疊加推定） */
     if(pp===0)net-=pay;else if(winner===0)net+=pay;
-    notes.push(names[pp]+'失分'+scores[pp]+'輸'+fmt(pay));
+    notes.push(names[pp]+'失分'+scores[pp]+'輸'+fmt(pay));notePp.push(pp);
   });
   const before=gambleCash(soli);
   gambleAdd(soli,net);
@@ -3819,6 +4120,10 @@ function soliSettle(){
   soli.msg=(fourK?'獨得四張K　':'')+
     (winner===0?'優勝':'優勝 '+names[winner])+
     '　'+(actual>0?'贏 '+fmt(actual):actual<0?'輸 '+fmt(-actual):'平手');
+  /* game18 A2：現金封底時玩家失分列顯示實扣，改前顯示理論
+     pay與msg實際輸額不一致。 */
+  if(actual!==net){const ni=notePp.indexOf(0);
+    if(ni>=0)notes[ni]=names[0]+'失分'+scores[0]+'輸'+fmt(-actual);}
   soli.notes=notes.join('　');
   sfx(actual>0?'win':actual<0?'lose':'push');
   renderSoli();
@@ -3932,6 +4237,7 @@ function startDice13(mode,opts){
     active:[true,true,true,true],putIn:[o.base,o.base,o.base,o.base],
     last:'',msg:'各人下注基本額 '+fmt(o.base)+'，輪流擲雙骰',net:0,results:null,paid0:o.base}); /* game16 A：追蹤實際已付 */
   if(g4Cash(dice13)<o.base)return msgBox(STR(1017),o.back);
+  dice13.cash0=g4Cash(dice13); /* game18 A：結算 net 實際變化基準 */
   g4Add(dice13,-o.base); /* 基本額籌碼一個（HELP13-1） */
   sceneMusic(6);sfx('chipdrop');renderDice13();
 }
@@ -3961,7 +4267,9 @@ function d13Settle(){
   st.results=st.putIn.map((v,i)=>i===alive?st.pot-v:-v); /* 0x45a960 */
   if(alive===0&&st.pot>0)g4Add(st,st.pot); /* 存活者取回桌中餘額 */
   if(g4Cash(st)<0)g4Add(st,-g4Cash(st)); /* 雙添扣款使現金為負時封底 */
-  st.net=st.results[0];
+  /* game18 A：net 以實際現金變化計（封底時與理論 results 不同，
+     rpgSettle 統計/結算訊息須與現金一致）；cash0 於開局記錄 */
+  st.net=(st.cash0!=null)?g4Cash(st)-st.cash0:st.results[0];
   if(window.rpgSettle)rpgSettle(13,st.net,st.mode);
   st.msg='本局結束　'+(st.net>0?'贏 '+fmt(st.net):
     st.net<0?'輸 '+fmt(-st.net):'平手');
@@ -4270,8 +4578,13 @@ function s11NewRound(first){
   st.roundBet=[0,0,0,0];st.currentBet=0;
   st.acted=[false,false,false,false];
   st.speaker=s11Speaker();st.turn=st.speaker;
-  const face=st.hands[st.speaker].slice(1)
-    .slice().sort((a,b)=>s11Val(b.r)-s11Val(a.r))[0];
+  /* game18 A2 HELP11-3範例：8一對最大由「黑桃8說話」，說話牌
+     為形成牌面最大之牌（對子/三條取該組最大花色），改前一律
+     取最高點牌（持8對+A誤報A說話，語音亦錯）。 */
+  const faceCards=st.hands[st.speaker].slice(1);
+  const faceCnt={};faceCards.forEach(c=>faceCnt[c.r]=(faceCnt[c.r]||0)+1);
+  const face=faceCards.slice().sort((a,b)=>
+    (faceCnt[b.r]-faceCnt[a.r])||(s11Val(b.r)-s11Val(a.r))||(b.s-a.s))[0];
   st.msg=G4_NAMES[st.speaker]+' '+G4_SUIT[face.s]+g4RankName(face.r)+'說話！'+
     '　第'+st.round+'張　桌中 '+fmt(st.pot);
   /* sh 語音編碼：花色*13+(8..K為7..12、A為13)，黑桃A=52→sh1-00
@@ -4969,6 +5282,10 @@ function lsValid(duns){ /* 第三墩必大於第二墩、第二墩必大於第�
 function lsScore(allDuns){ /* HELP07-5/6 加分疊加，回傳四人分數（零和） */
   const score=[0,0,0,0];
   const pay=(from,to,n)=>{score[from]-=n;score[to]+=n;};
+  /* game18 A2 HELP07-6：全壘打各家共輸十二分（範例明載），
+     即三墩3+全壘打9，不再疊打槍3（改前共輸15分）。 */
+  const grand=allDuns.map((d,i)=>[0,1,2].every(dd=>
+    [0,1,2,3].every(j=>j===i||lsCmp(d[dd],allDuns[j][dd])>0)));
   for(let i=0;i<4;i++)for(let j=i+1;j<4;j++){
     let winsI=0,winsJ=0;
     for(let d=0;d<3;d++){
@@ -4976,22 +5293,29 @@ function lsScore(allDuns){ /* HELP07-5/6 加分疊加，回傳四人分數（零
       if(c>0){pay(j,i,1);winsI++;} /* 勝者加一分、負者減一分 */
       else if(c<0){pay(i,j,1);winsJ++;}
     }
-    if(winsI===3)pay(j,i,3); /* 打槍：除三墩三分外再加三分 */
-    if(winsJ===3)pay(i,j,3);
+    if(winsI===3&&!grand[i])pay(j,i,3); /* 打槍：除三墩三分外再加三分（全壘打不疊，見上） */
+    if(winsJ===3&&!grand[j])pay(i,j,3);
   }
   for(let i=0;i<4;i++){
     const d=allDuns[i];
-    const bonuses=[];
-    if(lsEval(d[0]).cat===3)bonuses.push(3); /* 衝三 */
-    if(d.slice(1).some(x=>lsEval(x).cat===7))bonuses.push(4); /* 鐵支 */
-    if(d.slice(1).some(x=>lsEval(x).cat===8))bonuses.push(5); /* 同花順 */
+    /* game18 A HELP07-5：衝三/鐵支/同花順加分由「該堵輸者」負擔，
+       非其餘三家全付（改前同堵更大/平手者也被收分）；雙葫蘆
+       HELP 未限定輸者、全壘打三墩皆最大，維持各家全付。 */
+    const bonuses=[]; /* [分數, 付款判定(j)] */
+    const losesDun=(j,dds)=>dds.some(dd=>lsCmp(d[dd],allDuns[j][dd])>0);
+    if(lsEval(d[0]).cat===3)bonuses.push([3,j=>losesDun(j,[0])]); /* 衝三 */
+    /* game18 A2 HELP07-5/6加堵累加：兩墩皆鐵支/同花順時逐墩
+       各加（改前合併只加一次）；付款者仍為該墩輸者。 */
+    [1,2].filter(dd=>lsEval(d[dd]).cat===7)
+      .forEach(dd=>bonuses.push([4,j=>losesDun(j,[dd])])); /* 鐵支逐墩 */
+    [1,2].filter(dd=>lsEval(d[dd]).cat===8)
+      .forEach(dd=>bonuses.push([5,j=>losesDun(j,[dd])])); /* 同花順逐墩 */
     if(lsEval(d[0]).cat===1&&lsEval(d[1]).cat===6&&lsEval(d[2]).cat===6)
-      bonuses.push(3); /* 雙葫蘆 */
-    /* 全壘打：三墩皆為四家最大，各家再輸九分（與打槍疊加） */
-    const grand=[0,1,2].every(dd=>[0,1,2,3].every(j=>j===i||
-      lsCmp(d[dd],allDuns[j][dd])>0));
-    if(grand)bonuses.push(9);
-    bonuses.forEach(n=>{for(let j=0;j<4;j++)if(j!==i)pay(j,i,n);});
+      bonuses.push([3,()=>true]); /* 雙葫蘆 */
+    /* 全壘打：三墩皆為四家最大，各家再輸九分（不疊打槍，見上） */
+    if(grand[i])bonuses.push([9,()=>true]);
+    bonuses.forEach(([n,payer])=>{for(let j=0;j<4;j++)
+      if(j!==i&&payer(j))pay(j,i,n);});
   }
   return score;
 }
@@ -5130,9 +5454,12 @@ let genban=null;
 function gbEval(cards){ /* 一對>A? HELP01-2：Q對>A對>8點；A對最小K對最大；
    點數和個位，同點比單張最大（A最小K最大） */
   const[a,b]=cards;
-  if(a.r===b.r)return{pair:1,key:[1,a.r,Math.max(a.s,b.s)]};
+  /* game18 A2 HELP01-2：同點只比單張最大，未載比花色。改前
+     以花色分勝負（如3+7同點黑桃組勝梅花組）；改同點同最大
+     即平手，交由無全勝重發牌判定。 */
+  if(a.r===b.r)return{pair:1,key:[1,a.r]};
   const pt=(a.r+b.r)%10;
-  return{pair:0,key:[0,pt,Math.max(a.r,b.r),Math.max(a.s,b.s)]};
+  return{pair:0,key:[0,pt,Math.max(a.r,b.r)]};
 }
 function gbCmp(a,b){
   const ka=gbEval(a).key,kb=gbEval(b).key;
@@ -5247,8 +5574,6 @@ function gbAiTurn(){ /* AI推定：依前後組強弱跟/加/不跟 */
 function gbShowdown(){
   const st=genban;st.phase='showdown';
   const active=[0,1,2,3].filter(i=>st.active[i]);
-  const maxFront=Math.max(...active.map(i=>gbEval(st.duns[i][0]).key[0]*100+
-    gbEval(st.duns[i][0]).key[1]*10+gbEval(st.duns[i][0]).key[2]));
   const frontWin=active.filter(i=>active.every(j=>gbCmp(st.duns[i][0],st.duns[j][0])>=0));
   const backWin=active.filter(i=>active.every(j=>gbCmp(st.duns[i][1],st.duns[j][1])>=0));
   const both=frontWin.filter(i=>backWin.includes(i));
@@ -5474,7 +5799,10 @@ function dominoSettle(st){
   }
   st.nextDealer=nextDealer;
   const net=ngSettleCash(st,st.kind,st.results[0]);
-  st.msg=st.results.map((v,i)=>ngName(st,i)+' '+(v>0?'+':'')+fmt(v)).join('　')+
+  /* game18 A2：現金封底時玩家列顯示實扣net，改前顯示理論
+     results[0]與實際現金變化不一致。 */
+  st.msg=st.results.map((v,i)=>{const vv=i===0?net:v;
+    return ngName(st,i)+' '+(vv>0?'+':'')+fmt(vv);}).join('　')+
     '　'+(net>0?STR(2005):net<0?STR(2007):STR(1021));
   sfx(net>0?'win':net<0?'lose':'push');
   renderDomino(st);
@@ -5518,8 +5846,10 @@ function renderDomino(st){
     const[x,y]=pos[i];
     txt(Math.min(x,496),y-20,ngName(st,i)+(i===st.dealer?'（莊）':''),
       {size:13,w:140,fit:true,lh:1.2,color:i===st.dealer?COL_YEL:'#fff'});
-    const show=i===0||st.phase==='settle';
-    if(i===0&&st.phase!=='settle'&&st.kind===6){
+    /* game18 A2 HELP06-1/HELP10-1：押注後才發牌。下注階段
+       玩家牌面朝下，改前先發牌亮牌再選注額，可看牌決定注額。 */
+    const show=(i===0&&st.phase!=='bet')||st.phase==='settle';
+    if(i===0&&st.phase!=='settle'&&st.phase!=='bet'&&st.kind===6){
       st.hands[0].forEach((t,ci)=>{
         const cx=230+ci*48,cy=262-(st.sel.has(ci)?14:0);
         tileEl(st,t,cx,cy,false);
@@ -5528,7 +5858,11 @@ function renderDomino(st){
         },{noTouch:true,tip:t===0?'白板':t+'筒',tipDelay:0}); /* 牌名停留提示，不上畫面文字 */
       });
     }else{
-      const tiles=st.duns[i]?st.duns[i].flat():st.hands[i];
+      let tiles=st.duns[i]?st.duns[i].flat():st.hands[i];
+      /* game18 A2 HELP10-1調牌：較大者在左（帶頭牌）。天九
+         顯示依牌組序排列，改前照發牌順序左右不定。 */
+      if(st.kind===10)tiles=tiles.slice().sort((a,b)=>
+        Math.floor(a/2)-Math.floor(b/2));
       tiles.forEach((t,ci)=>tileEl(st,t,x+ci*44,y,!show));
       if(show&&st.duns[i])txt(i===0?x+186:Math.min(x,466),i===0?y+20:y+62,
         st.kind===6?'前'+ttEval(st.duns[i][0]).label+
@@ -5549,7 +5883,7 @@ function renderDomino(st){
       if(st.bet<st.minBet){st.msg=st.bet===0?STR(1037):STR(1020);
         return renderDomino(st);}
       st.phase='arrange';
-      st.msg=st.kind===6?'選2張作前道（前道須小於後道）':'確定後開牌';
+      st.msg=st.kind===6?'選2張作前道（前道不得大於後道）':'確定後開牌'; /* game18 A2：等大可調牌，訊息與判定一致（game17 F漏改此處） */
       renderDomino(st);
     },{touchRole:'primary'});
     visibleHot(410,352,80,44,'清除下注',()=>{st.bet=0;renderDomino(st);},
@@ -5658,11 +5992,13 @@ function mjTai(st,p,winTile,selfDraw,kongWin,from){
   const allSeq=allSets.every(x=>x.type==='seq');
   if(!selfDraw&&allSeq&&info.pair<27&&!st.flowers[p].length&&!concealed&&
      winTile!=null&&winTile<27){
-    /* 兩面聽：胡牌張與手牌中相鄰張組成順子且非邊張/中洞 */
+    /* game18 A2 HELP16-3兩面聽：胡牌張在順子兩端且非邊張。
+       改前中洞（順子中間張）誤算平胡、邊張123/789誤算、
+       兩面789（胡9）與567（胡5）反而不算。r為0起點數-1：
+       順子起點=胡牌張須點數<=7，終點=胡牌張須點數>=4。 */
     const r=winTile%9;
-    const twoSided=(r>=2&&r<=7&&st.hands[p].filter(t=>t===winTile-1).length&&
-      info.sets.some(x=>x.type==='seq'&&x.tile===winTile-2))||
-      (r>=1&&r<=6&&info.sets.some(x=>x.type==='seq'&&x.tile===winTile-1));
+    const twoSided=info.sets.some(x=>x.type==='seq'&&
+      ((x.tile===winTile&&r<=6)||(x.tile===winTile-2&&r>=3)));
     if(twoSided)add('平胡',2);
   }
   if(ankou===3)add('三暗刻',2);
@@ -5729,16 +6065,19 @@ function mjReplaceFlowers(st,p){
 function mjDraw(st,p,kongWin){
   if(!st.wall.length)return mjDrawGame(st);
   st.turn=p;st.phase='play';st.claim=null;
-  let t=st.wall.pop();
+  let t=st.wall.pop(),flowerWin=false;
   while(t>=34){ /* 摸花補牌 */
-    st.flowers[p].push(t-34);
+    st.flowers[p].push(t-34);flowerWin=true;
     if(!st.wall.length)return mjDrawGame(st);
-    t=st.wall.pop(); /* game17 F：摸花補牌不算槓上開花，kongWin只由槓後補牌傳入 */
+    t=st.wall.pop();
   }
-  st.hands[p].push(t);st.drawn=t;st.kongWin=!!kongWin;
+  /* game18 A2 HELP16-3槓上開花：因摸到花牌或明槓、暗槓而
+     補牌，補牌後胡牌加一台。改前摸花補牌不計（game17 F
+     無證據移除），改摸花補牌亦計。 */
+  st.hands[p].push(t);st.drawn=t;st.kongWin=!!kongWin||flowerWin;
   st.msg='';
   if(mjWinInfo(st.hands[p],st.melds[p])&&
-     (p!==0||st.autoHu))return mjSettle(st,p,true,-1);
+     (p!==0||(st.autoHu&&!st.passHu[0])))return mjSettle(st,p,true,-1); /* game18 A2：過水未解除不得自摸胡牌 */
   renderMahjong(st);
 }
 function mjDrawGame(st){
@@ -5763,7 +6102,7 @@ function mjDiscard(st,p,tile){
     if(!st.passHu[q]&&mjWinInfo(st.hands[q].concat([tile]),st.melds[q])){
       if(q===0){st.phase='claim';st.claim={type:'hu',from:p,tile};
         st.msg='';return renderMahjong(st);}
-      st.hands[q].push(tile);
+      st.hands[q].push(tile);st.discards[p].pop(); /* game18 A2：AI胡牌捨牌移入胡家手牌，改前捨牌池殘留同一張（玩家胡牌有pop） */
       return mjSettle(st,q,false,p);
     }
   }
@@ -5831,6 +6170,15 @@ function mjPlayerClaim(action,chiOpt){
   if(action==='pass'){
     if(type==='hu')st.passHu[0]=true; /* 過水 */
     st.claim=null;
+    /* game18 A2：玩家過胡後，順序在玩家之後的AI若可胡仍須
+       胡牌（改前mjDiscard遇玩家claim即返回，後位AI胡牌被跳過，
+       直接進碰/槓判定）。 */
+    for(let k=1;k<=3;k++){
+      const q=(from+k)%4;if(q===0)continue;
+      if(!st.passHu[q]&&mjWinInfo(st.hands[q].concat([tile]),st.melds[q])){
+        st.hands[q].push(tile);st.discards[from].pop();
+        return mjSettle(st,q,false,from);}
+    }
     /* 過牌後後續判定（改前直接下家摸牌，跳過他家碰/槓/吃）：
        他家AI可碰/槓則碰/槓，下家AI可吃則吃，否則下家摸牌 */
     for(let k=1;k<=3;k++){
@@ -5853,6 +6201,8 @@ function mjPlayerClaim(action,chiOpt){
     }
     return mjDraw(st,(from+1)%4,false);
   }
+  if(action==='pong'&&type==='kong')
+    return mjClaimMeld(st,0,'pong',tile,from); /* game18 A2：可槓時亦可選擇只碰，改前被迫槓牌補牌 */
   if(type==='hu'){
     if(st.passHu[0]){st.msg='尚未完成『過水』動作，現在不能胡牌！';
       return renderMahjong(st);}
@@ -6032,9 +6382,15 @@ function renderMahjong(st){
   if(st.phase==='settle'){
     for(let i=0;i<4;i++){
       nameAt(i,36,84+i*54,110);
-      let cx=140; /* game17 F：步距24，17張手牌+副露不溢出右緣被切 */
-      st.hands[i].forEach(t=>{mjTileSprite(t,'S',cx,78+i*54);cx+=24;});
-      mjMeldTiles(st,i,cx+8,78+i*54,24);
+      /* game18 D：結算步距自適應——多槓時手牌+副露總張數達20-22，
+         固定步距24右緣溢出被切（3槓646/5槓706）；總寬超492縮步距 */
+      const _mt=st.melds[i].reduce((a,m)=>a+
+        (m.type==='pong'||m.type==='chi'?3:4),0);
+      const _slots=st.hands[i].length+_mt+st.melds[i].length*0.25+0.34;
+      const _step=Math.min(24,Math.floor(492/_slots));
+      let cx=140;
+      st.hands[i].forEach(t=>{mjTileSprite(t,'S',cx,78+i*54);cx+=_step;});
+      mjMeldTiles(st,i,cx+8,78+i*54,_step);
       st.flowers[i].forEach((f,k)=>
         mjTileSprite(34+f,'S',140+k*15,64+i*54));
     }
@@ -6058,8 +6414,11 @@ function renderMahjong(st){
     for(let k=0;k<st.hands[2].length;k++)
       img('mjbkop',137+k*25,7,25,36);
     st.flowers[2].forEach((f,k)=>mjTileSprite(34+f,'S',137+k*15,48));
-    mjMeldTiles(st,2,562-st.melds[2].reduce((a,m)=>a+
-      (m.type==='pong'||m.type==='chi'?81:106),0),43,25,'OP');
+    /* game18 D：對家多副露縮步距，左緣不壓左家牌背/花牌列 */
+    const _opT=st.melds[2].reduce((a,m)=>a+
+      (m.type==='pong'||m.type==='chi'?3:4),0);
+    const _opStep=_opT?Math.min(25,Math.floor(400/(_opT+st.melds[2].length*0.24))):25;
+    mjMeldTiles(st,2,562-(_opT*_opStep+st.melds[2].length*6),43,_opStep,'OP');
     /* 左家(3)：牌背 mjbkdw (10,41) 步16 疊放；花 (40,307) 步-15；
        副露 mjsop 於 x=32 直排 */
     nameAt(3,28,48,80);
@@ -6069,7 +6428,7 @@ function renderMahjong(st){
     st.melds[3].forEach((m,mi)=>mjMeldTiles({melds:[[m]]},0,30,86+mi*34,35,'DW'));
     /* 右家(1)：牌背 mjbkup (614,47) 步16；花 (594,61) 步15；
        副露 mjsop 於右側直排 */
-    nameAt(1,500,300,88,'right');
+    nameAt(1,500,284,88,'right'); /* game18 D：上移避操作鈕列（原被「過」鈕蓋住） */
     for(let k=0;k<st.hands[1].length;k++)
       img('mjbkup',614,47+k*16,15,41);
     st.flowers[1].forEach((f,k)=>mjTileSprite(34+f,'S',594,61+k*15));
@@ -6082,11 +6441,11 @@ function renderMahjong(st){
         x+(k%per)*dx+Math.floor(k/per)*(dx?0:35),
         y+Math.floor(k/per)*(dy?0:36)+(dy?(k%per)*dy:0)));};
     pool(2,220,92,25,0,8,'OP');
-    pool(0,220,238,25,0,8,'S');
+    pool(0,220,230,25,0,8,'S'); /* game18 D：上移8px，操作鈕列不蓋捨牌池底列 */
     pool(3,150,118,0,27,6,'DW');
     pool(1,455,118,0,27,6,'UP');
     /* 玩家花 (557,321) 步-15（座標表 0x47a9a8） */
-    nameAt(0,150,318,140);
+    nameAt(0,28,284,110); /* game18 D：左移上移避操作鈕列（原被吃牌鈕蓋住） */
     st.flowers[0].forEach((f,k)=>mjTileSprite(34+f,'S',557-k*15,321));
     /* 玩家手牌：大牌 mjb 34x48 (28,341) 步34（手牌面 28,330）；
        摸牌張上移8px 標示（適配）；副露 mjsop 續排右端 */
@@ -6111,21 +6470,27 @@ function renderMahjong(st){
       const c=st.claim;
       if(c.type==='chi'){
         c.opts.forEach((opt,i)=>{
-          visibleHot(80+i*130,292,120,40,'吃'+opt.map(t=>MJ_NAMES[t]).join(''),
+          visibleHot(70+i*120,302,110,36,'吃'+opt.map(t=>MJ_NAMES[t]).join(''),
             ()=>mjPlayerClaim('chi',opt),{touchOrder:20+i});});
+      }else if(c.type==='kong'){
+        /* game18 A2：槓/碰兩鈕並列供選擇（改前只有槓鈕） */
+        visibleHot(160,302,90,36,'槓',()=>mjPlayerClaim('claim'),
+          {touchRole:'primary'});
+        visibleHot(260,302,90,36,'碰',()=>mjPlayerClaim('pong'),
+          {touchOrder:21});
       }else{
-        visibleHot(220,292,100,40,c.type==='hu'?'胡牌':c.type==='kong'?'槓':'碰',
+        visibleHot(220,302,100,36,c.type==='hu'?'胡牌':'碰',
           ()=>mjPlayerClaim('claim'),{touchRole:'primary'});
       }
-      visibleHot(c.type==='chi'?500:340,292,80,40,'過',()=>mjPlayerClaim('pass'),
+      visibleHot(c.type==='chi'?440:c.type==='kong'?360:340,302,70,36,'過',()=>mjPlayerClaim('pass'), /* game18 A2：槓/碰雙鈕時過鈕右移不重疊 */ /* game18 D：左移避玩家花牌列(557,321) */
         {touchRole:'secondary',touchOrder:30});
     }else if(st.phase==='play'&&st.turn===0){
-      if(st.drawn!=null&&mjWinInfo(st.hands[0],st.melds[0]))
-        visibleHot(180,292,100,40,'自摸',()=>mjSettle(st,0,true,-1),
+      if(st.drawn!=null&&!st.passHu[0]&&mjWinInfo(st.hands[0],st.melds[0])) /* game18 A2：過水中不顯示自摸鈕，改前可繞過過水 */
+        visibleHot(180,302,100,36,'自摸',()=>mjSettle(st,0,true,-1),
           {touchRole:'primary'});
       const _cnt=mjCounts(st.hands[0]);
       const _canKong=_cnt.some(n=>n===4)||st.melds[0].some(m=>m.type==='pong'&&st.hands[0].includes(m.tile));
-      visibleHot(300,292,80,40,'槓',mjPlayerKong,{touchOrder:20,disabled:!_canKong,tip:'槓'});
+      visibleHot(300,302,80,36,'槓',mjPlayerKong,{touchOrder:20,disabled:!_canKong,tip:'槓'});
     }
     if(st.phase==='play'&&st.turn!==0)aiLater(st,750,mjAiTurn);
   }
