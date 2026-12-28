@@ -703,7 +703,8 @@
           Math.abs(it.x - checkpoint.x) < 64 && Math.abs(it.y - checkpoint.y) < 64)
         spr = 280;
       return { x: it.x, y: it.y, sprite: spr, taken: taken, idx: i,
-               flip: !!it.flip, falling: false, vx: 0, vy: 0, cool: 0 };
+               flip: !!it.flip, falling: false, vx: 0, vy: 0, cool: 0,
+               bobS: 0, bobOff: 0, flashFrame: -1 };
     });
     platforms = lv.platforms.filter(function (p) { return p.sprite !== 65535; })
       .map(function (p) {
@@ -2739,8 +2740,64 @@
   }
 
   // ---------------- 道具 ----------------
-  function updateItems() {
+  function itemEligibleStatic(it) {
+    // 原版 0x8B4C：視窗 23x44 磚內依記錄序前 20 筆才生成實體；
+    // 判定另需 drawn（0x8608 test bit0x20，畫到才可拾）
+    var tx = Math.floor(it.x / 16) - Math.floor(camX / 16);
+    var ty = Math.floor(it.y / 16) - Math.floor(camY / 16);
+    if (tx < 0 || tx > 22 || ty < 0 || ty > 43) return false;
+    var n = 0;
+    for (var i = 0; i < items.length; i++) {
+      var o = items[i];
+      if (o.bossItem || o.bossDrop || o.falling || o.idx >= 900) continue;
+      var ox = Math.floor(o.x / 16) - Math.floor(camX / 16);
+      var oy = Math.floor(o.y / 16) - Math.floor(camY / 16);
+      if (ox < 0 || ox > 22 || oy < 0 || oy > 43) continue;
+      if (o === it) return n < 20 && itemDrawn(it);
+      n++;
+    }
+    return false;
+  }
+  function itemDrawn(it) {
+    var sz = window.SPRITE_META.sizes[it.sprite] || [32, 32];
+    var an = window.SPRITE_META.anchors[it.sprite] || [16, 32];
+    var sx = it.x - camX, sy = it.y + (it.bobOff || 0) - camY;
+    return sx - an[0] < 320 && sx - an[0] + sz[0] > 0 &&
+           sy - sz[1] < 176 && sy > 0;
+  }
+  function itemHit(it) {
+    // 原版 AABB 0x8FA5 道具模式（半寬、玩家當幀 sprite 盒）；
+    // bob 偏移入判定（0x8B4C 累加進記錄 y）
+    return aabbHit({ x: it.x, y: it.y + (it.bobOff || 0), sprite: it.sprite },
+                   playerEnt(), false).hit;
+  }
+  function advanceItemBob() {
+    // 0x8B4C：偶數幀 s+=1、s>=4 時 s=-s+1，偏移累加 0..+6、週期14幀；
+    // 視窗外/超20槽凍結（與 itemEligibleStatic 同篩選，drawn 不影響 bob）
+    if (frame % 2 !== 0) return;
+    var n = 0;
     items.forEach(function (it) {
+      if (it.bossItem || it.bossDrop || it.falling || it.idx >= 900) return;
+      var tx = Math.floor(it.x / 16) - Math.floor(camX / 16);
+      var ty = Math.floor(it.y / 16) - Math.floor(camY / 16);
+      if (tx < 0 || tx > 22 || ty < 0 || ty > 43 || n >= 20) return;
+      n++;
+      it.bobS = (it.bobS || 0) + 1;
+      if (it.bobS >= 4) it.bobS = -it.bobS + 1;
+      it.bobOff = (it.bobOff || 0) + it.bobS;
+    });
+  }
+  function updateItems() {
+    // 原版槽序：動態32槽在前、靜態20槽記錄序在後（0x8608）；
+    // 279/311/281 分派 ret 截斷該幀後續道具
+    var order = items.slice().sort(function (a, b) {
+      var da = (a.bossItem || a.bossDrop || a.idx >= 900) ? 0 : 1;
+      var db = (b.bossItem || b.bossDrop || b.idx >= 900) ? 0 : 1;
+      return da - db || a.idx - b.idx;
+    });
+    var stop = false;
+    order.forEach(function (it) {
+      if (stop) return;
       if (it.taken) return;
       if (it.cool > 0) it.cool--;
       if (it.bossDrop) {
@@ -2778,13 +2835,11 @@
           it.vx = -it.vx;
           it.x += it.vx >> 4;
         }
-        if (player.dead || it.particle311) return;
-        var bsz = window.SPRITE_META.sizes[it.sprite] || [32, 32];
-        var ban = window.SPRITE_META.anchors[it.sprite] || [16, 32];
-        var bleft = it.x - (ban[0] > 127 ? ban[0] - 256 : ban[0]);
-        if (player.x + 8 < bleft || player.x - 8 > bleft + bsz[0] / 2 ||
-            player.y < it.y - bsz[1] || player.y - 34 > it.y) return;
-        collectItem(it);
+        // 壽命門檻（0x861A）：life>188 不判定，生成後第10 tick才可拾；
+        // LEVEL A boss 掉 311 是正常出口（0x6E0C），不再排除
+        if (player.dead || (it.life !== undefined && it.life > 188)) return;
+        if (!itemDrawn(it) || !itemHit(it)) return;
+        if (collectItem(it)) stop = true;
         return;
       }
       if (it.falling) {
@@ -2803,30 +2858,25 @@
         }
       }
       if (player.dead) return;
-      var isz = window.SPRITE_META.sizes[it.sprite] || [32, 32];
-      var ian = window.SPRITE_META.anchors[it.sprite] || [16, 32];
-      var ileft = it.x - (ian[0] > 127 ? ian[0] - 256 : ian[0]);
-      if (player.x + 8 < ileft || player.x - 8 > ileft + isz[0] / 2 ||
-          player.y < it.y - isz[1] || player.y - 34 > it.y) return;
-      collectItem(it);
+      if (!it.falling && it.idx < 900 && !itemEligibleStatic(it)) return;
+      if (!itemHit(it)) return;
+      if (collectItem(it)) stop = true;
     });
+    advanceItemBob(); // 判定後重建/bob（0x428 在 0x425 之後）
   }
   function collectItem(it) {
     var s = it.sprite;
     // 分派順序照原版 0x8608：排除 -> 精確值 -> 範圍 -> fallthrough 保留
     if ([229, 300, 306, 308, 310].indexOf(s) >= 0) return;
-    if (s === 278) return; // 紅燈未啟用
-    if (s === 279) { it.taken = true; levelClear(false); return; }
-    if (s === 311) {
-      if (it.particle311) return; // Boss 死亡粒子不進出口流程（F31）
-      it.taken = true; levelClear(true); return;
-    }
+    if (s === 278) { it.flashFrame = frame; return; } // 紅燈無反應、實體閃一幀（0x8657）
+    if (s === 279) { it.taken = true; levelClear(false); return true; }
+    if (s === 311) { it.taken = true; levelClear(true); return true; }
     if (s === 280) return; // 已啟動檢查點 fallthrough
     if (s === 281) {
       items.forEach(function (o) { if (o.sprite === 280) o.sprite = 281; });
       it.sprite = 280;
       checkpoint = { x: player.x, y: player.y, item: it };
-      return;
+      return true; // 281 分派 ret 截斷（0x8A27）
     }
     if (s === 227) {
       it.taken = true;
@@ -2985,20 +3035,24 @@
     var dest = r + 1;
     return dest > 15 ? null : dest;
   }
+  var SECRET_TABLE = [255, 12, 11, 10, 255, 255, 255, 255, 255, 14];
   function secretDest(idx) {
-    // 秘密對照表 DS:0x2CF2 與反查
-    var table = [255, 12, 11, 10, 255, 255, 255, 255, 255, 14];
-    if (idx < table.length && table[idx] !== 255) return table[idx];
-    for (var i = 0; i < table.length; i++) if (table[i] === idx) return i;
+    // 秘密對照表 DS:0x2CF2：idx<10 進獎勵關；idx>=10 反查 i 後
+    // 走正常演出+食物結算再 +1（0x4E72，B->5、C->4、D->3、F->A）
+    if (idx < 10) return SECRET_TABLE[idx] === 255 ? null : SECRET_TABLE[idx];
+    for (var i = 0; i < SECRET_TABLE.length; i++)
+      if (SECRET_TABLE[i] === idx) return i + 1;
     return null;
   }
+  function secretIsReturn(idx) { return idx >= 10; }
   function levelClear(secret) {
     clearSecret = secret;
     clearDest = secret ? secretDest(levelIndex) : normalDest(levelIndex);
     clearQueue = [];
     clearFood = null;
-    clearDone = secret; // 秘密轉場不播食物結算
-    if (!secret) {
+    // 進獎勵關不結算；獎勵關返回走正常演出+食物結算（0x4E72）
+    clearDone = secret && !secretIsReturn(levelIndex);
+    if (!clearDone) {
       for (var i = 0; i < foodInv.length; i++) {
         for (var j = 0; j < foodInv[i]; j++) clearQueue.push(i + 110);
       }
@@ -3007,7 +3061,7 @@
     clearAnim = { x: clamp(player.x - camX, 0, 320), y: 175, phase: 0,
                   seqIdx: 0, sprite: 0, vx: 64, lightX: 360, skidT: 0 };
     setState('levelclear');
-    if (!secret) playMusic('BRAVO'); // 秘密轉場不播結算曲（0x4E87）
+    if (!clearDone) playMusic('BRAVO'); // 進獎勵關不播結算曲（0x4E87）
     darknessTarget = 0;
   }
   function clearSeqAdvance(seq, loop) {
@@ -3105,9 +3159,8 @@
   }
   function playerSprite() { return player.curSprite; }
   function itemBob(it) {
-    // 全道具 bob 約 3px、每隔一幀依計數增減（0x8B4C）
-    var phase = ((frame >> 1) + it.idx) % 12;
-    return phase < 6 ? phase - 3 : 9 - phase;
+    // bob 偏移 0..+6px、週期14幀，判定與顯示共用（0x8B4C）
+    return it.bobOff || 0;
   }
   // 渲染插值（追加設計，預設關）：邏輯不變，prev->curr lerp
   var interpOn = false, adlibSpeed = false, renderAlpha = 1;
@@ -3213,7 +3266,7 @@
                  false, imgs.sprites);
     });
     items.forEach(function (it) {
-      if (it.taken) return;
+      if (it.taken || it.flashFrame === frame) return;
       var bob = it.falling ? 0 : itemBob(it);
       drawSprite(it.sprite, it.x - rcamX, it.y - rviewY + bob,
                  it.flip, imgs.sprites);
