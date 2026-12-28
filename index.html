@@ -797,6 +797,14 @@
                 歡迎來到我的遊戲世界！這裡有各種有趣的遊戲，讓您在忙碌之餘放鬆心情。
             </p>
             <div class="games-grid">
+                <div class="game-card" onclick="openZeekTheGeek()">
+                    <img src="icon/zeek-the-geek.png" alt="Zeek the Geek" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
+                    <h3>Zeek the Geek</h3>
+                    <p>2000 經典益智解謎遊戲反編譯重製，Part One＋Part Two 主線 45 關加 8 個謎題包共 275 關，自由選關，手機橫豎版都能玩！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
                 <div class="game-card" onclick="openNsShaft()">
                     <img src="icon/ns-shaft.jpg" alt="下樓梯 NS-SHAFT 更還原版" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
                     <h3>下樓梯 NS-SHAFT（更還原版）</h3>
@@ -1400,6 +1408,9 @@
             window.open("shake2-html/index.html", "_blank");
         }
         // 痞四與大頭蛋之狂吐口水大作戰遊戲
+        function openZeekTheGeek() {
+            window.open("zeek-the-geek/index.html", "_blank");
+        }
         function openNsShaft() {
             window.open("ns-shaft/index.html", "_blank");
         }

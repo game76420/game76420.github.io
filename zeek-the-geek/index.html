@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeek the Geek 主線 45 關整合版</title>
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=">
+<link rel="stylesheet" href="css/style-v9.css">
+</head>
+<body class="in-game">
+<main>
+  <!-- 打開直接進第一版第一關（主線第 1/45 關）當首頁；☰ 漢堡選系列/選關 -->
+  <section id="game">
+    <div id="game-head">
+      <button id="btn-menu" class="topbtn hamburger" aria-label="選單：選擇系列與選關" title="選擇系列與選關">☰</button>
+      <span id="game-title">第 1/45 關・Part One 第 1/15 關</span>
+      <span id="key-indicator" title="鑰匙"></span>
+      <span id="pill-indicator"></span>
+    </div>
+    <div id="stage-wrap">
+      <canvas id="stage" width="1264" height="904" role="img" aria-label="Zeek the Geek 遊戲畫面"></canvas>
+      <div id="overlay" hidden></div>
+    </div>
+    <div id="touch-controls">
+      <div id="joystick" role="application" aria-label="圓形虛擬搖桿：推方向移動，放開停止">
+        <span class="joy-arrow joy-up">▲</span>
+        <span class="joy-arrow joy-down">▼</span>
+        <span class="joy-arrow joy-left">◀</span>
+        <span class="joy-arrow joy-right">▶</span>
+        <div id="joy-knob"></div>
+      </div>
+      <!-- GBA 排列法（使用者指定，只要位置、不要遊戲機外觀）：
+           右邊兩顆圓形大按鈕斜排（右上 A 位下一關、左下 B 位重開本關），
+           下方中央兩顆小按鈕（Select 位選關、Start 位選單） -->
+      <div class="gba-actions">
+        <button id="btn-restart" class="gba-btn gba-b" aria-label="重開本關">重開<br>本關</button>
+        <button id="btn-skip" class="gba-btn gba-a" aria-label="下一關">下一關</button>
+      </div>
+      <div class="gba-center">
+        <button id="btn-select" class="gba-small" aria-label="自由選關">選關</button>
+        <button id="btn-start" class="gba-small" aria-label="選單：選擇系列">選單</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 對話框（漢堡選單 / 選關 / 說明 / 名人堂共用） -->
+<div id="dialog-backdrop" hidden>
+  <div id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <h3 id="dialog-title"></h3>
+    <div id="dialog-body"></div>
+    <div id="dialog-buttons"></div>
+  </div>
+</div>
+
+<script src="js/levels-v9.js"></script>
+<script src="js/game-v9.js"></script>
+</body>
+</html>
