@@ -51,7 +51,7 @@ async function preloadImages() {
    723,724,725,726,727,728,729,730,733,775,776,777,778,
    737,738,740,741,742,743,744,745,746,747,752,779,780,781,782,
    785,786,787,788,793,794,795,796,802,803,
-   816,817,819,820,822,823,825,826,
+   816,817,818,819,820,821,822,823,824,825,826,827,
    828,829,830,831,832,833,834,835,836,837,838,839,840,841,842,843,844,845,
    859,860,861,862,863,864,865,866,867,868,869,870,871,872,873].forEach(i => ids.add(i));
   await Promise.all([...ids].map(async (id) => {
@@ -141,7 +141,7 @@ const Music = {
       if (window.ZEEK_MUSIC) this.playTrack();
       else {
         const sc = document.createElement('script');
-        sc.src = 'js/music-data-v14.js';
+        sc.src = 'js/music-data-v15.js';
         sc.onload = () => { if (musicOn && this.synthMode) this.playTrack(); };
         document.head.appendChild(sc);
       }
@@ -330,7 +330,7 @@ function loadLevel(idx, freshScore) {
   G.grid = G.pack.levels[idx].slice();
   G.piclasops = []; G.purple = {}; G.fuses = {}; G.animCells = {}; G.eyeFrames = {};
   G.hasKey = false; G.pillTicks = 0; G.idleTicks = 0;
-  G.dead = false; G.deathTicks = 0; G.winFlag = false; G.pendingDeath = null;
+  G.dead = false; G.deathTicks = 0; G.deathDelay = 0; G.deathEntryTicks = null; G.winFlag = false; G.pendingDeath = null;
   G.pendingDir = null; G.mouseTarget = null; // 實體按住的輸入堆疊保留（手感修正）
   if (freshScore) { G.levelStartScore = G.score; G.levelEarned = 0; G.highWater = 0; G.pendingScore = 0; }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -346,6 +346,8 @@ function loadLevel(idx, freshScore) {
       setCell(x, y, 0);
     }
   }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+    if (cellAt(x, y) === 235) G.eyeFrames[key2(x, y)] = eyePupilBmp(x, y); // 開關卡即朝向Zeek,不先全朝東(seg2:231e)
   G.state = 'playing';
   hideOverlay();
   $('#game-title').textContent = levelShortLabel(idx);
@@ -408,6 +410,7 @@ function tryStep(dir) {
 function beginMove(nx, ny, push) {
   const z = G.zeek;
   z.moving = true; z.progress = 0; z.arriveRender = false;
+  G.zeekStartedTick = G.tick; // 起步碼125/150/175/200當tick可被咬(seg3:013d)
   z.fx = z.x; z.fy = z.y; z.tx = nx; z.ty = ny; z.push = push; z.consumed = null;
   if (push) {
     setCell(push.fx, push.fy, 0);
@@ -433,7 +436,7 @@ function beginMove(nx, ny, push) {
       else if (c === 19) G.winFlag = true;
       else if (c === 18 || c === 20) G.pendingDeath = c === 18 ? '藍花有毒！' : '吃到毒菇了！'; // 460旗標,到達才死(seg2:060e)
       updateIndicators(true);
-    }
+    } else setCell(nx, ny, 70); // 空格移動目的地碼70,Piclasop等候(seg2:077e)
   }
 }
 function attitudeEgg() {
@@ -445,6 +448,8 @@ function attitudeEgg() {
 }
 function arriveCell() {
   const z = G.zeek;
+  if (cellAt(z.tx, z.ty) === 70 && !z.push) setCell(z.tx, z.ty, 0);
+  G.zeekArrivedTick = G.tick; G.zeekDeparture = { x: z.fx, y: z.fy };
   z.x = z.tx; z.y = z.ty; z.moving = false; z.progress = 0; z.arriveRender = true;
   if (z.consumed) { setCell(z.consumed.x, z.consumed.y, 0); z.consumed = null; }
   if (z.push) {
@@ -466,6 +471,7 @@ function arriveCell() {
   if (G.pendingDeath && !G.dead) { const m = G.pendingDeath; G.pendingDeath = null; die(m, 'plant'); }
 }
 function hazardCheck() {
+  updateEyes(false, G.zeekDeparture); // 到達tick掃描序在出發格之後的眼球先更新瞳孔,隱形/死亡亦同(seg2:1c6f/231e)
   if (G.dead || isInvisible()) return;
   const z = G.zeek;
   for (const d of DIR_ORDER_RLUD) {
@@ -477,15 +483,26 @@ function hazardCheck() {
       setCell(x, y, 100); // 鎖定 Zeek，次 tick 進食掃描
     }
   }
-  updateEyes(true);
+  updateEyes(true, G.zeekDeparture || { x: G.zeek.x, y: G.zeek.y });
 }
 function die(msg, kind) {
   if (G.dead) return;
-  G.deathBmp = zeekBmp(); // 死亡進度1-9不重繪,維持死亡瞬間畫面含睡眠幀(seg2:2e64)
-  G.dead = true; G.deathTicks = 0; G.deathKind = kind || 'generic';
+  const z = G.zeek;
+  // 死亡進度1-9不重繪(seg2:2e64):保留死亡瞬間圖/位置/可見性;
+  // 起步當tick被咬保留起步前朝向圖,不是移動幀
+  G.deathBmp = z.moving ? { right: 705, left: 709, down: 713, up: 717 }[z.dir] : zeekBmp();
+  G.deathVisible = !isInvisible();
+  if (z.moving) { // 咬擊寫3200於起點格,移動取消(seg3:0388)
+    if (cellAt(z.tx, z.ty) === 70 && !z.push) setCell(z.tx, z.ty, 0);
+    if (z.consumed) { setCell(z.consumed.x, z.consumed.y, 0); z.consumed = null; }
+    if (z.push) { setCell(z.push.tx, z.push.ty, z.push.code); z.push = null; }
+    z.x = z.fx; z.y = z.fy; z.tx = z.x; z.ty = z.y; z.moving = false; z.progress = 0;
+  }
+  z.arriveRender = false; // 死亡圖固定在格內,不偏1/8格抖動
+  G.dead = true; G.deathTicks = 0; G.diedTick = G.tick; G.deathKind = kind || 'generic';
+  if (G.deathEntryTicks == null) G.deathEntryTicks = 52;
   G.pendingDir = null; G.mouseTarget = null;
-  // 原版無死亡 overlay、世界繼續運作；此為非阻擋提示（Web 適配揭露）
-  showOverlay(msg + '\n按 Esc 或重開本關', 1600);
+  hideOverlay(); // 原版死亡無overlay/對話框,世界繼續運作(seg2:2e5c)
 }
 function processWin() {
   const award = Math.floor(Math.max(0, G.bonus) / 10) * 10;
@@ -656,13 +673,19 @@ function updatePurple() {
 const TURN_LEFT = { up: 'left', left: 'down', down: 'right', right: 'up' };
 const TURN_RIGHT = { up: 'right', right: 'down', down: 'left', left: 'up' };
 const TURN_BACK = { up: 'down', down: 'up', left: 'right', right: 'left' };
-function picCellKind(x, y) {
+function scanIdx(x, y) { return y * W + x; }
+function picCellKind(x, y, p) {
   // 前方格分類（seg3:00e6-02dc）：empty/zeek/eat/wait/blocked。
   // wait=原地等候不試左/右/後（70、27-61、96-230、398-700、3001-3200）。
   const z = G.zeek;
   if (x === z.x && y === z.y) {
-    if (G.dead) return G.deathTicks >= 52 ? 'empty' : 'wait'; // 死亡碼3001-3200等候,清格後走進(seg3:0291)
-    return z.moving ? 'wait' : 'zeek'; // 移動碼101-200等候,僅閒置/睡眠4501-6000咬(seg3:0116)
+    if (G.dead) return G.deathTicks >= (G.deathEntryTicks ?? 52) ? 'empty' : 'wait';
+    if (G.zeekStartedTick === G.tick && z.moving)
+      return (p && scanIdx(p.x, p.y) < scanIdx(z.fx, z.fy)) ? 'zeek' : 'wait'; // 起步碼在被掃到前可咬(seg3:013d)
+    if (G.zeekArrivedTick === G.tick && G.zeekDeparture)
+      return (p && scanIdx(p.x, p.y) > scanIdx(G.zeekDeparture.x, G.zeekDeparture.y)) ? 'zeek' : 'wait';
+    if (G.zeekTurnedTick === G.tick) return 'wait'; // 轉向碼96-99等候(seg3:0274)
+    return z.moving ? 'wait' : 'zeek'; // 移動碼遞減後等候,閒置/睡眠4501-6000咬
   }
   const c = cellAt(x, y);
   if (c === 0) return 'empty';
@@ -683,9 +706,10 @@ function picSideAccept(x, y) {
   // 左/右轉向接受範圍（seg3:02ed/03ad）：0、70、12-26、101-230、271-396、
   // 701-3000、4501-6000。雷射/眼球/鑰匙/寶箱/活躍紫花不接受。
   const z = G.zeek;
-  if (x === z.x && y === z.y) return !G.dead && !z.moving;
+  if (x === z.x && y === z.y)
+    return !G.dead && G.zeekTurnedTick !== G.tick; // 閒置/睡眠與移動101-200接受,轉向96-99拒絕(seg3:02ed)
   const c = cellAt(x, y);
-  if (c === 0 || c === 70 || c === 61 || c === 230) return true;
+  if (c === 0 || c === 70 || c === 230) return true; // 消耗格61不在接受區間
   if (c >= 12 && c <= 26) return true;
   if (c === 100) {
     const st = G.purple[key2(x, y)];
@@ -710,12 +734,18 @@ function updatePiclasops() {
     if (p.eatWait > 0) { p.eatWait--; continue; } // 吃後等候1決策tick,T+2才移入(seg3:026b)
     const [fdx, fdy] = DIRS[p.dir];
     const fx2 = p.x + fdx, fy2 = p.y + fdy;
-    const frontOccupied = G.piclasops.some(o => o !== p &&
-      ((o.x === fx2 && o.y === fy2) || (o.moving && o.tx === fx2 && o.ty === fy2)));
-    const front = frontOccupied ? 'blocked' : picCellKind(fx2, fy2);
+    const frontBody = G.piclasops.some(o => o !== p && o.x === fx2 && o.y === fy2);
+    const frontDest = G.piclasops.some(o => o !== p && o.moving && o.tx === fx2 && o.ty === fy2);
+    // 前方本體=受阻;前方目的地碼70=等候不試其他方向(seg3:023b)
+    const front = frontBody ? 'blocked' : frontDest ? 'wait' : picCellKind(fx2, fy2, p);
     if (front === 'wait') continue; // 前方等候:不試左/右/後(seg3:0232-02dc)
     if (front === 'zeek') {
       playSfx('bite'); // 956（seg3:0399），隱形不能防
+      // 死亡相位依掃描序:Piclasop在Zeek之前同tick進度1,之後次tick(seg2:2e5c);
+      // 入格門檻:西53/北52/東南51(對應B+53/B+52/B+52)
+      const z = G.zeek;
+      G.deathDelay = scanIdx(p.x, p.y) < scanIdx(z.x, z.y) ? 0 : 1;
+      G.deathEntryTicks = p.x < z.x ? 53 : p.y < z.y ? 52 : 51;
       die('被 Piclasop 咬到了！', 'bite'); // 不移動無撲咬幀,原地等死亡動畫結束(seg3:0388)
       continue;
     }
@@ -725,7 +755,7 @@ function updatePiclasops() {
       if (c === 100 || c === 22) delete G.purple[key2(fx2, fy2)];
       setCell(fx2, fy2, 230);
       G.animCells[key2(fx2, fy2)] = { kind: 'explosion', ticks: RULES.explosionAnimTicks };
-      p.eatWait = 1;
+      p.eatWait = scanIdx(fx2, fy2) > scanIdx(p.x, p.y) ? 1 : 2; // 星芒/清格掃描相位:植物在後T+2移入,在前T+3(seg3:021e/026b)
       continue;
     }
     if (front === 'empty') {
@@ -737,11 +767,10 @@ function updatePiclasops() {
     for (const d of [TURN_LEFT[p.dir], TURN_RIGHT[p.dir], TURN_BACK[p.dir]]) {
       const [dx, dy] = DIRS[d];
       const nx = p.x + dx, ny = p.y + dy;
-      if (G.piclasops.some(o => o !== p &&
-          ((o.x === nx && o.y === ny) || (o.moving && o.tx === nx && o.ty === ny))))
-        continue;
+      if (G.piclasops.some(o => o !== p && o.x === nx && o.y === ny))
+        continue; // 本體拒絕;目的地70側邊接受轉向(seg3:02ed)
       const ok = d === TURN_BACK[p.dir]
-        ? picCellKind(nx, ny) === 'empty' : picSideAccept(nx, ny);
+        ? picCellKind(nx, ny, p) === 'empty' : picSideAccept(nx, ny);
       if (ok) { p.turnDir = d; p.turnTicks = 1; break; } // 轉向佔tick(seg3:0436)
     }
   }
@@ -775,13 +804,15 @@ function eyePupilBmp(x, y) {
   if (r < T[3]) return 837;
   return 836;
 }
-function updateEyes(fire) {
+function updateEyes(fire, departure) {
   const z = G.zeek;
   let laserHit = false;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (cellAt(x, y) !== 235) continue;
     // 瞳孔朝向Zeek（seg2:231e）：移動中凍結,死亡/隱形仍追蹤
-    if (!z.moving) G.eyeFrames[key2(x, y)] = eyePupilBmp(x, y);
+    if (!z.moving && (!departure || G.zeekArrivedTick !== G.tick ||
+        scanIdx(x, y) > scanIdx(departure.x, departure.y)))
+      G.eyeFrames[key2(x, y)] = eyePupilBmp(x, y); // 到達tick僅出發格之後的眼球先更新(seg2:1c6f)
     if (!fire || G.dead || isInvisible()) continue;
     if (x !== z.x && y !== z.y) continue;
     const dx = Math.sign(z.x - x), dy = Math.sign(z.y - y);
@@ -796,8 +827,9 @@ function updateEyes(fire) {
     if (clear) {
       // 四向全查、多眼球同時射、955只播一次（seg3:066e-0971）；
       // 雷射格260/270單幀844/845顯示2tick,眼球在左/上掃描序延後1tick出現
-      const delay = (dx > 0 || dy > 0) ? 1 : 0;
       for (const [lx, ly] of path) {
+        // 雷射格在掃描到出發格時寫入:已過掃描位置的格次tick才顯示(seg2:27e4)
+        const delay = departure && scanIdx(lx, ly) <= scanIdx(departure.x, departure.y) ? 1 : 0;
         setCell(lx, ly, dx !== 0 ? 260 : 270);
         G.animCells[key2(lx, ly)] = { kind: 'laser', ticks: RULES.laserTicks + delay };
       }
@@ -879,48 +911,57 @@ function tickGame() {
   if (G.winFlag && !G.zeek.moving) { processWin(); return; }
   if (G.pillTicks > 0) { G.pillTicks--; updateIndicators(); }
   scanTimers();
-  updatePiclasops();
   const z = G.zeek;
   if (G.dead) {
-    G.deathTicks++;
-    // 3200 死亡進度 10 播音效索引 2=952（seg2:2ec9-2ed6）
-    if (G.deathTicks === 10 &&
-        ['bite', 'laser', 'plant', 'generic'].includes(G.deathKind))
-      playSfx('death');
+    updatePiclasops();
+    {
+      G.deathTicks++;
+      // 3200 死亡進度 10 播音效索引 2=952（seg2:2ec9-2ed6）
+      if (G.deathTicks === 10 &&
+          ['bite', 'laser', 'plant', 'generic'].includes(G.deathKind))
+        playSfx('death');
+    }
     if (z.moving) advanceZeek();
     return; // 世界繼續運作（Bonus/Piclasop/紫花/引信照走）
   }
   z.arriveRender = false; // 渲染尾段已補完
-  if (z.moving) { advanceZeek(); return; }
-  // 決策：滑鼠優先於鍵盤（seg2:035f），平手選垂直（seg2:036d）
-  let dir = null;
-  if (G.mouseTarget) {
-    const dx = G.mouseTarget.x - z.x, dy = G.mouseTarget.y - z.y;
-    if (dx === 0 && dy === 0) G.mouseTarget = null;
-    else dir = Math.abs(dx) > Math.abs(dy)
-      ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+  // Zeek決策先行(seg2:035f),之後逐格掃描生物:Piclasop相位依掃描序判定
+  if (z.moving) advanceZeek();
+  else {
+    // 決策：滑鼠優先於鍵盤（seg2:035f），平手選垂直（seg2:036d）
+    let dir = null;
+    if (G.mouseTarget) {
+      const dx = G.mouseTarget.x - z.x, dy = G.mouseTarget.y - z.y;
+      if (dx === 0 && dy === 0) G.mouseTarget = null;
+      else dir = Math.abs(dx) > Math.abs(dy)
+        ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    }
+    if (dir) { G.pendingDir = null; G.pendingSource = null; } // 滑鼠決策清 pending，防突發
+    if (!dir) {
+      if (G.pendingDir && performance.now() - G.pendingAt > 1000) {
+        G.pendingDir = null; G.pendingSource = null; // 緩衝逾時失效（Web 適配）
+      }
+      dir = G.pendingDir || heldDir();
+      G.pendingDir = null; G.pendingSource = null;
+    }
+    if (dir && (dir !== z.dir || G.idleTicks >= RULES.sleepTicks)) {
+      // 轉向耗1tick（seg2:07c0/08dc）：先改朝向,次tick才移動；睡醒同
+      z.dir = dir; G.idleTicks = 0; G.zeekTurnedTick = G.tick;
+    } else if (dir) {
+      if (tryStep(dir)) advanceZeek();
+      // 被擋：滑鼠目標保留反覆嘗試、不換軸不取消（seg2:074d）；鍵盤佇列已消費
+    } else {
+      G.idleTicks++;
+      if (G.idleTicks === RULES.sleepTicks + 2) {
+        G.pillTicks = 0; updateIndicators(); // 睡眠進度2清藥丸（seg2:392f）
+        G.zeekDeparture = { x: z.x, y: z.y };
+        hazardCheck(); // 睡著執行危害判定:花苞/紫花/眼球（seg2:3938）
+      }
+    }
   }
-  if (dir) { G.pendingDir = null; G.pendingSource = null; } // 滑鼠決策清 pending，防突發
-  if (!dir) {
-    if (G.pendingDir && performance.now() - G.pendingAt > 1000) {
-      G.pendingDir = null; G.pendingSource = null; // 緩衝逾時失效（Web 適配）
-    }
-    dir = G.pendingDir || heldDir();
-    G.pendingDir = null; G.pendingSource = null;
-    }
-  if (dir && (dir !== z.dir || G.idleTicks >= RULES.sleepTicks)) {
-    // 轉向耗1tick（seg2:07c0/08dc）：先改朝向,次tick才移動；睡醒同
-    z.dir = dir; G.idleTicks = 0;
-  } else if (dir) {
-    if (tryStep(dir)) advanceZeek();
-    // 被擋：滑鼠目標保留反覆嘗試、不換軸不取消（seg2:074d）；鍵盤佇列已消費
-  } else {
-    G.idleTicks++;
-    if (G.idleTicks === RULES.sleepTicks + 2) {
-      G.pillTicks = 0; updateIndicators(); // 睡眠進度2清藥丸（seg2:392f）
-      hazardCheck(); // 睡著執行危害判定:花苞/紫花/眼球（seg2:3938）
-    }
-  }
+  updatePiclasops();
+  // 咬擊在掃描序之前:死亡進度同tick開始;在之後:次tick開始(seg2:2e5c)
+  if (G.dead && G.diedTick === G.tick && !G.deathDelay) G.deathTicks++;
 }
 function advanceZeek() {
   const z = G.zeek;
@@ -962,7 +1003,7 @@ function picRenderPos(p, frac) {
 const canvas = $('#stage');
 // 第四輪真機修正：backing 由 JS 自己設定，不依賴 index.html 的 width/height 屬性。
 // 第三版 index 改 1264x904＋transform 2 倍，但真機空間快取到第二版 game.js（無 transform）
-// 時，內容只畫左上四分之一、右下露白底。JS 自設 backing＋檔名 -v14 破快取，版本錯位也不縮小。
+// 時，內容只畫左上四分之一、右下露白底。JS 自設 backing＋檔名 -v15 破快取，版本錯位也不縮小。
 canvas.width = 1264;
 canvas.height = 904;
 const ctx = canvas.getContext('2d');
@@ -1104,12 +1145,12 @@ function draw(frac) {
   for (const p of G.piclasops) {
     const [rx, ry] = picRenderPos(p, frac);
     const base = { right: 816, left: 819, up: 822, down: 825 }[p.dir] || 816;
-    const frame = p.moving ? (p.progress % 2) : 0;
+    const frame = p.moving ? [0,2,0,1,0,2,0,0][Math.min(7, Math.max(0, p.progress - 1))] : 0; // 移動幀序base/base+2/base/base+1(seg2:33b4)
     drawBmp(ctx, base + frame, OX + rx * TILE, OY + ry * TILE, TILE, TILE);
   }
   // 被紫花吃：Zeek 本體已被花頭/咀嚼幀取代；爆炸死：Zeek 格已改 230
   // 爆炸動畫格（seg2:1f61），兩者都不再繪製 Zeek 圖
-  if ((!isInvisible() || (G.dead && G.deathTicks >= 10)) &&
+  if (((G.dead ? (G.deathTicks >= 10 || G.deathVisible) : !isInvisible())) &&
       !(G.dead && G.deathTicks >= 52) &&
       !(G.dead && (G.deathKind === 'purple' || G.deathKind === 'explosion'))) {
     const [rx, ry] = zeekRenderPos(frac);
