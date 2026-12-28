@@ -1,5 +1,5 @@
 'use strict';
-/* Zeek the Geek 主線合併版（Part One 15 關 → Part Two 30 關）＋ 8 謎題包
+/* Zeek the Geek 主線合併版（Part One 15 關 → Part Two 30 關）＋ 6 謎題包（原謎題包 6/7 與主線重複，第九輪移除）
    證據來源：原版 exe 靜態反組譯（seg2 tick 主邏輯、seg3 Piclasop/危害/鍵盤、
    seg5 繪圖/滑鼠/存讀檔、seg6 音效）。第三輪依反編譯複核改為 tick 對齊引擎：
    tick=100ms、決策在 tick 開頭、移動 8 tick/格（每 tick 4.5px）、
@@ -138,7 +138,7 @@ const Music = {
       if (window.ZEEK_MUSIC) this.playTrack();
       else {
         const sc = document.createElement('script');
-        sc.src = 'js/music-data-v9.js';
+        sc.src = 'js/music-data-v10.js';
         sc.onload = () => { if (musicOn && this.synthMode) this.playTrack(); };
         document.head.appendChild(sc);
       }
@@ -213,10 +213,11 @@ const Music = {
 };
 
 /* 原版選曲（seg3:0fe2）：Part1/Zeek1 包 level%7；Part2/Zeek2 包 (level+7)%17；
-   其他謎題包 16-(level%17)。合併主線以來源段+段內關號計算，不可套全域索引。 */
+   其他謎題包 16-(level%17)。合併主線以來源段+段內關號計算，不可套全域索引。
+   第九輪移除與主線重複的 Zeek1/Zeek2 包，主線 part1/part2 選曲不受影響。 */
 function trackFor(originPackId, originLocal) {
-  if (originPackId === 'part1' || originPackId === 'Zeek1') return originLocal % 7;
-  if (originPackId === 'part2' || originPackId === 'Zeek2') return (originLocal + 7) % 17;
+  if (originPackId === 'part1') return originLocal % 7;
+  if (originPackId === 'part2') return (originLocal + 7) % 17;
   return 16 - (originLocal % 17);
 }
 
@@ -906,7 +907,7 @@ function picRenderPos(p, frac) {
 const canvas = $('#stage');
 // 第四輪真機修正：backing 由 JS 自己設定，不依賴 index.html 的 width/height 屬性。
 // 第三版 index 改 1264x904＋transform 2 倍，但真機空間快取到第二版 game.js（無 transform）
-// 時，內容只畫左上四分之一、右下露白底。JS 自設 backing＋檔名 -v9 破快取，版本錯位也不縮小。
+// 時，內容只畫左上四分之一、右下露白底。JS 自設 backing＋檔名 -v10 破快取，版本錯位也不縮小。
 canvas.width = 1264;
 canvas.height = 904;
 const ctx = canvas.getContext('2d');
@@ -1272,7 +1273,7 @@ function showHelp() {
     'Part Two 新增：Piclasop（草食恐龍，擋路致命）、Atomic Eye（直線雷射）、' +
     '藍花（摘了致命）、Attitude Egg（改變花顏色）、爛蘋果（紫花慢慢消化）、' +
     '隱形藥丸（短時間隱形）。\n\n' +
-    '本版不需要存檔：主線 45 關與 8 個謎題包全部關卡都可自由選關、自由跳關，' +
+    '本版不需要存檔：主線 45 關與 6 個謎題包全部關卡都可自由選關、自由跳關，' +
     '跳關不扣分（原版跳關扣分且含存檔功能，此為本版設計）。計分板第二顆按鈕' +
     '（原磁碟圖示）改為選關入口。\n\n' +
     '（譯自原版 exe 內「ALL ABOUT ZEEK」說明；概念與設計 Paul H. Smith，' +
@@ -1281,7 +1282,7 @@ function showHelp() {
 }
 /* ---------------- 自由選關 / 自由跳關（使用者指定設計，非原版） ----------------
    原版含存檔功能、跳關扣分；本版依使用者指示移除存檔，主線 45 關與
-   8 個謎題包全部關卡可自由選關，跳關不扣分。名人堂保留（localStorage）。 */
+   6 個謎題包全部關卡可自由選關，跳關不扣分。名人堂保留（localStorage）。 */
 function allPacksForSelect() {
   return [MAIN_PACK, ...window.ZEEK_PACKS.filter(p => p.id !== 'part1' && p.id !== 'part2')];
 }
@@ -1315,7 +1316,7 @@ function showLevelSelect(packId) {
   wrap.className = 'level-select';
   const note = document.createElement('p');
   note.className = 'level-note';
-  note.textContent = '主線 45 關與 8 個謎題包全部關卡自由選，跳關不扣分。';
+  note.textContent = '主線 45 關與 6 個謎題包全部關卡自由選，跳關不扣分（合計 230 關）。';
   const label = document.createElement('label');
   label.textContent = '選擇關卡包';
   label.htmlFor = 'level-pack-select';
