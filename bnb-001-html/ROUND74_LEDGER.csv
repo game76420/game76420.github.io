@@ -1,17 +1,38 @@
 cat,item,result
-迴歸,預設1VS3不回退 enemy=3 座位開=4/8,PASS
-迴歸,205地圖載入 205/205 build=fixed73,PASS
+實質修正,進遊戲清殘留焦點 prep-chat(prep-chat)->BODY,PASS
+驗證,桌機空白按住150ms放水球 balloons=1,PASS
+實質修正,桌機空白極短按5次放水球成功=5/5(佇列不遺失),PASS
+實質修正,同幀keydown+keyup合成5次放水球成功=5/5,PASS
+實質修正,鍵碼缺失(key=' ')空白仍放水球 balloons=1,PASS
+實質修正,隱藏輸入欄焦點殘留空白仍放水球 balloons=1 focus=BODY,PASS
+驗證,按鈕焦點空白放水球且不暫停 balloons=1 state=playing,PASS
+實質修正,E鍵同幀短按用針脫困 trapped=0 needle=0,PASS
+迴歸,"遊戲聊天欄打字空白不放球 value=""a b"" balloons=0",PASS
+實質修正,聊天Enter送出後不重開不暫停 hidden=true state=playing,PASS
+實質修正,聊天Esc關閉不誤觸暫停 state=playing,PASS
+迴歸,聊天關閉後空白放水球 balloons=1,PASS
+迴歸,暫停中空白不誤放 balloons=0,PASS
 迴歸,桌機 JS錯誤=0 404=0,PASS
-迴歸,橫版 build=fixed73 playing,PASS
+驗證,新玩家等級=1 wins=0 kills=0 build=fixed74,PASS
+實質修正,"擊殺當下存檔 kills=1 level=2 stored={""wins"":0,""kills"":1}",PASS
+實質修正,中途重開網頁等級保留 level=2 kills=1,PASS
+實質修正,敗場擊殺重開保留 kills=2->2 level=3 wins=0,PASS
+驗證,勝場重開保留 wins=1->1 level=6,PASS
+實質修正,平手場擊殺重開保留 kills=3 level=7,PASS
+迴歸,等級線 JS錯誤=0 404=0,PASS
+迴歸,預設1VS3不回退 enemy=3 座位開=4/8,PASS
+迴歸,205地圖載入 205/205 build=fixed74,PASS
+迴歸,桌機 JS錯誤=0 404=0,PASS
+迴歸,橫版 build=fixed74 playing,PASS
 迴歸,橫版排列不變:左十字右水球暫停不擋 joy=132.6px(fixed70同132.6),PASS
 迴歸,橫版水球與十字同高 diff=0.0px,PASS
-實質修正,"橫版十字鍵往左移 joyX=9.7(fixed71為26.5,左移約17px)不貼邊不擋舞台",PASS
+迴歸,"橫版十字鍵往左移 joyX=9.7(fixed71為26.5,左移約17px)不貼邊不擋舞台",PASS
 迴歸,"橫版844 十字clip-path=polygon(34% 0px, 66% 0px, 66% 34%, 100% ... base底色=rgba(52, 64, 140, 0.85)",PASS
 迴歸,"橫版844 四向箭頭=▲▼◀▶ 圓鈕寬=34.5/132.6=26.0% 圓鈕底色=rgba(16, 22, 64, 0.9)",PASS
 迴歸,"橫版844 外框透明無邊 bg=rgba(0, 0, 0, 0) border=0px",PASS
 迴歸,橫版844十字鍵 死區8px:7px無方向(空) 8px向右(right),PASS
 迴歸,"橫版844十字鍵 四向判定 {""right"":""right"",""left"":""left"",""up"":""up"",""down"":""down""}",PASS
-實質修正,橫版844十字鍵 滑動換向遲滯1.05(R73放寬):右保持(right)過1.05換上(up)上保持(up)換右(right),PASS
+迴歸,橫版844十字鍵 滑動換向遲滯1.05(R73放寬):右保持(right)過1.05換上(up)上保持(up)換右(right),PASS
 迴歸,橫版844十字鍵 對角44/46度掃10次抖動flips=0,PASS
 迴歸,橫版844十字鍵 回中心停止/放開停止,PASS
 迴歸,橫版844十字鍵 圓鈕夾限 dx=52.3 max=寬/2-14=52.3 放開回正=0,PASS
@@ -23,30 +44,24 @@ cat,item,result
 迴歸,豎版八人同一排 n=8,PASS
 迴歸,豎版排列不變:左十字右水球 joy=163.8px(fixed70同163.8),PASS
 迴歸,豎版三顆上移暫停中間最底 pauseY=788 actionsBottom=756,PASS
-實質修正,"豎版十字鍵往左移 joyX=15.6(fixed71為42.9,左移約27px)中心=97.5",PASS
+迴歸,"豎版十字鍵往左移 joyX=15.6(fixed71為42.9,左移約27px)中心=97.5",PASS
 迴歸,"豎版390 十字clip-path=polygon(34% 0px, 66% 0px, 66% 34%, 100% ... base底色=rgba(52, 64, 140, 0.85)",PASS
 迴歸,"豎版390 四向箭頭=▲▼◀▶ 圓鈕寬=42.6/163.8=26.0% 圓鈕底色=rgba(16, 22, 64, 0.9)",PASS
 迴歸,"豎版390 外框透明無邊 bg=rgba(0, 0, 0, 0) border=0px",PASS
 迴歸,豎版390十字鍵 死區8px:7px無方向(空) 8px向右(right),PASS
 迴歸,"豎版390十字鍵 四向判定 {""right"":""right"",""left"":""left"",""up"":""up"",""down"":""down""}",PASS
-實質修正,豎版390十字鍵 滑動換向遲滯1.05(R73放寬):右保持(right)過1.05換上(up)上保持(up)換右(right),PASS
+迴歸,豎版390十字鍵 滑動換向遲滯1.05(R73放寬):右保持(right)過1.05換上(up)上保持(up)換右(right),PASS
 迴歸,豎版390十字鍵 對角44/46度掃10次抖動flips=0,PASS
 迴歸,豎版390十字鍵 回中心停止/放開停止,PASS
 迴歸,豎版390十字鍵 圓鈕夾限 dx=67.9 max=寬/2-14=67.9 放開回正=0,PASS
 迴歸,豎版390十字鍵 pressed視覺回饋 filter=brightness(1.35),PASS
 迴歸,豎版390十字鍵 第二指接管不中斷,PASS
 迴歸,豎版390十字鍵 多點觸控十字+水球同時,PASS
-迴歸,豎版真實觸控右拖方向right人物移動 dx=87 dy=0,PASS
+迴歸,豎版真實觸控右拖方向right人物移動 dx=88 dy=0,PASS
 迴歸,豎版真實觸控滑動換向至上 dir=up,PASS
 迴歸,豎版真實觸控放開停止,PASS
 迴歸,豎版 JS錯誤=0 404=0,PASS
-實質修正,玩家碰撞半徑14->12轉角容忍+-6->+-8px(AI維持16),PASS
-實質修正,轉角輔助範圍32->40px/觸發窗0.3->0.45s/鎖定0.6->0.8s,PASS
-實質修正,輔助鎖定靠攏1.5倍速(只限玩家目標格中心),PASS
-實質修正,十字鍵換軸遲滯1.25->1.05(橫豎量測),PASS
-驗證,轉彎全掃偏移-38..38成功率100%基礎60平均18.1->15.8幀,PASS
-驗證,短按轉向8幀成功38.5%->61.5% 12幀64.1%->100%,PASS
-驗證,站著撞牆dx=20與fixed72同不自動側移,PASS
-驗證,AI預設1VS3隨機8場全到結算開局12秒24/24存活未被困,PASS
+驗證,AI預設1VS3隨機8場全到結算開局12秒24/24存活未被困自陷0自殺0,PASS
 驗證,file://解壓雙擊桌機到結算+豎版暫停中間最底JS錯誤0,PASS
-驗證,ai.js與fixed72逐字相同,PASS
+驗證,file://空白同幀短按放球+擊殺重載等級保留 level=2,PASS
+迴歸,ai.js與fixed73逐字相同,PASS

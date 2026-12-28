@@ -134,10 +134,22 @@
   var burnedDeco52 = {}, explosiveCells52 = []; /* R52 C路:被火焰燒毀的Passable(v5=0)/爆炸地面Tile03_Ground/Tile07(v7=1) */
   var hiddenItems = {}; /* EVIDENCE8 scanner 5x5 box item透視: predetermined */
   var wins = 0, kills = 0, roundKills = 0, elapsed = 0, timeLeft = 180, balloonSeq = 1;
+  /* R74 等級保留(客人反映重開網頁等級沒保留):原版等級為伺服器資料,
+   * 單機以 localStorage 保存 wins/kills 推算(揭露)。舊版 saveRank48
+   * 只在 endRound 勝利分支呼叫,擊殺只進記憶體:輸/平手/逾時/中途關閉
+   * 後重開,該場擊殺與等級全失。改擊殺當下與任何結算皆立即存,
+   * pagehide/beforeunload 再存一次;載入消毒(負數/NaN/小數/超量夾限)。
+   * 保存範圍限同一瀏覽器同一來源(GitHub Pages 與 file:// 各自獨立,
+   * 無痕/FB內建瀏覽器可能清除),無伺服器帳號可跨裝置同步,揭露。 */
   try { var _rk48 = JSON.parse(localStorage.getItem('bnbRank48') || '{}');
-    wins = _rk48.wins | 0; kills = _rk48.kills | 0; } catch (e48) {}
+    var _clean74 = function (v) { v = Math.floor(v);
+      return isFinite(v) && v > 0 ? Math.min(v, 100000) : 0; };
+    wins = _clean74(_rk48.wins); kills = _clean74(_rk48.kills);
+  } catch (e48) {}
   function saveRank48() { try { localStorage.setItem('bnbRank48',
     JSON.stringify({ wins: wins, kills: kills })); } catch (e48) {} }
+  window.addEventListener('pagehide', saveRank48);
+  window.addEventListener('beforeunload', saveRank48);
   var levelBefore48 = 1;
   function playerLevel48() { return Math.max(1, Math.min(450, 1 + wins * 3 + kills)); } /* R48 等級單一來源;公式單機推算揭露,原版伺服器資料 */
   var difficulty = 'normal', mode = '1p', channel = 'free', roomMode = 'create', hurryPlayed = false;
@@ -237,6 +249,16 @@
     document.querySelectorAll('.pressed').forEach(function (el) {
       el.classList.remove('pressed'); });
   }
+  /* R74 動作鍵佇列(客人反映電腦版空白鍵沒丟出水球):舊版 keydown 設
+   * keys.Space=true、keyup 無條件清掉,短按或掉幀時 update 還沒消費
+   * 就被 keyup 清除=按了沒反應(觸控 bindTouch 早有佇列、鍵盤沒有)。
+   * 改動作鍵 keyup 不清除,由 update 消費後清除(同觸控佇列語意);
+   * 方向鍵維持 keyup 清除。HTML適配,非原版規則,揭露。 */
+  var ACTION_KEYS74 = { Space: 1, KeyE: 1, KeyQ: 1, KeyR: 1, KeyF: 1,
+    Enter: 1, NumpadEnter: 1, ShiftRight: 1, Numpad1: 1, Numpad2: 1,
+    Numpad3: 1, Comma: 1, Period: 1, Slash: 1 };
+  function clearActionKeys74() { Object.keys(ACTION_KEYS74).forEach(
+    function (c) { keys[c] = false; }); }
   function clearInputState() { keys = {}; dirOrder = []; clearPointers(); } /* R19 清方向優先序殘留 */
 
   /* 道具定義：sprite 與 ItemAttr 名稱皆為原版素材/資料表證據。
@@ -2243,7 +2265,7 @@
     e.anim.play('Die', true);
     e.dying = e.anim.duration() || 92 * 0.03; /* R50 OT Die總92tick,不截斷 */
     if (by && by !== e) by.kills = (by.kills || 0) + 1;
-    if (!e.isPlayer && by && by.isPlayer) { kills++; roundKills++; /* A11-119 P2 擊殺計入 */
+    if (!e.isPlayer && by && by.isPlayer) { kills++; roundKills++; saveRank48(); /* R74 擊殺當下存等級,輸/中途關閉不遺失 */ /* A11-119 P2 擊殺計入 */
       effects.push({ x: e.x, y: e.y - 40, t: 0, sprite: 'Game/SmallNice', kind50: 'nice' }); /* R50 SmallNice init y-40(0x47c330) */ }
     play('pop'); play('ghostTrans');
     play('die'); play('ghost'); /* R52 B Die(0x43f96c)/Ghost(0x43fc60)無本地門檻,AI死亡亦播 */
@@ -3090,7 +3112,8 @@
     if (state === 'over') return;
     state = 'over';
     play(isDraw ? 'draw' : won ? 'win' : 'lose');
-    if (won) { wins++; saveRank48(); spawnAirplane(); } /* Airplane1 單機模擬觸發 */
+    if (won) { wins++; spawnAirplane(); } /* Airplane1 單機模擬觸發 */
+    saveRank48(); /* R74 勝/敗/平手/逾時結算一律存等級(舊版只存勝利) */
     /* H07 結算比照離開退未用商店道具差額，不再沒收 */
     if (shopInvBackup) {
       Object.keys(shopInvBackup).forEach(function (k) {
@@ -4376,6 +4399,12 @@
     }
     ['screen-login', 'screen-channel', 'screen-room', 'screen-prepare', 'screen-shop', 'main']
       .forEach(function (sc) { $(sc).classList.toggle('hidden', sc !== id); });
+    /* R74 進遊戲畫面清殘留焦點:準備頁聊天欄/登入欄/開始鈕焦點若留著
+     * (Safari 點按鈕不移焦點),空白/方向會打進隱藏輸入欄被吃掉。
+     * 遊戲中聊天欄由 Enter 主動開啟聚焦,不受影響。HTML適配揭露。 */
+    if (id === 'main' && document.activeElement &&
+        document.activeElement !== document.body &&
+        document.activeElement.blur) document.activeElement.blur();
     /* R39 效能分級: 舞台背景進頁才載(登入頁不預載其餘5頁背景);
      * 準備/遊戲背景由 fillPrep/startLevel 依地圖變體設定,不在此。 */
     var stageBg39 = { 'screen-login': 'Cx/StageLogin/CAStage',
@@ -5960,7 +5989,8 @@
 
   function togglePause() {
     if (screen !== 'main') return;
-    clearPointers(); play('button');
+    clearPointers(); clearActionKeys74(); /* R74 暫停前排入的動作不留到恢復時誤放 */
+    play('button');
     announce12(state === 'playing' ? '暫停' : '繼續遊戲'); /* A12-072 */
     if (state === 'playing') {
       state = 'paused';
@@ -7520,21 +7550,32 @@
   });
 
   /* ---------- 輸入與版面 ---------- */
+  function keyCode74(ev) { /* R74 鍵碼正規化:code 缺失時以 key 對映 */
+    if (ev.code && ev.code !== 'Unidentified') return ev.code;
+    var k = ev.key || '';
+    if (k === ' ' || k === 'Spacebar') return 'Space';
+    if (/^Arrow(Up|Down|Left|Right)$/.test(k)) return k;
+    if (k === 'Enter') return 'Enter';
+    if (k === 'Escape' || k === 'Esc') return 'Escape';
+    if (/^[a-zA-Z]$/.test(k)) return 'Key' + k.toUpperCase();
+    return ev.code || '';
+  }
   window.addEventListener('keydown', function (ev) {
+    var kc = keyCode74(ev);
     /* R54 瀏覽器縮放快捷鍵(Ctrl/Cmd + -/+/0)一律放行,不攔截
        (對話框開啟時舊碼會 preventDefault 擋掉 Ctrl+-) */
     if ((ev.ctrlKey || ev.metaKey) &&
         ['Minus','Equal','Digit0','NumpadSubtract','NumpadAdd','Numpad0']
-          .indexOf(ev.code) >= 0) return;
+          .indexOf(kc) >= 0) return;
     var tag = (ev.target && ev.target.tagName) || '';
     if (dlgOpen) {
       if (ev.isComposing) return; /* R16 IME組字放行 */
-      if (tag === 'INPUT' && ev.code !== 'Escape' && ev.code !== 'Tab') return; /* R16 編輯欄可打字 */
+      if (tag === 'INPUT' && kc !== 'Escape' && kc !== 'Tab') return; /* R16 編輯欄可打字 */
       if (selMapState) { selMapKeydown(ev); return; }
-      if (ev.code === 'Escape') { ev.preventDefault();
+      if (kc === 'Escape') { ev.preventDefault();
         startPendingMap = null; /* A12-067 DlgWait Escape 視同取消清 pending */
         closeDlg(); return; }
-      if (ev.code === 'Tab') {
+      if (kc === 'Tab') {
         ev.preventDefault();
         /* A12-064 Tab 循環納入編輯欄 */
         var btns = Array.prototype.slice.call(
@@ -7546,10 +7587,10 @@
         }
         return;
       }
-      if (['Enter','Space'].indexOf(ev.code) < 0) ev.preventDefault();
+      if (['Enter','Space'].indexOf(kc) < 0) ev.preventDefault();
       return;
     }
-    if (screen === 'screen-shop' && shopCat === 'bag' && ev.code === 'Delete') {
+    if (screen === 'screen-shop' && shopCat === 'bag' && kc === 'Delete') {
       var delGoods = shopGoods().filter(function (it) { return cartCount(it.key) > 0; });
       var delIt = delGoods[Math.min(cartSel, delGoods.length - 1)];
       if (delIt) { shopState.cart[delIt.key] = 0; delete shopChecked[delIt.key];
@@ -7557,12 +7598,12 @@
       return;
     }
     if (screen === 'screen-shop' && tag !== 'INPUT' && tag !== 'BUTTON' &&
-        ['ArrowLeft','ArrowRight','Enter'].indexOf(ev.code) >= 0) {
+        ['ArrowLeft','ArrowRight','Enter'].indexOf(kc) >= 0) {
       /* A10-047 商店鍵盤選商品 */
       var shopItems10 = document.querySelectorAll('#shop-items .shop-item');
       if (shopItems10.length) {
         ev.preventDefault();
-        if (ev.code === 'Enter') {
+        if (kc === 'Enter') {
           var buy12 = document.querySelector(
             '#shop-items .shop-buy[data-key="' + shopSelKey + '"]');
           if (buy12 && !buy12.disabled) buy12.click();
@@ -7570,47 +7611,62 @@
           var cur10 = -1;
           shopItems10.forEach(function (el, i) {
             if (el.dataset.key === shopSelKey) cur10 = i; });
-          var next10 = (cur10 + (ev.code === 'ArrowRight' ? 1 : -1) +
+          var next10 = (cur10 + (kc === 'ArrowRight' ? 1 : -1) +
             shopItems10.length) % shopItems10.length;
           shopItems10[next10].click();
         }
         return;
       }
     }
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-    if (ev.code === 'Escape' && screen !== 'main') {
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
+      /* R74 遊戲畫面中焦點殘留在隱藏輸入欄(準備聊天欄等)時,空白/方向
+       * 被打字吃掉=按了沒反應;只有主動開啟的遊戲聊天欄可打字,其餘
+       * 殘留焦點先 blur 再照遊戲鍵處理。HTML適配揭露。 */
+      /* R74 聊天欄 Enter 送出/Esc 關閉由聊天欄 handler 先處理並隱藏,
+       * 事件冒泡到 window 時已是 hidden,若再照遊戲鍵處理會誤觸暫停/
+       * 重開聊天;這兩鍵在聊天欄一律不進遊戲鍵。 */
+      if (ev.target.id === 'game-chat' &&
+          (kc === 'Enter' || kc === 'Escape')) return;
+      var chatOpen74 = screen === 'main' && ev.target.id === 'game-chat' &&
+        !ev.target.classList.contains('hidden');
+      if (screen !== 'main' || chatOpen74) return;
+      if (ev.target.blur) ev.target.blur();
+      tag = '';
+    }
+    if (kc === 'Escape' && screen !== 'main') {
       if (screen === 'screen-prepare') $('btn-prep-back').click();
       else if (screen === 'screen-shop') $('btn-shop-back').click();
       else if (screen === 'screen-room') $('btn-room-back').click();
       else if (screen === 'screen-channel') $('btn-channel-back').click();
       return;
     }
-    if (tag === 'BUTTON' && screen === 'main' &&
-        ['Space', 'Enter'].indexOf(ev.code) >= 0) ev.preventDefault();
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(ev.code) >= 0)
+    if (tag === 'BUTTON' && screen === 'main' && state === 'playing' &&
+        ['Space', 'Enter'].indexOf(kc) >= 0) ev.preventDefault(); /* R74 只攔遊戲中,暫停/結算鈕空白啟用保留 */
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(kc) >= 0)
       ev.preventDefault();
     if (state === 'playing' || screen !== 'main') {
-      keys[ev.code] = true;
-      if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(ev.code) &&
-          dirOrder.indexOf(ev.code) < 0) dirOrder.push(ev.code);
+      keys[kc] = true;
+      if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(kc) &&
+          dirOrder.indexOf(kc) < 0) dirOrder.push(kc);
     }
     /* M18 掙脫計數只在 playing/main 累積 */
     var canEscape = state === 'playing' && screen === 'main';
     if (canEscape && player && player.alive && player.trapped > 0 && !ev.repeat &&
-        /^Key[WASD]$/.test(ev.code)) player.escape += 1.6;
+        /^Key[WASD]$/.test(kc)) player.escape += 1.6;
     if (canEscape && player2 && player2.alive && player2.trapped > 0 && !ev.repeat &&
-        /^Arrow/.test(ev.code)) player2.escape += 1.6;
+        /^Arrow/.test(kc)) player2.escape += 1.6;
     if (canEscape && mode === '1p' && player && player.alive && player.trapped > 0 &&
-        !ev.repeat && /^Arrow/.test(ev.code)) player.escape += 1.6;
-    if ((ev.code === 'KeyP' || ev.code === 'Escape') && screen === 'main' && (state === 'playing' || state === 'paused')) togglePause();
-    if (ev.code === 'Enter' && screen === 'main' && state === 'playing' && mode !== '2p') {
+        !ev.repeat && /^Arrow/.test(kc)) player.escape += 1.6;
+    if ((kc === 'KeyP' || kc === 'Escape') && screen === 'main' && (state === 'playing' || state === 'paused')) togglePause();
+    if (kc === 'Enter' && screen === 'main' && state === 'playing' && mode !== '2p') {
       var gc38 = $('game-chat'); /* R38 原版Enter顯示TempChatEdit;2p時Enter為P2放球不攔 */
       if (gc38 && gc38.classList.contains('hidden')) { gc38.classList.remove('hidden'); gc38.focus(); }
     }
   });
   window.addEventListener('keyup', function (ev) {
-    keys[ev.code] = false;
-    dirOrder = dirOrder.filter(function (c) { return c !== ev.code; });
+    var kc = keyCode74(ev);
+    if (!ACTION_KEYS74[kc]) keys[kc] = false; /* R74 動作鍵佇列:update 消費後清除,短按不遺失 */
+    dirOrder = dirOrder.filter(function (c) { return c !== kc; });
   });
   window.addEventListener('blur', function () {
     clearInputState();
@@ -9417,6 +9473,8 @@
     get drawnRandomMap() { return drawnRandomMap; },
     get roomMode() { return roomMode; }, set roomMode(v) { roomMode = v; },
     get mapName() { return mapName; }, openEnemyCount: openEnemyCount,
+    get wins74() { return wins; }, get kills74() { return kills; },
+    get level74() { return playerLevel48(); }, saveRank74: saveRank48,
     get teamSel() { return teamSel; }, set teamSel(v) { teamSel = v; },
     teamColorIdx: teamColorIdx, get aiTeam() { return aiTeam; }, aiTeamOf: aiTeamOf, get aiColor() { return aiColor; }, aiColorOf: aiColorOf, equippedGood: equippedGood,
     get audio() { return { muted: muted, bgmMuted: bgmMuted, bgmPath: bgmPath,
