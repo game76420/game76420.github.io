@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>PC原人 Prehistorik 2</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<button id="burgerBtn" type="button" aria-label="選單（作弊／物理參數／跳關）" title="選單（追加功能）">☰</button>
+<div id="burgerMenu" hidden>
+  <div class="bm-head"><span>選單（追加功能）</span><button id="burgerClose" type="button" aria-label="關閉選單">✕</button></div>
+  <div class="bm-sec">作弊勾選</div>
+  <label class="bm-check"><input type="checkbox" id="cheatNoDmg"> 受傷不扣血<span>擊退／硬直照常，只不扣 ENERGY</span></label>
+  <label class="bm-check"><input type="checkbox" id="cheatInvincible"> 無敵不受傷<span>碰怪物不扣血不擊退；即死地形／掉出畫面照常死亡</span></label>
+  <label class="bm-check"><input type="checkbox" id="cheatInfLives"> 無限命<span>LIVES 不減，死亡重生照常</span></label>
+  <label class="bm-check"><input type="checkbox" id="cheatMultiJump"> 連續跳躍<span>空中再按跳可再跳，不限次數；翅膀飛行時不作用</span></label>
+  <div class="bm-note">原版操作：山洞洞口／傳送門要站在洞口按↓蹲下（或蹲走穿過）才會傳送，走過去不會觸發；有翅膀時不能傳送。ENERGY 剩 0 顆心仍存活，再受傷一次才死亡。</div>
+  <div class="bm-sec">物理參數（預設＝原版值，不記住）</div>
+  <div id="physList"></div>
+  <button id="physResetAll" type="button" class="bm-wide">全部回復原版</button>
+  <div class="bm-sec">跳關（保留分數／命數／武器）</div>
+  <div id="levelGrid"></div>
+  <div class="bm-note">作弊與物理參數跨關保留；重新整理／重開遊戲全部回復原版預設，不存檔。</div>
+</div>
+<div id="wrap">
+  <div id="topbar">
+    <button id="interpBtn" type="button" title="平滑顯示插值（追加設計，預設關）">平滑:關</button>
+    <button id="speedBtn" type="button" title="原版聲音路徑速度：SB 24.275Hz / AdLib 21.882Hz">速度:SB</button>
+    <button id="pauseBtn" type="button" aria-label="暫停" title="暫停／繼續（Esc）">暫停</button>
+  </div>
+  <div id="stage" title="方向鍵移動、上方向鍵跳、空白鍵／Enter 攻擊、F3 音效開關、Esc 暫停（追加）">
+    <canvas id="game" width="320" height="200"></canvas>
+  </div>
+  <div id="touch">
+    <div id="joy" aria-label="圓形搖桿">
+      <div id="joyKnob"></div>
+    </div>
+    <div class="pad right">
+      <button data-key="attack" aria-label="攻擊">攻擊</button>
+      <button data-key="jump" aria-label="跳">跳</button>
+    </div>
+  </div>
+  <div id="menuTouch" aria-label="選單大按鈕"></div>
+</div>
+<script src="js/sprite_meta.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/music_data.js"></script>
+<script src="js/modplayer.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

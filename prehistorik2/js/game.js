@@ -1,0 +1,3564 @@
+// PC原人 / Prehistorik 2 (Titus 1993 DOS) HTML 重製
+// 規則與資料來自原版檔案靜態反編譯與資源提取（見證據報告與
+// work/round4_*.md、work/round4_fixlist.md）；無證據處標記為推導，
+// 手機觸控、繁中提示、Esc 暫停為追加設計。原版程式絕不執行。
+(function () {
+  'use strict';
+  var W = 320, H = 200, GAME_H = 176;
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  // ---------------- 資產載入 ----------------
+  var images = {};
+  function loadImg(name, src) {
+    var im = new Image();
+    im.src = src;
+    images[name] = im;
+    return im;
+  }
+  ['titus', 'present', 'present_title', 'menu', 'menu2', 'motif', 'castle',
+   'theend', 'gameover', 'map', 'statusbar', 'hud_glyphs', 'font_small']
+    .forEach(function (n) { loadImg(n, 'image/' + n + '.png'); });
+  var levelImages = [];
+  window.LEVELS.forEach(function (lv, i) {
+    var nn = ('0' + i).slice(-2);
+    levelImages.push({
+      back: loadImg('back' + i, 'image/back_' + nn + '.png'),
+      tiles: loadImg('tiles' + i, 'image/tiles_' + nn + '.png'),
+      front: loadImg('front' + i, 'image/front_' + nn + '.png'),
+      sprites: images['sprites_pal' + lv.palette] ||
+        loadImg('sprites_pal' + lv.palette, 'image/sprites_pal' + lv.palette + '.png')
+    });
+  });
+  window.LEVELS.forEach(function (lv) {
+    var bin = atob(lv.tilemap);
+    var tm = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) tm[i] = bin.charCodeAt(i);
+    lv.tm = tm;
+    lv.tmOrig = tm.slice(); // 新載入還原 tilemap（秘密/ shifting 會改寫）
+  });
+
+  // ---------------- 音訊 ----------------
+  // 音效索引對位（播放函數 0x476 全部呼叫點）：0 武器1/清敵、1 受傷/打火機、
+  // 2 敵死、3 踩敵、4 愛心/1UP/彈簧、5 武器0、6 空、7 死亡、8 拾取/結算、
+  // 9 特定受傷、10 武器2/3。跳躍/落地/傳送/檢查點無音效。
+  var audioCtx = null, modPlayer = null, soundOn = true, currentMusic = null;
+  var sfxBuffers = {}, currentSfx = null, lastSfx = -1;
+  function ensureAudio() {
+    if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      modPlayer = new window.ModPlayer(audioCtx);
+      loadSfx();
+      if (pendingMusic) playMusic(pendingMusic);
+    } catch (e) { /* 無音訊裝置時靜默 */ }
+  }
+  function loadSfx() {
+    for (var i = 0; i <= 10; i++) {
+      if (i === 6) continue;
+      (function (idx) {
+        var a = new Audio('sound/sample_' + ('0' + idx).slice(-2) + '.wav');
+        a.preload = 'auto';
+        sfxBuffers[idx] = a;
+      })(i);
+    }
+  }
+  function playSfx(idx) {
+    lastSfx = idx;
+    if (!soundOn || !sfxBuffers[idx]) return;
+    try {
+      // 原版 SFX 與音樂同混音器固定聲道：單路搶占，不無限疊播（推導音量）
+      if (currentSfx) { currentSfx.pause(); }
+      var a = sfxBuffers[idx];
+      a.currentTime = 0;
+      a.volume = 0.25; // 原版音效相對音量約音樂 1/4
+      currentSfx = a;
+      var pr = a.play();
+      if (pr && pr.catch) pr.catch(function () {});
+      if (modPlayer && modPlayer.setDuck) {
+        modPlayer.setDuck(true);
+        setTimeout(function () { if (modPlayer) modPlayer.setDuck(false); }, 350);
+      }
+    } catch (e) {}
+  }
+  var pendingMusic = null;
+  function playMusic(name) {
+    if (!name) return;
+    pendingMusic = name;
+    if (!audioCtx || !modPlayer) return;
+    if (currentMusic === name && modPlayer.playing) return; // 同曲不重啟（0x4C0）
+    currentMusic = name;
+    if (!soundOn) return;
+    try {
+      modPlayer.loadBase64(window.MUSIC_DATA[name]);
+      modPlayer.play();
+    } catch (e) {}
+  }
+  function stopMusic() {
+    pendingMusic = null; currentMusic = null;
+    if (modPlayer) modPlayer.stop();
+  }
+
+  // ---------------- 輸入（來源計數，鍵盤/搖桿/大按鈕互不清除） ----------------
+  var keys = {}, pressed = {}, keySources = {};
+  function keyDown(k, src) {
+    keySources[k] = keySources[k] || {};
+    if (!keys[k]) pressed[k] = true;
+    keySources[k][src] = true;
+    keys[k] = true;
+  }
+  function keyUp(k, src) {
+    if (keySources[k]) delete keySources[k][src];
+    keys[k] = !!(keySources[k] && Object.keys(keySources[k]).length);
+  }
+  function clearAllKeys() {
+    keys = {}; pressed = {}; keySources = {};
+    document.querySelectorAll('#touch button.on').forEach(function (b) {
+      b.classList.remove('on');
+    });
+    var knob = document.getElementById('joyKnob');
+    if (knob) knob.style.transform = '';
+  }
+  // 原版鍵位（handler 0x1A06、映射 0xFB1）：方向鍵、Enter/Space 攻擊、
+  // Num5 看上方、F1 死亡、F2 game over、F3 音效開關；Esc 原版離開遊戲，
+  // 本版 Esc 暫停為追加設計（明標）。a/d/w/s、z/x 為 HTML 適配追加。
+  var KEYMAP = {
+    ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'jump', ArrowDown: 'down',
+    a: 'left', A: 'left', d: 'right', D: 'right', w: 'jump', W: 'jump',
+    s: 'down', S: 'down',
+    ' ': 'attack', Spacebar: 'attack', z: 'attack', Z: 'attack',
+    x: 'jump', X: 'jump', Enter: 'confirm', Escape: 'esc',
+    m: 'mute', M: 'mute', F3: 'mute', F1: 'f1', F2: 'f2',
+    '5': 'look', '1': 'num1', '2': 'num2'
+  };
+  var CODEMAP = { Numpad4: 'left', Numpad6: 'right', Numpad8: 'jump',
+                  Numpad2: 'down', Numpad5: 'look', NumpadEnter: 'attack' };
+  document.addEventListener('keydown', function (e) {
+    ensureAudio();
+    if (state === 'password' && handlePasswordKey(e)) { e.preventDefault(); return; }
+    var k = CODEMAP[e.code] || KEYMAP[e.key];
+    if (e.key === 'Enter' && state === 'play') k = 'attack'; // 原版 Enter 攻擊
+    if (k) {
+      if (!e.repeat) keyDown(k, 'kb');
+      else { keySources[k] = keySources[k] || {}; keySources[k].kb = true; keys[k] = true; }
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('blur', function () { clearAllKeys(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) clearAllKeys();
+  });
+  document.addEventListener('contextmenu', function (e) {
+    if (e.target.closest && e.target.closest('#wrap')) e.preventDefault();
+  });
+  document.addEventListener('keyup', function (e) {
+    var k = KEYMAP[e.key];
+    if (e.key === 'Enter') { keyUp('attack', 'kb'); k = 'confirm'; }
+    if (k) keyUp(k, 'kb');
+  });
+  document.querySelectorAll('#touch button').forEach(function (btn) {
+    var k = btn.getAttribute('data-key');
+    var pointers = {};
+    function on(e) {
+      e.preventDefault(); ensureAudio();
+      pointers[e.pointerId] = true;
+      try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+      keyDown(k, 'btn');
+      btn.classList.add('on');
+    }
+    function off(e) {
+      e.preventDefault();
+      delete pointers[e.pointerId];
+      if (!Object.keys(pointers).length) {
+        keyUp(k, 'btn');
+        btn.classList.remove('on');
+      }
+    }
+    btn.addEventListener('pointerdown', on);
+    btn.addEventListener('pointerup', off);
+    btn.addEventListener('pointercancel', off);
+    btn.addEventListener('lostpointercapture', off);
+    // 不用 pointerleave：capture 後滑出仍由 pointerup 結束（多指同鍵修正）
+  });
+  // 圓形搖桿（追加設計）：左右移動、上推跳躍、下推蹲下。
+  (function () {
+    var joy = document.getElementById('joy');
+    var knob = document.getElementById('joyKnob');
+    if (!joy || !knob) return;
+    var activeId = null, originX = 0, originY = 0;
+    var joyKeys = { left: false, right: false, jump: false, down: false };
+    function setJoy(k, v) {
+      if (v === joyKeys[k]) return;
+      joyKeys[k] = v;
+      if (v) keyDown(k, 'joy'); else keyUp(k, 'joy');
+    }
+    // 門檻（追加設計，依據原版搖桿 25% 行程 0xF08-0xF30）：左右 0.22、
+    // 上/下 0.34，遲滯關閉 0.16/0.26；上推另需 |dy|>=0.55|dx| 防誤跳。
+    function apply(dx, dy) {
+      setJoy('left', joyKeys.left ? dx < -0.16 : dx < -0.22);
+      setJoy('right', joyKeys.right ? dx > 0.16 : dx > 0.22);
+      var up = joyKeys.jump ? -0.26 : -0.34;
+      var dn = joyKeys.down ? 0.26 : 0.34;
+      setJoy('jump', dy < up && Math.abs(dy) >= 0.55 * Math.abs(dx));
+      setJoy('down', dy > dn && Math.abs(dy) >= 0.55 * Math.abs(dx));
+    }
+    function move(e) {
+      var r = joy.getBoundingClientRect();
+      var cx = r.left + r.width / 2 + originX, cy = r.top + r.height / 2 + originY;
+      // knob 不溢出：最大位移 = 半徑 - knob 半徑（幾何修正）
+      var knobR = knob.getBoundingClientRect().width / 2;
+      var max = Math.max(10, r.width / 2 - knobR);
+      var dx = e.clientX - cx, dy = e.clientY - cy;
+      var len = Math.hypot(dx, dy);
+      if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+      knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      apply(dx / max, dy / max);
+    }
+    function end(e) {
+      if (activeId === null || (e && e.pointerId !== activeId)) return;
+      activeId = null; originX = 0; originY = 0;
+      knob.style.transform = '';
+      ['left', 'right', 'jump', 'down'].forEach(function (k) { setJoy(k, false); });
+    }
+    joy.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); ensureAudio();
+      if (activeId !== null) return; // 第二指不劫持（追加修正）
+      activeId = e.pointerId;
+      // 動態原點（追加）：落點在 60% 半徑內以落點為原點
+      var r = joy.getBoundingClientRect();
+      var ox = e.clientX - (r.left + r.width / 2);
+      var oy = e.clientY - (r.top + r.height / 2);
+      var lim = r.width / 2 * 0.6, olen = Math.hypot(ox, oy);
+      if (olen > lim) { ox = ox / olen * lim; oy = oy / olen * lim; }
+      originX = ox; originY = oy;
+      try { joy.setPointerCapture(e.pointerId); } catch (err) {}
+      move(e);
+    });
+    joy.addEventListener('pointermove', function (e) {
+      if (e.pointerId === activeId) { e.preventDefault(); move(e); }
+    });
+    joy.addEventListener('pointerup', end);
+    joy.addEventListener('pointercancel', end);
+    joy.addEventListener('lostpointercapture', end);
+    window.__joyReset = end;
+  })();
+  canvas.addEventListener('pointerdown', function (e) {
+    ensureAudio();
+    var r = canvas.getBoundingClientRect();
+    var x = (e.clientX - r.left) / r.width * W;
+    var y = (e.clientY - r.top) / r.height * H;
+    handleClick(x, y);
+  });
+  var pauseBtn = document.getElementById('pauseBtn');
+  function syncPauseBtn() { pauseBtn.textContent = paused ? '繼續' : '暫停'; }
+  pauseBtn.addEventListener('click', function () {
+    ensureAudio();
+    if (state === 'play') { paused = !paused; syncPauseBtn(); }
+  });
+  // 追加開關（揭露）：平滑顯示插值預設關、AdLib 速度預設關（SB 24.275Hz）
+  var interpBtn = document.getElementById('interpBtn');
+  var speedBtn = document.getElementById('speedBtn');
+  if (interpBtn) interpBtn.addEventListener('click', function () {
+    interpOn = !interpOn; needDraw = true;
+    interpBtn.textContent = interpOn ? '平滑:開' : '平滑:關';
+  });
+  if (speedBtn) speedBtn.addEventListener('click', function () {
+    adlibSpeed = !adlibSpeed; acc = 0;
+    speedBtn.textContent = adlibSpeed ? '速度:AdLib' : '速度:SB';
+  });
+  // 第九輪追加（張書維指定，與原版規則分開）：漢堡選單作弊＋物理參數。
+  // 跨關保留；不寫 localStorage/存檔，重新整理即回復原版預設（比照雷曼規格）。
+  var cheat = { noDmg: false, invincible: false, infLives: false, multiJump: false };
+  var PHYS_DEF = [
+    // key, 標籤, 原版預設, min, max, step, 單位
+    ['maxSpeed', '移動最高速', 80, 16, 240, 8, ''],
+    ['accel', '加速度', 16, 4, 64, 4, ''],
+    ['friction', '摩擦力', 12, 0, 48, 2, ''],
+    ['gravity', '重力', 16, 4, 48, 2, ''],
+    ['fallMax', '落下最高速', 192, 48, 384, 16, ''],
+    ['jumpPower', '跳躍力', 100, 50, 200, 10, '%'],
+    ['hang', '跳躍滯空', 0, 0, 20, 1, '幀'],
+    ['atkCd', '攻擊冷卻', 100, 0, 200, 25, '%'],
+    ['knockback', '擊退強度', 100, 0, 200, 25, '%'],
+    ['gameSpeed', '遊戲速度', 100, 25, 200, 25, '%'],
+    ['enemySpeed', '怪物速度', 100, 25, 300, 25, '%']
+  ];
+  var PHYS = {};
+  PHYS_DEF.forEach(function (d) { PHYS[d[0]] = d[2]; });
+  var enemySpeedAcc = 0;
+  // 漢堡選單（左上，追加）：作弊勾選／物理參數／跳關
+  (function initBurger() {
+    var btn = document.getElementById('burgerBtn');
+    var menu = document.getElementById('burgerMenu');
+    if (!btn || !menu) return;
+    var wasPaused = false;
+    function openMenu() {
+      menu.hidden = false;
+      wasPaused = paused;
+      if (state === 'play') { paused = true; syncPauseBtn(); }
+    }
+    function closeMenu() {
+      menu.hidden = true;
+      if (state === 'play' && !wasPaused) { paused = false; syncPauseBtn(); }
+      needDraw = true;
+    }
+    btn.addEventListener('click', function () {
+      ensureAudio();
+      if (menu.hidden) openMenu(); else closeMenu();
+    });
+    document.getElementById('burgerClose').addEventListener('click', closeMenu);
+    function bindCheat(id, key) {
+      var el = document.getElementById(id);
+      el.addEventListener('change', function () { cheat[key] = el.checked; });
+    }
+    bindCheat('cheatNoDmg', 'noDmg');
+    bindCheat('cheatInvincible', 'invincible');
+    bindCheat('cheatInfLives', 'infLives');
+    bindCheat('cheatMultiJump', 'multiJump');
+    var list = document.getElementById('physList');
+    PHYS_DEF.forEach(function (d) {
+      var row = document.createElement('div'); row.className = 'phys-row';
+      var lab = document.createElement('div'); lab.className = 'pl';
+      lab.textContent = d[1];
+      var val = document.createElement('div'); val.className = 'pv';
+      var slider = document.createElement('input');
+      slider.type = 'range'; slider.min = d[3]; slider.max = d[4];
+      slider.step = d[5]; slider.value = d[2];
+      slider.setAttribute('aria-label', d[1]);
+      var reset = document.createElement('button');
+      reset.type = 'button'; reset.className = 'pr'; reset.textContent = '原版';
+      function show() {
+        val.innerHTML = PHYS[d[0]] + d[6] +
+          ' <small>原版 ' + d[2] + d[6] + '</small>';
+      }
+      slider.addEventListener('input', function () {
+        PHYS[d[0]] = +slider.value; show();
+      });
+      reset.addEventListener('click', function () {
+        PHYS[d[0]] = d[2]; slider.value = d[2]; show();
+      });
+      row.appendChild(lab); row.appendChild(val);
+      row.appendChild(slider); row.appendChild(reset);
+      list.appendChild(row); show();
+      d._slider = slider; d._show = show;
+    });
+    document.getElementById('physResetAll').addEventListener('click', function () {
+      PHYS_DEF.forEach(function (d) {
+        PHYS[d[0]] = d[2];
+        if (d._slider) { d._slider.value = d[2]; d._show(); }
+      });
+    });
+    var grid = document.getElementById('levelGrid');
+    '123456789ABCDEFG'.split('').forEach(function (c, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = c;
+      b.setAttribute('aria-label', '跳到 LEVEL ' + c);
+      b.addEventListener('click', function () {
+        ensureAudio();
+        // 跳關（追加）：保留分數／命數／武器，只換關卡；energy 依 loadLevel 回滿
+        loadLevel(i);
+        menu.hidden = true; paused = false; syncPauseBtn(); needDraw = true;
+      });
+      grid.appendChild(b);
+    });
+  })();
+
+  // ---------------- 全域狀態 ----------------
+  var state = 'titus';
+  var stateTime = 0;
+  var paused = false;
+  var mode = 'beginner', modeSel = 0; // 0 beginner / 1 expert（原版 DS:0xB193）
+  var score = 0, lives = 2, energy = 3, subEnergy = 5, bonusMask = 0;
+  var toolMask = 0, toolTimer = 0, bonusFlash = 0, next1Up = 250000;
+  var foodInv = new Array(110).fill(0); // 食物庫存 DS:0x6C0E，過關結算
+  var foodCollected = 0, secretsFound = 0;
+  var levelIndex = 0, returnLevel = null;
+  var passwordInput = '', passwordError = 0;
+  var castleNext = null;
+  // 原版亂數（0x286D: ax+=0x9248 後 ror 3；種子未解，初值推導）
+  var rngState = 0x1234;
+  function rng() {
+    rngState = (rngState + 0x9248) & 0xFFFF;
+    rngState = ((rngState >> 3) | (rngState << 13)) & 0xFFFF;
+    return rngState;
+  }
+  function rngRange(n) { return rng() % n; }
+
+  function setState(s) {
+    state = s; stateTime = 0;
+    document.body.dataset.state = s;
+    pressed = {}; // 只清邊緣；按住狀態跨狀態保留（原版鍵盤陣列不清除）
+    renderMenuTouch();
+  }
+  function confirmAction() {
+    if (state === 'titus' || state === 'present') advanceTitle();
+    else if (state === 'levelclear') nextLevel();
+    else if (state === 'castle') {
+      if (castleNext !== null && castleNext !== undefined) {
+        var n = castleNext; castleNext = null; loadLevel(n);
+      } else toMenu();
+    } else if (state === 'gameover' || state === 'theend') toMenu();
+  }
+  function renderMenuTouch() {
+    var box = document.getElementById('menuTouch');
+    if (!box) return;
+    box.innerHTML = '';
+    box.className = state === 'password' ? 'pw' : '';
+    var items = [];
+    if (state === 'titus' || state === 'present') {
+      items = [['繼續', 'wide', confirmAction]];
+    } else if (state === 'menu') {
+      items = [['開始遊戲', 'wide', function () { handleClick(160, 130); }],
+               ['密碼', 'wide', function () { handleClick(160, 160); }]];
+    } else if (state === 'mode') {
+      items = [['初學者', '', function () { handleClick(160, 90); }],
+               ['專家', '', function () { handleClick(160, 120); }],
+               ['返回', 'wide', function () { toMenu(); }]];
+    } else if (state === 'password') {
+      '0123456789ABCDEF'.split('').forEach(function (c) {
+        items.push([c, '', function () { handlePasswordKey({ key: c }); }]);
+      });
+      items.push(['刪除', '', function () { handlePasswordKey({ key: 'Backspace' }); }]);
+      items.push(['確認', 'span2', function () { handlePasswordKey({ key: 'Enter' }); }]);
+      items.push(['返回', '', function () { handlePasswordKey({ key: 'Escape' }); }]);
+    } else if (state === 'levelclear') {
+      items = [['繼續', 'wide', confirmAction]];
+    } else if (state === 'castle') {
+      items = [[(castleNext !== null && castleNext !== undefined) ? '繼續' : '回選單',
+                'wide', confirmAction]];
+    } else if (state === 'gameover' || state === 'theend') {
+      items = [['回選單', 'wide', confirmAction]];
+    }
+    items.forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'menu-btn' + (it[1] ? ' ' + it[1] : '');
+      b.textContent = it[0];
+      b.setAttribute('aria-label', it[0]);
+      b.addEventListener('click', function () { ensureAudio(); it[2](); });
+      box.appendChild(b);
+    });
+  }
+  document.body.dataset.state = state;
+  renderMenuTouch();
+
+  function handleClick(x, y) {
+    if (state === 'titus' || state === 'present') { advanceTitle(); }
+    else if (state === 'menu') {
+      if (y > 118 && y < 145) startModeSelect();
+      else if (y >= 145 && y < 172) { passwordInput = ''; passwordError = 0; setState('password'); playMusic('CODE'); }
+    } else if (state === 'mode') {
+      if (y > 70 && y < 105) startGame('beginner');
+      else if (y >= 105 && y < 140) startGame('expert');
+    } else if (state === 'gameover' || state === 'theend' || state === 'castle') {
+      confirmAction();
+    } else if (state === 'levelclear') {
+      nextLevel();
+    }
+  }
+  function advanceTitle() {
+    if (state === 'titus') { setState('present'); playMusic('PRESENTA'); }
+    else if (state === 'present') toMenu();
+  }
+  function toMenu() {
+    stopMusic();
+    score = 0; lives = 2; energy = 3; subEnergy = 0;
+    weapon = 0; bonusMask = 0; toolMask = 0; toolTimer = 0;
+    foodInv = new Array(110).fill(0); castleNext = null;
+    setState('menu');
+    playMusic('PRES');
+  }
+  function startModeSelect() { modeSel = 0; setState('mode'); }
+  function startGame(m, startLevel) {
+    mode = m;
+    score = 0; lives = 2; energy = 3; subEnergy = 0;
+    bonusMask = 0; toolMask = 0; toolTimer = 0; bonusFlash = 0;
+    next1Up = 250000;
+    foodInv = new Array(110).fill(0);
+    foodCollected = 0; secretsFound = 0;
+    weapon = 0; // weapon/BONUS/工具只在開局清除（0x33F），跨關保留
+    returnLevel = null;
+    var idx = startLevel || 0;
+    if (idx === 8 || idx === 9) { // 進 9/A 關前城堡畫面（0x35C）
+      castleNext = idx;
+      setState('castle');
+      playMusic('CARTE');
+    } else loadLevel(idx);
+  }
+  function handlePasswordKey(e) {
+    if (passwordError > 0) return true;
+    if (/^[0-9a-fA-F]$/.test(e.key) && passwordInput.length < 4) {
+      passwordInput += e.key.toUpperCase();
+      return true;
+    }
+    if (e.key === 'Backspace') { passwordInput = passwordInput.slice(0, -1); return true; }
+    if (e.key === 'Enter' && passwordInput.length === 4) { tryPassword(); return true; }
+    if (e.key === 'Escape') { toMenu(); return true; }
+    return false;
+  }
+  // 原版密碼公式 code(i)=rol16(((i xor 0x55A3)*checksum), 旋轉量)，
+  // checksum 依原版機器 BIOS 而異、映像內無固定表；HTML 版以
+  // checksum=1、旋轉 0 產生（追加設計揭露）。i: beginner=關號、
+  // expert=關號+10，含 i=20（expert 第 11 關）。
+  function passwordFor(i) {
+    var v = ((i ^ 0x55A3) & 0xFFFF);
+    return ('000' + v.toString(16).toUpperCase()).slice(-4);
+  }
+  function tryPassword() {
+    for (var i = 0; i <= 20; i++) {
+      if (passwordInput === passwordFor(i)) {
+        if (i <= 9) startGame('beginner', i);
+        else if (i <= 19) startGame('expert', i - 10);
+        else startGame('expert', 10);
+        return;
+      }
+    }
+    passwordError = 140; // 錯誤密碼等 0x8C 幀後回選單（0x9BC3）
+  }
+
+  // ---------------- 常數表（反編譯證實值） ----------------
+  var JUMP_TABLE = [-65, -51, -35, -20, -10, -5, -2, -1, 0];
+  // 武器表 DS:0x7B00：冷卻 / 傷害 / flags（bit0 投射）
+  var WEAPON_CD = [2, 6, 6, 12];
+  var WEAPON_DMG = [25, 30, 20, 30];
+  var WEAPON_SFX = [5, 0, 10, 10];
+  var RUN_SEQ = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5];
+  // 玩家動畫序列 DS:0x7CDB 指標表（每邏輯幀推進一格 0x6592，
+  // 負值迴圈已換算 loop 起點；狀態改變重置 0x657B、idle 子動畫 0x6564）
+  var PLAYER_SEQ = {
+    0: { s: [9], loop: 0 },
+    1: { s: RUN_SEQ, loop: 0 },
+    2: { s: [11, 11, 11, 11, 12], loop: 4 },
+    3: { s: [34, 34, 35, 35, 36, 36, 36], loop: 0 },
+    4: { s: [21,21,21,21,22,22,22,22,23,23,23,23,24,24,24,24,
+             19,19,19,19,20,20,20,20], loop: 0 },
+    5: { s: [18,18,18,18,18,17,17,17,17,17], loop: 0 },
+    6: { s: [37,37,37,38,38,38,14,14,14], loop: 0 },
+    7: { s: [15,15,15,35,35,35,16,16,16], loop: 0 },
+    8: { s: [33], loop: 0 },
+    16: { s: [6,6,6,7,7,7,6,6,6,6,7,7,7,7,6,6,6,6,6,7,7,7,7,7], loop: 14 },
+    17: { s: [9,9,9,9,10,10,10,10,9,9,9,9,8,8,8,8], loop: 0 },
+    18: { s: [25,25,26,26,27,27,28,28], loop: 4 },
+    19: { s: [29,29,29,31,31,31], loop: 0 },
+    32: { s: [47], loop: 0 },
+    33: { s: [39,39,40,40,41,41,42,42,43,43,44,44], loop: 0 }
+  };
+  // 武器實體表 DS:0x79EC/7A2E/7A70/7AB8（0x6291 依玩家圖查格）：
+  // [武器圖, dx, dy]，dx 面向右相對錨點、dy 負=上方；缺格=無武器
+  var WEAPON_ENT = [
+    { 34:[58,-11,-16], 35:[59,-7,-25], 36:[60,23,-2], 37:[61,-11,-3],
+      38:[62,-8,-21], 14:[63,18,-27], 15:[64,-8,-18], 16:[65,9,10] },
+    { 34:[235,-15,-31], 35:[236,6,-15], 36:[240,26,10], 37:[238,-20,0],
+      38:[236,6,-15], 14:[239,25,-20], 15:[235,-14,-31], 16:[237,18,21] },
+    { 34:[67,-8,-39], 35:[67,-2,-30], 36:[68,12,-13], 37:[68,-2,-30],
+      14:[68,0,-32], 15:[67,-8,-37], 16:[68,6,-3] },
+    { 34:[274,-8,-19], 35:[275,-2,-10], 36:[276,12,3], 37:[277,-2,-10],
+      14:[276,0,-12], 15:[274,-8,-17], 16:[274,6,17] }
+  ];
+  // 分數表 DS:0xA34F 內部值 ×10 顯示
+  var SCORE_VALUES = [100, 200, 300, 500, 600, 700, 750, 800, 1000, 2000,
+                      5000, 8000, 10000, 20000, 30000, 60000, 100000];
+  var POPUP_COUNT = [1, 2, 3, 4, 6, 8, 0, 0]; // DS:0xA3ED
+  // 食物 sprite 110-219 結算分（顯示值；索引表 DS:0xA371 + 值表重算）
+  var FOOD_SCORE = [
+    100000,60000,20000,30000,10000,10000,20000,30000,100,100,
+    100,100,100,100,100,100,100,100,500,500,
+    300,300,200,200,500,300,500,500,500,300,
+    500,100,100,100,100,100,200,300,300,500,
+    500,200,500,500,200,500,8000,200,100,500,
+    200,500,300,300,300,100,500,300,200,100,
+    300,500,200,200,200,300,500,200,500,500,
+    100,2000,5000,1000,1000,2000,5000,1000,800,1000,
+    8000,5000,600,750,600,800,700,600,600,700,
+    800,600,8000,800,500,750,750,750,750,500,
+    750,5000,800,700,700,8000,5000,1000,2000,100];
+  // 敵人動畫序列目錄 DS:0xA86B（34 組 type:sprite，負值=迴圈位移/2 格，
+  // 每邏輯幀推進一格；p=後續階段、d=死亡序列）
+  var ENEMY_SEQ = {"0:352":{"s":[352,-2],"p":[[350,350,350,350,349,349,349,349,351,351,351,351,349,349,349,349,-32]],"d":[354,-2]},"1:317":{"s":[317,-2],"p":[],"d":[329,-2]},"2:318":{"s":[318,319,-2],"p":[[318,-2]],"d":[329,-2]},"2:319":{"s":[319,-2],"p":[[318,-2]],"d":[329,-2]},"3:366":{"s":[366,366,367,367,368,368,369,369,318,-2],"p":[[319,-2],[320,320,321,321,322,322,323,323,-16],[328,328,324,324,325,325,326,326,327,327,-16]],"d":[329,-2]},"4:318":{"s":[318,319,-2],"p":[],"d":[329,-2]},"5:330":{"s":[330,331,-4],"p":[[332,333,-4]],"d":[334,-2]},"5:331":{"s":[331,-4],"p":[[332,333,-4]],"d":[334,-2]},"6:331":{"s":[331,-4],"p":[],"d":[334,-2]},"6:453":{"s":[453,453,453,454,454,454,455,455,455,454,454,454,-24],"p":[],"d":[456,-2]},"6:454":{"s":[454,454,454,455,455,455,454,454,454,-24],"p":[],"d":[456,-2]},"7:331":{"s":[331,-4],"p":[[330,331,-4]],"d":[334,-2]},"7:402":{"s":[402,402,402,402,403,403,403,403,-24],"p":[[404,-2]],"d":[402,-2]},"8:341":{"s":[341,-2],"p":[[340,-2],[341,-2]],"d":[340,-2]},"8:342":{"s":[342,-2],"p":[[343,343,344,344,342,342,-12],[343,343,344,344,342,342,-12]],"d":[342,-2]},"8:345":{"s":[345,-2],"p":[[346,346,346,346,348,-2],[348,348,348,348,347,-2]],"d":[346,-2]},"8:349":{"s":[349,-2],"p":[[352,352,353,-2],[352,-2]],"d":[354,-2]},"8:396":{"s":[396,396,396,396,396,396,397,397,397,397,397,397,-24],"p":[[399,-2],[400,-2]],"d":[401,-2]},"8:397":{"s":[397,397,397,397,397,397,-24],"p":[[399,-2],[400,-2]],"d":[401,-2]},"9:313":{"s":[313,313,314,314,315,315,314,314,-16],"p":[],"d":[316,-2]},"9:314":{"s":[314,314,315,315,314,314,-16],"p":[],"d":[316,-2]},"9:335":{"s":[335,335,336,336,-8],"p":[],"d":[339,-2]},"9:336":{"s":[336,336,-8],"p":[],"d":[339,-2]},"9:355":{"s":[355,355,356,356,357,357,-12],"p":[],"d":[358,-2]},"9:356":{"s":[356,356,357,357,-12],"p":[],"d":[358,-2]},"9:382":{"s":[382,382,383,383,384,384,-12],"p":[],"d":[385,-2]},"9:383":{"s":[383,383,384,384,-12],"p":[],"d":[385,-2]},"9:441":{"s":[441,441,441,442,442,442,443,443,443,-18],"p":[],"d":[444,444,445,445,446,446,450,450,451,451,447,447,-20]},"10:370":{"s":[370,-2],"p":[[370,370,370,371,371,371,372,372,372,373,373,373,374,374,374,375,375,375,-12],[375,375,375,376,376,376,377,377,377,378,378,378,378,-2]],"d":[375,-2]},"10:381":{"s":[381,-2],"p":[[380,380,380,380,379,379,379,379,312,312,312,312,315,315,315,315,313,313,313,314,314,314,315,315,315,314,314,314,-24],[312,312,379,379,380,380,381,381,-2]],"d":[316,-2]},"10:386":{"s":[386,-2],"p":[[387,387,387,388,388,388,389,389,389,390,390,390,391,391,391,392,392,392,393,393,393,394,394,394,-24],[390,390,389,389,388,388,387,387,386,386,-2]],"d":[395,-2]},"11:359":{"s":[359,359,359,360,360,360,359,359,359,360,360,360,359,359,359,360,360,360,361,361,362,362,363,363,364,364,-8],"p":[],"d":[365,-2]},"12:355":{"s":[355,355,356,356,357,357,-12],"p":[],"d":[358,-2]},"12:440":{"s":[440,448,449,-4],"p":[],"d":[444,444,445,445,446,446,450,450,451,451,447,447,-20]}};
+  var SPAWN_B4 = {0:0x07,1:0x17,2:0x05,3:0x37,4:0x05,5:0x05,6:0x05,7:0x05,
+                  8:0x05,10:0x17,11:0x37,12:0x8F}; // type9 = 記錄值|0x05
+  var TYPE10_OFFSETS = [120, 100, -90, 110, -120, 40, 80, 60]; // DS:0xA33F
+  // type4 sin/cos 表 DS:0x6F8C/0x708C（振幅64，0x7D84 查表 sar2 後 imul 半徑 sar4）
+  var SIN_TABLE = [0, 1, 3, 4, 6, 7, 9, 10, 12, 14, 15, 17, 18, 20, 21, 23, 24, 25, 27, 28, 30, 31, 32, 34, 35, 36, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 54, 55, 56, 57, 57, 58, 59, 59, 60, 60, 61, 61, 62, 62, 62, 63, 63, 63, 63, 63, 63, 63, 64, 63, 63, 63, 63, 63, 63, 63, 62, 62, 62, 61, 61, 60, 60, 59, 59, 58, 57, 57, 56, 55, 54, 54, 53, 52, 51, 50, 49, 48, 47, 46, 45, 44, 42, 41, 40, 39, 38, 36, 35, 34, 32, 31, 30, 28, 27, 25, 24, 23, 21, 20, 18, 17, 15, 14, 12, 10, 9, 7, 6, 4, 3, 1, -1, -2, -4, -5, -7, -8, -10, -11, -13, -15, -16, -18, -19, -21, -22, -24, -25, -26, -28, -29, -31, -32, -33, -35, -36, -37, -39, -40, -41, -42, -43, -45, -46, -47, -48, -49, -50, -51, -52, -53, -54, -55, -55, -56, -57, -58, -58, -59, -60, -60, -61, -61, -62, -62, -63, -63, -63, -64, -64, -64, -64, -64, -64, -64, -64, -64, -64, -64, -64, -64, -64, -64, -63, -63, -63, -62, -62, -61, -61, -60, -60, -59, -58, -58, -57, -56, -55, -55, -54, -53, -52, -51, -50, -49, -48, -47, -46, -45, -43, -42, -41, -40, -39, -37, -36, -35, -33, -32, -31, -29, -28, -26, -25, -24, -22, -21, -19, -18, -16, -15, -13, -11, -10, -8, -7, -5, -4, -2];
+  var COS_TABLE = [64, 63, 63, 63, 63, 63, 63, 63, 62, 62, 62, 61, 61, 60, 60, 59, 59, 58, 57, 57, 56, 55, 54, 54, 53, 52, 51, 50, 49, 48, 47, 46, 45, 44, 42, 41, 40, 39, 38, 36, 35, 34, 32, 31, 30, 28, 27, 25, 24, 23, 21, 20, 18, 17, 15, 14, 12, 10, 9, 7, 6, 4, 3, 1, 0, -2, -4, -5, -7, -8, -10, -11, -13, -15, -16, -18, -19, -21, -22, -24, -25, -26, -28, -29, -31, -32, -33, -35, -36, -37, -39, -40, -41, -42, -43, -45, -46, -47, -48, -49, -50, -51, -52, -53, -54, -55, -55, -56, -57, -58, -58, -59, -60, -60, -61, -61, -62, -62, -63, -63, -63, -64, -64, -64, -64, -64, -64, -64, -64, -64, -64, -64, -64, -64, -64, -64, -63, -63, -63, -62, -62, -61, -61, -60, -60, -59, -58, -58, -57, -56, -55, -55, -54, -53, -52, -51, -50, -49, -48, -47, -46, -45, -43, -42, -41, -40, -39, -37, -36, -35, -33, -32, -31, -29, -28, -26, -25, -24, -22, -21, -19, -18, -16, -15, -13, -11, -10, -8, -7, -5, -4, -2, 0, 1, 3, 4, 6, 7, 9, 10, 12, 14, 15, 17, 18, 20, 21, 23, 24, 25, 27, 28, 30, 31, 32, 34, 35, 36, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 54, 55, 56, 57, 57, 58, 59, 59, 60, 60, 61, 61, 62, 62, 62, 63, 63, 63, 63, 63, 63, 63];
+  // 一般踩踏 popup 表 DS:0xA3E1（word 偏移 stage+1）：奇數 stage 才出現，
+  // sprite 224/225/301/302/303 非 74-90 分數 sprite，0x8A9F 不加分（僅浮字）
+  var STOMP_POPUP = {1:224, 3:225, 5:301, 7:302, 9:303};
+  // LEVEL6 部件表（每組 2 部件 x,y,sprite；索引3 為受擊閃爍幀）
+  var L6_PARTS_A = [[[937,2004,420],[977,1977,421]],[[930,1958,422],[948,1951,423]],
+                    [[918,1930,424],[950,1948,425]],[[992,1941,438],[0,0,-1]]]; // DS:0xA481 a326
+  var L6_PARTS_B = [[[981,1985,426],[1018,1974,427]],[[1000,1960,428],[1023,1928,429]],
+                    [[985,1947,430],[1023,1960,431]],[[1029,1961,439],[0,0,-1]]]; // DS:0xA4B1 a325
+  var L6_PART_C = [[995,1907,432],[996,1905,433],[996,1907,434]]; // DS:0xA4E1 a324
+  // Kong 五部件複合表 DS:0xA56D 19組[root,body,head,arm,back]，
+  // sprite 含 0x8000 預翻轉；相對座標由偏移查表 DS:0xA6E9 合成
+  // （未翻轉朝左）；序列 DS:0xA423 起 12 入口（第九輪提取）
+  var KONG_COMPOSITE = [[418,410,405,415,416],[418,410,406,413,416],[418,410,406,412,416],[417,409,406,413,33181],[418,411,406,413,33181],[418,409,33176,414,33182],[418,410,408,412,33181],[418,410,405,414,33182],[418,409,405,414,33181],[419,409,405,414,33181],[418,409,405,414,416],[419,409,405,413,416],[419,411,405,414,33181],[419,411,405,413,33181],[419,411,405,413,416],[418,410,408,412,33181],[418,410,407,414,33181],[418,410,407,413,33182],[419,410,405,33184,33181]];
+  var KONG_PART_POS = [[[0,0],[-5,-21],[-10,-43],[-27,-6],[4,-2]],[[0,0],[-5,-21],[-10,-43],[-37,-36],[4,-2]],[[0,0],[-5,-21],[-10,-43],[-35,-41],[4,-2]],[[0,0],[-10,-37],[-11,-61],[-45,-52],[23,-58]],[[0,0],[-10,-24],[-18,-33],[-46,-22],[16,-31]],[[0,0],[-8,-23],[-9,-47],[-50,-46],[36,-51]],[[0,0],[-5,-21],[-10,-43],[-35,-41],[19,-39]],[[0,0],[-5,-21],[-10,-43],[-49,-43],[36,-43]],[[0,0],[-8,-23],[-9,-47],[-50,-46],[25,-44]],[[0,0],[-19,-16],[-20,-40],[-61,-39],[14,-37]],[[0,0],[-8,-23],[-9,-47],[-50,-46],[10,-7]],[[0,0],[-19,-16],[-20,-40],[-54,-31],[-1,0]],[[0,0],[-21,-16],[-29,-25],[-71,-21],[5,-23]],[[0,0],[-21,-16],[-29,-25],[-57,-14],[5,-23]],[[0,0],[-21,-16],[-29,-25],[-57,-14],[-9,14]],[[0,0],[-5,-21],[-10,-43],[-35,-41],[19,-39]],[[0,0],[-5,-21],[-10,-43],[-49,-43],[19,-39]],[[0,0],[-5,-21],[-10,-43],[-37,-36],[36,-43]],[[0,0],[-16,-14],[-21,-36],[-36,8],[8,-32]]];
+  var KONG_SEQS = {
+    0xA423:[0,0,0,0,0,0,64,64,64,64,64,64,-12],
+    0xA430:[0,0,0,64,64,64,-6],
+    0xA437:[16,80,16,17,81,17,16,80,16,17,81,17,16,80,16,17,81,17,0,0,64,64,0,0,64,64,0,0,64,64,0,0,64,64,-34],
+    0xA45A:[3,-1],0xA45C:[4,-1],0xA45E:[7,-1],
+    0xA460:[13,13,13,14,14,14,-6],0xA467:[13,13,12,12,-4],
+    0xA46C:[13,13,14,14,-4],0xA471:[18,18,82,18,14,14,78,14,-8],
+    0xA47A:[5,-1],0xA47C:[5,5,15,15,-4]};
+  // LEVEL A script 資料 DS:0xA500 起（段表 0xA4F5、反應段 0xA530/0xA53C）
+  var LA_SCRIPT = [0, 86, 165, 2, 0, 23, 165, 2, 0, 60, 165, 1, 0, 255, 255, 232, 255, 0, 0, 23, 165, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 232, 3, 3, 3, 253, 3, 3, 3, 3, 3, 3, 3, 241, 0, 0, 255, 3, 3, 254, 3, 0, 0, 0, 3, 3, 3, 3, 0, 254, 0, 3, 3, 3, 0, 0, 3, 3, 3, 231, 4, 4, 4, 4, 4, 4, 4, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 255, 0, 0, 0, 0, 234, 162, 1, 154, 1, 149, 1, 159, 1, 160, 1, 23, 164, 11, 164, 5, 164, 255, 163, 17, 164, 162, 1, 154, 1, 150, 1, 157, 1, 160, 1, 23, 164, 11, 164, 5, 164, 255, 163, 17, 164, 162, 1, 154, 1, 150, 1, 156, 1, 160, 1, 23];
+  var LA_SEGMENTS = [[0xA517,5],[0xA556,1],[0xA517,3],[0xA556,2],[0xA517,2],[0xA53C,1]];
+
+  // ---------------- 關卡狀態 ----------------
+  var lv = null, camX = 0, camY = 0, frame = 0, hScroll = 0;
+  // 第九輪相機狀態（0x5844-0x59B8）：behavior 可變（gate 清除）、
+  // gate byte6 凍結、垂直/水平鎖存與錨點
+  var behState = 0, scrollFreeze = 0, vLatch = 0, vAnchor = 0, hLatch = 0;
+  var player = null, enemies = [], items = [], platforms = [], popups = [];
+  var projectiles = [], particles = [], kong = null, boss = null;
+  var weapon = 0, checkpoint = null, levelTimer = 0;
+  var hasLighter = false, darkness = 0, darknessTarget = 0, shake = 0;
+  var secretState = {}, secretCooldown = 0, gateWindow = 0;
+  var shiftingState = [], type10Rot = 0, type0Alt = 1;
+  var clearDest = null, clearQueue = [], clearFood = null, clearDone = false;
+  var clearSecret = false, clearAnim = null;
+  var projSeq = 0;
+
+  function remapSprite(sprite, offset) {
+    // 載入重映射 0x4363：sprite>=offset ? sprite-offset+312 : sprite
+    return sprite >= offset ? sprite - offset + 312 : sprite;
+  }
+  function loadLevel(idx, preserve) {
+    levelIndex = idx;
+    lv = window.LEVELS[idx];
+    if (!preserve) {
+      lv.tm = lv.tmOrig.slice();
+      // 載入套用秘密外觀磚 sc[0]（0x408E xchg）；命中還原 sc[1]
+      lv.secrets.forEach(function (sc) {
+        if (sc[3] !== 255 && sc[4] !== 255 && sc[4] < lv.height)
+          lv.tm[sc[4] * 256 + sc[3]] = sc[0];
+      });
+    } else if (preserve.tm) lv.tm = preserve.tm;
+    hasLighter = false; darkness = 0; darknessTarget = 0;
+    checkpoint = preserve && checkpoint ? checkpoint : null;
+    levelTimer = 0;
+    popups = []; projectiles = []; particles = [];
+    secretState = (preserve && preserve.secretState) || {};
+    secretCooldown = 0; gateWindow = 0;
+    energy = 3; subEnergy = 0; // 每關 energy=3、subEnergy 清 0（0x5425/0x5496）
+    toolTimer = 0; bonusFlash = 0; gateWindow = 0; // 跨關清除（0x5425）
+    player = {
+      x: lv.start[0], y: lv.start[1], vx: 0, vy: 0, dir: 1,
+      onGround: false, crouch: false, attackTime: 0, attackCd: 0,
+      jumpPhase: 0, invuln: 0, animTime: 0, pantTime: 0, moveTime: 0,
+      dead: 0, deadTimer: 0, runAnim: 0, fallFrames: 0, landRecover: 0,
+      charge: 0, wing: false, wingEnergy: 0, look: false, shift: 0,
+      attackState: 0, attackFrame: 0, attackHitDone: false, stun: 0,
+      skidTime: 0, wingPhase: 0, wingCount: 0, onPlatform: false,
+      animId: -1, seqIdx: 0, curSprite: 9, breatheT: 0, weaponEnt: null,
+      _move: 0, _jumpHeld: false
+    };
+    if (preserve && preserve.checkpoint) {
+      player.x = preserve.checkpoint.x;
+      player.y = preserve.checkpoint.y;
+      checkpoint = preserve.checkpoint;
+    }
+    enemies = lv.enemies.map(function (e, i) {
+      var sprite = remapSprite(e.sprite, lv.enemySpriteOffset);
+      var b4 = e.type === 9 ? (e.unknown1 | 0x05) : (SPAWN_B4[e.type] || 0x05);
+      if (e.type === 9 && idx === 6) b4 |= 0x80; // 第 7 關 type9
+      return {
+        idx: i, type: e.type, sprite: sprite, curSprite: sprite,
+        x: e.x, y: e.y, sx: e.x, sy: e.y, rect: e.rect || null,
+        hp: e.hp !== undefined ? e.hp : e.param5,
+        b4: b4, b6: e.b6 !== undefined ? e.b6 : e.pause,
+        byte7: e.byte7 || 0, scoreIdx: e.scoreIdx !== undefined ? e.scoreIdx : e.score_idx,
+        extra: e.extra || [], flag80: !!e.flag80,
+        vx: 0, vy: 0, state: 0, t: 0, spawned: false,
+        recordAlive: !(preserve && preserve.enemiesDead && preserve.enemiesDead[i]),
+        deadState: false, flashWhite: 0, blink: 0, stompCount: 0,
+        origHp: e.hp !== undefined ? e.hp : e.param5,
+        origB4: b4, misc: 0,
+        seqPhase: -1, seqIdx: 0, eventFlag: false, grounded: false,
+        angle: 0, angleDir: 1, anglePhase: 0, timer2: 0,
+        vxStore: e.type === 9 && e.extra && e.extra[4] !== undefined
+          ? (e.extra[4] > 127 ? e.extra[4] - 256 : e.extra[4]) : 0,
+        fx: e.x * 8, fy: e.y * 8, velx8: 0, vely8: 0, randTimer: 0,
+        _seqEvent: false, _t10placed: false
+      };
+    });
+    items = lv.items.filter(function (it) {
+      return it.sprite !== 32767 && it.sprite !== 65535; // 空槽 0x7FFF
+    }).map(function (it, i) {
+      var taken = false;
+      if (preserve && preserve.itemsTaken) {
+        taken = !!preserve.itemsTaken[it.x + ',' + it.y + ',' + it.sprite];
+        // 例外 sprite 重生不恢復、會重置（0x5171）
+        if ([66, 97, 118, 222, 223, 235, 277].indexOf(it.sprite) >= 0) taken = false;
+      }
+      var spr = it.sprite;
+      // 重生重套出口/檢查點狀態（推導）：99 已拿出口保持綠燈
+      if (preserve && spr === 278 && (toolMask & 2)) spr = 279;
+      if (preserve && checkpoint && spr === 281 &&
+          Math.abs(it.x - checkpoint.x) < 64 && Math.abs(it.y - checkpoint.y) < 64)
+        spr = 280;
+      return { x: it.x, y: it.y, sprite: spr, taken: taken, idx: i,
+               flip: !!it.flip, falling: false, vx: 0, vy: 0, cool: 0 };
+    });
+    platforms = lv.platforms.filter(function (p) { return p.sprite !== 65535; })
+      .map(function (p) {
+        return { x: p.x, y: p.y, sx: p.x, sy: p.y,
+                 sprite: remapSprite(p.sprite, lv.enemySpriteOffset),
+                 behavior: p.behavior, speed: p.speed, distance: p.distance,
+                 dropDelay: p.drop_delay !== undefined ? p.drop_delay : p.dropDelay,
+                 t: 0, dx: 0, dy: 0, falling: false, vy: 0, standTime: 0,
+                 vel: 0, counter: 0, phase: 0, state8: 0, delay: 0 };
+      });
+    shiftingState = (preserve && preserve.shiftingState) ? preserve.shiftingState
+      : lv.shifting.filter(function (r) { return r[0] !== 255; })
+        .map(function (r) {
+          return { rec: r, steps: r[8], active: false, done: false };
+        });
+    kong = null; boss = null;
+    behState = lv.scrollBehavior; scrollFreeze = 0;
+    vLatch = 0; hLatch = 0; hScroll = 0;
+    if (lv.kong && lv.kong.state === 0) { // 通用 Kong（LEVEL3/9）
+      kong = { x: lv.kong.x, y: lv.kong.y, left: lv.kong.left,
+               right: lv.kong.right, param: lv.kong.param,
+               health: lv.kong.health, maxHealth: lv.kong.health,
+               state: 0, vx: 0, vy: 0, timer: 0, anger: 0, hitCd: 0, lastHitFrame: -1000,
+               flash: 0, dead: false, grounded: false,
+               seqTarget: 0xA423, seqPrev: 0xA423, seqCursor: 0,
+               group: 0, seqByte: 0, parts: [] };
+      buildKongParts(kong);
+    } else if (idx === 5) { // LEVEL6 特殊實體（0x6F65，部件 x918-1030）
+      // gate 前不啟動（0x6A3B：behavior&0xFE==0 才跑）；計數器初值
+      // 於 gate 觸發時寫入（0x55B0）：hits=5、a326=1、a327=110、a328=8
+      boss = { kind: 'level6', x: 970, y: 1960, health: 150, active: false,
+               stage: 0, hits: 5, timer: 0, hitCd: 0, flash: 0, dead: false,
+               a320: 0, a324: 0, a325: 0, a326: 1, a327: 110, a328: 8,
+               parts: [] };
+      updateBossParts();
+    } else if (idx === 9) { // LEVEL A script boss（0x6D0E，health 24）
+      boss = { kind: 'levelA', x: 210, y: 80, health: 24, timer: 0,
+               hitCd: 0, flash: 0, dead: false, segIdx: 0, scriptPtr: null,
+               delay: 0, counter: 3, frameVal: 0 };
+    }
+    initCamera();
+    setState('play');
+    paused = false;
+    syncPauseBtn();
+    playMusic(lv.music);
+  }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function maxCamX() {
+    var hard = 236 * 16;
+    if (lv && player && player.x <= (lv.scrollLimit + 20) * 16) {
+      return Math.min(hard, lv.scrollLimit * 16);
+    }
+    return hard;
+  }
+  function maxCamY() { return Math.max(0, (lv.height - 11) * 16); }
+  function vScrollStep(d) {
+    if (d <= 5) return 1;
+    if (d <= 23) return 2;
+    if (d <= 50) return 3;
+    if (d <= 63) return 4;
+    if (d <= 72) return 5;
+    if (d <= 79) return 6;
+    if (d <= 85) return 7;
+    if (d <= 88) return 8;
+    if (d <= 91) return 9;
+    if (d <= 93) return 10;
+    if (d <= 95) return 11;
+    if (d === 96) return 12;
+    if (d === 97) return 13;
+    if (d === 98) return 14;
+    return 16;
+  }
+  // 相機（第九輪照 0x5844-0x59B8 轉寫）：鎖存式錨點＋軟上限閘門。
+  // scrollLimitY 不是 maxCamY：淺層（player.y<=(L+11)*16）下捲只在
+  // camTileY<=L 時允許、camTileY>=L+2 鎖存中強制上捲；深層解除。
+  function camTileX() { return Math.floor(camX / 16); }
+  function camTileY() { return Math.floor(camY / 16); }
+  function scrollDownPx(dl) { // 下捲原語 0x358E，false=被硬上限擋
+    if (camTileY() >= lv.height - 11) return false;
+    camY += dl;
+    if (camTileY() >= lv.height - 11) camY = maxCamY();
+    return true;
+  }
+  function scrollUpPx(dl) { // 上捲原語 0x3544（camTileY=0 即擋，原版怪癖）
+    if (camTileY() === 0) return false;
+    camY -= dl; return true;
+  }
+  function scrollRightTile() { // 右捲原語 0x3616，水平軟上限同構
+    var cap = (lv.scrollLimit < Math.floor(player.x / 16) - 20)
+      ? 236 : lv.scrollLimit;
+    if (camTileX() >= cap) return false;
+    camX += 16; return true;
+  }
+  function scrollLeftTile() {
+    if (camTileX() === 0) return false;
+    camX -= 16; return true;
+  }
+  function vStepAlt(d) { // 前景副表 DS:0x7946（畫面有前景磚時步長較快）
+    if (d <= 3) return 1; if (d <= 7) return 2; if (d <= 9) return 3;
+    if (d <= 11) return 4; if (d === 12) return 5; if (d === 13) return 6;
+    if (d === 14) return 7; if (d === 15) return 8; if (d <= 19) return 9;
+    if (d <= 26) return 10; if (d <= 35) return 11; if (d <= 48) return 12;
+    if (d <= 65) return 13; if (d <= 89) return 14; if (d <= 99) return 15;
+    return 16;
+  }
+  function viewHasForeground() { // [2DF0] 對應推導：畫面內有 p2 bit0x40 磚
+    var tx0 = camTileX(), ty0 = camTileY();
+    for (var y = ty0; y < ty0 + 11 && y < lv.height; y++)
+      for (var x = tx0; x < tx0 + 20 && x < 256; x++)
+        if (lv.props[2][tileAt(x, y)] & 0x40) return true;
+    return false;
+  }
+  function vStep(dist) {
+    if (dist < 0) dist = 0; // 原版索引表前位元組，未擬合（明標差異）
+    return viewHasForeground() ? vStepAlt(dist) : vScrollStep(dist);
+  }
+  function updateCameraV(snap) {
+    if (!snap && (behState & 4)) { scrollDownPx(1); return; } // 自動下捲
+    if (player.vy === 0) vLatch = 0;
+    var dy = Math.floor(player.y / 16) - camTileY();
+    function setA(a) { vAnchor = a; vLatch = (vLatch + 1) & 0xFF; }
+    if (player.vy !== 0) {
+      if (dy >= 9) setA(3); else if (dy <= 2) setA(8);
+    } else if (!(behState & 1)) {
+      if (dy >= 10) setA(9); else if (dy <= 3) setA(8);
+    } else {
+      if (dy >= 8) setA(7); else if (dy <= 5) setA(6);
+    }
+    if (!vLatch) return;
+    var L = lv.scrollLimitY, sub = camY - camTileY() * 16;
+    var shallow = player.y <= (L + 11) * 16;
+    if (shallow && camTileY() >= L + 2) { // 強制上捲（不看 anchor/dy）
+      var dl = snap ? 16
+        : vStep((camTileY() + vAnchor) * 16 - (player.y - sub));
+      if (!scrollUpPx(dl)) vLatch = 0;
+      return;
+    }
+    if (vAnchor === dy) { vLatch = 0; return; }
+    if (vAnchor > dy) {
+      var dl2 = snap ? 16
+        : vStep((camTileY() + vAnchor) * 16 - (player.y - sub));
+      if (!scrollUpPx(dl2)) vLatch = 0;
+    } else {
+      if (shallow && camTileY() > L) { vLatch = 0; return; } // 軟閘門
+      var dl3 = snap ? 16
+        : vStep((player.y - sub) - (camTileY() + vAnchor) * 16);
+      if (!scrollDownPx(dl3)) vLatch = 0;
+    }
+  }
+  function updateCameraH() {
+    var dx = Math.floor(player.x / 16) - camTileX();
+    if (dx >= 0 && dx < 20 && !player.onPlatform && player.vx === 0) {
+      hLatch = 0; return;
+    }
+    if (hLatch === 0) {
+      if (player.vx > 0) { if (dx >= 16) hLatch = 1; }
+      else if (player.vx < 0) { if (dx <= 4) hLatch = 2; }
+      else if (dx >= 16) hLatch = 1;
+      else if (dx <= 4) hLatch = 2;
+      return; // 觸發幀不捲
+    }
+    if (hLatch === 1) {
+      if (dx <= 5) { hLatch = 0; return; }
+      if (!scrollRightTile()) hLatch = 0;
+    } else {
+      if (dx >= 15) { hLatch = 0; return; }
+      if (!scrollLeftTile()) hLatch = 0;
+    }
+  }
+  function updateCameraSnap(snap) {
+    if (scrollFreeze) return;
+    if (!(behState & 2)) updateCameraH(); // 水平先於垂直
+    updateCameraV(snap);
+  }
+  function updateCamera() {
+    // look 捲動（0x5F93）：bit1 或凍結時不捲，走原語受軟上限
+    if (player.look && player.onGround && !(behState & 2) && !scrollFreeze) {
+      var dx = Math.floor(player.x / 16) - camTileX();
+      if (player.dir > 0 && dx > 2) scrollRightTile();
+      else if (player.dir < 0 && dx < 17) scrollLeftTile();
+    }
+    updateCameraSnap(false);
+    camX = clamp(camX, 0, 236 * 16);
+    camY = clamp(camY, 0, maxCamY()); // 保險 clamp 只到硬上限
+  }
+  function initCamera() { // 0x3CD3 snap 迴圈（軟上限生效）
+    camX = 0; camY = 0; vLatch = 0; hLatch = 0; hScroll = 0;
+    if (scrollFreeze) return;
+    var guard = 0;
+    do { updateCameraSnap(true); }
+    while ((vLatch || hLatch) && ++guard < 10000);
+    if (!(behState & 2) && Math.floor(player.x / 16) - camTileX() >= 12)
+      for (var i = 0; i < 10; i++) scrollRightTile();
+  }
+
+  // ---------------- Tile 屬性 ----------------
+  // p0: 1 側牆、2 即死；p1: 1-5 地面（2/3/4 摩擦 shift 1/2/3）、6 即死；
+  // p2: 低 nibble 1 天花板、2 即死，bit0x40 前景、0x20 秘密、0x10 塵土；
+  // p3: 斜坡高度（0x6821 公式）。
+  function tileAt(tx, ty) {
+    if (tx < 0 || tx >= 256 || ty < 0 || ty >= lv.height) return 0;
+    return lv.tm[ty * 256 + tx];
+  }
+  function propAt(tx, ty, which) {
+    return lv.props[which][tileAt(tx, ty)];
+  }
+  function slopeHeight(px, p3) {
+    if (!(p3 & 0x30)) return 0;
+    var t = Math.floor((px % 16) / 3);
+    return (p3 & 0x10) ? (p3 & 15) + t : (p3 & 15) - t;
+  }
+  function groundYAt(px, py) {
+    var tx = Math.floor(px / 16), ty = Math.floor(py / 16);
+    for (var y = Math.max(0, ty); y < lv.height; y++) {
+      var top = propAt(tx, y, 1);
+      if (top >= 1 && top <= 5) {
+        return y * 16 + slopeHeight(px, propAt(tx, y, 3));
+      }
+    }
+    return lv.height * 16 + 64;
+  }
+  function groundShiftAt(px, py) {
+    var tx = Math.floor(px / 16), ty = Math.floor(py / 16);
+    for (var y = Math.max(0, ty); y < lv.height; y++) {
+      var top = propAt(tx, y, 1);
+      if (top >= 1 && top <= 5) {
+        return top === 2 ? 1 : top === 3 ? 2 : top === 4 ? 3 : 0;
+      }
+    }
+    return 0;
+  }
+  function solidAt(px, py) { // p0=1 側牆（0x6740）
+    return propAt(Math.floor(px / 16), Math.floor(py / 16), 0) === 1;
+  }
+  function ceilingAt(px, py) { // p2 低 nibble 1（0x687A）
+    return (propAt(Math.floor(px / 16), Math.floor(py / 16), 2) & 15) === 1;
+  }
+  // 即死磚三路徑（0x67B6，不扣 energy），採樣照原版 0x5CA6：
+  // p1=6 只查腳下磚 (xtile,ytile)；p2 低 nibble=2 查頭列 (xtile,ytile-1)
+  // 且 vy<=0；p0=2 查側欄 x±9（vx=0 查中心欄）ytile-1..ytile-3 列。
+  // 第十輪修正：舊版兩點各查三表，頭列 p1=6 假陽性（擊退掃過尖刺即死）。
+  function deadlyTileCheck(p) {
+    var xt = Math.floor(p.x / 16), yt = Math.floor(p.y / 16);
+    if (propAt(xt, yt, 1) === 6) return true;
+    if (p.vy <= 0 && (propAt(xt, yt - 1, 2) & 15) === 2) return true;
+    var sx = Math.floor((p.x + (p.vx > 0 ? 9 : p.vx < 0 ? -9 : 0)) / 16);
+    for (var r = yt - 1; r >= yt - 3; r--)
+      if (propAt(sx, r, 0) === 2) return true;
+    return false;
+  }
+  function addScore(v) {
+    score += v;
+    while (score >= next1Up) {
+      next1Up += 250000;
+      lives = Math.min(99, lives + 1);
+      if (player) addPopupSprite(227, player.x, player.y - 48);
+    }
+  }
+  function addPopupSprite(sprite, x, y, life) {
+    popups.push({ x: x, y: y, sprite: sprite, t: 0, life: life || 44 });
+  }
+  function spawnParticles(x, y, count, sprite) {
+    for (var i = 0; i < count; i++) {
+      particles.push({ x: x, y: y, sprite: sprite || 70,
+                       vx: (i % 2 === 0 ? 48 : -48), vy: -128, t: 0, life: 60 });
+    }
+  }
+
+  // ---------------- 受傷 / 死亡 / 重生 ----------------
+  function hurtPlayer(source, fromX) {
+    var p = player;
+    if (p.invuln > 0 || p.dead) return;
+    if (cheat.invincible) return; // 追加作弊：無敵不受傷（不扣血不擊退）
+    // 擊退先於扣 energy（0x85BB）：vy=-128、vx=-4*原vx、硬直約23幀、無敵44
+    // 擊退強度為追加物理參數（預設100%=原版值）
+    p.vy = Math.round(-128 * PHYS.knockback / 100);
+    p.vx = Math.round((source === 'kong' ? (p.x < fromX ? -128 : 128)
+                                          : -4 * p.vx) * PHYS.knockback / 100);
+    p.invuln = 44; p.stun = 23; p._hurtFrame = frame;
+    p.attackState = 0; p.attackTime = 0; // 跳躍 phase 不重置（0x85BB）
+    var hadWing = p.wing;
+    if (p.wing) { p.wing = false; p.wingPhase = 0; } // 受傷清翅膀（0x85E9）
+    playSfx(source === 'kong' ? 1 : 9); // 敵人接觸 9、Kong 身體 1
+    if (source === 'kong') {
+      // Kong 接觸扣 subEnergy 借位（0x8424）、shift=3、翅膀保留
+      if (hadWing) { p.wing = true; }
+      p.shift = 3;
+      if (!cheat.noDmg) { subEnergy--;
+      if (subEnergy < 0) { subEnergy = 5; energy--; } }
+    } else if (!hadWing && !cheat.noDmg) energy--; // 翅膀中只失翅膀不扣（0x85E9）
+    if (energy < 0) killPlayer();
+  }
+  function killPlayer() {
+    var p = player;
+    if (p.dead) return;
+    p.dead = 1;
+    p.deadTimer = 0;
+    p.deadVy = 15;
+    p.vx = (p.x - camX < 170) ? 5 : -5; // 朝畫面中心欄+10 方向
+    // 原版 0x67BA：lives=0 時不扣命不清 energy、設 gameover；否則扣命+energy=0
+    if (!cheat.infLives && (lives <= 0 || p._forceGameOver)) {
+      p._forceGameOver = true;
+    } else {
+      energy = 0;
+      if (!cheat.infLives) lives--; // 死亡開始即扣；無限命作弊不扣
+    }
+    playSfx(7); // 死亡音效 7，不切音樂
+  }
+  function respawn() {
+    if (player._forceGameOver || lives < 0) {
+      setState('gameover');
+      playMusic('BOULA');
+      return;
+    }
+    // 保存道具/敵人狀態重載本關（0x5171），例外 sprite 在 loadLevel 重置
+    var itemsTaken = {};
+    items.forEach(function (it) {
+      if (it.taken) itemsTaken[it.x + ',' + it.y + ',' + it.sprite] = true;
+    });
+    var enemiesDead = {};
+    enemies.forEach(function (e) { if (!e.recordAlive) enemiesDead[e.idx] = true; });
+    var keepCheckpoint = checkpoint;
+    loadLevel(levelIndex, { itemsTaken: itemsTaken, enemiesDead: enemiesDead,
+                            checkpoint: keepCheckpoint,
+                            secretState: secretState,
+                            shiftingState: shiftingState,
+                            tm: lv.tm });
+  }
+
+  // ---------------- 玩家動畫（第六輪：序列狀態機） ----------------
+  function advancePlayerSeq(id) {
+    var p = player;
+    if (p.animId !== id) { p.animId = id; p.seqIdx = 0; } // 狀態改變重置（0x657B）
+    var q = PLAYER_SEQ[id];
+    p.curSprite = q.s[Math.min(p.seqIdx, q.s.length - 1)];
+    p.seqIdx++;
+    if (p.seqIdx >= q.s.length) p.seqIdx = q.loop;
+    return p.curSprite;
+  }
+  function weaponEntFor(spr) {
+    var p = player;
+    if (p.wing) return null; // 翅膀近戰停用（0x8B1F）
+    if (weapon < 2 && p.fallFrames > 0) return null; // 落下攻擊無武器（0x6285）
+    var e = WEAPON_ENT[weapon][spr];
+    if (!e) return null; // 武器2/3 上攻圖38 無此格（0x62EE）
+    return { sprite: e[0],
+             x: p.x + (p.vx >> 4) + p.dir * e[1],
+             y: p.y + (p.vy >> 4) + e[2] };
+  }
+  function attackEvent() {
+    // 末格旗標 0x40：冷卻/音效/衝量/投射物（0x61D3-0x6285）
+    var p = player;
+    p.attackCd = Math.round((WEAPON_CD[weapon] || 2) * PHYS.atkCd / 100); // 追加參數，預設100%
+    playSfx(WEAPON_SFX[weapon]);
+    if (!p.onPlatform) {
+      p.vy += p.attackState === 3 ? -32 : (p.attackState === 7 ? -48 : 0);
+      if (p.attackState === 7)
+        particles.push({ x: p.x, y: p.y - 2, sprite: 53, vx: 0, vy: -16,
+                         t: 0, life: 16 });
+      if (p.vy < 0) p.onGround = false;
+    }
+    if (weapon >= 2 && projectiles.length < 4) {
+      var spr = PLAYER_SEQ[p.attackState].s[p.attackFrame];
+      var we = weaponEntFor(spr);
+      var vx = p.dir * 208, vy = weapon === 2 ? -64 : -32;
+      projectiles.push({ id: ++projSeq,
+        x: (we ? we.x : p.x) + (vx >> 4), y: (we ? we.y : p.y - 24) + (vy >> 4),
+        vx: vx, vy: vy, type: weapon === 2 ? 0 : 1,
+        sprite: weapon === 2 ? 67 : 274, t: 0,
+        dmg: WEAPON_DMG[weapon] * (p.charge !== 0 ? 4 : 1) });
+    }
+  }
+  function updatePlayerAnim() {
+    var p = player, move = p._move || 0;
+    if (p.dead) { p.curSprite = 33; p.weaponEnt = null; return; }
+    if (p.stun > 0) { advancePlayerSeq(8); p.weaponEnt = null; return; }
+    if (p.attackState) {
+      p.animId = p.attackState;
+      p.curSprite = PLAYER_SEQ[p.attackState].s[p.attackFrame];
+      p.weaponEnt = p.attackHitDone ? null : weaponEntFor(p.curSprite);
+      return;
+    }
+    p.weaponEnt = null;
+    if (p.wing) {
+      if (!p.onGround) { // 空中覆寫 vy<0=45、vy>=0=46（0x65CA）
+        p.animId = -2; p.curSprite = p.vy < 0 ? 45 : 46;
+      } else if (move !== 0) advancePlayerSeq(33);
+      else advancePlayerSeq(32);
+      return;
+    }
+    if (!p.onGround) {
+      if (p._landBounce) { p._landBounce = false; p.animId = -4; p.curSprite = 12; return; }
+      if (p.vy > 0) { // 落下覆寫（0x65BC，13 從第13落下幀起）
+        p.animId = -3; p.curSprite = p.fallFrames > 12 ? 13 : 12; return;
+      }
+      if (p._jumpHeld) { advancePlayerSeq(2); return; }
+      if (p.crouch) { advancePlayerSeq(5); return; }
+      if (move !== 0) { advancePlayerSeq(1); return; }
+      return; // 空中 idle 不換圖（0x5F03）
+    }
+    if (p.crouch && move !== 0 && Math.abs(p.vx) <= 32) { advancePlayerSeq(4); return; }
+    if (p.crouch) { advancePlayerSeq(5); return; }
+    if (move !== 0) { advancePlayerSeq(1); return; }
+    // idle 分流（0x5EEB）
+    if (Math.abs(p.vx) >= 8 && (p.vx > 0) === (p.dir > 0)) {
+      advancePlayerSeq(18); // 放開方向向前滑行 skid
+      if (frame % 4 === 0)
+        particles.push({ x: p.x, y: p.y, sprite: 53, vx: 0, vy: 0, t: 0, life: 20 });
+      return;
+    }
+    if (p.vx !== 0) { p.animId = 0; p.seqIdx = 0; p.curSprite = 9; return; }
+    if (p.moveTime >= 30 && !p.look) {
+      advancePlayerSeq(16); // pant，計數 -3/幀（0x5F70）
+      p.moveTime = Math.max(0, p.moveTime - 3);
+      return;
+    }
+    if (p.look && !p.onPlatform) { advancePlayerSeq(19); return; }
+    var bt = p.breatheT & 0x1FF; // 呼吸時窗 DS:0x79DC（計時來源推定每幀+1）
+    if ((bt >= 16 && bt < 96) || (bt >= 128 && bt < 176)) {
+      advancePlayerSeq(17); return;
+    }
+    p.animId = 0; p.seqIdx = 0; p.curSprite = 9;
+  }
+
+  // ---------------- 玩家更新 ----------------
+  // 輸入表 DS:0x7B7B（右16/左8/上4/下2/攻擊1，不對稱原樣）
+  var INPUT_STATE = [0,3,5,7,2,6,0,0, 1,3,4,7,2,6,1,0,
+                     1,3,4,7,2,6,0,0, 0,0,0,0,0,0,0,0];
+  function updatePlayer() {
+    var p = player;
+    p.animTime++;
+    p.breatheT++;
+    if (p.invuln > 0 && p._hurtFrame !== frame) p.invuln--;
+    if (p.bonusFlashT > 0) p.bonusFlashT--;
+    if (bonusFlash > 0) bonusFlash--;
+    if (toolTimer > 0) { toolTimer--; if (toolTimer === 7) shake = Math.max(shake, 9); }
+    if (secretCooldown > 0) secretCooldown--;
+    darkness += clamp(darknessTarget - darkness, -0.02, 0.02);
+    if (pressed.f2) { // 原版 0x5A8C：設 gameover 旗標，死亡中亦可觸發
+      p._forceGameOver = true;
+      if (!p.dead) killPlayer();
+      return;
+    }
+    if (p.dead) {
+      p.curSprite = 33; p.weaponEnt = null;
+      p.deadTimer++;
+      p.x += p.vx;
+      p.deadVy = Math.max(-16, p.deadVy - 1);
+      p.y -= p.deadVy;
+      if (p.deadTimer >= 60) respawn();
+      return;
+    }
+    if (pressed.f1) { killPlayer(); return; }
+    if (p.onGround && p.landRecover > 0) p.landRecover--;
+    if (p.stun > 0 && p._hurtFrame !== frame) p.stun--;
+
+    // 攻擊推進（閂鎖 6BCC），事件在末格（0x61D3）
+    var atkLen = (p.attackState === 6 || p.attackState === 7) ? 9 : 7;
+    if (p.attackState) {
+      p.attackFrame++;
+      if (p.attackFrame === atkLen - 1) attackEvent();
+      if (p.attackFrame >= atkLen) { p.attackState = 0; p.attackFrame = 0; }
+    }
+    p.attackTime = p.attackState ? atkLen - p.attackFrame : 0;
+
+    // 面向先更新，冷卻/攻擊/硬直中照翻（0x5AD6）
+    if (keys.right && !keys.left) p.dir = 1;
+    else if (keys.left && !keys.right) p.dir = -1;
+    var bits = (keys.right ? 16 : 0) | (keys.left ? 8 : 0) |
+               (keys.jump ? 4 : 0) | (keys.down ? 2 : 0) |
+               (keys.attack ? 1 : 0);
+    var stateId = INPUT_STATE[bits];
+    if (p.attackCd > 0) stateId = 0; // 冷卻中輸入歸零（0x5B31）
+    if (p.attackState) stateId = p.attackState; // 閂鎖 divert（0x61A3）
+    if (p.stun > 0) stateId = 8; // 無敵>=22 強制狀態8（0x5B42）
+    var dirHeld = !!(keys.right || keys.left);
+    var move = (stateId === 1 || stateId === 4) ? p.dir : 0;
+    if (stateId === 2 && dirHeld && !(keys.right && keys.left)) move = p.dir;
+    p.look = stateId === 0 && !!(keys.look || (keys.left && keys.right));
+    p.crouch = (stateId === 5 || stateId === 4);
+    p._stateId = stateId;
+    var gateSet = false;
+    if (p.onPlatform) p.shift = 0;
+    else if (p.onGround) p.shift = groundShiftAt(p.x, p.y);
+    // 追加物理參數（預設＝原版 16/12/80，shift 地面摩擦等級照原版）
+    var accel = Math.round(PHYS.accel / (1 << p.shift));
+    var friction = Math.round(PHYS.friction / (1 << p.shift));
+    var maxSpd = PHYS.maxSpeed;
+    var crouchSpd = Math.round(maxSpd * 0.4); // 原版 32
+    var jumpSpd = Math.round(maxSpd * 0.6);   // 原版 48
+    function applyFriction() {
+      if (p.vx > 0) p.vx = Math.max(0, p.vx - friction);
+      else if (p.vx < 0) p.vx = Math.min(0, p.vx + friction);
+    }
+    // 翅膀空中相位：handler 不分派（0x5B7A）
+    var wingAir = p.wing && p.wingPhase === 1 && !p.onGround;
+    if (wingAir) {
+      if (dirHeld && !(keys.right && keys.left))
+        p.vx = clamp(p.vx + p.dir * accel, -maxSpd, maxSpd);
+      else p.vx = clamp(p.vx, -maxSpd, maxSpd);
+      if (keys.down) { // 俯衝：重力恢復（0x5C0E），耐力回復
+        p.wingDive = true;
+        p.wingEnergy = Math.min(24, p.wingEnergy + 1);
+      } else {
+        p.wingDive = false;
+        if (keys.jump && p.wingEnergy > 0) {
+          p.wingTick = (p.wingTick || 0) + 1;
+          if (p.wingTick >= 4) { p.vy = -64; p.wingEnergy--; p.wingTick = 0; }
+        }
+      }
+    } else if (p.wing && stateId !== 1 && stateId !== 2) {
+      // 翅膀地面：其餘輸入走蹲下 handler（DS:0x7D6B），無攻擊
+      applyFriction();
+      p.charge = Math.min(50, p.charge + 2);
+      gateWindow = 4; gateSet = true;
+      p.crouch = true;
+    } else {
+      switch (stateId) {
+        case 1: // 移動
+          p.vx = clamp(p.vx + p.dir * accel, -maxSpd, maxSpd);
+          p.moveTime = Math.min(255, p.moveTime + 1);
+          if (p.wing && Math.abs(p.vx) >= Math.round(maxSpd * 0.8))
+            p.wingCount = Math.min(24, p.wingCount + 1);
+          break;
+        case 4: // 蹲走
+          p.moveTime = 0;
+          p.charge = Math.min(50, p.charge + 2);
+          gateWindow = 4; gateSet = true;
+          if (Math.abs(p.vx) > crouchSpd) applyFriction();
+          else p.vx = clamp(p.vx + p.dir * accel, -crouchSpd, crouchSpd);
+          break;
+        case 5: // 蹲下（含空中）
+          applyFriction();
+          p.charge = Math.min(50, p.charge + 2);
+          gateWindow = 4; gateSet = true;
+          break;
+        case 2: // 跳躍水平段（0x6180 無號比較夾48）
+          if (p.wing) {
+            // 起飛需助跑累積24（0x6123），否則蹲下 handler
+            if (p.onGround && p.wingCount >= 24) {
+              p.wingPhase = 1; p.wingEnergy = 24; p.wingTick = 0;
+              p.y -= 3; p.onGround = false; p.vy = -64;
+            } else if (p.onGround) {
+              applyFriction();
+              p.charge = Math.min(50, p.charge + 2);
+              p.crouch = true;
+            }
+          } else if (dirHeld && !(keys.right && keys.left) &&
+                     p.vx >= 0 && p.vx < jumpSpd) {
+            p.vx = clamp(p.vx + p.dir * accel, -jumpSpd, jumpSpd);
+          } else if (p.vx >= jumpSpd || p.vx < 0) {
+            p.vx += (p.vx > 0 ? -friction : friction);
+          }
+          break;
+        case 3: case 6: case 7: // 攻擊 handler 摩擦（0x61AC）
+          applyFriction();
+          p.moveTime = Math.min(255, p.moveTime + 1);
+          if (!p.attackState && !p.wing) {
+            p.attackState = stateId;
+            p.attackFrame = 0; p.attackHitDone = false;
+            p.attackTime = stateId === 3 ? 7 : 9;
+          }
+          break;
+        default: // idle / 受傷：摩擦（空中亦然 0x5F00/0x5EDE）
+          applyFriction();
+          break;
+      }
+    }
+    if (p.charge > 0) p.charge--; // 每幀末-1（0x5C5A）
+
+    // 跳躍表（0x6140）：僅狀態2，冷卻/攻擊/蹲下不套
+    var jumpHeld = stateId === 2 && !p.wing;
+    p._move = move; p._jumpHeld = jumpHeld;
+    // 追加作弊：連續跳躍——空中放開再按跳（上升緣）重啟跳躍表，不限次數；
+    // 翅膀飛行（wingAir）與受傷硬直中不作用，選單文字已標明
+    if (cheat.multiJump && jumpHeld && !p._jumpPrev && !p.onGround &&
+        !p.wing && p.stun === 0 && !p.dead) {
+      p.jumpPhase = 0; p.vy = 0; p.fallFrames = 0;
+    }
+    p._jumpPrev = jumpHeld;
+    if (jumpHeld && p.onGround && p.landRecover === 0) {
+      p.jumpPhase = 0; p.onGround = false;
+    }
+    if (jumpHeld && !p.onGround) {
+      if (p.jumpPhase < JUMP_TABLE.length) {
+        // 跳躍力為追加參數（預設100%=原版跳躍表）
+        p.vy += Math.round(JUMP_TABLE[p.jumpPhase] * PHYS.jumpPower / 100);
+        p.jumpPhase++;
+      } else if (p.jumpPhase < JUMP_TABLE.length + PHYS.hang) {
+        p.vy += Math.round(PHYS.gravity * 0.25); // 滯空（追加，預設0幀）
+        p.jumpPhase++;
+      } else {
+        p.vy = Math.min(PHYS.fallMax, p.vy + PHYS.gravity);
+      }
+    }
+
+    // 水平積分 + 側牆
+    var nx = p.x + (p.vx >> 4);
+    function wallAt(px) {
+      return solidAt(px, p.y - 4) || solidAt(px, p.y - 20) || solidAt(px, p.y - 34);
+    }
+    if (p.vx > 0 && wallAt(nx + 9)) { nx = p.x; p.vx = 0; }
+    else if (p.vx < 0 && wallAt(nx - 9)) { nx = p.x; p.vx = 0; }
+    if (nx >= 8 && nx < 0xFF8 && nx < (lv.scrollLimit + 20) * 16) p.x = nx;
+    // 空中加速/夾限（0x65BC）：方向按住加速，夾限恆套（含擊退）
+    if (!p.onGround && !wingAir) {
+      if (dirHeld && !(keys.right && keys.left) && stateId !== 8)
+        p.vx = clamp(p.vx + p.dir * accel, -maxSpd, maxSpd);
+      else p.vx = clamp(p.vx, -maxSpd, maxSpd);
+    }
+
+    // 垂直積分 + 地面
+    var wasGround = p.onGround, vyBefore = p.vy;
+    if (!p.onGround && p.vy > 0) { p.fallFrames++; p.landRecover = 6; }
+    if (wasGround) p._fallStartY = p.y;
+    p.y += p.vy >> 4;
+    var gy = groundYAt(p.x, p.y);
+    var plat = platformUnder(p);
+    p.onPlatform = !!plat;
+    if (plat) gy = Math.min(gy, plat.y);
+    if (p.vy >= 0 && p.y >= gy && gy - p.y < 24) {
+      var drop = p.y - (p._fallStartY !== undefined ? p._fallStartY : p.y);
+      p.y = gy;
+      if (!wasGround) {
+        if (p.fallFrames > 4)
+          particles.push({ x: p.x, y: p.y - 2, sprite: 53, vx: 32, vy: -16, t: 0, life: 16 });
+        if (p.fallFrames >= 20 && vyBefore > 160 && drop >= 32)
+          shake = Math.max(shake, 8);
+        if (p.fallFrames > 10 && drop >= 32 && vyBefore >= 80 && !plat) {
+          if ((behState & 1) === 0) {
+            p.vy = -32; p.onGround = false;
+          } else {
+            p.onGround = true; // bit0：vy 保留一幀（0x66C1）
+            p._landRetain = true;
+          }
+          p.fallFrames = 0;
+          p._landBounce = true;
+        } else {
+          p.vy = 0; p.onGround = true; p.jumpPhase = 0; p.fallFrames = 0;
+        }
+        if (p.wing) { p.wingPhase = 0; p.wingDive = false; }
+      } else {
+        if (p._landRetain) { p._landRetain = false; }
+        p.vy = 0; p.onGround = true; p.jumpPhase = 0;
+      }
+      if (plat && p.onGround) p.x += plat.dx; // y 已貼平台頂，不重複計 dy
+    } else if (p.y < gy - 2) {
+      p.onGround = false;
+    }
+    if (p.vy < 0) {
+      if (ceilingAt(p.x, p.y - 34) || solidAt(p.x, p.y - 34)) {
+        p.vy = 0; // phase 不重置（0x687A）
+        p.y = Math.floor((p.y - 34) / 16) * 16 + 16 + 34;
+      }
+      p.onGround = false;
+    }
+    // 空中重力無條件（0x65BC->0x6510）：vy=0 照加，第七輪根因修復
+    if (!p.onGround) {
+      if (p.wing && p.wingPhase === 1 && !p.wingDive)
+        p.vy = Math.min(24, p.vy + 4);
+      else
+        p.vy = Math.min(PHYS.fallMax, p.vy + PHYS.gravity);
+      if (p.wing && p.vy > 160) p.wingPhase = 1; // 高速落下進相位（0x5C0E）
+    }
+    if (p.onGround && (propAt(Math.floor(p.x / 16), Math.floor(p.y / 16), 2) & 0x10) &&
+        frame % 4 === 0) {
+      particles.push({ x: p.x, y: p.y - 2, sprite: 53, vx: -p.dir * 16, vy: -16, t: 0, life: 16 });
+    }
+    if (deadlyTileCheck(p)) { killPlayer(); return; }
+    var camTileX = Math.floor(camX / 16), camTileY = Math.floor(camY / 16);
+    var pTileX = Math.floor(p.x / 16), pTileY = Math.floor(p.y / 16);
+    if (Math.abs(pTileY - camTileY) > 11 || Math.abs(pTileX - camTileX) > 20 ||
+        p.y < 0 || p.y > (lv.height + 1) * 16 ||
+        ((behState & 4) && p.y < camY)) {
+      if (levelIndex === 14) {
+        setState('theend'); playMusic('FINAL');
+      } else killPlayer();
+      return;
+    }
+    if (gateWindow > 0) gateWindow--; // 尾段飽和遞減（0x5C82）：蹲下幀窗=3
+    updateShifting();
+    updateCamera();
+    updatePlayerAnim();
+    if (p.attackCd > 0) p.attackCd--;
+  }
+  function platformUnder(p) {
+    for (var i = 0; i < platforms.length; i++) {
+      var pl = platforms[i];
+      var meta = window.SPRITE_META.sizes[pl.sprite] || [32, 16];
+      if (Math.abs(p.x - pl.x) < meta[0] / 2 + 6 && p.vy > -16 &&
+          p.y >= pl.y - 10 && p.y <= pl.y + 12) return pl;
+    }
+    return null;
+  }
+  function enemyBox(e) {
+    var sz = window.SPRITE_META.sizes[e.curSprite] || [32, 32];
+    var an = window.SPRITE_META.anchors[e.curSprite] || [16, 32];
+    var ax = an[0] > 127 ? an[0] - 256 : an[0];
+    var left = e.x - ax;
+    return { left: left, right: left + sz[0] / 2, w: sz[0] / 2,
+             top: e.y - sz[1], bottom: e.y, h: sz[1] };
+  }
+  // 原版 AABB 0x8FA5：預檢 |dx|<64、|dy|<70；垂直以較下方實體高判重疊；
+  // 踩踏旗標（非武器）：玩家 vy>=128 或重疊<=高/2 且較下方非玩家；
+  // 水平左緣 x-anchorX（不鏡射），取較左實體寬，非武器寬/2、武器全寬。
+  function aabbHit(a, b, weaponMode) {
+    var miss = { hit: false, stomp: false, overlap: 0 };
+    if (Math.abs(a.x - b.x) >= 64 || Math.abs(a.y - b.y) >= 70) return miss;
+    var meta = window.SPRITE_META;
+    var lower = a.y >= b.y ? a : b, upper = lower === a ? b : a;
+    var lh = (meta.sizes[lower.sprite] || [32, 32])[1];
+    if (lower.y - lh >= upper.y) return miss;
+    var overlap = upper.y - (lower.y - lh);
+    var stomp = false;
+    if (!weaponMode) {
+      if (player.vy >= 128) stomp = true;
+      else if (overlap <= (lh >> 1) && lower !== player) stomp = true;
+    }
+    function leftOf(e) {
+      var an = (meta.anchors[e.sprite] || [16, 32])[0];
+      return e.x - (an > 127 ? an - 256 : an);
+    }
+    var la = leftOf(a), lb = leftOf(b);
+    var minEnt = la <= lb ? a : b;
+    var w = (meta.sizes[minEnt.sprite] || [32, 32])[0];
+    if (!weaponMode) w = w >> 1;
+    if (Math.min(la, lb) + w <= Math.max(la, lb)) return miss;
+    return { hit: true, stomp: stomp, overlap: overlap };
+  }
+  function playerEnt() {
+    return { x: player.x, y: player.y, sprite: player.curSprite };
+  }
+  // subEnergy-- 借位 energy--（0x847E），含粒子；energy<0 死亡
+  function subEnergyHit() {
+    if (cheat.invincible || cheat.noDmg) return; // 追加作弊
+    subEnergy--;
+    if (subEnergy < 0) { subEnergy = 5; energy--; }
+    particles.push({ x: player.x, y: player.y - 48, sprite: 70,
+                     vx: (subEnergy & 1) ? -48 : 48, vy: -128, t: 0, life: 60 });
+    if (energy < 0) killPlayer();
+  }
+  function attackHit(dmg) {
+    // 武器實體 AABB（0x8FA5：左緣 x-anchorX、寬/2、頂 y-高）
+    var we = player.weaponEnt;
+    if (!we) return false;
+    var meta = window.SPRITE_META;
+    var wsz = meta.sizes[we.sprite] || [16, 16];
+    var wan = meta.anchors[we.sprite] || [8, 16];
+    var wax = wan[0] > 127 ? wan[0] - 256 : wan[0];
+    var wleft = player.dir < 0 ? we.x + wax - wsz[0] : we.x - wax;
+    var wbox = { left: wleft, right: wleft + wsz[0], // 武器全寬（0x8FA5 [0xA30E]=1）
+                 top: we.y - wsz[1], bottom: we.y };
+    var hx = we.x, hy = we.y - wsz[1] / 2;
+    if (!player.wing) {
+      for (var i = 0; i < enemies.length; i++) {
+        var e = enemies[i];
+        if (!e.spawned || e.deadState || (e.b4 & 0x10)) continue;
+        var b = enemyBox(e);
+        if (wbox.left < b.right && wbox.right > b.left &&
+            wbox.top < b.bottom && wbox.bottom > b.top) {
+          damageEnemy(e, dmg, player.dir);
+          if (player.vy !== 0) player.vy = -80; // 空中命中反彈（0x8B39）
+          return true; // 一擊一敵、武器消耗
+        }
+      }
+      if (kong && !kong.dead) {
+        var kr = kongWeaponHit({ x: hx, y: hy, sprite: sprite }, dmg);
+        if (kr !== null) return kr; // arm消耗true/head命中或冷卻
+      }
+      // LEVEL A boss 僅投射物可打；LEVEL6 近戰打 stage 部件（0x71EC）
+      if (boss && boss.active && !boss.dead && boss.kind === 'level6') {
+        var part = boss.parts[boss.stage === 0 ? 0 : boss.stage === 1 ? 2 : 4];
+        if (part && part.sprite >= 0 &&
+            aabbHit({ x: we.x, y: we.y, sprite: we.sprite }, part, true).hit) {
+          damageBoss(dmg); return true;
+        }
+      }
+    }
+    checkSecretsHit(hx, hy);
+    return false;
+  }
+  function damageEnemy(e, dmg, dir) {
+    if (e.deadState || (e.b4 & 0x10)) return;
+    e.hp -= dmg;
+    e.flashWhite = 1;
+    e.blink = 16;
+    if (e.hp < 0) { // HP=0 存活，借位才死（0x8E6F）
+      killEnemy(e, dmg, dir);
+    } else {
+      e.x -= e.vx >> 2; // 擊退 x -= 敵人 vx>>2（0x8E4B）
+    }
+  }
+  function killEnemy(e, dmg, dir) {
+    e.deadState = true;
+    e.state = 0xFF;
+    playSfx(2);
+    var v = SCORE_VALUES[clamp(e.scoreIdx, 0, SCORE_VALUES.length - 1)] || 100;
+    // 每 popup 各加一次分（0x8E9C/0x8A9F）；首個在敵人位、其後 x+=9 y+=7
+    var count = POPUP_COUNT[(e.misc >> 3) & 7];
+    if (!count) count = 1; // count=0 原版跑256次屬潛在bug，不照抄（U04）
+    for (var i = 0; i < count; i++) {
+      addScore(v);
+      addPopupSprite(74 + clamp(e.scoreIdx, 0, 16),
+                     e.x + i * 9, e.y - 34 + i * 7, 44 - count * 4 + i * 4);
+    }
+    setEnemyPhase(e, 'death');
+    if (e.b4 & 0x01) {
+      // 死亡飛出 bit3 清除，除非 (b4&0xC8)==0x88 保留（0x8F0E，F05）
+      if ((e.b4 & 0xC8) !== 0x88) e.b4 &= ~0x08;
+      e.vy = -Math.min(dmg || 25, 25) * 8;
+      e.vx = (dir || player.dir) * Math.abs(e.vy) / 2;
+    } else {
+      spawnParticles(e.x, e.y - 16, 6, 70); // 爆 6 顆粒子 sprite 70
+      finishEnemyDeath(e);
+    }
+    // 無隨機食物掉落（移除自創 35%）
+  }
+  function finishEnemyDeath(e) {
+    // 0x7F30：byte7=0；bit1=0 永久不再生成，bit1=1 可重生
+    e.spawned = false;
+    e.byte7 = 0;
+    e._t10placed = false;
+    if (!(e.b4 & 0x02)) e.recordAlive = false;
+    else { e.deadState = false; e.state = 0; e.x = e.sx; e.y = e.sy;
+           e.hp = e.origHp; e.stompCount = 0; e.misc = 0; e.b4 = e.origB4; }
+  }
+  function checkGates() {
+    if (gateWindow <= 0 || player.wing) return false;
+    var ptx = Math.floor(player.x / 16);
+    var pty = Math.floor(player.y / 16); // packed 座標全等（0x56AA）
+    for (var i = 0; i < lv.gates.length; i++) {
+      var g = lv.gates[i];
+      if (g[0] === 255) continue;
+      if (ptx === g[0] && pty === g[1]) {
+        player.x = g[4] * 16;
+        player.y = g[5] * 16;
+        player.vx = 0; player.vy = 0;
+        camX = clamp(g[2] * 16, 0, 236 * 16);
+        camY = clamp(g[3] * 16, 0, maxCamY()); // gate 不受軟上限
+        scrollFreeze = g[6] || 0; // byte6 非0 相機凍結（6BD5）
+        if (levelIndex === 5) {
+          behState &= 1; // 清 bit1/bit2（0x55A9），boss 區啟動
+          if (boss && boss.kind === 'level6' && !boss.active) {
+            boss.active = true; boss.stage = 0; boss.hits = 5;
+            boss.a320 = 0; boss.a324 = 0; boss.a325 = 0; boss.a326 = 1;
+            boss.a327 = 110; boss.a328 = 8; boss.dead = false;
+            items = items.filter(function (it) { return !it.bossDrop; });
+            updateBossParts();
+          }
+        }
+        gateWindow = 0;
+        return true; // 無音效
+      }
+    }
+    return false;
+  }
+  function secretDrop(sprite, x, y, vx, vy) {
+    items.push({ x: x, y: y, sprite: sprite, taken: false,
+                 idx: 900 + items.length, falling: true,
+                 vx: vx, vy: vy, cool: 0, hazard: sprite >= 300 });
+  }
+  function openSecret(i) {
+    var sc = lv.secrets[i];
+    if (secretState[i]) return;
+    secretState[i] = true;
+    lv.tm[sc[4] * 256 + sc[3]] = sc[1]; // 還原原始磚（0x8DA1）
+    secretsFound++;
+  }
+  function checkSecretsHit(hx, hy) {
+    var tx = Math.floor(hx / 16);
+    for (var i = 0; i < lv.secrets.length; i++) {
+      var sc = lv.secrets[i];
+      if (sc[3] === 255 || sc[4] === 255 || secretState[i]) continue;
+      if (Math.abs(sc[3] - tx) > 1 || Math.abs(sc[4] * 16 + 8 - hy) >= 16) continue;
+      var type = sc[2];
+      var left = secretState['n' + i];
+      if (type & 0x80) {
+        // bit0x80：掉食物 111-117 後還原（無冷卻）
+        secretDrop(111 + (type & 7), sc[3] * 16 + 8, sc[4] * 16, 0, -112);
+        openSecret(i);
+        return;
+      }
+      if (secretCooldown > 0) return;
+      secretCooldown = 6;
+      if (type >= 64 && type <= 70) {
+        if (left === undefined) left = type - 63; // 剩餘擊數
+        if (type === 64) {
+          var hz = [306, 300, 308][levelIndex % 3];
+          secretDrop(hz, sc[3] * 16, sc[4] * 16, 32, -48);
+          secretDrop(hz, sc[3] * 16, sc[4] * 16, -32, -48);
+          for (var k = 0; k < 4; k++)
+            secretDrop(k % 2 ? 229 : 310, sc[3] * 16, sc[4] * 16, (k - 1.5) * 32, -96);
+        } else {
+          for (var k2 = 0; k2 < 4; k2++)
+            secretDrop([306,300,308,310][k2], sc[3] * 16, sc[4] * 16, (k2 % 2 ? 48 : -48), -96);
+        }
+        left--;
+        secretState['n' + i] = left;
+        if (left <= 0) {
+          openSecret(i);
+          // 相鄰 flood fill 連鎖（|dx|<=1,|dy|<=1）
+          var queue = [i], seen = {};
+          seen[i] = true;
+          while (queue.length) {
+            var cur = lv.secrets[queue.shift()];
+            lv.secrets.forEach(function (o, j) {
+              if (seen[j] || secretState[j] || o[3] === 255) return;
+              if (Math.abs(o[3] - cur[3]) <= 1 && Math.abs(o[4] - cur[4]) <= 1) {
+                seen[j] = true; openSecret(j); queue.push(j);
+              }
+            });
+          }
+        }
+        return;
+      }
+      // 小整數：每次掉隨機物、遞減借位還原
+      var dropSpr = 128 + (rng() & 0x7F);
+      if (dropSpr >= 128 + 0x5F) dropSpr = 128 + rngRange(0x5F);
+      secretDrop(dropSpr, sc[3] * 16 + 8, sc[4] * 16,
+                 player.dir * 48, -112);
+      if (left === undefined) left = type;
+      left--;
+      secretState['n' + i] = left;
+      if (left < 0) openSecret(i);
+      return;
+    }
+  }
+  function updateShifting() {
+    shiftingState.forEach(function (sh) {
+      if (sh.done) return;
+      var r = sh.rec;
+      if (!sh.active) {
+        var packedDiff = (Math.floor(player.x / 16) +
+          (Math.floor(player.y / 16) << 8)) - (r[4] | (r[5] << 8));
+        if (packedDiff >= 0 && packedDiff <= 8) {
+          sh.active = true;
+          shake = Math.max(shake, 7);
+        }
+        return;
+      }
+      if (frame % 4 !== 0) return; // 每 4 幀上移一列（0x5606）
+      var x = r[0], y = r[1], w = r[2], h = r[3];
+      for (var row = y - 1; row < y + h - 1; row++) {
+        for (var col = x; col < x + w; col++) {
+          if (row >= 0 && row + 1 < lv.height) {
+            lv.tm[row * 256 + col] = lv.tm[(row + 1) * 256 + col];
+          }
+        }
+      }
+      sh.steps--;
+      if (sh.steps <= 0) sh.done = true;
+    });
+  }
+
+  // ---------------- 敵人 ----------------
+  function enemySeq(e) {
+    return ENEMY_SEQ[e.type + ':' + e.sprite] || null;
+  }
+  function setEnemyPhase(e, phase) {
+    var seq = enemySeq(e);
+    if (!seq) return;
+    if (phase === 'death') { e.seqPhase = 'death'; }
+    else e.seqPhase = phase;
+    e.seqIdx = 0;
+  }
+  function advanceEnemyAnim(e) {
+    var seq = enemySeq(e);
+    if (!seq) { e.curSprite = e.sprite; return; }
+    var arr = e.seqPhase === 'death' ? seq.d
+      : (e.seqPhase >= 0 && seq.p[e.seqPhase]) ? seq.p[e.seqPhase] : seq.s;
+    if (e.seqIdx >= arr.length) e.seqIdx = arr.length - 1;
+    var v = arr[e.seqIdx];
+    if (v < 0) {
+      e.seqIdx = Math.max(0, e.seqIdx + v / 2);
+      v = arr[e.seqIdx];
+      if (v < 0) v = e.sprite;
+    }
+    e.curSprite = v;
+    // 動畫事件旗標 0x4000（0x6AA1）：type11 s[21]；type10 p0/p1 各一格
+    e._seqEvent = (e.type === 11 && e.seqPhase === -1 && e.seqIdx === 21) ||
+      (e.type === 10 && ((e.seqPhase === 0 &&
+        e.seqIdx === (e.sprite === 381 ? 15 : 11)) ||
+        (e.seqPhase === 1 &&
+        e.seqIdx === (e.sprite === 370 ? 11 : e.sprite === 381 ? 6 : 8))));
+    // 事件旗標 = 序列旗標 OR toolTimer 低位元組（0x6AA9，F01）
+    e.eventFlag = e._seqEvent || (toolTimer & 0xFF) !== 0;
+    e.seqIdx++;
+    if (e.seqIdx >= arr.length) {
+      var last = arr[arr.length - 1];
+      e.seqIdx = last < 0 ? Math.max(0, arr.length - 1 + last / 2) : arr.length - 1;
+    }
+  }
+  function timerReady(e) {
+    // 計時常式 0x8232：b7 每幀 +1 飽和 255，(b7>>2)>=b6 觸發
+    e.byte7 = Math.min(255, e.byte7 + 1);
+    return (e.byte7 >> 2) >= e.b6;
+  }
+  function spawnTimerTick(e) {
+    // spawn 計時飽和累計（0x7F7A/0x7F9F/0x7FE1）：(byte7>>2)>=b6 才生成
+    e.byte7 = Math.min(255, e.byte7 + 1);
+    return (e.byte7 >> 2) >= e.b6;
+  }
+  function activateEnemy(e, x, y, vx) {
+    e.spawned = true;
+    e.state = 0;
+    e.hp = e.origHp; e.stompCount = 0; e.misc = 0;
+    e.grounded = false; e.angle = 0; e.angleDir = 0; e.anglePhase = 0;
+    e.timer2 = 0; e.randTimer = 0; e.velx8 = 0; e.vely8 = 0; e.blink = 0;
+    e.vx = vx || 0; e.vy = 0; e.t = 0; e.vxStore = 0;
+    e.x = x; e.y = y;
+    e.fx = e.x * 8; e.fy = e.y * 8;
+    e.seqPhase = -1; e.seqIdx = 0; e._seqEvent = false; e.eventFlag = false;
+    e._t10placed = false;
+    e.b4 = e.type === 9 ? e.origB4 : (SPAWN_B4[e.type] || 0x05);
+    e.curSprite = e.sprite;
+  }
+  function spawnEnemies() {
+    // 原版生成迴圈在敵人更新之後（0x6B25）；槽上限12，計時型槽滿仍累計
+    var active = enemies.filter(function (e) { return e.spawned; }).length;
+    var camTileX = Math.floor(camX / 16), camTileY = Math.floor(camY / 16);
+    enemies.forEach(function (e) {
+      if (e.spawned || !e.recordAlive || e.deadState) return;
+      if (e.flag80 && mode !== 'expert') return; // 專家限定（0x6B39）
+      if (e.type === 12) {
+        // 先查距離、成立才累計 byte7（0x7F4C，F02）
+        var ddx = Math.abs(player.x - e.sx), ddy = player.y - e.sy;
+        if (!(ddy > 0 && ddx < 640 && (ddx >= 320 || (ddy > 180 && ddy < 360)))) return;
+        if (!spawnTimerTick(e)) return;
+        if (active >= 12) return;
+        activateEnemy(e, e.sx, e.sy, 0);
+        e.byte7 = 0; // 生成後 byte7 清零（0x7F97）
+        active++;
+        return;
+      }
+      if (e.type === 11) {
+        // 先累計計時、再查接近（0x7F9F，F02）；遠處也累計
+        if (!spawnTimerTick(e)) return;
+        var dx11 = Math.floor(e.sx / 16) - camTileX;
+        var dy11 = Math.floor(e.sy / 16) - camTileY;
+        if (dx11 < -2 || dx11 > 22 || dy11 < -2 || dy11 > 13) return;
+        if (active >= 12) return;
+        activateEnemy(e, e.sx, e.sy - (rng() & 63), 0); // y 隨機 -0..63
+        active++;
+        return;
+      }
+      if (e.type === 10) {
+        // LEVEL6 gate 在計時之前：shake!=0 或 stage3 擋生成不累計（0x7FCC，F17）
+        if (levelIndex === 5 && boss && boss.kind === 'level6' &&
+            (shake !== 0 || boss.stage >= 3)) return;
+        if (!spawnTimerTick(e)) return;
+        if (!playerInRect(e)) return;
+        if (active >= 12) return;
+        // 偏移表輪替，失敗也消耗（0x8025）；x=玩家+偏移，右側 vx=-1 朝向
+        var off = TYPE10_OFFSETS[type10Rot % TYPE10_OFFSETS.length];
+        type10Rot++;
+        var sx10 = player.x + off;
+        var vx10 = player.x >= sx10 ? 0 : -1;
+        // y：玩家磚列+4 向上最多掃10列，找地面磚且上二列空（0x8049，C04）
+        var tx10 = Math.floor(sx10 / 16);
+        var startRow = Math.floor(player.y / 16) + 4;
+        var foundRow = -1;
+        for (var r = startRow; r > startRow - 10; r--) {
+          if (r < 2 || r >= lv.height) continue;
+          if (propAt(tx10, r, 1) !== 0 && propAt(tx10, r - 1, 1) === 0 &&
+              propAt(tx10, r - 2, 1) === 0) { foundRow = r; break; }
+        }
+        if (foundRow < 0) return; // spawn 失敗，下一幀重試
+        activateEnemy(e, sx10, foundRow * 16, vx10);
+        e._t10placed = true;
+        active++;
+        return;
+      }
+      if (e.type === 0) {
+        if (!playerInRect(e)) return;
+        if (active >= 12) return;
+        // 生成即在玩家 x±192（toggle 交替）、y-176 狀態0（0x819D，F08）
+        type0Alt = -type0Alt;
+        activateEnemy(e, player.x + type0Alt * 192, player.y - 176, 0);
+        active++;
+        return;
+      }
+      var dx = Math.floor(e.sx / 16) - camTileX;
+      var dy = Math.floor(e.sy / 16) - camTileY;
+      if (dx < -2 || dx > 22 || dy < -2 || dy > 13) return;
+      if (active >= 12) return;
+      activateEnemy(e, e.sx, e.sy, 0);
+      active++;
+    });
+  }
+  function despawnCheck(e) {
+    // 通用消失 0x82B5：狀態FF/有畫到不消失；未畫到且 |dx|>320 或 |dy|>300
+    // 才消失；狀態>=10 走 0x7F30（bit1 決定永久），<10 可重生。回傳是否消失。
+    if (e.deadState || e.state === 0xFF) return false;
+    var drawn = e.x > camX - 32 && e.x < camX + 352 &&
+                e.y > camY - 32 && e.y < camY + 208;
+    if (drawn) return false;
+    var cx = e.type === 4 ? e.sx : e.x; // type4 以記錄中心判定（0x82BA）
+    var cy = e.type === 4 ? e.sy : e.y;
+    if (e.type === 9) {
+      var ex9 = e.extra;
+      var l9 = (ex9[0] | (ex9[1] << 8)); if (l9 >= 32768) l9 -= 65536;
+      var r9 = (ex9[2] | (ex9[3] << 8)); if (r9 >= 32768) r9 -= 65536;
+      // 保留範圍 [left-480, right+480) 且 |dy|<190（0x796E）
+      if (Math.abs(e.y - player.y) < 190 &&
+          player.x >= l9 - 480 && player.x < r9 + 480) return false;
+    } else if (Math.abs(cx - player.x) <= 320 &&
+               Math.abs(cy - player.y) <= 300) return false;
+    e.spawned = false;
+    if (e.state >= 10 && !(e.b4 & 0x02)) e.recordAlive = false;
+    e.state = 0; e.byte7 = 0; e._t10placed = false;
+    e.x = e.sx; e.y = e.sy; e.vx = 0; e.vy = 0;
+    e.seqPhase = -1; e.seqIdx = 0;
+    return true;
+  }
+  function enemyTilePhysics(e) {
+    // 地磚物理照 0x6BBD 轉寫（F03）：先牆後地面；牆探測磚
+    // (tx+sign(vx), ty-1)，vx=0 探自己欄、vx=-1 探左欄，p0 非零即牆
+    // （含 p0=2；U01 xlat 表值未證實，採報告建議 p0 非零，見 fixlist 假設）。
+    // 地面只查腳下磚與上一列磚，p1 非零即地面（含 p1=6，同 U01 假設）。
+    if (!(e.b4 & 0x08)) return;
+    var tx = Math.floor(e.x / 16), ty = Math.floor(e.y / 16);
+    var sign = e.vx > 0 ? 1 : (e.vx < 0 ? -1 : 0);
+    var wall = propAt(tx + sign, ty - 1, 0) !== 0;
+    if ((e.b4 & 0xC0) === 0xC0) {
+      if (wall) { e.x -= e.vx >> 4; return; } // 退回本幀位移，跳過地面
+      // 無牆：退段、vy=0、清 bit7、上階16px，跳過地面
+      e.b4 &= ~0x80;
+      e.vy = 0; e.y -= 16; e.grounded = true;
+      if (e.type === 3 && e.state === 2) setEnemyPhase(e, 1);
+      return;
+    }
+    if (wall) {
+      if (e.b4 & 0x40) {
+        // 進段、設 bit7、vy=-16 逐幀爬牆、x+=vx>>2，跳過地面/重力
+        e.b4 |= 0x80;
+        if (e.type === 3 && e.state === 2) setEnemyPhase(e, 2);
+        e.vy = -16; e.x += e.vx >> 2; e.grounded = false;
+        return;
+      }
+      // 無 bit6（含 bit7 單獨）：vx 反向後落入地面判定（0x6C48 fallthrough）
+      e.vx = -e.vx; e.x += e.vx >> 4;
+    }
+    // 地面：先查上一列磚，再查腳下磚（0x6C52）
+    var baseY = null, gtile = 0;
+    if (propAt(tx, ty - 1, 1) !== 0) { baseY = (ty - 1) * 16; gtile = tileAt(tx, ty - 1); }
+    else if (propAt(tx, ty, 1) !== 0) { baseY = ty * 16; gtile = tileAt(tx, ty); }
+    if (baseY !== null) {
+      e.y = baseY + slopeHeight(((e.x % 16) + 16) % 16, lv.props[3][gtile]);
+      if (e.b4 & 0x20) e.vy = 0;
+      else {
+        var bv = (-e.vy) >> 1; // sar 語意
+        e.vy = Math.abs(bv) <= 32 ? 0 : bv;
+      }
+      e.grounded = e.vy === 0;
+    } else {
+      e.grounded = false;
+      if (e.vy < 256) e.vy += 16;
+    }
+  }
+  function playerInRect(e) {
+    if (!e.rect) return false;
+    var tx = Math.floor(player.x / 16), ty = Math.floor(player.y / 16);
+    // 嚴格含端點（0x819D/0x7FCC，F16）：0<=dx<=寬、0<=dy<=高
+    return tx >= e.rect[0] && tx <= e.rect[0] + e.rect[2] &&
+           ty >= e.rect[1] && ty <= e.rect[1] + e.rect[3];
+  }
+  function cbw(v) { return v > 127 ? v - 256 : v; }
+  function updateEnemies() {
+    enemies.forEach(function (e) {
+      if (!e.spawned) return;
+      e.t++;
+      if (e.flashWhite > 0) e.flashWhite--;
+      if (e.blink > 0) e.blink--;
+      var ex = e.extra;
+      // 位移（0x6A73）：vy 先、vx 後，vx=-1 朝向指示不位移；
+      // type4 軌道、type6 1/8px 在 handler 定位（vx/vy 為 0/±1 等價）
+      if (e.type !== 4 && e.type !== 6) {
+        e.y += e.vy >> 4;
+        if (e.vx !== -1) e.x += e.vx >> 4;
+      }
+      enemyTilePhysics(e); // bit3 者（含死亡保留 bit3，F05）
+      if (toolTimer <= 0) advanceEnemyAnim(e);
+      else e.eventFlag = e._seqEvent || (toolTimer & 0xFF) !== 0; // F01
+      if (e.deadState) {
+        // 死亡飛出 handler 0x7F0B（F04：無 t 上限）
+        if (!(e.b4 & 0x01)) { finishEnemyDeath(e); return; }
+        var drawnD = e.x > camX - 32 && e.x < camX + 352 &&
+                     e.y > camY - 32 && e.y < camY + 208;
+        if (!drawnD && player.y < e.y) { finishEnemyDeath(e); return; }
+        if (e.vy < 240) e.vy += 15;
+        return;
+      }
+      // 消失檢查在 handler 開頭（type12 無通用消失 F19、type9 自有判定）
+      if (e.type !== 12 && despawnCheck(e)) return;
+      var dxp = player.x - e.x, dyp = player.y - e.y;
+      // 朝向符號逐型核對（F07）：多數等 x 取 -，type3/5/6/7/12 等 x 取 +
+      var toward = dxp > 0 ? 1 : -1;       // type0/8跳/10/11
+      var towardEq = dxp >= 0 ? 1 : -1;    // type3/5/6面向/7/12
+      switch (e.type) {
+        case 0: // 觸發生成器（0x7EC1）：生成即在玩家±192,y-176 狀態0（F08）
+          if (e.state === 0) {
+            e.vx = 0; e.vy = 0;
+            if (timerReady(e)) {
+              if (e.y - player.y >= 176) { finishEnemyDeath(e); }
+              else { e.b4 |= 0x08; e.state = 1; }
+            }
+          } else if (e.state === 1) {
+            if (e.vy === 0) {
+              e.state = 2;
+              setEnemyPhase(e, 0);
+              e.vx = e.x < player.x ? 32 : -32; // 等 x 取 -32
+            }
+          }
+          break;
+        case 1: // 靜止無敵裝飾（b4 bit4）
+          e.vx = 0; e.vy = 0;
+          break;
+        case 2: // 垂直往返 extra=[距離,速度]（0x7E5E，F09 嚴格 >）
+          if (e.state === 0) {
+            e.vy = cbw(ex[1]) << 4;
+            if (cbw((e.y - e.sy) & 0xFF) > cbw(ex[0])) {
+              e.state = 1; setEnemyPhase(e, 0);
+            }
+          } else {
+            e.vy = -(cbw(ex[1]) << 4);
+            if (e.y < e.sy) { e.state = 0; e.seqPhase = -1; e.seqIdx = 1; }
+          }
+          e.vx = 0;
+          break;
+        case 3: // 掉落後地面走 extra=[觸發距離磚]（0x7DC2）
+          if (e.state === 0) {
+            e.vx = 0;
+            if (timerReady(e) && (Math.abs(e.sx - player.x) >> 4) <= ex[0]) {
+              e.state = 1;
+              e.vy = 32;
+              e.b4 &= ~0x10; // 不設 bit3，掉落只查腳下磚
+              setEnemyPhase(e, 0);
+            }
+          } else if (e.state === 1) {
+            // 腳下磚地面 prop 非零即落地、y 對齊磚界（0x7DFA）
+            if (propAt(Math.floor(e.x / 16), Math.floor(e.y / 16), 1) !== 0) {
+              e.y = Math.floor(e.y / 16) * 16;
+              e.vy = 0; e.grounded = true;
+              e.state = 2;
+              e.b4 |= 0x48;
+              e.vx = towardEq * 48; // 等 x 取 +48（0x7E35）
+              setEnemyPhase(e, 1);
+            }
+          } else if (e.state === 2) {
+            if (e.x < 0) e.vx = -e.vx;
+          }
+          break;
+        case 4: { // 圓軌道 extra=[半徑,最大角]（0x7D10，F10 查表、先定位後更新角）
+          e.vx = 0; e.vy = 0;
+          var radius = ex[0], maxAngle = ex[1];
+          function orbit() {
+            var a = e.angle & 0xFF;
+            e.x = e.sx + (((SIN_TABLE[a] >> 2) * radius) >> 4);
+            e.y = e.sy + (((COS_TABLE[a] >> 2) * radius) >> 4);
+          }
+          if (e.state === 0) {
+            e.x = e.sx;
+            if (timerReady(e)) {
+              if (radius <= ((e.y - e.sy) & 0xFF)) { e.state = 1; e.angle = 0; }
+              else e.y += 2;
+            }
+          } else if (e.state === 1) {
+            orbit();
+            e.angle = (e.angle + 4) & 0xFF;
+            if (e.angle >= maxAngle) {
+              e.angle = maxAngle; e.state = 2; e.angleDir = 0;
+            }
+          } else if (e.state === 2) {
+            orbit();
+            e.angleDir += cbw(e.angle & 0xFF) < 0 ? 1 : -1;
+            e.angle = (e.angle + e.angleDir) & 0xFF;
+          }
+          break;
+        }
+        case 5: // 斜向俯衝 extra=[距離X磚,距離Y磚,速度]（0x7C91）
+          if (e.state === 0) {
+            e.vx = towardEq;
+            if ((Math.abs(dxp) >> 4) <= ex[0] &&
+                (Math.abs(dyp) >> 4) <= ex[1]) {
+              e.state = 10;
+              e.vy = ex[2] << 4;
+              e.vx = towardEq * (ex[2] << 4);
+              setEnemyPhase(e, 0);
+            }
+          } else if (e.state === 10 && Math.abs(e.y - player.y) <= 8) {
+            e.state = 11; e.vy = 0;
+          }
+          break;
+        case 6: { // 追擊/隨機飛（0x7B1D，C02 啟動門檻、F11/F12 速度）
+          e.vx = towardEq; // 面向永遠朝玩家，等 x 取 +1（0x7C81）
+          if (e.state === 0) {
+            if ((Math.abs(dxp) >> 4) <= ex[0]) {
+              e.state = 1;
+              e.randTimer = 24; // 先靜止約25幀
+              e.velx8 = 0; e.vely8 = 0;
+              e.fx = e.x * 8; e.fy = e.y * 8;
+            }
+            break;
+          }
+          var dist2 = dxp * dxp + dyp * dyp;
+          if (dist2 < 10000 && player.attackState) {
+            // 背離玩家閃避攻擊（0x7BA5），不查 extra 觸發距離
+            if (Math.abs(dyp) >= 48) e.vely8 = -64; // byte 0xC0 cbw（F11）
+            else e.velx8 = (dxp > 0 ? -1 : 1) * (dist2 < 3600 ? 104 : 64);
+          } else {
+            e.randTimer--;
+            if (e.randTimer < 0) { // 遞減到負才重抽，間隔 4-19 幀（F12）
+              e.randTimer = 3 + (rng() & 15);
+              var t1 = (rng() & 15) + (rng() & 7); // 朝玩家 x 量 0-22
+              if (player.x < e.x) t1 = -t1;
+              var t2 = rng() & 15; // 朝玩家 y 量（基準敵人 y+50）
+              if (player.y < e.y + 50) t2 = -t2;
+              var magx = rng() & 31;
+              e.velx8 = t1 < 0 ? -magx : magx;
+              var magy = t1 === 0 ? 2
+                : Math.min(32, Math.floor(Math.abs(t2) * 8 / Math.abs(t1)));
+              e.vely8 = t2 < 0 ? -magy : magy;
+            }
+          }
+          e.fx += e.velx8; e.fy += e.vely8;
+          e.x = Math.floor(e.fx / 8); e.y = Math.floor(e.fy / 8);
+          break;
+        }
+        case 7: // 斜向俯衝 extra=[距離X磚,速度]（0x7AC9）
+          if (e.state === 0) {
+            e.vx = towardEq;
+            if ((Math.abs(dxp) >> 4) <= ex[0]) {
+              e.state = 10;
+              e.vy = ex[1] << 4;
+              e.vx = towardEq * (ex[1] << 4);
+              setEnemyPhase(e, 0);
+            }
+          }
+          break;
+        case 8: { // 跳撲 extra=[距離X磚,跳速vy,跳速vx,距離Y磚]（0x7A0F，F13 原值）
+          if (e.vx === 0) e.vx = towardEq; // 所有狀態皆然
+          var jump8 = function () {
+            e.state = 10;
+            e.vy = -(cbw(ex[1]) << 4);
+            e.vx = toward * (cbw(ex[2]) << 4); // 等 x 取負（0x7A69）
+            e.b4 = (e.b4 & ~0x2C) | 0x2C;
+            e.grounded = false;
+            setEnemyPhase(e, 0);
+          };
+          if (e.state === 0) {
+            if (timerReady(e) && (Math.abs(dxp) >> 4) <= ex[0] &&
+                (Math.abs(dyp) >> 4) <= ex[3]) jump8();
+          } else if (e.state === 10) {
+            if (e.vy >= 0) { e.state = 11; setEnemyPhase(e, 1); }
+          } else if (e.state === 11) {
+            if (e.vy <= 0) {
+              e.state = 12; e.seqPhase = -1; e.seqIdx = 0;
+              e.vx = 0; e.byte7 = 0;
+            }
+          } else if (e.state === 12) {
+            if (timerReady(e)) jump8(); // 計時到直接再跳，不查距離/落地
+          }
+          break;
+        }
+        case 9: { // 端點巡邏（0x796E，F09 右界嚴格 >）
+          var left = (ex[0] | (ex[1] << 8));
+          if (left >= 32768) left -= 65536;
+          var right = (ex[2] | (ex[3] << 8));
+          if (right >= 32768) right -= 65536;
+          var cap9 = ex[5];
+          if (e.state === 0) {
+            e.vx = e.vxStore;
+            if (e.vxStore + 3 <= cap9) e.vxStore += 3;
+            if (e.x > right) e.state = 1;
+          } else if (e.state === 1) {
+            e.vx = e.vxStore;
+            if (e.vxStore - 3 >= -cap9) e.vxStore -= 3;
+            if (e.x <= left) e.state = 0;
+          }
+          break;
+        }
+        case 10: // 上方掉落變身 extra=[vx原值]（0x7896，F14-F17）
+          // LEVEL6 shake 加速：狀態非3/FF 時 byte7=1（含狀態0/1，F17）
+          if (levelIndex === 5 && shake !== 0 && e.state !== 3) e.byte7 = 1;
+          if (e.state === 0) {
+            e.b4 |= 0x18; // bit4+bit3（0x78BA）
+            if (e.vy === 0) e.state = 1;
+          } else if (e.state === 1) {
+            if (e.vy !== 0) e.state = 0;
+            else {
+              e.state = 2; e.byte7 = 30; e.timer2 = 0;
+              // bit4 無敵到事件變身才清（F15），此處不清
+              setEnemyPhase(e, 0);
+            }
+          } else if (e.state === 2) {
+            if (e.eventFlag && Math.abs(e.vx) < 16) {
+              e.b4 = 0x0F;
+              e.vx = toward * ex[0]; // 等 x 取負（0x7909）
+            }
+            if ((frame & 3) === 0 && e.byte7 > 0) {
+              e.byte7--;
+              if (e.byte7 === 0) {
+                e.state = 3;
+                e.vy = 0;
+                e.vx = e.vx > 0 ? 0 : (e.vx < 0 ? -1 : 0); // vx sar15
+                e.b4 = 0x36; // 無敵懸浮、可重生
+                setEnemyPhase(e, 1);
+              }
+            }
+          } else if (e.state === 3) {
+            if (e.eventFlag) finishEnemyDeath(e); // 0x7F30，byte7 清零
+          }
+          break;
+        case 11: // 自身跳躍投射 extra=[vx,vy上,vy上限]（0x7840，F18）
+          if (e.state === 0) {
+            e.vx = 0;
+            if (e.eventFlag) {
+              e.b4 &= ~0x10; // 不設 bit3，全程拋物線
+              e.vx = toward * (cbw(ex[0]) << 4);
+              e.vy = -(cbw(ex[1]) << 4);
+              e.grounded = false;
+              e.state = 1;
+            }
+          } else if (e.state === 1) {
+            if (e.vy < (cbw(ex[2]) << 4)) e.vy += 8; // 可 overshoot ≤7
+          }
+          break;
+        case 12: // 朝玩家衝鋒 extra=[速度]（0x77F5，F19 無通用消失）
+          if (e.state === 0) {
+            e.vx = towardEq * (cbw(ex[0]) << 4); // 等 x 取正（0x7807）
+            e.state = 1; e.byte7 = 0;
+          } else if (e.state === 1) {
+            var drawn12 = e.x > camX - 32 && e.x < camX + 352 &&
+                          e.y > camY - 32 && e.y < camY + 208;
+            if (drawn12) e.byte7 = 0;
+            else if (++e.byte7 >= 154) {
+              e.state = 255; e.deadState = true; setEnemyPhase(e, 'death');
+            }
+          }
+          break;
+      }
+    });
+    spawnEnemies(); // 生成在更新之後（0x6B25）
+  }
+  function updateEnemyCollision() {
+    // 原版 0x84C6：invuln!=0 整段跳過（含踩踏）；未繪製 bit0x20 未設不碰撞；
+    // AABB 0x8FA5 判定，vy>=128 必踩踏；hurt/踩踏 ret，該幀道具不跑（回傳 true）
+    if (player.dead || player.invuln !== 0) return false;
+    for (var i = 0; i < enemies.length; i++) {
+      var e = enemies[i];
+      if (!e.spawned || e.deadState || (e.b4 & 0x10)) continue;
+      var drawn = e.x > camX - 32 && e.x < camX + 352 &&
+                  e.y > camY - 32 && e.y < camY + 208;
+      if (!drawn) continue;
+      var hit = aabbHit(playerEnt(),
+                        { x: e.x, y: e.y, sprite: e.curSprite }, false);
+      if (!hit.hit) continue;
+      if (toolTimer > 0) {
+        killEnemy(e, WEAPON_DMG[weapon] * (player.charge !== 0 ? 4 : 1),
+                  player.dir);
+        continue;
+      }
+      if (!hit.stomp || player.vy < 0) {
+        if (cheat.invincible) continue; // 追加作弊：無敵穿過不觸發
+        e.b4 &= ~0x01; // 清該敵記錄 bit0（0x85C4）
+        hurtPlayer('enemy', e.x);
+        return true;
+      }
+      // 踩踏（0x851A/0x8579）
+      if (player.wing && player.wingPhase === 1) {
+        if (player.vy > 32) {
+          var wcount = e.misc & 3;
+          var wpopup = 82 + wcount * 2;
+          addScore(SCORE_VALUES[wpopup - 74]);
+          addPopupSprite(wpopup, e.x, e.y - 34);
+          e.flashWhite = 1;
+          if (wcount === 2) {
+            e.deadState = true; e.state = 0xFF;
+            setEnemyPhase(e, 'death');
+            e.b4 &= ~0x08;
+            e.vy = -200;
+            e.vx = 3 * Math.abs(player.vy) * (e.x > player.x ? 1 : -1);
+          } else {
+            e.misc++;
+            e.stompCount++;
+            player.vy = -96;
+          }
+        } else player.vy = -96;
+        player.fallFrames = 0;
+      } else {
+        playSfx(3);
+        var stage = e.misc >> 2;
+        if (stage !== 11) {
+          e.misc += 4; e.stompCount++;
+          if (stage & 1) addPopupSprite(STOMP_POPUP[stage], e.x, e.y - 34);
+        }
+        player.vy = keys.jump ? -224 : -64; // phase 不重置
+        player.y -= hit.overlap; // y 扣重疊量（0x85B3）
+        player.fallFrames = 0;
+      }
+      return true;
+    }
+    return false;
+  }
+  function updateProjectiles() {
+    projectiles = projectiles.filter(function (pr) {
+      pr.t++;
+      pr.x += pr.vx >> 4;
+      pr.y += pr.vy >> 4;
+      if (pr.type === 0) pr.vy += 32;       // 武器2 type0（0x6417）
+      else pr.vy -= 16;                      // 武器3 type1
+      if (pr.x < camX - 32 || pr.x > camX + 352 ||
+          pr.y < camY - 32 || pr.y > camY + 208) return false; // 離屏移除
+      for (var i = 0; i < enemies.length; i++) {
+        var e = enemies[i];
+        if (!e.spawned || e.deadState || (e.b4 & 0x10)) continue;
+        var b = enemyBox(e);
+        if (pr.x >= b.left && pr.x <= b.right && pr.y >= b.top && pr.y <= b.bottom) {
+          damageEnemy(e, WEAPON_DMG[weapon] * (player.charge !== 0 ? 4 : 1), pr.vx > 0 ? 1 : -1);
+          return false;
+        }
+      }
+      if (kong && !kong.dead) {
+        var kr2 = kongWeaponHit(pr, pr.dmg);
+        if (kr2 !== null) return !kr2; // 冷卻中不消耗
+      }
+      if (boss && boss.active && !boss.dead && boss.kind === 'level6') {
+        var part6 = boss.parts[boss.stage === 0 ? 0 : boss.stage === 1 ? 2 : 4];
+        if (part6 && part6.sprite >= 0 &&
+            aabbHit({ x: pr.x, y: pr.y, sprite: pr.sprite }, part6, true).hit) {
+          damageBoss(pr.dmg);
+          return false;
+        }
+      }
+      // LEVEL A 投射物框判定在 updateBoss（0x6D74，每幀一發、不消耗）
+      if (boss && boss.kind === 'levelA' &&
+          pr.x >= 185 && pr.x < 235 && pr.y >= 30 && pr.y < 80) {
+        return true;
+      }
+      checkSecretsHit(pr.x, pr.y);
+      return true;
+    });
+  }
+  var PLAT_DIRS = [[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
+  function updatePlatforms() {
+    // 平台（0x4AFB）：低3bits 八方向、vel 朝 speed 每幀+-1、
+    // counter==distance+1 時 speed 取負；behavior8 掉落三狀態
+    platforms.forEach(function (pl) {
+      var ox = pl.x, oy = pl.y;
+      pl.t++;
+      if ((pl.behavior & 0x0F) === 8) {
+        var standing = platformUnder(player) === pl && player.onGround;
+        if (pl.state8 === 0) {
+          if (standing) {
+            pl.delay++;
+            if (pl.delay > (pl.dropDelay || 30)) { pl.state8 = 1; pl.vy = 0; }
+          } else pl.delay = 0;
+        } else if (pl.state8 === 1) {
+          pl.vy = Math.min(192, pl.vy + 8);
+          pl.y += pl.vy >> 4;
+          if (pl.y >= groundYAt(pl.x, pl.y)) { pl.state8 = 2; pl.delay = 22; }
+        } else {
+          if (--pl.delay <= 0) {
+            pl.x = pl.sx; pl.y = pl.sy; pl.state8 = 0; pl.vy = 0; pl.delay = 0;
+          }
+        }
+      } else if (pl.distance > 0 && pl.speed !== 0) {
+        var active = (pl.behavior & 0xC0) !== 0 || pl.vel !== 0 ||
+                     platformUnder(player) === pl;
+        if (active) {
+          if (pl.vel < pl.speed) pl.vel++;
+          else if (pl.vel > pl.speed) pl.vel--;
+          if (pl.vel === pl.speed) {
+            pl.counter++;
+            if (pl.counter >= pl.distance + 1) {
+              pl.speed = -pl.speed; pl.counter = 0;
+            }
+          }
+          var d = PLAT_DIRS[pl.behavior & 7];
+          pl.x += d[0] * (pl.vel >> 4);
+          pl.y += d[1] * (pl.vel >> 4);
+        }
+      }
+      pl.dx = pl.x - ox; pl.dy = pl.y - oy;
+    });
+  }
+  function updateParticles() {
+    particles = particles.filter(function (pt) {
+      pt.t++;
+      pt.x += pt.vx >> 4;
+      pt.y += pt.vy >> 4;
+      pt.vy = Math.min(240, pt.vy + 8);
+      return pt.t < pt.life;
+    });
+    if (shake > 0) shake--;
+  }
+
+  // ---------------- Kong / 特殊 boss ----------------
+  function spawnBossFoods(x, y) {
+    // 死亡生成 4 隨機食物（0x971D）：vx 32,-32,16,-16、vy -160,-160,-176,-176
+    var vxs = [32, -32, 16, -16], vys = [-160, -160, -176, -176];
+    var offs = [[0, 0], [32, 32], [-32, 32], [-64, -32]];
+    for (var i = 0; i < 4; i++) {
+      var spr;
+      do { spr = 128 + (rng() & 0x7F); } while (spr > 219); // 食物表上限防護
+      items.push({ x: x + offs[i][0], y: y + offs[i][1], sprite: spr,
+                   taken: false, idx: 955 + i, falling: true,
+                   vx: vxs[i], vy: vys[i], cool: 0, life: 198, bossItem: true });
+    }
+  }
+  function damageKong(dmg, dir) {
+    // 受擊 0x830F（F24）：幀差>22 才扣血（間隔至少23幀），
+    // 冷卻中回傳 false 不消耗武器/投射物；命中回傳 true
+    if (!kong || kong.dead) return false; // state6 上升中原版仍可命中
+    if (Math.abs(frame - kong.lastHitFrame) <= 22) return false;
+    kong.lastHitFrame = frame;
+    kong.flash = 1; // bit14 一幀近白（0x8344）
+    kong.anger = Math.min(255, kong.anger + 1); // 飽和 byte（0x77AB）
+    player.wing = false; player.wingPhase = 0;
+    playSfx(8);
+    kong.health -= dmg;
+    if (kong.health < 0) {
+      kong.state = 6;
+      kong.vy = -128;
+      kong.grounded = false;
+      // 死亡 timer 不歸零（0x8370 跳過 0x83A7）
+    } else {
+      if (dmg > 20) {
+        kong.vx = kong.x < player.x ? -48 : 48; // 背離玩家，等 x 取 +48
+        kong.vy = kong.vy > 0 ? -128 : -64; // 下落中 -128
+        kong.grounded = false;
+        kong.state = 5;
+      }
+      kong.timer = 0;
+    }
+    return true;
+  }
+  function buildKongParts(k) {
+    // 0x9620/0x95DC：五部件合成；玩家在右側才翻轉（0x73A8），
+    // bit6 時 body y+2、head/arm/back y+1（0x96C5）
+    var flipAll = k.x < player.x;
+    var g = k.group, bit6 = (k.seqByte & 0x40) !== 0;
+    k.parts = KONG_COMPOSITE[g].map(function (raw, i) {
+      var pos = KONG_PART_POS[g][i];
+      var v = raw ^ (flipAll ? 0x8000 : 0);
+      return { x: k.x + (flipAll ? -pos[0] : pos[0]),
+               y: k.y + pos[1] + (bit6 ? (i === 1 ? 2 : i === 0 ? 0 : 1) : 0),
+               sprite: v & 0x1FFF, flip: (v & 0x8000) !== 0, drawn: false };
+    });
+  }
+  function kongAdvanceSeq(k) {
+    // 0x7765：目標改變才重置游標；負值相對跳躍同幀重讀
+    if (k.seqTarget !== k.seqPrev) { k.seqPrev = k.seqTarget; k.seqCursor = 0; }
+    var seq = KONG_SEQS[k.seqTarget];
+    for (;;) {
+      var b = seq[k.seqCursor];
+      if (b < 0) { k.seqCursor += b; continue; }
+      k.seqByte = b; k.seqCursor++;
+      k.group = b & 0x3F;
+      return;
+    }
+  }
+  function kongWeaponHit(atk, dmg) {
+    // 0x830F：arm 412/413 只消耗武器；head 才扣血。回傳 null=未碰，
+    // true=消耗攻擊者，false=冷卻不消耗
+    if (!kong.parts.length) return null;
+    var arm = kong.parts[3], head = kong.parts[2];
+    if ((arm.sprite === 412 || arm.sprite === 413) &&
+        aabbHit(atk, arm, false).hit) return true;
+    if (!aabbHit(atk, head, false).hit) return null;
+    return damageKong(dmg, 0);
+  }
+  function kongBodyCollision() {
+    // 身體碰撞 0x83E5：back/arm 須上一幀 drawn，兩者可同幀各觸發；
+    // head 踩踏不查 drawn。用上一幀 parts（本幀重建在狀態機後）
+    if (player.dead || !kong.parts.length) return;
+    var k = kong;
+    [4, 3].forEach(function (pi) {
+      var part = k.parts[pi];
+      if (!part.drawn) return;
+      if (!aabbHit(playerEnt(), part, false).hit) return;
+      if (cheat.invincible) return; // 追加作弊：無敵不擊退
+      k.anger = Math.max(0, k.anger - (4 - k.param));
+      player.invuln = 44; player.stun = 23; // 硬直照 invuln>=22（0x5B42）
+      player.attackState = 0; player.attackTime = 0;
+      player.vy = Math.round(-128 * PHYS.knockback / 100);
+      player.vx = Math.round((player.x >= k.x ? 128 : -128) *
+                             PHYS.knockback / 100);
+      player.shift = 3;
+      playSfx(1);
+      subEnergyHit();
+    });
+    var h = aabbHit(playerEnt(), k.parts[2], false);
+    if (h.hit && h.stomp) {
+      player.vy = keys.jump ? -128 : -64;
+      if (keys.jump) playSfx(3);
+    }
+  }
+  function updateKong() {
+    if (!kong) return;
+    var k = kong;
+    // 物理永遠跑（0x732D，F21）：x 超出 [left,right] 不移動、vx 保留
+    var newX = k.x + (k.vx >> 4);
+    if (newX >= 0 && newX >= k.left && newX <= k.right) k.x = newX;
+    k.y += k.vy >> 4;
+    if (k.vy >= 0) {
+      var tx = Math.floor(k.x / 16), ty = Math.floor(k.y / 16);
+      if (propAt(tx, ty, 1) !== 0) {
+        k.y = ty * 16; // 對齊磚界
+        if (k.vy !== 0) shake = Math.max(shake, 7);
+        k.vy = 0; k.vx = 0; k.grounded = true; // 落地 vx 清除
+      } else {
+        k.grounded = false;
+        if (k.vy < 224) k.vy += 16; // 可 overshoot 到 232
+      }
+    } else {
+      k.grounded = false;
+      if (k.vy < 224) k.vy += 16;
+    }
+    var dx = player.x - k.x, dy = player.y - k.y;
+    var toward = dx > 0 ? 1 : -1; // 等 x 取 -（逐狀態核對，F07）
+    // 狀態機 gate（F20）：|dx|>400 或 |dy|>250 不跑、不查受擊，timer 暫停
+    if (Math.abs(dx) > 400 || Math.abs(dy) > 250) return;
+    switch (k.state) {
+      case 0:
+        if (Math.abs(dx) < 250) { k.state = 1; k.timer = 0; }
+        else { k.anger = 0; k.seqTarget = 0xA423; }
+        break;
+      case 1:
+        // vx 保留至落地，不每幀清除（F21）
+        if (Math.abs(dx) >= 250) { k.state = 0; }
+        else {
+          k.timer++;
+          if (k.health < 60) { k.state = 2; } // timer 不重置
+          else if (k.timer >= 110) {
+            k.state = 2; k.anger = Math.min(255, k.anger + 1); k.timer = 0;
+          } else if (player.attackState && (frame & 7) === 0) {
+            k.anger = Math.min(255, k.anger + 1); // 該幀跳過 anger 門檻
+          } else if (k.anger >= 10) { k.state = 3; k.timer = 0; }
+          else if (k.anger > 3) { k.state = 2; k.timer = 0; }
+          if (k.state === 1) k.seqTarget = 0xA430;
+        }
+        break;
+      case 2:
+        k.timer++;
+        if (k.timer < 44) {
+          kongBodyCollision();
+          if (Math.abs(dx) < 75) { k.state = 3; k.timer = 0; }
+          else k.seqTarget = 0xA437;
+        } else if (k.timer === 44) {
+          kongBodyCollision();
+          k.seqTarget = 0xA45A;
+          k.vy = -224; k.grounded = false;
+          if (k.health < 40 && Math.abs(dx) < 80) { k.state = 4; k.timer = 0; }
+        } else {
+          // timer>44 不再身體碰撞；|dx|<=80 轉3 優先於 timer88 跳（F22）
+          if (k.vy > 0) k.seqTarget = k.health >= 100 ? 0xA45C : 0xA45E;
+          if (Math.abs(dx) <= 80) { k.state = 3; k.anger = 11; k.timer = 0; }
+          else if (k.timer === 88) {
+            k.seqTarget = 0xA45A;
+            var adx2 = Math.abs(dx);
+            if (adx2 > k.param * 80) { k.vy = -160; k.vx = toward * 48; }
+            else { k.vy = -((Math.floor(adx2 / 14)) << 4); k.vx = toward * Math.abs(k.vy) / 2; }
+            k.grounded = false;
+          } else if (k.timer > 88 && k.vy === 0) {
+            k.state = 1; k.timer = 0; k.anger = 3;
+          }
+        }
+        break;
+      case 3: {
+        kongBodyCollision();
+        k.timer++;
+        var dur3 = Math.abs(k.health - 50) <= 25 ? 154 : 66;
+        if (k.timer > dur3) { k.state = 2; k.timer = 0; break; } // 逾時優先
+        if (k.vy < 0) { k.seqTarget = 0xA45A; break; }
+        if (k.vy > 0) { k.seqTarget = 0xA460; break; }
+        var adx = Math.abs(dx);
+        if (adx >= 100) {
+          k.vx = toward * 80; k.vy = -177; k.grounded = false;
+        } else if (adx > 25 && adx <= 35) { k.state = 4; k.timer = 0; }
+        else if (adx > 35 && k.anger === 0) {
+          k.state = 7; k.timer = 0; k.seqTarget = 0xA467;
+        } else if (adx <= 25) k.seqTarget = 0xA46C;
+        break;
+      }
+      case 4:
+        kongBodyCollision();
+        k.timer++;
+        if (k.timer > 66) { k.state = 3; k.timer = 0; }
+        else { k.seqTarget = 0xA471; if (k.vy === 0) shake = Math.max(shake, 4); }
+        break;
+      case 5:
+        k.timer++;
+        if (k.timer > 19) { k.state = 1; k.timer = 0; }
+        else k.seqTarget = 0xA47A;
+        break;
+      case 6:
+        if (k.vy < 0) k.seqTarget = 0xA47C;
+        if (k.vy >= 0) {
+          // 死亡落地：4 食物 + sprite99，部件清除（0x76AB）
+          spawnBossFoods(k.x, k.y - 32);
+          items.push({ x: k.x - 64, y: k.y - 64, sprite: 99, taken: false,
+                       idx: 960, falling: true, vx: 0, vy: 0, cool: 0,
+                       life: 198, bossItem: true });
+          playSfx(2);
+          kong = null;
+        }
+        break;
+      case 7:
+        k.timer++;
+        if (k.timer > 44) { k.state = 1; } // timer 不歸零（F20）
+        else if (k.vy < 0) k.seqTarget = 0xA45A;
+        else if (k.vy > 0) k.seqTarget = 0xA45C;
+        else {
+          k.seqTarget = 0xA45A;
+          k.vy = -97; k.vx = -toward * 48; k.grounded = false;
+        }
+        break;
+    }
+    if (kong && !(k.state === 6 && k.vy >= 0)) {
+      kongAdvanceSeq(k);
+      buildKongParts(k);
+    }
+  }
+  function updateBossParts() {
+    // LEVEL6 部件實體（0x7018-0x7089）：C(a324) / B對(a325) / A對(a326)
+    if (!boss || boss.kind !== 'level6') return;
+    var c = L6_PART_C[boss.a324];
+    var b = L6_PARTS_B[boss.a325];
+    var a = L6_PARTS_A[boss.a326];
+    boss.parts = [
+      { x: c[0], y: c[1], sprite: boss.stage === 0 ? c[2] : -1 },
+      { x: b[1][0], y: b[1][1], sprite: boss.stage < 2 ? b[1][2] : -1 },
+      { x: b[0][0], y: b[0][1], sprite: boss.stage < 2 ? b[0][2] : -1 },
+      { x: a[1][0], y: a[1][1], sprite: a[1][2] },
+      { x: a[0][0], y: a[0][1], sprite: a[0][2] }
+    ];
+  }
+  function damageBoss(dmg) {
+    if (!boss || boss.dead) return;
+    playSfx(8);
+    if (boss.kind === 'levelA') {
+      // 投射物框命中（0x6D95，F29）：反應段切換、health 飽和遞減
+      boss.counter = (boss.counter + 1) & 3;
+      boss.scriptPtr = boss.counter === 0 ? 0xA53C : 0xA530;
+      if (boss.health > 0) boss.health--;
+      if (boss.health === 0 && !boss.dead) {
+        boss.dead = true;
+        boss.frameVal = 2;
+        // 死亡 4 顆 sprite311 粒子（0x6E0C，F31）：(185,30)，
+        // vx 32,-32,16,-16 / vy -160,-160,-176,-176，不進收集流程
+        var vxs = [32, -32, 16, -16], vys = [-160, -160, -176, -176];
+        for (var i = 0; i < 4; i++) {
+          items.push({ x: 185, y: 30, sprite: 311, taken: false,
+                       idx: 970 + i, falling: true, vx: vxs[i], vy: vys[i],
+                       cool: 0, life: 198, bossItem: true, particle311: true });
+        }
+      }
+    } else { // level6 部件命中（0x7232）：無冷卻、武器消耗
+      boss.flashFrame = frame; boss.flashStage = boss.stage; // bit14 一幀
+      boss.a320 = 6;
+      if (boss.stage < 2) { boss.a325 = 3; boss.a326 = 3; } // 閃爍幀
+      boss.hits--;
+      if (boss.hits <= 0) {
+        boss.hits = 7;
+        boss.stage++;
+        if (boss.stage >= 3) {
+          boss.dead = true;
+          playSfx(2);
+          var base = L6_PART_C[boss.a324];
+          spawnBossFoods(base[0] - 200, base[1]);
+          items.push({ x: base[0] - 264, y: base[1] - 32, sprite: 99,
+                       taken: false, idx: 980, falling: true, vx: 0, vy: 0,
+                       cool: 0, life: 198, bossItem: true });
+          items.forEach(function (it) {
+            if (it.bossDrop) it.taken = true; // 清掉落物
+          });
+        }
+      }
+      updateBossParts();
+    }
+  }
+  function updateBoss() {
+    if (!boss) return;
+    boss.timer++;
+    if (boss.kind === 'level6') {
+      if (!boss.active || boss.dead || boss.stage >= 3) return;
+      // 掉落物 435 五槽更新（0x6F7D，F26）：專用物理在 updateItems，
+      // 接觸判定在此（不查 invuln、只查死亡）
+      items.forEach(function (it) {
+        if (it.taken || !it.bossDrop || player.dead) return;
+        if (aabbHit(playerEnt(), it, false).hit) {
+          it.taken = true;
+          if (!cheat.invincible) {
+            player.invuln = 44; player.stun = 23;
+            player.attackState = 0; player.attackTime = 0;
+            player.vy = Math.round(-128 * PHYS.knockback / 100);
+            player.vx = Math.round(-128 * PHYS.knockback / 100);
+            player.shift = 3;
+            subEnergyHit();
+          }
+        }
+      });
+      updateBossParts(); // 部件重建先於 a324 推進（C 圖慢一幀，0x7089）
+      if ((frame & 3) === 0) boss.a324 = boss.a324 >= 2 ? 0 : boss.a324 + 1;
+      var bossPaused = boss.a320 >= 1;
+      if (boss.a320 >= 1) {
+        // 受擊停頓（0x709E）：a320==1 恢復值下一幀生效，索引3 圖滿6幀
+        if (boss.a320 === 1) {
+          boss.a325 = 2;
+          boss.a326 = Math.max(0, boss.a326 - 1);
+          boss.a327 = (boss.a327 + 5) & 0xFF;
+        }
+        boss.a320--;
+      } else if (boss.a327 === 0) {
+        // 生成週期（0x70BC，C06）：a325/a326 循環，a326==1 不掉落
+        boss.a325 = boss.a325 >= 2 ? 0 : boss.a325 + 1;
+        boss.a326 = boss.a326 >= 2 ? 0 : boss.a326 + 1;
+        var ah = 1;
+        if (boss.a326 !== 1) {
+          ah = 3;
+          shake = Math.max(shake, 4);
+          player.x += 2;
+          var slots = items.filter(function (it) {
+            return it.bossDrop && !it.taken;
+          }).length;
+          if (slots < 5) {
+            var r1 = rng();
+            var off = r1 & 0x7C;
+            if (off & 4) off = -off;
+            items.push({ x: player.x + off, y: player.y - 150,
+                         sprite: 435, taken: false, idx: 990, falling: true,
+                         vx: 0, vy: ((r1 & 3) + 1) << 4, cool: 0,
+                         hazard: true, bossDrop: true, accel: 4 });
+          }
+        }
+        boss.a327 = ah;
+        boss.a328 = (boss.a328 - 1) & 0xFF;
+        if (boss.a328 === 0) {
+          boss.a328 = (rng() & 15) << 3;
+          boss.a327 = ((rng() & 15) << 3) + 64;
+          boss.a325 = 0;
+        }
+        updateBossParts();
+      }
+      // 部件接觸（0x716D，F27）：A 對兩部件
+      if (!player.dead) {
+        var pa = boss.parts[4], pb = boss.parts[3];
+        var hitA = pa.sprite >= 0 && aabbHit(playerEnt(), pa, false);
+        var hitB = !hitA.hit && pb.sprite >= 0 &&
+                   aabbHit(playerEnt(), pb, false).hit;
+        if (!bossPaused && (hitA.hit || hitB) && !cheat.invincible) {
+          player.vy = Math.round(-160 * PHYS.knockback / 100);
+          if (player.y > 1979) {
+            player.invuln = 44; player.stun = 23;
+            player.attackState = 0; player.attackTime = 0;
+            player.vx = Math.round(-128 * PHYS.knockback / 100);
+            player.shift = 3;
+            subEnergyHit(); subEnergyHit(); subEnergyHit();
+          }
+        } else if (hitA.stomp) {
+          // 踩踏部件彈跳（0x71C0）
+          player.vy = keys.jump ? -128 : -64;
+        }
+      }
+      // x>984 界外（0x72D6，F28）：不查 invuln、每幀觸發、無 stun
+      if (player.x > 984 && !player.dead && !cheat.invincible) {
+        player.invuln = 44; player.stun = 23;
+        player.attackState = 0; player.attackTime = 0;
+        player.vy = Math.round(-144 * PHYS.knockback / 100);
+        player.vx = Math.round(-160 * PHYS.knockback / 100);
+        player.shift = 3;
+        subEnergyHit();
+      }
+      if (boss.a327 > 0) boss.a327--; // 飽和遞減（0x72FC）
+    } else if (boss.kind === 'levelA') {
+      if (boss.health <= 0) { boss.frameVal = 2; return; } // 死亡幀（F31）
+      if (boss.scriptPtr === null) {
+        boss.segIdx = 0; boss.delay = 0; boss.counter = 3;
+      }
+      if (boss.delay === 0) {
+        var seg = LA_SEGMENTS[boss.segIdx % LA_SEGMENTS.length];
+        boss.scriptPtr = seg[0];
+        boss.delay = seg[1];
+        boss.segIdx++;
+      }
+      // 投射物框 [185,235)x[30,80)（0x6D74，F29）：每幀至多一發扣血
+      for (var pi = 0; pi < projectiles.length; pi++) {
+        var pr = projectiles[pi];
+        if (pr.x >= 185 && pr.x < 235 && pr.y >= 30 && pr.y < 80) {
+          damageBoss(pr.dmg);
+          break;
+        }
+      }
+      if (boss.health <= 0) { boss.frameVal = 2; return; }
+      // script 執行（0x6DC2，C07）：FF=458、FE=459、FD=sfx2、
+      // 負值相對跳躍+delay飽和遞減、正值動畫幀每幀一個
+      var guard = 0;
+      while (guard++ < 500) {
+        var b = LA_SCRIPT[boss.scriptPtr - 0xA500];
+        if (b === undefined) break;
+        if (b === 0xFF) {
+          items.push({ x: 200, y: 88, sprite: 458, taken: false, idx: 991,
+                       falling: true, vx: -(rng() & 15) * 8, vy: 0,
+                       cool: 0, hazard: true, life: 132, bossItem: true });
+          boss.scriptPtr++;
+        } else if (b === 0xFE) {
+          items.push({ x: (rng() & 127) - 16, y: 0, sprite: 459,
+                       taken: false, idx: 992, falling: true, vx: 0, vy: 0,
+                       cool: 0, hazard: true, life: 66, bossItem: true });
+          boss.scriptPtr++;
+        } else if (b === 0xFD) {
+          playSfx(2);
+          boss.scriptPtr++;
+        } else if (b >= 128) {
+          if (boss.delay > 0) boss.delay--;
+          boss.scriptPtr += b - 256;
+        } else {
+          boss.frameVal = b;
+          boss.scriptPtr++;
+          break;
+        }
+      }
+    }
+  }
+
+  // ---------------- 道具 ----------------
+  function updateItems() {
+    items.forEach(function (it) {
+      if (it.taken) return;
+      if (it.cool > 0) it.cool--;
+      if (it.bossDrop) {
+        // LEVEL6 掉落物 435 專用物理（0x6FB1，F26）：vy恆定、vx振盪±32
+        it.y += it.vy >> 4;
+        it.vx += it.accel;
+        if (it.vx >= 32 || it.vx < -32) it.accel = -it.accel;
+        var dx435 = it.vx >> 4;
+        it.x += dx435;
+        it.sprite = 435 + (dx435 > 0 ? 1 : dx435 < 0 ? 2 : 0);
+        if (it.y > 2008) it.taken = true;
+        return; // 接觸判定在 updateBoss
+      }
+      if (it.bossItem) {
+        // Boss 生成道具通用物理（0x630E，F30/F31）：life遞減、
+        // x+=vx>>4（x<0 反彈）、y+=vy>>4、vy+=9上限、地面反彈不吸附
+        if (it.life !== undefined) {
+          it.life--;
+          if (it.life <= -15) { it.taken = true; return; }
+          if (it.life <= 0) return; // 閃爍消退期不移動
+        }
+        it.x += (it.vx || 0) >> 4;
+        if (it.x < 0) { it.x = 0; it.vx = -it.vx; }
+        var vyStep = it.vy >> 4;
+        it.y += vyStep;
+        if (it.vy + 9 < 256) it.vy += 9;
+        if (vyStep > 0) {
+          if (propAt(Math.floor(it.x / 16), Math.floor(it.y / 16), 1) !== 0) {
+            it.vy = (-it.vy) >> 1;
+            it.vx = it.vx > 0 ? Math.max(0, it.vx - 8)
+              : Math.min(0, it.vx + 8);
+          }
+        } else if (propAt(Math.floor(it.x / 16),
+                          Math.floor(it.y / 16) - 1, 0) !== 0) {
+          it.vx = -it.vx;
+          it.x += it.vx >> 4;
+        }
+        if (player.dead || it.particle311) return;
+        var bsz = window.SPRITE_META.sizes[it.sprite] || [32, 32];
+        var ban = window.SPRITE_META.anchors[it.sprite] || [16, 32];
+        var bleft = it.x - (ban[0] > 127 ? ban[0] - 256 : ban[0]);
+        if (player.x + 8 < bleft || player.x - 8 > bleft + bsz[0] / 2 ||
+            player.y < it.y - bsz[1] || player.y - 34 > it.y) return;
+        collectItem(it);
+        return;
+      }
+      if (it.falling) {
+        // 落下道具物理（0x630E）：vy+=9 上限 256、位置 v>>4、碰地反彈
+        it.vy = Math.min(256, it.vy + 9);
+        it.x += (it.vx || 0) >> 4;
+        it.y += it.vy >> 4;
+        var gy = groundYAt(it.x, it.y);
+        if (it.y >= gy - 8 && it.vy > 0) {
+          it.y = gy - 8;
+          if (it.hazard) { it.taken = true; return; }
+          it.vy = -Math.floor(it.vy / 2);
+          it.vx = (it.vx || 0) > 0 ? Math.max(0, it.vx - 8)
+            : Math.min(0, (it.vx || 0) + 8);
+          if (Math.abs(it.vy) < 16) { it.vy = 0; it.falling = false; }
+        }
+      }
+      if (player.dead) return;
+      var isz = window.SPRITE_META.sizes[it.sprite] || [32, 32];
+      var ian = window.SPRITE_META.anchors[it.sprite] || [16, 32];
+      var ileft = it.x - (ian[0] > 127 ? ian[0] - 256 : ian[0]);
+      if (player.x + 8 < ileft || player.x - 8 > ileft + isz[0] / 2 ||
+          player.y < it.y - isz[1] || player.y - 34 > it.y) return;
+      collectItem(it);
+    });
+  }
+  function collectItem(it) {
+    var s = it.sprite;
+    // 分派順序照原版 0x8608：排除 -> 精確值 -> 範圍 -> fallthrough 保留
+    if ([229, 300, 306, 308, 310].indexOf(s) >= 0) return;
+    if (s === 278) return; // 紅燈未啟用
+    if (s === 279) { it.taken = true; levelClear(false); return; }
+    if (s === 311) {
+      if (it.particle311) return; // Boss 死亡粒子不進出口流程（F31）
+      it.taken = true; levelClear(true); return;
+    }
+    if (s === 280) return; // 已啟動檢查點 fallthrough
+    if (s === 281) {
+      items.forEach(function (o) { if (o.sprite === 280) o.sprite = 281; });
+      it.sprite = 280;
+      checkpoint = { x: player.x, y: player.y, item: it };
+      return;
+    }
+    if (s === 227) {
+      it.taken = true;
+      lives = Math.min(99, lives + 1);
+      addPopupSprite(227, it.x, it.y - 16);
+      playSfx(4);
+      return;
+    }
+    if (s === 66) { it.taken = true; weapon = 0; playSfx(8); return; }
+    if (s === 235) { it.taken = true; weapon = 1; playSfx(8); return; }
+    if (s === 97) { it.taken = true; weapon = 2; playSfx(8); return; }
+    if (s === 277) { it.taken = true; weapon = 3; playSfx(8); return; }
+    if (s === 458 || s === 459) {
+      it.taken = true;
+      if (cheat.invincible) return; // 追加作弊：無敵不扣血不擊退
+      if (energy < 1 && !cheat.noDmg) { killPlayer(); return; }
+      playSfx(1);
+      player.invuln = 44; player.stun = 23; player._hurtFrame = frame;
+      if (!cheat.noDmg) { energy--; subEnergy = 0; }
+      spawnParticles(player.x, player.y - 48, 6, 70);
+      return;
+    }
+    if (s === 226) {
+      it.taken = true; // 原版滿血亦消耗（0x865A 先換 -1，0x8720）
+      if (energy >= 3) return;
+      energy = Math.min(3, energy + 1);
+      playSfx(4);
+      return;
+    }
+    if (s >= 53 && s <= 73) {
+      it.taken = true;
+      subEnergy++;
+      if (subEnergy >= 6 && energy < 3) {
+        energy++; subEnergy = 0;
+        addPopupSprite(226, it.x, it.y - 16);
+      } // 滿血可囤積 >6（0x8804）
+      playSfx(8);
+      return;
+    }
+    if (s >= 74 && s <= 91) { it.taken = true; playSfx(8); return; }
+    if (s >= 92 && s <= 96) {
+      it.taken = true;
+      bonusMask |= (1 << (s - 92));
+      addPopupSprite(s, it.x, it.y - 16);
+      playSfx(8);
+      if (bonusMask === 0x1F) {
+        bonusMask = 0; bonusFlash = 44;
+        items.push({ x: player.x, y: player.y - 112, sprite: 110,
+                     taken: false, idx: 995, falling: true, vx: 0, vy: 0, cool: 0 });
+      }
+      return;
+    }
+    if (s >= 98 && s <= 103) {
+      it.taken = true;
+      toolMask |= (1 << (s - 98));
+      playSfx(8);
+      if (s === 99) items.forEach(function (o) { if (o.sprite === 278) o.sprite = 279; });
+      if ((toolMask & 0x38) === 0x38) {
+        toolMask &= ~0x38;
+        toolTimer = 660; // 敵人凍結序列+接觸即殺（0x6A15）
+      }
+      return;
+    }
+    if (s >= 104 && s <= 117) {
+      // 彈簧/食物雙路徑（0x87AC）：掉落中 vy>=128 彈開，否則食物入庫
+      if (it.falling && it.vy >= 128) {
+        it.vy = -it.vy;
+        it.vx = (rng() & 1) ? 32 : -32;
+        shake = Math.max(shake, 7);
+        playSfx(4);
+        return;
+      }
+      it.taken = true;
+      if (s >= 110) {
+        foodInv[s - 110]++; foodCollected++;
+        var fv = FOOD_SCORE[s - 110] || 100;
+        addScore(fv); // 拾取即加分、結算再加（原版雙重）
+        var fidx = SCORE_VALUES.indexOf(fv);
+        addPopupSprite(74 + (fidx >= 0 ? fidx : 0), it.x, it.y - 16);
+      }
+      playSfx(4);
+      return;
+    }
+    if (s >= 118 && s <= 127) {
+      playSfx(8);
+      if (player.wing) return; // 已翅膀保留不消耗（0x8734）
+      it.taken = true;
+      player.wing = true;
+      return;
+    }
+    if (s >= 128 && s <= 219) {
+      it.taken = true;
+      foodInv[s - 110]++; foodCollected++;
+      var v2 = FOOD_SCORE[s - 110] || 100;
+      addScore(v2);
+      var idx2 = SCORE_VALUES.indexOf(v2);
+      addPopupSprite(74 + (idx2 >= 0 ? idx2 : 0), it.x, it.y - 16);
+      playSfx(8);
+      return;
+    }
+    if (s === 220 || s === 221) {
+      it.taken = true;
+      playSfx(1);
+      player.invuln = 44; player.stun = 23; player._hurtFrame = frame;
+      spawnParticles(player.x, player.y - 48, 6 * energy + subEnergy, 70);
+      energy = 0; subEnergy = 0;
+      shake = Math.max(shake, 7);
+      addPopupSprite(228, it.x, it.y - 16);
+      return;
+    }
+    if (s === 222) {
+      it.taken = true;
+      playSfx(0); shake = Math.max(shake, 9);
+      addPopupSprite(230, it.x, it.y - 16);
+      enemies.forEach(function (e) {
+        var drawn = e.x > camX - 32 && e.x < camX + 352 &&
+                    e.y > camY - 32 && e.y < camY + 208;
+        if (e.spawned && !e.deadState && !(e.b4 & 0x10) && drawn)
+          killEnemy(e, 25, player.dir);
+      });
+      return;
+    }
+    if (s === 223) {
+      it.taken = true;
+      playSfx(0); shake = Math.max(shake, 9);
+      addPopupSprite(231, it.x, it.y - 16);
+      enemies.forEach(function (e) {
+        if (e.spawned && !e.deadState) {
+          e.deadState = true; e.state = 0xFF; e.curSprite = -1;
+          spawnParticles(e.x, e.y - 16, 6, 70);
+          finishEnemyDeath(e);
+        }
+      });
+      return;
+    }
+    if (s === 234) {
+      it.taken = true;
+      if (!hasLighter) { hasLighter = true; darknessTarget = 1; playSfx(1); }
+      return;
+    }
+    if (s === 233) {
+      it.taken = true;
+      if (hasLighter) { hasLighter = false; darknessTarget = 0; }
+      return;
+    }
+    // fallthrough：不消耗、不播音、保留顯示（0x871D）
+  }
+  // ---------------- 出口 / 過關結算 ----------------
+  function normalDest(idx) {
+    // 0x8A54 重映射後 +1：3關->E、E->4關、7關->G、G->8關
+    var remap = { 2: 12, 13: 2, 6: 14, 15: 6 };
+    var r = remap[idx] !== undefined ? remap[idx] : idx;
+    if (idx === 9) return null; // A 關正常出口不存在，推導結局
+    var dest = r + 1;
+    return dest > 15 ? null : dest;
+  }
+  function secretDest(idx) {
+    // 秘密對照表 DS:0x2CF2 與反查
+    var table = [255, 12, 11, 10, 255, 255, 255, 255, 255, 14];
+    if (idx < table.length && table[idx] !== 255) return table[idx];
+    for (var i = 0; i < table.length; i++) if (table[i] === idx) return i;
+    return null;
+  }
+  function levelClear(secret) {
+    clearSecret = secret;
+    clearDest = secret ? secretDest(levelIndex) : normalDest(levelIndex);
+    clearQueue = [];
+    clearFood = null;
+    clearDone = secret; // 秘密轉場不播食物結算
+    if (!secret) {
+      for (var i = 0; i < foodInv.length; i++) {
+        for (var j = 0; j < foodInv[i]; j++) clearQueue.push(i + 110);
+      }
+    }
+    // 過關演出（0x4F17）：跑入 (60,175)→燈滑入→skid/呼吸結算→跑出
+    clearAnim = { x: clamp(player.x - camX, 0, 320), y: 175, phase: 0,
+                  seqIdx: 0, sprite: 0, vx: 64, lightX: 360, skidT: 0 };
+    setState('levelclear');
+    if (!secret) playMusic('BRAVO'); // 秘密轉場不播結算曲（0x4E87）
+    darknessTarget = 0;
+  }
+  function clearSeqAdvance(seq, loop) {
+    var ca = clearAnim;
+    ca.sprite = seq[Math.min(ca.seqIdx, seq.length - 1)];
+    ca.seqIdx++;
+    if (ca.seqIdx >= seq.length) ca.seqIdx = loop;
+  }
+  function updateLevelClear() {
+    darkness += clamp(darknessTarget - darkness, -0.02, 0.02);
+    var ca = clearAnim;
+    if (ca) {
+      if (ca.phase === 0) {
+        clearSeqAdvance(RUN_SEQ, 0);
+        if (ca.x < 60) ca.x = Math.min(60, ca.x + 2);
+        else if (ca.x > 60) ca.x = Math.max(60, ca.x - 2);
+        if (ca.lightX > 155) ca.lightX = Math.max(155, ca.lightX - 3);
+        if (ca.x === 60 && ca.lightX === 155) { ca.phase = 1; ca.seqIdx = 0; }
+        return;
+      }
+      if (ca.phase === 2 || clearDone) {
+        ca.phase = 2;
+        clearSeqAdvance(RUN_SEQ, 0);
+        ca.x += ca.x < 160 ? 2 : 3;
+        ca.lightX -= 3;
+        if (ca.x > 360) nextLevel();
+        return;
+      }
+      // phase1：先 skid 滑停，再呼吸等待食物結算
+      if (ca.skidT < 8) {
+        clearSeqAdvance(PLAYER_SEQ[18].s, PLAYER_SEQ[18].loop);
+        ca.skidT++; ca.x += ca.vx >> 4; ca.vx = Math.max(0, ca.vx - 12);
+      } else clearSeqAdvance(PLAYER_SEQ[17].s, 0);
+    }
+    if (clearDone) return;
+    if (!clearFood) {
+      if (!clearQueue.length) {
+        clearDone = true;
+        foodInv = new Array(110).fill(0);
+        return;
+      }
+      clearFood = { sprite: clearQueue.shift(), x: 155, y: 0, vy: 0 };
+    }
+    clearFood.vy = Math.min(128, clearFood.vy + 8);
+    clearFood.y += clearFood.vy >> 4;
+    if (clearFood.y >= 145) {
+      addScore(FOOD_SCORE[clearFood.sprite - 110] || 100);
+      foodInv[clearFood.sprite - 110]--;
+      playSfx(8);
+      clearFood = null;
+    }
+  }
+  function settleAllFood() {
+    clearQueue.forEach(function (s) { addScore(FOOD_SCORE[s - 110] || 100); });
+    if (clearFood) addScore(FOOD_SCORE[clearFood.sprite - 110] || 100);
+    clearQueue = []; clearFood = null; clearDone = true;
+    foodInv = new Array(110).fill(0);
+  }
+  function nextLevel() {
+    if (!clearDone) { settleAllFood(); return; }
+    if (clearDest === null || clearDest === undefined) {
+      setState('theend');
+      playMusic('FINAL');
+      return;
+    }
+    if (clearDest === 8 || clearDest === 9) {
+      castleNext = clearDest;
+      setState('castle');
+      playMusic('CARTE');
+      return;
+    }
+    loadLevel(clearDest);
+  }
+
+  // ---------------- 繪製 ----------------
+  function drawSprite(idx, x, y, flip, sheet, white) {
+    var meta = window.SPRITE_META;
+    if (idx < 0 || idx >= meta.sizes.length) return;
+    var r = meta.rects[idx], sz = meta.sizes[idx], an = meta.anchors[idx].slice();
+    if (an[0] > 127) an[0] -= 256; // anchorX signed byte（255=-1）
+    var dx = Math.round(x - an[0]);
+    var dy = Math.round(y - an[1]);
+    if (white === 'bright') ctx.filter = 'brightness(0) invert(1)'; // bit14 色15剪影（0x2A5A）
+    else if (white) ctx.filter = 'brightness(0.12) saturate(0)'; // 遮罩剪影近似（0x2B1C）
+    if (flip) {
+      ctx.save();
+      ctx.translate(Math.round(x + an[0]), 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(sheet, r[0], r[1], sz[0], sz[1], 0, dy, sz[0], sz[1]);
+      ctx.restore();
+    } else {
+      ctx.drawImage(sheet, r[0], r[1], sz[0], sz[1], dx, dy, sz[0], sz[1]);
+    }
+    if (white) ctx.filter = 'none';
+  }
+  function playerSprite() { return player.curSprite; }
+  function itemBob(it) {
+    // 全道具 bob 約 3px、每隔一幀依計數增減（0x8B4C）
+    var phase = ((frame >> 1) + it.idx) % 12;
+    return phase < 6 ? phase - 3 : 9 - phase;
+  }
+  // 渲染插值（追加設計，預設關）：邏輯不變，prev->curr lerp
+  var interpOn = false, adlibSpeed = false, renderAlpha = 1;
+  var prevSnap = null, currSnap = null;
+  function snapState() {
+    var m = {};
+    enemies.forEach(function (e) { m['e' + e.idx] = [e.x, e.y]; });
+    platforms.forEach(function (pl, i) { m['p' + i] = [pl.x, pl.y]; });
+    projectiles.forEach(function (pr) { m['j' + pr.id] = [pr.x, pr.y]; });
+    return { state: state, level: levelIndex, camX: camX, camY: camY,
+             player: player ? [player.x, player.y] : null,
+             kong: kong ? [kong.x, kong.y] : null,
+             boss: boss ? [boss.x, boss.y] : null, m: m };
+  }
+  function ip(key, x, y) {
+    if (!interpOn || renderAlpha >= 1 || !prevSnap || !currSnap ||
+        prevSnap.state !== currSnap.state || prevSnap.level !== currSnap.level)
+      return [x, y];
+    var a = key === 'player' ? prevSnap.player :
+            key === 'kong' ? prevSnap.kong :
+            key === 'boss' ? prevSnap.boss : prevSnap.m[key];
+    if (!a || Math.abs(x - a[0]) > 32 || Math.abs(y - a[1]) > 32) return [x, y];
+    return [a[0] + (x - a[0]) * renderAlpha, a[1] + (y - a[1]) * renderAlpha];
+  }
+  function drawPlay() {
+    var imgs = levelImages[levelIndex];
+    // 震動垂直約 shake px 隔幀遞減（0x4E24），HUD 不跟震
+    var shakeY = (shake > 0 && frame % 2 === 0) ? shake : 0;
+    var rcamX = camX, rcamY = camY;
+    if (interpOn && renderAlpha < 1 && prevSnap && currSnap &&
+        prevSnap.state === currSnap.state && prevSnap.level === currSnap.level) {
+      rcamX = prevSnap.camX + (camX - prevSnap.camX) * renderAlpha;
+      rcamY = prevSnap.camY + (camY - prevSnap.camY) * renderAlpha;
+    }
+    var rviewY = rcamY - shakeY;
+    ctx.drawImage(imgs.back, 0, -shakeY);
+    var tx0 = Math.floor(rcamX / 16), ty0 = Math.floor(rviewY / 16);
+    var tx1 = tx0 + 21, ty1 = ty0 + 12;
+    var x, y, t;
+    for (y = ty0; y <= ty1; y++) {
+      for (x = tx0; x <= tx1; x++) {
+        t = tileAt(x, y);
+        if (lv.lookup[t] === 0x100 || lv.lookup[t] === 65535) continue;
+        ctx.drawImage(imgs.tiles, (t % 16) * 16, Math.floor(t / 16) * 16, 16, 16,
+                      Math.round(x * 16 - rcamX),
+                      Math.round(y * 16 - rviewY), 16, 16);
+      }
+    }
+    // 繪製順序（0x289A）：Kong/平台 -> 浮字 -> 道具 -> 怪物 -> 投射物
+    // -> 玩家 -> 武器；前景後粒子層（0x56BB）
+    if (kong) {
+      // 五部件畫序 arm→root→body→head→back（group18 root→arm→…），
+      // back 最上層；flash 五部件一幀近白；drawn 供下幀身體碰撞
+      var order = kong.group === 18 ? [0, 3, 1, 2, 4] : [3, 0, 1, 2, 4];
+      order.forEach(function (pi) {
+        var part = kong.parts[pi];
+        if (!part) return;
+        var meta = SPRITE_META[part.sprite];
+        var sx = part.x - rcamX, sy = part.y - rviewY;
+        part.drawn = meta && sx - meta[2] < 320 && sx + meta[2] > 0 &&
+                     sy - meta[1] < 176 && sy > 0;
+        drawSprite(part.sprite, sx, sy, part.flip, imgs.sprites,
+                   kong.flash > 0 ? 'bright' : false);
+      });
+      if (kong.flash > 0) kong.flash = 0; // 渲染後清除，恰一幀
+      var hearts = Math.min(8, Math.max(0, kong.health) >> 3);
+      for (var hi = 0; hi < hearts; hi++)
+        drawSprite(309, 13 + hi * 5, 170, false, imgs.sprites);
+    }
+    if (boss && (!boss.dead || boss.kind === 'levelA')) {
+      if (boss.kind === 'level6') {
+        if (boss.active) {
+          // 畫序 A0→A1→B0→B1→C（槽遞減 0x289A）；flash 目標部件
+          // 一幀近白剪影，索引3 圖正常顏色（0x7232）
+          var flashIdx = boss.flashFrame === frame
+            ? (boss.flashStage === 0 ? [0]
+               : boss.flashStage === 1 ? [2, 1] : [4, 3]) : [];
+          [4, 3, 2, 1, 0].forEach(function (pi) {
+            var part = boss.parts[pi];
+            if (!part || part.sprite < 0) return;
+            drawSprite(part.sprite, part.x - rcamX, part.y - rviewY,
+                       false, imgs.sprites,
+                       flashIdx.indexOf(pi) >= 0 ? 'bright' : false);
+          });
+          var lh = Math.max(0, (2 - boss.stage) * 2); // 血量圖示（0x6F65）
+          for (var li = 0; li < lh; li++)
+            drawSprite(309, 13 + li * 5, 170, false, imgs.sprites);
+        }
+      } else {
+        // LEVEL A 本體是 tilemap 臉（cols12-19），不用 sprite438
+        // （438 為 LEVEL6 flash 圖）；表情 frame tile 區塊未解（明標）
+        var bh = Math.max(0, boss.health) >> 2;
+        for (var bi = 0; bi < bh; bi++)
+          drawSprite(309, 13 + bi * 5, 170, false, imgs.sprites);
+      }
+    }
+    platforms.forEach(function (pl, pli) {
+      var pp2 = ip('p' + pli, pl.x, pl.y);
+      drawSprite(pl.sprite, pp2[0] - rcamX, pp2[1] - rviewY, false, imgs.sprites);
+    });
+    popups.forEach(function (pp) {
+      drawSprite(pp.sprite, pp.x - rcamX, pp.y - rviewY - pp.t,
+                 false, imgs.sprites);
+    });
+    items.forEach(function (it) {
+      if (it.taken) return;
+      var bob = it.falling ? 0 : itemBob(it);
+      drawSprite(it.sprite, it.x - rcamX, it.y - rviewY + bob,
+                 it.flip, imgs.sprites);
+    });
+    enemies.forEach(function (e) {
+      if (!e.spawned) return;
+      var ep = ip('e' + e.idx, e.x, e.y);
+      // 翻轉 = vx<0；閃爍白閃 1/4 幀不消失（0x28E2）
+      drawSprite(e.curSprite, ep[0] - rcamX, ep[1] - rviewY,
+                 e.vx < 0, imgs.sprites,
+                 e.flashWhite > 0 || (e.blink > 0 && frame % 4 !== 3));
+    });
+    projectiles.forEach(function (pr) {
+      var jp = ip('j' + pr.id, pr.x, pr.y);
+      drawSprite(pr.sprite, jp[0] - rcamX, jp[1] - rviewY,
+                 pr.vx < 0, imgs.sprites);
+    });
+    if (state !== 'levelclear') { // 過關演出玩家另繪（螢幕座標）
+      var plp = ip('player', player.x, player.y);
+      // 無敵閃爍：3/4 幀剪影、1/4 正常，武器同步（0x28E2/0x5B46）
+      var blinkSil = player.invuln > 0 && frame % 4 !== 3 && !player.dead;
+      drawSprite(playerSprite(), plp[0] - rcamX, plp[1] - rviewY,
+                 !player.dead && player.dir < 0, imgs.sprites, blinkSil);
+      if (player.weaponEnt && !player.dead) {
+        drawSprite(player.weaponEnt.sprite,
+                   player.weaponEnt.x - rcamX, player.weaponEnt.y - rviewY,
+                   player.dir < 0, imgs.sprites, blinkSil);
+      }
+    }
+    for (y = ty0; y <= ty1; y++) {
+      for (x = tx0; x <= tx1; x++) {
+        t = tileAt(x, y);
+        var op = lv.opacity[t];
+        if ((lv.props[2][t] & 0x40) !== 0 && op < 163) {
+          ctx.drawImage(imgs.front, (op % 16) * 16, Math.floor(op / 16) * 16, 16, 16,
+                        Math.round(x * 16 - rcamX),
+                        Math.round(y * 16 - rviewY), 16, 16);
+        }
+      }
+    }
+    particles.forEach(function (pt) {
+      drawSprite(pt.sprite, pt.x - rcamX, pt.y - rviewY, pt.vx < 0, imgs.sprites);
+    });
+    drawHUD();
+    if (darkness > 0) {
+      // 原版調色盤向暗盤插值（0x697A）含 HUD、無光圈；此為全畫面藍黑罩近似
+      ctx.fillStyle = 'rgba(4,6,36,' + (0.72 * darkness) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (paused) {
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 20px "Microsoft JhengHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('暫停', 160, 92);
+      ctx.font = '13px "Microsoft JhengHei", sans-serif';
+      ctx.fillText('Esc 或「暫停」鈕繼續', 160, 116);
+    }
+  }
+  function drawHUD() {
+    ctx.drawImage(images.statusbar, 0, GAME_H);
+    ctx.fillStyle = '#9a8a76'; ctx.fillRect(0, GAME_H + 23, 320, 1);
+    var glyphs = images.hud_glyphs;
+    function glyph(i, x, y) {
+      ctx.drawImage(glyphs, i * 16, 0, 16, 12, x, y, 16, 12);
+    }
+    glyph(Math.min(9, Math.max(0, lives)), 40, 185);
+    var s = ('0000000' + score).slice(-7);
+    for (var i = 0; i < 7; i++) glyph(+s[i], 72 + i * 16, 185);
+    for (i = 0; i < 3; i++) glyph(i < energy ? 10 : 11, 200 + i * 16, 185);
+    var pos = [[264, 182], [272, 178], [280, 184], [288, 181], [296, 179]];
+    for (i = 0; i < 5; i++) {
+      if ((bonusMask & (1 << i)) &&
+          !(bonusFlash > 0 && frame % 2 === 0)) { // 集滿閃爍（0x4877）
+        glyph(12 + i, pos[i][0], pos[i][1]);
+      }
+    }
+  }
+  function drawTextCenter(text, y, size, color) {
+    ctx.font = 'bold ' + size + 'px "Microsoft JhengHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    var w = ctx.measureText(text).width + 16;
+    ctx.fillRect(160 - w / 2, y - size - 4, w, size + 12);
+    ctx.fillStyle = color || '#fff';
+    ctx.fillText(text, 160, y);
+  }
+  function draw() {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    if (state === 'titus') {
+      ctx.drawImage(images.titus, 0, 0);
+      if (frame % 90 < 55) drawTextCenter('按任意鍵開始', 188, 13);
+    } else if (state === 'present') {
+      ctx.drawImage(images.present, 0, 0);
+      if (frame % 90 < 55) drawTextCenter('按任意鍵繼續', 188, 13);
+    } else if (state === 'menu') {
+      ctx.drawImage(images.menu, 0, 0);
+      drawTextCenter('1 開始遊戲　2 輸入密碼（也可點選）', 197, 11);
+    } else if (state === 'mode') {
+      ctx.drawImage(images.motif, 0, 0);
+      drawTextCenter('MODE', 52, 18, '#ffe14d');
+      drawTextCenter((modeSel === 0 ? '▶ ' : '') + 'BEGINNER 初學者', 92, 16,
+                     modeSel === 0 ? '#ffe14d' : '#fff');
+      drawTextCenter((modeSel === 1 ? '▶ ' : '') + 'EXPERT 專家', 126, 16,
+                     modeSel === 1 ? '#ffe14d' : '#fff');
+      drawTextCenter('方向鍵切換，Enter／空白鍵確認', 168, 12);
+    } else if (state === 'password') {
+      ctx.drawImage(images.motif, 0, 0);
+      drawTextCenter('ENTER CODE', 62, 18, '#ffe14d');
+      drawTextCenter('輸入密碼', 88, 14);
+      var shown = (passwordInput + '____').slice(0, 4).split('').join(' ');
+      drawTextCenter(passwordError > 0 ? '密碼錯誤' : shown, 122, 22,
+                     passwordError > 0 ? '#ff6060' : '#fff');
+      drawTextCenter('輸入 4 碼十六進位，Enter 確認，Esc 返回', 162, 12);
+    } else if (state === 'play') {
+      drawPlay();
+    } else if (state === 'levelclear') {
+      drawPlay();
+      if (clearAnim) {
+        drawSprite(279, clearAnim.lightX, 175, false,
+                   levelImages[levelIndex].sprites);
+        drawSprite(clearAnim.sprite, clearAnim.x, clearAnim.y, false,
+                   levelImages[levelIndex].sprites);
+      }
+      if (clearFood) {
+        drawSprite(clearFood.sprite, clearFood.x, clearFood.y, false,
+                   levelImages[levelIndex].sprites);
+      }
+      if (clearDone && clearAnim && clearAnim.phase === 2) {
+        drawTextCenter('分數 ' + score + '　按 Enter 繼續', 40, 13);
+      }
+    } else if (state === 'gameover') {
+      ctx.drawImage(images.gameover, 0, 0);
+      drawTextCenter('遊戲結束　分數 ' + score, 178, 15);
+      drawTextCenter('按 Enter 回主選單', 196, 12);
+    } else if (state === 'castle') {
+      ctx.drawImage(images.castle, 0, 0);
+      drawTextCenter('前往城堡…按 Enter 繼續', 182, 14);
+    } else if (state === 'theend') {
+      ctx.drawImage(images.theend, 0, 0);
+      drawTextCenter('THE END　分數 ' + score, 182, 15, '#ffe14d');
+      drawTextCenter('按 Enter 回主選單', 198, 12);
+    }
+  }
+
+  // ---------------- 主迴圈（固定步進 24.275Hz） ----------------
+  var STEP_MS = 1000 * 49152 / 1193182; // SB/喇叭 24.275Hz
+  var STEP_ADLIB = 1000 * 142 * 128 / 1193182; // AdLib 21.882Hz（原版路徑）
+  var last = 0, acc = 0, needDraw = true;
+  function anyPressed() {
+    return pressed.confirm || pressed.attack || pressed.jump ||
+           pressed.left || pressed.right || pressed.down ||
+           pressed.num1 || pressed.num2;
+  }
+  function update() {
+    frame++;
+    stateTime++;
+    if (pressed.mute) {
+      soundOn = !soundOn;
+      if (!soundOn && modPlayer) modPlayer.stop();
+      else if (soundOn && pendingMusic) { currentMusic = null; playMusic(pendingMusic); }
+    }
+    if (state === 'titus' || state === 'present') {
+      if (anyPressed()) advanceTitle(); // 任意鍵跳過，無自動停留計數證據
+    } else if (state === 'menu') {
+      if (pressed.num1 || pressed.confirm) startModeSelect();
+      else if (pressed.num2) {
+        passwordInput = ''; passwordError = 0;
+        setState('password'); playMusic('CODE');
+      }
+    } else if (state === 'mode') {
+      // 任一方向鍵切換模式、Space/Enter 確認（0x9B5D）
+      if (pressed.left || pressed.right || pressed.jump || pressed.down) {
+        modeSel = modeSel ? 0 : 1;
+      } else if (pressed.confirm || pressed.attack) {
+        startGame(modeSel ? 'expert' : 'beginner');
+      } else if (pressed.esc) toMenu();
+    } else if (state === 'password') {
+      if (passwordError > 0) {
+        passwordError--;
+        if (passwordError === 0) { passwordInput = ''; toMenu(); }
+      }
+    } else if (state === 'play') {
+      if (pressed.esc) { paused = !paused; syncPauseBtn(); }
+      if (!paused) {
+        levelTimer++;
+        // 原版主迴圈順序（0x408）：武器命中->敵移動->投射->平台->玩家
+        // ->敵碰撞->道具->傳送門
+        if (player.attackState && !player.attackHitDone && player.weaponEnt) {
+          if (attackHit(WEAPON_DMG[weapon] * (player.charge !== 0 ? 4 : 1))) {
+            player.attackHitDone = true;
+            player.weaponEnt = null;
+          }
+        }
+        // 怪物速度為追加參數（預設100%=每幀更新一次，與原版相同）
+        enemySpeedAcc += PHYS.enemySpeed / 100;
+        while (enemySpeedAcc >= 1) { updateEnemies(); enemySpeedAcc -= 1; }
+        updateKong();
+        updateBoss();
+        updateProjectiles();
+        updatePlatforms();
+        updateParticles();
+        updatePlayer();
+        if (state === 'play') {
+          // 原版 hurt/踩踏 ret，該幀道具迴圈不跑（0x85FE/0x85BA）
+          if (!updateEnemyCollision()) updateItems();
+          checkGates();
+          popups = popups.filter(function (pp) {
+            pp.t++;
+            return pp.t < pp.life; // 浮字壽命 44 幀、上飄 1px/幀
+          });
+        }
+      }
+    } else if (state === 'levelclear') {
+      updateLevelClear();
+      popups = popups.filter(function (pp) { pp.t++; return pp.t < pp.life; });
+      if (pressed.confirm || pressed.attack) {
+        if (clearAnim && clearAnim.phase < 2) {
+          settleAllFood(); clearAnim.phase = 2; clearAnim.seqIdx = 0;
+        } else nextLevel();
+      }
+    } else if (state === 'castle') {
+      if (pressed.confirm || pressed.attack) confirmAction();
+    } else if (state === 'gameover' || state === 'theend') {
+      if (pressed.confirm || pressed.attack) toMenu();
+    }
+    pressed = {};
+  }
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (!last) last = ts;
+    var gap = ts - last;
+    last = ts;
+    var step = (adlibSpeed ? STEP_ADLIB : STEP_MS) * 100 / PHYS.gameSpeed; // 追加參數，預設100%
+    // 卡頓/切分頁：原版不補幀慢動作（0x1E48），只跑 1 幀不瞬移
+    if (gap > 250) acc = step;
+    else acc += gap;
+    if (acc > step * 2) acc = step * 2;
+    var updated = false;
+    while (acc >= step) {
+      prevSnap = snapState();
+      update();
+      currSnap = snapState();
+      acc -= step;
+      updated = true;
+    }
+    renderAlpha = interpOn ? clamp(acc / step, 0, 1) : 1;
+    if (interpOn || updated || needDraw) { draw(); needDraw = false; }
+  }
+  window.addEventListener('resize', function () { needDraw = true; });
+  requestAnimationFrame(loop);
+
+  // 測試鉤子（截圖/自動驗證用，不影響遊玩）
+  window.__pre2 = {
+    getState: function () {
+      return { state: state, level: levelIndex, score: score, lives: lives,
+               energy: energy, subEnergy: subEnergy, mode: mode,
+               x: player ? player.x : null, y: player ? player.y : null,
+               hasLighter: hasLighter, darkness: darkness,
+               camX: camX, camY: camY,
+               crouch: player ? player.crouch : null,
+               frame: frame, paused: paused, weapon: weapon,
+               vx: player ? player.vx : null, vy: player ? player.vy : null,
+               onGround: player ? player.onGround : null,
+               attackCd: player ? player.attackCd : null,
+               attackState: player ? player.attackState : null,
+               charge: player ? player.charge : null,
+               interpOn: interpOn, adlibSpeed: adlibSpeed,
+               cheat: Object.assign({}, cheat), phys: Object.assign({}, PHYS),
+               attackTime: player ? player.attackTime : null,
+               stun: player ? player.stun : null,
+               invuln: player ? player.invuln : null,
+               jumpPhase: player ? player.jumpPhase : null,
+               fallFrames: player ? player.fallFrames : null,
+               dir: player ? player.dir : null,
+               stateId: player ? player._stateId : null,
+               curSprite: player ? player.curSprite : null,
+               animId: player ? player.animId : null,
+               seqIdx: player ? player.seqIdx : null,
+               weaponEnt: player ? player.weaponEnt : null,
+               clearPhase: clearAnim ? clearAnim.phase : null,
+               wing: player ? player.wing : null,
+               bonusMask: bonusMask, toolMask: toolMask,
+               foodInv: foodInv.reduce(function (a, b) { return a + b; }, 0),
+               clearDone: clearDone, clearDest: clearDest,
+               lastSfx: lastSfx, stepMs: STEP_MS,
+               kong: kong ? { health: kong.health, state: kong.state,
+                              group: kong.group, parts: kong.parts,
+                              x: kong.x, y: kong.y, timer: kong.timer,
+                              anger: kong.anger, vx: kong.vx, vy: kong.vy } : null,
+               behState: behState, scrollFreeze: scrollFreeze,
+               boss: boss ? { kind: boss.kind, health: boss.health, active: !!boss.active,
+                              a324: boss.a324, a325: boss.a325, a326: boss.a326,
+                              a327: boss.a327, a328: boss.a328,
+                              stage: boss.stage || 0, dead: boss.dead,
+                              hits: boss.hits, parts: boss.parts || null,
+                              frameVal: boss.frameVal } : null };
+    },
+    gotoLevel: function (i, m) { mode = m || 'expert'; loadLevel(i); },
+    setState: function (s) { setState(s); },
+    startGame: function (m, i) { startGame(m || 'expert', i || 0); },
+    giveLighter: function () { hasLighter = true; darknessTarget = 1; },
+    teleport: function (x, y) {
+      if (player) { player.x = x; player.y = y; player.vx = 0; player.vy = 0; initCamera(); }
+    },
+    getKeys: function () { return Object.assign({}, keys); },
+    setInterp: function (v) { interpOn = !!v; },
+    setAdlib: function (v) { adlibSpeed = !!v; },
+    press: function (k) { keyDown(k, 'test'); },
+    release: function (k) { keyUp(k, 'test'); },
+    enemies: function () {
+      return enemies.map(function (e) {
+        return { type: e.type, sprite: e.sprite, curSprite: e.curSprite,
+                 x: Math.round(e.x), y: Math.round(e.y), vx: e.vx, vy: e.vy,
+                 hp: e.hp, state: e.state, spawned: e.spawned,
+                 recordAlive: e.recordAlive, flag80: e.flag80,
+                 flip: e.vx < 0, scoreIdx: e.scoreIdx,
+                 seqPhase: e.seqPhase, seqIdx: e.seqIdx,
+                 eventFlag: e.eventFlag, deadState: e.deadState,
+                 b4: e.b4, byte7: e.byte7, misc: e.misc,
+                 angle: e.angle, grounded: e.grounded,
+                 velx8: e.velx8, vely8: e.vely8 };
+      });
+    },
+    items: function () {
+      return items.map(function (it) {
+        return { sprite: it.sprite, x: it.x, y: it.y, taken: it.taken };
+      });
+    },
+    collectAt: function (sprite) {
+      var it = items.filter(function (o) { return o.sprite === sprite && !o.taken; })[0];
+      if (it) {
+        var ox = player.x, oy = player.y;
+        player.x = it.x; player.y = it.y + 18;
+        collectItem(it);
+        if (state === 'play') { player.x = ox; player.y = oy; player.vx = 0; player.vy = 0; }
+      }
+      return !!it;
+    },
+    passwordFor: passwordFor,
+    constants: function () {
+      return { weaponDmg: WEAPON_DMG.slice(), weaponSfx: WEAPON_SFX.slice(),
+               scoreValues: SCORE_VALUES.slice(),
+               foodScore110: FOOD_SCORE[0], foodScore128: FOOD_SCORE[18] };
+    }
+  };
+  var q = new URLSearchParams(location.search);
+  if (q.has('level')) {
+    mode = q.get('mode') || 'expert';
+    loadLevel(parseInt(q.get('level'), 10) || 0);
+    if (q.has('x')) player.x = parseFloat(q.get('x'));
+    if (q.has('y')) player.y = parseFloat(q.get('y'));
+    initCamera();
+  } else if (q.has('screen')) {
+    setState(q.get('screen'));
+  }
+})();
