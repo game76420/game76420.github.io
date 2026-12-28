@@ -69,6 +69,8 @@
     this.gain.connect(ctx.destination);
     this.playing = false;
     this.buffers = {};
+    this.ducked = false; // SFX 佔用第4聲道期間（E014）
+    this.muted = false;  // F3 靜音：只壓 master gain，tracker 續推（E016）
   }
   ModPlayer.prototype.loadBase64 = function (b64) {
     var bin = atob(b64);
@@ -102,6 +104,8 @@
     this.playing = true;
     this.order = 0; this.row = 0; this.tick = 0;
     this.speed = 6;
+    this.pendingSpeed = undefined; this.extraOrder = false;
+    this.jumpOrder = undefined; this.jumpRow = undefined;
     this.nextTime = this.ctx.currentTime + 0.06;
     this.channels = [];
     for (var i = 0; i < this.mod.channels; i++) {
@@ -123,12 +127,21 @@
       if (this.tick >= this.speed) {
         this.tick = 0;
         this.row++;
+        // F 只影響下一列（原版 counter 以舊 speed 重設 0x2445，E038）
+        if (this.pendingSpeed !== undefined) {
+          this.speed = this.pendingSpeed; this.pendingSpeed = undefined;
+        }
         if (this.jumpOrder !== undefined) {
           this.order = this.jumpOrder; this.row = this.jumpRow || 0;
+          // D 在最後 order：原版先讀 orders[songlen] 一列才 wrap（0x2498，E039）
+          this.extraOrder = this.order === this.mod.songLength &&
+            !!this.mod.patterns[this.mod.orders[this.order]];
           this.jumpOrder = undefined; this.jumpRow = undefined;
         }
         if (this.row >= 64) { this.row = 0; this.order++; }
-        if (this.order >= this.mod.songLength) this.order = 0;
+        if (this.order > this.mod.songLength ||
+            (this.order === this.mod.songLength && !this.extraOrder))
+          this.order = 0;
       }
     }
   };
@@ -139,6 +152,12 @@
       if (dd < bd) { bd = dd; best = i; }
     }
     return best;
+  };
+  // 單聲道振幅：master 0.35 × (volume/64)×0.7，vol64 時 0.245≈SFX 0.25，
+  // 與原版 SFX/音樂同振幅混音比一致（E015）。duck 時第4聲道為 0（E014）。
+  ModPlayer.prototype.chanGainValue = function (ch) {
+    if (this.ducked && this.channels && ch === this.channels[3]) return 0;
+    return Math.max(0, Math.min(64, ch.volume)) / 64 * 0.7;
   };
   ModPlayer.prototype.startNote = function (ch, note, when, offset) {
     var s = this.mod.samples[note.sample - 1];
@@ -153,7 +172,7 @@
       src.loopEnd = Math.min(buf.duration, (s.loopStart + s.loopLength) / 44100);
     }
     var g = this.ctx.createGain();
-    g.gain.value = (ch.volume / 64) * 0.35;
+    g.gain.value = this.chanGainValue(ch);
     src.connect(g); g.connect(this.gain);
     // 原版步長表量化（0x1F1A）：period 量化到最近音階後查步長，
     // 與 PAL 公式差 +11~+24 cents；此處以量化 period 近似。
@@ -170,7 +189,7 @@
     }
   };
   ModPlayer.prototype.setVol = function (ch, when) {
-    if (ch.gain) ch.gain.gain.setValueAtTime(Math.max(0, Math.min(64, ch.volume)) / 64 * 0.35, when);
+    if (ch.gain) ch.gain.gain.setValueAtTime(this.chanGainValue(ch), when);
   };
   ModPlayer.prototype.processTick = function (when) {
     var pat = this.mod.patterns[this.mod.orders[this.order]];
@@ -192,7 +211,12 @@
           if (smp && smp.length) this.startNote(ch, { sample: ch.sample }, when, 0);
           else if (ch.source) { try { ch.source.stop(when); } catch (e) {} ch.source = null; }
         }
-        // sample-only（無 period）不重觸發（0x24B0）
+        else if (note.sample > 0 && note.sample <= 31 && ch.period > 0) {
+          // sample-only：原版 sample 非0即重置位置/音量重播（0x24DE，E040）
+          var smp2 = this.mod.samples[ch.sample - 1];
+          if (smp2 && smp2.length) this.startNote(ch, { sample: ch.sample }, when, 0);
+          else if (ch.source) { try { ch.source.stop(when); } catch (e) {} ch.source = null; }
+        }
         // tick0 效果：僅 B/C/D/F（原版跳轉表）
         if (fx === 0xB) { this.jumpOrder = Math.min(prm, this.mod.songLength - 1); this.jumpRow = 0; }
         else if (fx === 0xD) {
@@ -201,7 +225,8 @@
           this.jumpRow = Math.max(0, Math.min(63, prm - 1));
         }
         else if (fx === 0xC) { ch.volume = Math.min(64, prm); this.setVol(ch, when); }
-        else if (fx === 0xF) { if (prm > 0) this.speed = Math.min(31, prm); } // F00 無效
+        else if (fx === 0xF) { if (prm > 0) this.pendingSpeed = prm; } // F00 無效；無 clamp、下一列生效（E038）
+        else if (fx === 0xA) this.volSlide(ch, prm, when); // A 每 tick 含 tick0 共 speed 次（E032）
         // 其餘效果（0-9/E）原版忽略
       } else {
         // tick>0 效果：僅 A 音量滑動（0x252F）
@@ -215,8 +240,17 @@
     this.setVol(ch, when);
   };
   ModPlayer.prototype.setDuck = function (on) {
-    // 原版音效佔用音樂第4聲道（0x2A10）：近似整體壓低
-    if (this.gain) this.gain.gain.value = on ? 0.12 : 0.35;
+    // 原版 SFX 取代 tracker 第4聲道混音（0x22AB/0x230F）：只 mute ch3，
+    // 其餘聲道照常（E014）。新音符經 chanGainValue 自動套用。
+    this.ducked = !!on;
+    var ch = this.channels && this.channels[3];
+    if (ch && ch.gain) ch.gain.gain.value = this.chanGainValue(ch);
+  };
+  ModPlayer.prototype.setMuted = function (on) {
+    // F3 旗標只擋輸出、tracker 在 DMA 中斷續推（0x4DB）：壓 master
+    // gain，不 stop 不重啟，取消靜音位置接續（E016）。
+    this.muted = !!on;
+    if (this.gain) this.gain.gain.value = on ? 0 : 0.35;
   };
   window.ModPlayer = ModPlayer;
 })();
