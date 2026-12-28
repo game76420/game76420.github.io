@@ -677,3 +677,95 @@ button.hot{touch-action:manipulation} /* 雙擊不縮放/不延遲 */
   #touchBar[data-screen="birth"] .tb-scroll button,
   #touchBar[data-screen="town"] .tb-scroll button{max-width:48%}
 }
+
+/* ===== game19 C 手機UI/呈現（只改呈現層） ===== */
+:root{--font-hei:"Noto Sans TC","Noto Sans CJK TC","Source Han Sans TC",
+  "PingFang TC","Heiti TC","Microsoft JhengHei","微軟正黑體",sans-serif}
+.real-txt,.oval-btn,.opt-row,.sr-btn,button.hot.skip-btn,#hoverTip,
+#touchBar button,#portraitText,#portraitText .pt-input,
+#portraitCards .pc-title,#portraitCards .pc-hint,#portraitCards .pc-label{
+  font-family:var(--font-hei);-webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility}
+#touchBar button,#portraitCards .pc-head,#portraitText .pt-title,
+#portraitText .pt-hint,button.hot.skip-btn{
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#touchBar button{transition:filter .08s ease-out,background-color .08s ease-out}
+#touchBar button:active:not(:disabled){filter:brightness(1.35);
+  transform:translateY(1px)}
+#touchBar button:disabled{cursor:not-allowed}
+.pc-card:active:not(.pc-static){transform:translateY(-4px)}
+.pc-card.pc-selected:active{transform:translateY(-14px)}
+button.hot.skip-btn:active{filter:brightness(1.3)}
+@media (hover:hover) and (pointer:fine){
+  #touchBar button:hover:not(:disabled){filter:brightness(1.18)}
+  .pc-card:hover:not(.pc-static){outline:2px solid rgba(255,216,61,.75);
+    outline-offset:-1px}
+  button.hot.skip-btn:hover{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){
+  #touchBar button,.pc-card{transition:none}
+  #touchBar button:active:not(:disabled),
+  .pc-card:active:not(.pc-static),
+  .pc-card.pc-selected:active{transform:none}
+  .pc-card.pc-selected{transform:translateY(-12px)}
+}
+#hoverTip{max-width:min(72vw,340px);overflow-wrap:anywhere}
+#gameCursor{will-change:transform;user-select:none;-webkit-user-drag:none}
+/* 桌機/橫版細指標「忽略」鈕降視覺權重（熱區不變）：不搶捲字/對話，
+   hover 才全亮；橫版觸控已有右欄大按鈕，畫布內不再重複一顆 */
+button.hot.skip-btn{opacity:.84;font-size:19px;border-width:1px;
+  background:rgba(28,20,12,.78)}
+@media (orientation:landscape) and (pointer:coarse){
+  button.hot.skip-btn{display:none}
+  /* 右欄按鈕貼齊欄寬，焦點框改內縮不被 overflow 裁掉 */
+  #touchBar button:focus-visible{outline-offset:-3px}
+  /* 夜景橫版：忽略移到最上、快轉居中、繼續最底，間距加大，
+     忽略不再緊貼主要操作誤觸跳過對話 */
+  #touchBar[data-screen="night"] .tb-left{order:1}
+  #touchBar[data-screen="night"] .tb-center{order:2}
+  #touchBar[data-screen="night"] .tb-right{order:3}
+  #touchBar[data-screen="night"] .tb-bottom{gap:2.4vh}
+  #touchBar[data-screen="night"] .tb-back{opacity:.62;border-style:dashed;
+    font-size:clamp(12px,3.2vh,18px)}
+}
+@media (orientation:portrait){
+  /* 夜景豎版：忽略降權（小字/半透明/虛線框）、快轉不再撐滿中央，
+     三顆間距拉大防誤觸；繼續維持右下主要操作不變 */
+  #touchBar[data-screen="night"] .tb-bottom{gap:6vw}
+  #touchBar[data-screen="night"] .tb-center{flex:0 1 30vw}
+  #touchBar[data-screen="night"] .tb-back{opacity:.62;border-style:dashed;
+    font-size:max(13px,4.2vw);padding-left:3vw;padding-right:3vw;
+    min-height:min(11vw,6.5dvh)}
+  /* 對話/夜景/說明大文字框依屏高固定行數（仍固定高+框內捲軸，
+     按鈕位置不隨文字跑位）：高屏5行、一般屏4行，長對話少捲動；
+     compact（問答/清單/生辰）與大牌同屏不變 */
+  @media (min-height:560px){.pt-text{height:6em}}
+  @media (min-height:700px){.pt-text{height:7.5em}}
+  body.pc-active .pt-text{height:4.5em}
+  /* 問答 compact 框固定2行高：題目1行/2行時框高與選項位置不跑位 */
+  #wrap:has(#touchBar[data-screen="quiz"]) .pt-compact .pt-text{
+    height:2.8em;max-height:2.8em}
+  /* 主選單直列按鈕均分剩餘高度：不再上擠成組+底列上方大片黑空，
+     顆間距加大防誤觸（多按鈕 many-scroll 兩欄不變） */
+  #touchBar[data-screen="menu"] .tb-scroll,
+  #touchBar[data-screen="rpgmenu"] .tb-scroll{justify-content:space-evenly}
+  /* 大牌同屏中央次要鈕（過牌等）不再撐到38vw緊貼出牌，間距拉大 */
+  body.pc-active #touchBar .tb-center:has(>button:only-child){flex:0 1 32vw}
+  .pt-box{box-shadow:0 4px 18px rgba(0,0,0,.55)}
+  .pt-text{overflow-wrap:anywhere}
+  .pt-text.pt-scrollable{scrollbar-color:#ffd83d rgba(0,0,0,.35);
+    box-shadow:inset 0 -12px 10px -8px rgba(255,216,61,.35)}
+  .pt-text.pt-scrollable.pt-at-end{box-shadow:none}
+  .pc-label{width:64px;top:50%;transform:translateY(-50%);
+    overflow-wrap:anywhere}
+}
+@media (orientation:portrait) and (max-width:479px){
+  /* 大牌同屏提示六顆觸控高下限：360寬改前38px，回到40px以上，
+     大牌區自動讓高重排不被切 */
+  body.pc-active #touchBar .tb-scroll button{
+    min-height:max(40px,min(11.5vw,6.5dvh))}
+}
+@media (orientation:portrait) and (min-width:480px){
+  /* 大豎版大文字框限寬置中，行長不再橫跨平板全寬難讀 */
+  .pt-box{max-width:720px;margin-left:auto;margin-right:auto}
+}

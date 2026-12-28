@@ -21,6 +21,14 @@
            maxLength, onInput(value), onSubmit()} */
 (function(){
   let base=null,overlay=null,inputEl=null,composing=false;const overlayStack=[];
+  let lastRendered=null; /* game19 C：同狀態 resize 不重建 DOM，捲動位置保留 */
+  /* game19 C：大文字框提示不出現跳過對話/捲字字樣——含「忽略/跳過」
+     的子句在呈現層去除（忽略鈕落點由 A 區決定，本層只改呈現文字） */
+  function cleanHint(h){
+    if(!h)return h;
+    return String(h).split('，')
+      .filter(p=>!/忽略|跳過/.test(p)).join('，');
+  }
 
   function isPortrait(){
     return window.matchMedia('(orientation: portrait)').matches;
@@ -33,7 +41,7 @@
     if(!st||!isPortrait()){
       const was=document.body.classList.contains('pt-active');
       document.body.classList.remove('pt-active');
-      box.innerHTML='';box.style.display='none';inputEl=null;
+      box.innerHTML='';box.style.display='none';inputEl=null;lastRendered=null;
       if(was&&window.__fitStage)window.__fitStage(); /* game13 D：還原畫面高 */
       return;
     }
@@ -41,6 +49,10 @@
     document.body.classList.add('pt-active');
     if(!wasActive&&window.__fitStage)window.__fitStage(); /* game13 D：畫面讓位給文字框+按鈕 */
     box.style.display='flex';
+    /* game19 C：同一狀態物件重渲染（resize/網址列伸縮/旋轉回豎版前
+       的 resize）保留既有 DOM 與框內捲動位置，不跳回開頭 */
+    if(st===lastRendered&&box.firstChild)return;
+    lastRendered=st;
     /* 姓名輸入中（聚焦/組字）不重建 DOM，避免手機鍵盤收起、游標跳動；
        只更新組字/候選副行，姓名值以輸入框為準（game 端已同步）。 */
     if(st.kind==='name'&&inputEl&&box.contains(inputEl)){
@@ -63,7 +75,9 @@
       inp.placeholder=st.placeholder||'請輸入姓名';
       inp.maxLength=st.maxLength||9;
       inp.autocomplete='off';inp.autocapitalize='off';
+      inp.setAttribute('autocorrect','off');
       inp.spellcheck=false;inp.setAttribute('enterkeyhint','done');
+      inp.setAttribute('aria-describedby','ptSub');
       inp.setAttribute('aria-label',st.title||'姓名輸入');
       inp.addEventListener('compositionstart',()=>{composing=true;});
       inp.addEventListener('compositionend',()=>{
@@ -85,20 +99,33 @@
         e.stopPropagation(); /* 不讓遊戲鍵盤處理（注音查字）吃到輸入框按鍵 */
       });
       card.appendChild(inp);inputEl=inp;
-      const sub=document.createElement('div');sub.className='pt-sub';
+      const sub=document.createElement('div');sub.className='pt-sub';sub.id='ptSub';
       sub.textContent=st.sub||'';card.appendChild(sub);
     }else{
       const tx=document.createElement('div');tx.className='pt-text';
-      tx.textContent=st.text||'';card.appendChild(tx);
+      tx.textContent=String(st.text||'');
+      /* game19 C：對話/訊息文字供螢幕閱讀器即時朗讀 */
+      tx.setAttribute('role','status');tx.setAttribute('aria-live','polite');
+      tx.setAttribute('aria-atomic','true');
+      card.appendChild(tx);
+      /* game19 C：可捲動時底部金色漸層提示還有下文，捲到底消失 */
+      tx.addEventListener('scroll',()=>{
+        tx.classList.toggle('pt-at-end',
+          tx.scrollTop+tx.clientHeight>=tx.scrollHeight-2);
+      },{passive:true});
       requestAnimationFrame(()=>{
         tx.scrollTop=st.scroll==='bottom'?tx.scrollHeight:0; /* 從頭讀，清單/確認不藏開頭 */
         /* game16 D：單行短文不顯示假捲軸（問答題目右側金色捲軸條） */
         if(tx.scrollHeight<=tx.clientHeight+2)tx.style.overflowY='hidden';
+        else tx.classList.add('pt-scrollable');
+        tx.classList.toggle('pt-at-end',
+          tx.scrollTop+tx.clientHeight>=tx.scrollHeight-2);
       });
     }
-    if(st.hint){
+    const hint=cleanHint(st.hint);
+    if(hint){
       const h=document.createElement('div');h.className='pt-hint';
-      h.textContent=st.hint;card.appendChild(h);
+      h.textContent=hint;card.appendChild(h);
     }
     box.appendChild(card);
     if(window.__fitTouch)window.__fitTouch();

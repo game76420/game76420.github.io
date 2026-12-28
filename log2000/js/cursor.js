@@ -17,8 +17,11 @@
   img.setAttribute('aria-hidden','true');
   img.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACFElEQVR4nO2UO2hTURjHf+fc24paBSFSCVIQB7V1EKxCdBHRxUfBohYEF6cOdddJcDJ0VRAnpwzFCg1Y6GMsBCIu4gMEl5aqeTQmuTeP3tx7PocLQdSKQ246mP904Ptz/r/vOw/47yXBpEgwKduVrwGEMubbzW2B0PMvNsJVrIa8vdh1CC2rBRAHADnmUMskugqhXaVpvC6BhJPYOSrUl091DUKXii6q5gOgrFIIcb5Cfu54VyB0JTAUnRZf01XSI7oNsf+qx/rscOQQ2rib1N0mTt0wZnzSIxoAMS7xaz4fZwYjhdDlqodpVHEaPjguY6k6T4fcNsSRcYsPz+KRQehGq8xawcf3HD5bCi57v5mO3oHM42gmYTfr4b7VitC/6YNt0Wz5gM29k6228dGbPjIMSmIqpzoK4LYsSm6A3mPwJoVsUbj7wEblv3DobIzdlqFvwObVw00OH9zRyewQQOk82je8fDIAwPgtl+zzQRK34cSwRWKq2NGOf5VW5YDVqtUOn5gWNZfNQW6IlpuPMjsEyBM2OHqlwcS0tLtdWlzn9KUDLCatSJ+h3dyA5RVh4X3QDk/OigIjo2dyfC9G+xfZK59EQfDH4lJauHHdAgL5eTqdlN6qkJwV9a6gKXuGfbEtbdEBAOzyhIX5GBfOqcjuwl8B7qeMKpUKqP54FNkA2P9imkmtYe2N7hh66qmnnrZVPwAUbOTyYnFx4QAAAABJRU5ErkJggg==';
   var ready=false,failed=false,visible=false,lastX=null,lastY=null,lastType='mouse';
+  var cachedSize=32,sizeDirty=true,refreshQueued=false;
   function markReady(){ if(img.naturalWidth>0){ready=true;} }
   img.addEventListener('load',markReady);
+  /* game19 C：先解碼箭頭圖，首次移動即顯示自訂游標不閃系統游標 */
+  if(img.decode)img.decode().then(markReady).catch(function(){});
   img.addEventListener('error',function(){failed=true;hide();});
   if(img.complete)markReady();
   function hide(){
@@ -31,17 +34,22 @@
   }
   function isHotTarget(t){
     var h=t&&t.closest&&t.closest('button.hot,#touchBar button,.pc-card,button,a');
-    return !!(h&&!h.disabled);
+    return !!(h&&!h.disabled&&h.getAttribute('aria-disabled')!=='true');
   }
   function show(e){
     if(failed||!ready){hide();return;} /* 圖未載入/失敗：系統游標照常顯示 */
     if(isTextTarget(e.target)){hide();return;} /* 文字框用系統 I 型游標 */
     visible=true;
     /* 尺寸隨原畫面縮放（640x480 放大時游標等比放大，下限32上限56，
-       空間小窗格也不小於原版32px）；熱點對齊原圖箭頭尖端 (1,2) 等比偏移 */
-    var st=document.getElementById('stage');
-    var sc=st?st.getBoundingClientRect().width/640:1;
-    var size=Math.round(Math.min(56,Math.max(32,32*sc)));
+       空間小窗格也不小於原版32px）；熱點對齊原圖箭頭尖端 (1,2) 等比偏移。
+       game19 C：縮放尺寸快取，pointermove 不再每次量 stage 版面 */
+    if(sizeDirty){
+      var st=document.getElementById('stage');
+      var sc=st?st.getBoundingClientRect().width/640:1;
+      cachedSize=Math.round(Math.min(56,Math.max(32,32*sc)));
+      sizeDirty=false;
+    }
+    var size=cachedSize;
     img.style.width=size+'px';img.style.height=size+'px';
     img.style.transform='translate('+(e.clientX-size/32)+'px,'+(e.clientY-size/16)+'px)';
     img.classList.add('cursor-on');
@@ -54,9 +62,14 @@
     show(e);
   }
   function refresh(){ /* 換畫面/縮放後滑鼠未動也要更新 hover 與尺寸 */
+    sizeDirty=true;
     if(lastX==null||lastType==='touch'||!visible)return;
     var t=document.elementFromPoint(lastX,lastY);
     show({clientX:lastX,clientY:lastY,target:t});
+  }
+  function queueRefresh(){ /* game19 C：DOM 重建/捲動後 rAF 合併更新 */
+    if(refreshQueued)return;refreshQueued=true;
+    requestAnimationFrame(function(){refreshQueued=false;refresh();});
   }
   function mount(){
     if(!document.body)return;
@@ -75,6 +88,17 @@
         show({clientX:lastX,clientY:lastY,
           target:document.elementFromPoint(lastX,lastY)});});
     window.addEventListener('resize',refresh);
+    /* game19 C：換畫面/大按鈕列重建/框內捲動後，滑鼠未動也更新
+       hover 提亮與尺寸，不殘留上一畫面的熱區狀態 */
+    if(window.MutationObserver){
+      var mo=new MutationObserver(queueRefresh);
+      ['canvas','touchBar'].forEach(function(id){
+        var e=document.getElementById(id);
+        if(e)mo.observe(e,{childList:true,subtree:true});
+      });
+    }
+    document.addEventListener('scroll',queueRefresh,
+      {passive:true,capture:true});
     document.addEventListener('visibilitychange',function(){
       if(document.hidden)hide();
       else if(lastX!=null&&lastType!=='touch') /* 回到前景且滑鼠未動也還原游標 */

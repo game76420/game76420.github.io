@@ -47,7 +47,9 @@
   }
   function signature(state){
     if(!state)return 'none';
-    return JSON.stringify([state.title,state.hint,innerWidth,innerHeight,
+    /* game19 C：簽章不含視窗尺寸（網址列伸縮不重建大牌），
+       實際大牌區尺寸由 refresh 的 box 尺寸把關 */
+    return JSON.stringify([state.title,state.hint,
       state.groups.map(g=>[g.label,g.active,
         g.cards.map(c=>[c.s,c.r,c.back?1:0,c.dim?1:0]),
         [...g.selected].sort((a,b)=>a-b),
@@ -69,7 +71,9 @@
     if(!box)return;
     if(!isPortrait()||!screenGetter)return hide(box);
     const fn=providers[screenGetter()];
-    const state=fn?normalize(fn()):null;
+    /* game19 C：provider 例外不冒泡成 JS 錯誤，呈現層降級隱藏大牌 */
+    let state=null;
+    try{state=fn?normalize(fn()):null;}catch(e){state=null;}
     if(!state)return hide(box);
     lastState=state; /* 簽章相同也更新閉包，點按永遠用最新狀態 */
     const wasActive=document.body.classList.contains('pc-active');
@@ -106,8 +110,13 @@
         rows.push({g,gi,start:per,end:g.cards.length});
       }else rows.push({g,gi,start:0,end:g.cards.length});
     });
-    const availW=Math.max(200,box.clientWidth-16);
-    const availH=Math.max(60,box.clientHeight-head.offsetHeight-10);
+    /* game19 C：可用寬高扣實際 padding（含 safe-area），
+       改前固定扣16/10在大屏/瀏海屏高估寬度、低估高度 */
+    const bcs=getComputedStyle(box);
+    const padX=parseFloat(bcs.paddingLeft)+parseFloat(bcs.paddingRight);
+    const padY=parseFloat(bcs.paddingTop)+parseFloat(bcs.paddingBottom);
+    const availW=Math.max(200,box.clientWidth-padX);
+    const availH=Math.max(60,box.clientHeight-head.offsetHeight-padY-4);
     const maxPer=Math.max.apply(null,rows.map(r=>r.end-r.start));
     /* 高度預算優先（game10 修大牌被切）：每列高=牌高+16（選取升起空間），
        牌寬由可用高推導且絕不反撐超過可用高；舊版 min 寬56 會在矮屏撐破 */
@@ -126,6 +135,7 @@
         const lab=document.createElement('div');
         lab.className='pc-label'+(g.active?' pc-label-active':'');
         lab.textContent=(g.active?'▶ ':'')+g.label;
+        lab.title=g.label;
         rowEl.appendChild(lab);
       }
       const labelW=g.label?64:0;
@@ -138,14 +148,21 @@
         const b=document.createElement('button');
         b.type='button';b.className='pc-card';
         b.dataset.group=row.gi;b.dataset.index=i;
+        const canTap=!!(g.onTap&&enabledOf(g,i));
         b.setAttribute('aria-label',
           (c.back?'牌背':SUIT_NAME[c.s]+rankName(c.r))+
-          (g.selected.has(i)?'（已選）':''));
+          (g.selected.has(i)?'（已選）':'')+
+          (g.onTap&&!canTap?'（不可選）':''));
+        /* game19 C：只顯示/不可點的牌不進 Tab 順序、不假裝可操作 */
+        b.tabIndex=canTap?0:-1;
+        if(!canTap)b.setAttribute('aria-disabled','true');
         if(g.selected.has(i))b.classList.add('pc-selected');
         if(c.dim||(g.onTap&&!enabledOf(g,i)))b.classList.add('pc-dim');
         if(!g.onTap)b.classList.add('pc-static');
         b.style.width=cardW+'px';b.style.height=cardH+'px';
-        b.style.left=(x0+k*step)+'px';b.style.zIndex=k+1;
+        b.style.left=(x0+k*step)+'px';
+        /* game19 C：已選牌升起且層級最高，右緣金框不被下一張蓋住 */
+        b.style.zIndex=g.selected.has(i)?100+k:k+1;
         if(c.back){
           b.style.backgroundImage='url('+asset('pokerbk')+')';
           b.style.backgroundSize=cardW+'px '+(cardH*10)+'px';
@@ -183,6 +200,7 @@
         lastW=pcBox.clientWidth;lastH=pcBox.clientHeight;schedule();}
     }).observe(pcBox);
   }
-  addEventListener('resize',()=>refresh(true));
+  /* game19 C：resize 走簽章去重（同尺寸不重建），旋轉才強制重排 */
+  addEventListener('resize',schedule);
   addEventListener('orientationchange',()=>setTimeout(()=>refresh(true),60));
 })();
