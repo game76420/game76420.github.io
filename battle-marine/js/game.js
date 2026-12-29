@@ -939,7 +939,7 @@ function updateBattle(dt){
   }
   if(b.boom){b.boom.frame++;if(b.boom.frame>40)b.boom=null;}
   if(b.phase==='firing'&&b.torp){
-    b.timer-=dt*(b.current&&b.current.quickEff?2:1); // C21牆鐘；QUICK間隔減半
+    // 第十五輪台版證實：計時遞減只在狀態<3或6（VA 0x451743）；發射後狀態3（封包0x40f，VA 0x4504f3）飛行期間倒數暫停，不扣 timer
     const t=b.torp;
     b.torpAcc=Math.min(240,(b.torpAcc||0)+dt*840); // B20 魚雷 840 step/s；第九輪上限隨 dt 放寬，低幀率不慢動作
     const steps=Math.floor(b.torpAcc);b.torpAcc-=steps;
@@ -959,7 +959,7 @@ function updateBattle(dt){
     return;
   }
   if(b.phase==='boom'){
-    b.timer-=dt*(b.current&&b.current.quickEff?2:1);
+    // 第十五輪：爆炸狀態5同樣不在遞減門檻內（VA 0x451743），倒數暫停；爆炸結束回狀態0（VA 0x451dad）才恢復倒數
     b.waitT=(b.waitT||0)-dt;
     if(b.waitT<=0){
       if(checkOver())return;
@@ -970,7 +970,7 @@ function updateBattle(dt){
       }else if(p&&p.ai)endTurn(true); // 第九輪：boom 交棒須 force，否則被守衛擋下永遠卡住
       else if(b.timer<=0)endTurn(true); // C21計時牆鐘，飛行期間逾時射完即結束
       else{b.phase='aim';if(p)centerCam(p); // 玩家射完仍可移動（網路參照）；第十輪：無操作4秒自動交給 AI，移動可取消
-        if(p&&p.shots<=0){b.autoEndT=4;b.msg='已發射！按結束回合交給 AI';}}
+        if(p&&p.shots<=0){b.autoEndT=4;b.msg='已發射：綠色倒數繼續，可移動躲避';}} // 第十五輪提示分清：綠色25秒為原版回合倒數（射後恢復、正常），4秒自動交棒為單機追加
     }
     return;
   }
@@ -1002,10 +1002,10 @@ function updateBattle(dt){
     const acting=b.charging||keys.ArrowLeft||keys.ArrowRight||keys.ArrowUp||keys.ArrowDown
       ||keys.Insert||keys.Delete||keys.Home||keys.End||keys.PageUp||keys.PageDown
       ||moveLatch.x||moveLatch.y||aimLatch.length||Object.values(touchAim).some(Boolean);
-    if(acting){b.autoEndT=0;b.msg='你的回合（移動後按結束回合交給 AI）';}
+    if(acting){b.autoEndT=0;b.msg='你的回合：綠色倒數到0或按結束回合交給 AI';}
     else{b.autoEndT-=dt;
       if(b.autoEndT<=0){b.msg='交給 AI';endTurn(true);return;}
-      b.msg='已發射！'+Math.ceil(b.autoEndT)+' 秒後交給 AI（移動可取消）';}
+      b.msg='綠色倒數繼續（可移動）；'+Math.ceil(b.autoEndT)+' 秒後自動交給 AI';}
   }
   // 玩家移動（每步扣2，證實；C02固定邏輯tick 32/s韓版證據、台版tick率推定明標，不隨幀率變速）
   let mx=0,my=0;
