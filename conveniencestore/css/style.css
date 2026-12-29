@@ -86,7 +86,7 @@ body.v131-layout-mode .sedit-title{font-size:max(13px,2cqw);padding:.45cqw .85cq
   clAppWorkSpace #808080是TMainForm工作區底色不是模態遮罩。移除實色全屏遮罩屬證據還原;
   半透明dim屬待裁決,本版不加。模態窗改浮動視窗,底層舞台/winLayer窗原樣可見不可操作(inert保留)。*/
 #overlay{background:transparent!important;backdrop-filter:none!important}
-#overlay .box,#overlayBox{box-shadow:6px 6px 0 rgba(0,0,0,.45)!important}
+#overlay .box,#overlayBox{box-shadow:0 6px 18px rgba(0,0,0,.28)!important}/*v175硬陰影灰L*/
 #modalStackLayer{position:fixed;inset:0;pointer-events:none;z-index:49}
 .modal-stack-clone{position:absolute;pointer-events:none;overflow:hidden;background:#d4d0c8;border:2px outset #fff;box-shadow:4px 4px 0 rgba(0,0,0,.35)}
 .cs-win.cs-win-min{max-height:26px!important;overflow:hidden!important}
@@ -747,3 +747,31 @@ body:not(.cs-modal-open) #layoutBar.sedit-frame .sedit-title{background:#f0f0f0!
 #seditOverlay{z-index:40}
 body.v136-overlay-open #seditOverlay{visibility:hidden!important}
 /* v174B註:原始大小鈕移窗外會被overlayBox overflow裁切(實測),維持窗內左下縮小版 */
+
+/* ===== v175 視窗外觀修正（張書維手機截圖:專家窗旁奇怪線/黑塊/拼接細線）=====
+   根因:硬偏移陰影 4px 4px 0 在灰工作區形成灰色L形線;MDI框/城市body黑底在
+   內容未填滿時露出黑矩形/黑條。原版Win10視窗為柔和陰影、城市填滿框體。
+   改:陰影改柔和、框體底色改工作區灰#ababab(商店/城市內容本身不變,
+   配置預覽等原版黑底保留)。 */
+.cs-win,.modal-stack-clone,.v158-win.panel-float,.cs-sysmenu,
+[data-v146-expert-float],.city-guide-opening{
+  box-shadow:0 6px 18px rgba(0,0,0,.28)!important}
+#overlay .box,.dfm94-wrap{box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.mdi-float{background:#ababab!important;box-shadow:0 4px 14px rgba(0,0,0,.30)}
+.mdi-float-body{background:#ababab!important}
+.cs-win[data-win="TStretchForm"]{box-shadow:0 4px 14px rgba(0,0,0,.30)}
+/* 圖片拼接:SVG/canvas磚圖縮放不留子像素縫 */
+#stage svg image,.mdi-float-body svg image{image-rendering:pixelated}/*v175 商店線條粗糊:像素圖銳利縮放*/
+canvas[data-minimap],#cityViewportCanvas{image-rendering:auto}
+
+/* v175 稽核修正批2 */
+.mdi167-mirror{background:#ababab}
+#stage{background:#ababab}
+.mdi-float-resize{opacity:.35}
+.v158-body{scrollbar-width:auto;scrollbar-color:#8a8a8a #e8e2d4}
+.v158-body::-webkit-scrollbar{width:14px;height:14px}
+.v158-body::-webkit-scrollbar-thumb{background:#b8b0a0;border:2px outset #fff;border-radius:0}
+.v158-body::-webkit-scrollbar-track{background:#e8e2d4}
+.dfm88-imgbtn img{max-width:100%;max-height:100%;object-fit:contain}
+.cs-win-min{bottom:24px!important}
+[data-dfm89-form="TShowStaticForm"]{background:#f0e8d8!important}

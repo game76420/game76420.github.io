@@ -208,7 +208,7 @@ if(typeof showComplainForm==="function"){
     return p.style&&/^(193|213|233)px$/.test(p.style.top);
    });
    ps.forEach(function(p){p.remove();});
-   var host=box.querySelector("div");
+   var host=box.querySelector('div[style*="position:relative"]')||box;/*v175台詞偏移*/
    [193,213,233].forEach(function(top,i){
     var p=document.createElement("p");
     p.textContent=seg[i]||"";

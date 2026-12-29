@@ -618,7 +618,7 @@ function syncTitle(frame,mode,isActive){
   });
   /* E15 letterbox 底色：工作區 clAppWorkSpace #808080，內容等比置中不裁切 */
   var body=$(".mdi-float-body",frame);
-  if(body&&body.style.background!=="rgb(0, 0, 0)")body.style.background="#000";/*v174-a 子窗 client 底黑（商店浮水印/城市圖底）*/
+  if(body&&body.style.background!=="rgb(0, 0, 0)")body.style.background="#ababab"/*v175黑塊*/;/*v174-a 子窗 client 底黑（商店浮水印/城市圖底）*/
 }
 function syncZ(){
   var f=frames();if(!f.act)return;
