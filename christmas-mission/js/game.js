@@ -546,7 +546,7 @@ function loadMap(code, spawn) {
   const namedAt = {};
   state.named.forEach(n=>{ namedAt[n.x+','+n.y]=n; });
   state.boxes = [];
-  state.objects.forEach(o => {
+  state.objects.forEach((o, objIdx) => {
     const d = m.defs[o[0]];
     if (d && (d.name.startsWith('_good') || d.name.startsWith('_bad'))) {
       const nm = namedAt[o[1]+','+o[2]];
@@ -554,7 +554,7 @@ function loadMap(code, spawn) {
       // _good/_bad def（第十輪逐圖盤點 296 個），同走開箱互動，不另建物件。
       state.boxes.push({ kind: d.name.startsWith('_good') ? 'good' : 'bad',
                          name: d.name,
-                         x: o[1], y: o[2], used: false,
+                         x: o[1], y: o[2], used: false, objIdx,
                          content: nm && ITEM_INFO[nm.name] ? nm.name : null });
     }
   });
@@ -1329,30 +1329,43 @@ function openBox(b) {
   return true;
 }
 function facingBox(dir) {
+  // 第十一輪放寬（推定明標，work/r11/audit_box11.md）：第十輪 cheb<=64+
+  // 主導軸嚴格判定，自然操作多條失敗路徑——車道偏移>51.2 時判定窗寬
+  // <一步12.8GP，輪詢點整段跳過；放開時機/短按/轉向吃輪詢亦漏。
+  // 放寬：cheb<=96、朝向分量>=0.5*另一軸；前方格襪子/拉把不再否決
+  // 已進範圍的箱子（原版優先序為 exact 前方格語意，容許範圍內不套用）。
   const p = state.player;
   const [vx, vy] = DIR_VEC[dir];
   const [nax, nay] = wpToAP(p.x + vx * 32, p.y + vy * 32); // 前方一格 AP
-  // 前方格是襪子/拉把時原版 GetFirstMovableObj 回傳該物件而非後方箱子，
-  // 不開箱（襪子/拉把/門/NPC 的既有 Space 互動優先序不變）。
-  const frontNamed = list => list.some(o => {
-    const [ax, ay] = wpToAP(o.x, o.y); return ax === nax && ay === nay;
-  });
-  if (frontNamed(state.socks) || frontNamed(state.levers)) return null;
   let best = null, bestD = Infinity;
   for (const b of state.boxes) {
     const [bax, bay] = wpToAP(b.x, b.y);
     const exact = bax === nax && bay === nay;
     if (b.used) { if (exact) return { box: b, used: true }; continue; }
     const [u, v] = gpVec(b.x - p.x, b.y - p.y); // u=SE軸、v=NE軸（GP）
-    const toward = dir === 0 ? (v > 0 && v >= Math.abs(u))
-      : dir === 1 ? (u > 0 && u >= Math.abs(v))
-      : dir === 2 ? (v < 0 && -v >= Math.abs(u))
-      : (u < 0 && -u >= Math.abs(v));
-    if (!exact && !(toward && Math.max(Math.abs(u), Math.abs(v)) <= 64)) continue;
+    const toward = dir === 0 ? (v > 0 && v >= 0.5 * Math.abs(u))
+      : dir === 1 ? (u > 0 && u >= 0.5 * Math.abs(v))
+      : dir === 2 ? (v < 0 && -v >= 0.5 * Math.abs(u))
+      : (u < 0 && -u >= 0.5 * Math.abs(v));
+    if (!exact && !(toward && Math.max(Math.abs(u), Math.abs(v)) <= 96)) continue;
     const d = Math.hypot(u, v);
     if (d < bestD) { bestD = d; best = b; }
   }
   return best ? { box: best, used: false } : null;
+}
+function nearestBoxAssist() {
+  // 第十一輪追加輔助（推定/追加明標）：Space/點箱開啟最近未開箱，
+  // 與 NPC/拉把/門的 Space 操作一致；範圍 cheb<=96GP，不看面向。
+  const p = state.player;
+  let best = null, bestD = Infinity;
+  for (const b of state.boxes) {
+    if (b.used) continue;
+    const [u, v] = gpVec(b.x - p.x, b.y - p.y);
+    if (Math.max(Math.abs(u), Math.abs(v)) > 96) continue;
+    const d = Math.hypot(u, v);
+    if (d < bestD) { bestD = d; best = b; }
+  }
+  return best;
 }
 function updateGame(dt) {
   const p = state.player;
@@ -1414,6 +1427,10 @@ function updateGame(dt) {
     if (c.x>=133&&c.x<=179&&c.y>=VIEW_H+71&&c.y<=VIEW_H+118) {
       state.screen='quest'; return;
     }
+    // 第十一輪追加：點箱子開啟（範圍內），與 Space 輔助同路徑（推定明標）
+    const clickBox = state.boxes.find(b => !b.used &&
+      Math.abs(b.x - state.cam.x - c.x) < 60 && Math.abs(b.y - state.cam.y - 30 - c.y) < 60);
+    if (clickBox && nearestBoxAssist() === clickBox) { openBox(clickBox); return; }
   }
   for (let i = 1; i <= 6; i++)
     if (pressed('Digit'+i) || pressed('Numpad'+i)) useSlot(i-1); // C100
@@ -1435,9 +1452,9 @@ function updateGame(dt) {
   let v = inputVector();
   let buffered = false;
   if (!v && dirBuffer && performance.now() - dirBuffer.t < 350 && state.inputGateT <= 0) {
-    const dir = dirBuffer.dir; dirBuffer = null; buffered = true;
+    const dir = dirBuffer.dir; const again = dirBuffer.again; dirBuffer = null; buffered = true;
     const [vx, vy] = DIR_VEC[dir];
-    v = { dx: 160 * vx, dy: 160 * vy, dir, key: 'iso' + dir };
+    v = { dx: 160 * vx, dy: 160 * vy, dir, key: 'iso' + dir, again };
   }
   p.moving = false;
   let guard = 0;
@@ -1446,6 +1463,9 @@ function updateGame(dt) {
     const nd = v.dir;
     if (nd !== p.dir) {
       p.dir = nd; // 只轉向不移動（已證實）
+      // 第十一輪：短按補步只轉向就耗掉，玩家以為按了沒反應；再補一步
+      // 讓短按朝箱鍵能走到開箱檢查（推定放寬，搖桿短推同路徑）。
+      if (buffered && !v.again) dirBuffer = { dir: nd, t: performance.now(), again: true };
     } else {
       p.dir = nd;
       let scale = p.tiptoe ? 0.525 : 1; // 躡腳 84/160（已證實）
@@ -1468,6 +1488,9 @@ function updateGame(dt) {
           state.stepT -= 0.08;
           if (state.stepT <= 0) { state.stepT = p.tiptoe ? 0.42 : 0.4; sfxId(p.tiptoe ? 4 : 3); }
           p.moveAnimT = 0.12; // 第九輪：移動狀態跨幀保持（見下）
+          // 第十一輪掃掠補查（推定放寬）：移動後再查一次，治判定窗跳過/
+          // 放開剛進範圍無下一次輪詢（audit_box11 路徑1/2）。
+          if (!state.pushing) { const fb2 = facingBox(nd); if (fb2 && !fb2.used) openBox(fb2.box); }
         }
       }
     }
@@ -1516,6 +1539,8 @@ function updateGame(dt) {
       }
       return;
     }
+    const assistBox = nearestBoxAssist();
+    if (assistBox) { openBox(assistBox); return; }
     if (state.equipped && state.attackCdT<=0) {
       const info = ITEM_INFO[state.equipped];
       // 第九輪：攻擊時長/冷卻=seq 時長 875-1000ms（audit_a §3），非固定 0.4s
@@ -1823,35 +1848,95 @@ function drawGame(showUi=true) {
       });
     });
   }
+  // 第十一輪穿模修正：照原版三段式繪製（靜態反編譯證據 work/r11/audit_depth.md）
+  // CScene::Render 0x1004f010 / SetPreView 0x1004f740：組0-5→陰影→組6-7 靜態
+  // 全在動態之下；RenderExtObject 0x100501c0 動態逐一畫、畫完立刻
+  // RenderCoverObject 0x10050ea0 把前方象限靜態物件重畫蓋回。
+  // 舊版 depth=WP y 單一排序：玩家站牆/門東北側端（物件偏移 +96,+16）時
+  // 整面牆 sprite 蓋掉玩家右半身（穿模）；原版 cover 半平面不成立不重畫。
+  // altitude/footprint 不參與繪製（證實），物件格=placement AP 格。
   const doneSockObjs = new Set(state.socks.filter(s => s.done).map(s => s.objIdx));
-  const drawList = [];
+  const apOf = (x, y) => wpToAP(x, y);
+  const cellGP = (apx, apy) => [32 * apx + 16 * (apy & 1) + 16 * apy,
+                                 32 * apx + 16 * (apy & 1) - 16 * apy]; // APtoGP 0x10066050
+  const objList = [];
   state.objects.forEach((o, idx) => {
     if (doneSockObjs.has(idx)) return;
-    const [px, py] = placeToPixel(o[1], o[2]);
-    if (px < state.cam.x - 300 || px > state.cam.x + W + 300 ||
-        py < state.cam.y - 300 || py > state.cam.y + VIEW_H + 300) return;
-    drawList.push({ depth: py, kind: 'obj', o, px, py });
+    const [apx, apy] = apOf(o[1], o[2]);
+    objList.push({ o, px: o[1], py: o[2], apx, apy, idx });
   });
-  state.ents.forEach(e => {
-    const [px, py] = placeToPixel(e.x, e.y);
-    drawList.push({ depth: py, kind: 'ent', e, px, py });
+  // 組內掃描序 apy↑、apx↑（RenderObject 0x1004fac0），同格維持 data 原序（推定）
+  objList.sort((a, b) => a.apy - b.apy || a.apx - b.apx || a.idx - b.idx);
+  const drawObj = (d, clipRect) => {
+    const def = m.defs[d.o[0]];
+    if (!def || !def.rect || !atlas.complete || !atlas.naturalWidth) return;
+    const sx = d.px - state.cam.x, sy = d.py - state.cam.y;
+    if (clipRect) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(clipRect[0], clipRect[1], clipRect[2], clipRect[3]);
+      ctx.clip();
+      // RenderMask（Sys2D 0x1001e9d0）確切 alpha/圖案未解，半透明近似（推定），
+      // 讓被牆遮住的角色仍可辨識；遮擋範圍由 cover 窗+半平面決定（證實）。
+      ctx.globalAlpha = 0.6;
+    }
+    // 第十一輪追加：已開箱半透明標示（原版無開箱幀證據，推定追加，
+    // 治「開了像沒開」；cover 重畫時不套用以免疊淡）
+    const usedBox = !clipRect && state.boxes.some(b => b.used && b.objIdx === d.idx);
+    if (usedBox) { ctx.save(); ctx.globalAlpha = 0.45; }
+    ctx.drawImage(atlas, def.rect[0], def.rect[1], def.rect[2], def.rect[3],
+                  sx - def.ax, sy - def.ay, def.rect[2], def.rect[3]);
+    if (usedBox) ctx.restore();
+    if (clipRect) ctx.restore();
+  };
+  // 靜態層：objects 全畫在動態之下
+  objList.forEach(d => {
+    if (d.px < state.cam.x - 300 || d.px > state.cam.x + W + 300 ||
+        d.py < state.cam.y - 300 || d.py > state.cam.y + VIEW_H + 300) return;
+    drawObj(d, null);
   });
-  state.items.forEach(it => {
-    if (it.taken) return;
-    const [px, py] = placeToPixel(it.x, it.y);
-    drawList.push({ depth: py, kind: 'item', it, px, py });
+  // AP 格索引供 cover 掃描（窗 apx±3、apy+1..+15）
+  const objByCell = new Map();
+  objList.forEach(d => {
+    const k = d.apx + ',' + d.apy;
+    if (!objByCell.has(k)) objByCell.set(k, []);
+    objByCell.get(k).push(d);
   });
-  state.lures.forEach(l=>drawList.push({depth:l.y,kind:'lure',l,px:l.x,py:l.y}));
-  drawList.push({ depth: ppy, kind: 'player', px: ppx, py: ppy });
-  drawList.sort((a, b) => a.depth - b.depth);
+  const coverRedraw = (dynPx, dynPy, rect) => {
+    const [dapx, dapy] = apOf(dynPx, dynPy);
+    const [, baseGy] = cellGP(dapx, dapy);
+    for (let apy = dapy + 1; apy <= dapy + 15; apy++)
+      for (let apx = dapx - 3; apx <= dapx + 3; apx++) {
+        const cell = objByCell.get(apx + ',' + apy);
+        if (!cell) continue;
+        const [cgx, cgy] = cellGP(apx, apy);
+        // 半平面條件照抄原版（0x1005124a-0x10051264，第二式右邊確為 baseGP.y）
+        if (!(cgy <= baseGy && cgx >= baseGy)) continue;
+        cell.forEach(d => {
+          const def = m.defs[d.o[0]];
+          if (!def || !def.rect) return;
+          const ox = d.px - state.cam.x - def.ax, oy = d.py - state.cam.y - def.ay;
+          if (ox + def.rect[2] < rect[0] || ox > rect[0] + rect[2] ||
+              oy + def.rect[3] < rect[1] || oy > rect[1] + rect[3]) return;
+          drawObj(d, rect);
+        });
+      }
+  };
+  const charRect = (base, action, sx, sy) => {
+    const act = charAction(base, action);
+    return act ? [sx - act.ax, sy - act.ay, act.w, act.h] : [sx - 33, sy - 71, 66, 82];
+  };
+  const drawList = [];
+  state.ents.forEach(e => drawList.push({ kind: 'ent', e, px: e.x, py: e.y }));
+  state.items.forEach(it => { if (!it.taken) drawList.push({ kind: 'item', it, px: it.x, py: it.y }); });
+  state.lures.forEach(l => drawList.push({ kind: 'lure', l, px: l.x, py: l.y }));
+  drawList.push({ kind: 'player', px: ppx, py: ppy });
+  // 動態掃描序以 (apy,apx) 近似原版對角掃描（推定）
+  drawList.forEach(d => { const [apx, apy] = apOf(d.px, d.py); d.apx = apx; d.apy = apy; });
+  drawList.sort((a, b) => a.apy - b.apy || a.apx - b.apx);
   drawList.forEach(d => {
     const sx = d.px - state.cam.x, sy = d.py - state.cam.y;
-    if (d.kind === 'obj') {
-      const def = m.defs[d.o[0]];
-      if (def && def.rect && atlas.complete && atlas.naturalWidth)
-        ctx.drawImage(atlas, def.rect[0], def.rect[1], def.rect[2], def.rect[3],
-                      sx - def.ax, sy - def.ay, def.rect[2], def.rect[3]);
-    } else if (d.kind === 'ent') {
+    if (d.kind === 'ent') {
       const e = d.e;
       let action = e.base + 'stop0000';
       if (e.isMonster) {
@@ -1870,6 +1955,7 @@ function drawGame(showUi=true) {
         action = e.base + 'talk0000'; // 第十輪 C0495：對話中播 talk（觸發時機推定）
       else if (e.path.length > 1) action = e.base + 'walk0000';
       drawChar(e.base, action, e.dir, e.frame, sx, sy);
+      coverRedraw(d.px, d.py, charRect(e.base, action, sx, sy));
       // 睡眠靠原版動畫幀，不加 Zz 自創標記（C087）
     } else if (d.kind === 'lure') {
       const info=ITEM_INFO[d.l.id];
@@ -1884,6 +1970,7 @@ function drawGame(showUi=true) {
       const info=ITEM_INFO[repId];
       if(info) drawIconFit(iconPath(info.icon),sx,sy-14,34,
                            repId==='key'?48:0);
+      coverRedraw(d.px, d.py, [sx - 17, sy - 31, 34, 34]);
     } else if (d.kind === 'player') {
       // 第八輪映射：攻擊 bbba（seq1101，非 stab 站立環視）、移動 runa
       // （seq1011）/躡腳 walk（seq1014）、站立 staa idle 幀序、偽裝站立專用圖
@@ -1910,6 +1997,7 @@ function drawGame(showUi=true) {
           Math.floor(state.time * 6), sx, sy);
       }
       // 受傷不加自創紅閃（C088）
+      coverRedraw(d.px, d.py, [sx - 38, sy - 77, 76, 92]);
     }
   });
   if (!showUi) return; // 商店/拉霸底層不透 HUD/對話/toast（C091）
