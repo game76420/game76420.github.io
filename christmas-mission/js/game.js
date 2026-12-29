@@ -1,5 +1,5 @@
 'use strict';
-/* 《聖誕任務》HTML 重製第八輪（走動/穿牆/映射修正；基底第七輪）
+/* 《聖誕任務》HTML 重製第九輪（未解深挖＋移動動畫修正；基底第八輪）
    第八輪證據：方向鍵 Up/PageUp=GP dir1(NE)、Right/PageDown=dir3(SE)、
    Down/End=dir5(SW)、Left/Home=dir7(NW)（CountDirPos 0x10066d70、輸入
    0x42d960 優先序，r2 §1.3）；碰撞=altitude AP格（SetOccupy 0x10053d40，
@@ -272,10 +272,15 @@ loadTable('Upgrade', 'upgrade'); loadTable('quest', 'quest');
 const MONSTER_STATS = {};
 (D.tables.Monster || []).forEach(r => {
   MONSTER_STATS[r[1].slice(0, 4) + ':' + r[2]] =
-    { atk: +r[5] || 0, sightCells: +r[10] || 6, pollMs: +r[25] || 200,
+    { atk: +r[5] || 0, sightCells: +r[10] || 6, sightHiCells: +r[11] || +r[10] || 6,
+      pollMs: +r[25] || 200,
       atkLo: +r[22] || 1000, atkHi: +r[23] || 2000,
       atkType: +r[6] || 0, bandLo: +r[12] || 0, bandHi: +r[13] || 0,
-      longLo: +r[16] || 8000, longHi: +r[17] || 10000 };
+      longLo: +r[16] || 8000, longHi: +r[17] || 10000,
+      // 第九輪（audit_b §3）：19/20停頓、21/22被打恢復、25吵醒延遲、27 idle
+      pauseLo: +r[18] || 1000, pauseHi: +r[19] || 1800,
+      recLo: +r[20] || 3500, recHi: +r[21] || 6000,
+      wakeMs: +r[24] || 500, idleMs: +r[26] || 1500 };
 });
 const MAP_NAMES = { '0000': '玩具小鎮', '0001': '魯道夫的訓練教室',
   '0101': '死神鬼屋第一區', '0102': '死神鬼屋第二區', '0103': '死神鬼屋第三區',
@@ -305,7 +310,18 @@ const MON_SPEED={deat:[40,160],ddog:[65,156],babd:[18,18],shar:[50,160],swel:[60
 const MON_SOUND={deat:[36,37,38,37],ddog:[24,25,26,25],babd:[24,25,26,25],
   shar:[30,31,32,42],swel:[33,34,35,42],babs:[33,34,35,42],
   abor:[27,28,29,28],pigg:[39,40,41,40],abob:[39,40,41,40]}; // 物種對應推定
-const SLEEP_SEC={deat:5,ddog:5,babd:5,shar:4.8,swel:5.333,babs:5.333,abor:5,pigg:5,abob:5};
+// 第九輪：睡眠恢復改 Monster 第21/22欄隨機（BeAttacked 0x41cb10），SLEEP_SEC 已移除
+// 第九輪武器表現表（audit_a §3，v1 為 key）：站立/移動/攻擊 seq 動作、攻擊 fps/時長
+const WEAPON_VIS = {
+  1:{stand:'SANTbbst0000',move:'SANTbbru0000',attack:'SANTbbba0000',fps:8,dur:0.875}, // base seq1101
+  2:{stand:'santguns0000',move:'SANTguru0000',attack:'SANTgust0000',fps:8,dur:1.0},   // ice seq1103
+  3:{stand:'SANTshst0000',move:'SANTshru0000',attack:'SANTshba0000',fps:7,dur:1.0},   // elec seq1102
+  4:{stand:'santguns0000',move:'SANTguru0000',attack:'SANTgust0000',fps:8,dur:1.0},   // oxyg
+  5:{stand:'santbast0000',move:'santbaru0000',attack:'SANTbabx0000',fps:8,dur:0.875}, // wolf seq1104
+  6:{stand:'santguns0000',move:'SANTguru0000',attack:'SANTgust0000',fps:8,dur:1.0},   // sleep
+};
+function weaponVis(){ const i=state.equipped&&ITEM_INFO[state.equipped];
+  return i?WEAPON_VIS[i.v1]||null:null; }
 // WP->GP：u=(dx+2dy)/2（SE軸）, v=(dx-2dy)/2（NE軸）；GP距離=sqrt(dx²/2+2dy²)（A213）
 function gpVec(dx,dy){ return [(dx+2*dy)/2,(dx-2*dy)/2]; }
 function gpDist(a,b){ const dx=b.x-a.x,dy=b.y-a.y; return Math.sqrt(dx*dx/2+2*dy*dy); }
@@ -358,7 +374,7 @@ const state = {
   slots: [null, null, null, null, null, null], equipped: null,
   disguise: null, disguiseT: 0, click: null, result: null,
   optionSel: 0, loadSel: 0, saveMode: false,
-  progress: '0000', questState: {}, inventory: {}, introSeen: {}, visited: {},
+  progress: '0000', arrive: [], questState: {}, inventory: {}, introSeen: {}, visited: {},
   barDisabled: false, freeSlots: 0, shop: null, slot: null, loadDest: null, loadT: 0,
   inputGateT: 0, lastDirKey: null, stepT: 0, equipT: 0, finished: false,
   optionReturn: 'menu', loadReturn: 'menu', questSel: 0, teamScroll: 0, teamT: 0,
@@ -366,7 +382,7 @@ const state = {
   attackCdT: 0, pushSfxT: 0, pushing: false, linkExit: null, exitSel: 0, alt: null, pushCells: {},
 };
 function newPlayer(x, y) {
-  return { x, y, dir: 1, frame: 0, animT: 0, moving: false, tiptoe: false,
+  return { x, y, dir: 1, frame: 0, animT: 0, moving: false, moveAnimT: 0, tiptoe: false,
            attackT: 0, hurtT: 0, dead: false };
 }
 function placeToPixel(x, y) { return [x, y]; } // 座標已是 WP 像素
@@ -446,10 +462,19 @@ function snapshotMapState(){
     items: state.items.map(x=>x.taken), doors: state.doors.map(x=>x.opened),
     socksDone: state.socksDone };
 }
+const NEXT_CHAIN = { '0000':'0001','0001':'0101','0101':'0102','0102':'0103',
+  '0103':'0201','0201':'0202','0202':'0203','0203':'0301','0301':'0302',
+  '0302':'0303','0303':'0000' }; // 場景 next 鏈（audit_a §5.1）
 function loadMap(code, spawn) {
-  if(state.mapCode && state.mapCode!==code) snapshotMapState();
+  if(state.mapCode && state.mapCode!==code) {
+    snapshotMapState();
+    // 第九輪 ARRIVE：離開場景加入 next 場景（0x43d690/0x424dd0）
+    const nx = NEXT_CHAIN[state.mapCode];
+    if (nx && !state.arrive.includes(nx)) state.arrive.push(nx);
+  }
   const m = D.maps[code];
   state.map = m; state.mapCode = code;
+  state.progress = progressCode(); // 衍生顯示值（ARRIVE 推導，第九輪）
   state.visited[code] = true;
   state.objects = m.objects.map(o => [...o]);
   // altitude AP 格 120x360（第八輪，SetOccupy 證據；alt_rle 由 SFG 重建）
@@ -461,6 +486,12 @@ function loadMap(code, spawn) {
   state.pushCells = {};
   (m.dyn_push || []).forEach(d => { state.pushCells[d.wp[0] + ',' + d.wp[1]] = d; });
   let sp = spawn;
+  if (!sp && m.areas && m.areas.BIRTH) {
+    // 第九輪：BIRTH rect 內隨機點（0x42b328，audit_c C23）
+    const [x1,x2,y1,y2] = m.areas.BIRTH;
+    const gx = x1 + Math.random() * (x2 - x1), gy = y1 + Math.random() * (y2 - y1);
+    sp = [gx + gy, (gx - gy) / 2]; // GP->WP
+  }
   if (!sp) sp = m.spawns.BIRTH || m.spawns.LINK || [320, 240];
   state.player = newPlayer(sp[0], sp[1]);
   state.player.dir = Math.floor(Math.random() * 4);
@@ -481,10 +512,17 @@ function loadMap(code, spawn) {
              x: e.path[0][0], y: e.path[0][1], dir: 1, frame: 0, animT: 0,
              pathIdx: 0, isMonster, atk: st.atk,
              // &f=感知512GP；&l（含 &long）=type2 中距型，非長感知（r2 §3.1，A212/A219）
-             sight: /(^|&)f\d*$/.test(e.name) || variant==='f' ? 16 * CELL : st.sightCells * CELL,
+             sight: /(^|&)f\d*$/.test(e.name) || variant==='f' ? 16 * CELL :
+               (st.sightCells + Math.random() * Math.max(0,(st.sightHiCells||st.sightCells)-st.sightCells)) * CELL, // 第11/12欄隨機（第九輪）
              type2: /&l/.test(e.name), bandLo: st.bandLo||0, bandHi: st.bandHi||0,
              longLo: st.longLo||8000, longHi: st.longHi||10000,
+             pauseLo: st.pauseLo||1000, pauseHi: st.pauseHi||1800,
+             recLo: st.recLo||3500, recHi: st.recHi||6000,
+             wakeMs: st.wakeMs||500, idleMs: st.idleMs||1500,
+             sightHi: (st.sightHiCells||st.sightCells||6)*CELL,
              pollMs: st.pollMs, atkLo: st.atkLo, atkHi: st.atkHi,
+             astarPath: null, astarIdx: 0, astarGoal: null, wakeT: 0,
+             longT: 0, pauseT: 0, idleT: 0,
              state: variant.includes('sleep') ? 'sleep' :
                     (variant.includes('dance') || variant.includes('worship')) ? 'ritual' : 'patrol',
              waitT: 0, chaseT: 0, atkCdT: 0, stunT: 0, lureT: 0, lurePos: null, pollT: Math.random() * 0.2 };
@@ -578,13 +616,79 @@ function clearDoorAlt(door) {
       d.cells.forEach(([ax, ay]) => { state.alt[ay * 120 + ax] = 0; });
   });
 }
-function lineFree(a, b) {
-  const steps = Math.max(2, Math.floor(dist(a, b) / 16));
-  for (let i = 1; i < steps; i++) {
-    const t = i / steps;
-    if (blocked(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) return false;
+// 第九輪視線（audit_b §2.1）：CScene::IsLineFree 0x10056110，MP 格 Bresenham、
+// altitude 門檻（感知/誘餌 60、中距 32），altitude==65 且 32<=門檻<=60 例外可通。
+function altAtWP(x, y) {
+  if (!state.alt) return 0;
+  const [ax, ay] = wpToAP(x, y);
+  if (ax < 0 || ax >= 120 || ay < 0 || ay >= 360) return 99;
+  return state.alt[ay * 120 + ax];
+}
+function wpToMP(x, y) { // GP=(x/2+y, x/2-y)，MP 格=GP/32 取整
+  return [Math.round((x / 2 + y) / 32), Math.round((x / 2 - y) / 32)];
+}
+function mpToWP(u, v) { const gx = 32 * u, gy = 32 * v; return [gx + gy, (gx - gy) / 2]; }
+function lineFree(a, b, threshold = 60) {
+  let [x0, y0] = wpToMP(a.x, a.y);
+  const [x1, y1] = wpToMP(b.x, b.y);
+  const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx - dy, first = true, guard = 0;
+  while (guard++ < 2000) {
+    if (!first) {
+      const [wx, wy] = mpToWP(x0, y0);
+      const alt = altAtWP(wx, wy);
+      if (alt > threshold && !(alt === 65 && threshold >= 32 && threshold <= 60))
+        return false;
+    }
+    first = false;
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err;
+    if (e2 > -dy) { err -= dy; x0 += sx; }
+    if (e2 < dx) { err += dx; y0 += sy; }
   }
   return true;
+}
+// 第九輪 A*（audit_b §1）：CStarSearch 0x10069c40，MP 格 8 鄰居、成本均一 1.0
+// （斜向不乘√2）、斜向防切角、展開上限 500、無平滑；被擋放棄整條等輪詢重算。
+function astarPath(from, to, tol = 1) {
+  const [sx, sy] = wpToMP(from.x, from.y);
+  const [gx, gy] = wpToMP(to.x, to.y);
+  const pass = (u, v) => { const [wx, wy] = mpToWP(u, v); return altAtWP(wx, wy) === 0; };
+  const goalOk = (u, v) => (Math.abs(u - gx) <= tol && v === gy) ||
+                           (Math.abs(v - gy) <= tol && u === gx);
+  if (goalOk(sx, sy)) return [];
+  const key = (u, v) => u + ',' + v;
+  const open = [{ u: sx, v: sy, g: 0, f: Math.hypot(gx - sx, gy - sy), parent: null }];
+  const seen = new Map([[key(sx, sy), open[0]]]);
+  const DIRS = [[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[-1,1],[0,1],[1,1]];
+  let pops = 0;
+  while (open.length && pops < 500) {
+    let bi = 0;
+    for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;
+    const cur = open.splice(bi, 1)[0];
+    pops++;
+    if (goalOk(cur.u, cur.v)) {
+      const path = [];
+      for (let n = cur; n && n.parent; n = n.parent) {
+        const [wx, wy] = mpToWP(n.u, n.v); path.unshift({ x: wx, y: wy });
+      }
+      return path;
+    }
+    for (const [du, dv] of DIRS) {
+      const nu = cur.u + du, nv = cur.v + dv;
+      if (!pass(nu, nv) && !goalOk(nu, nv)) continue;
+      if (du && dv && (!pass(cur.u + du, cur.v) || !pass(cur.u, cur.v + dv)))
+        continue; // 防切角
+      const g = cur.g + 1;
+      const ex = seen.get(key(nu, nv));
+      if (ex && ex.g <= g) continue;
+      const node = { u: nu, v: nv, g, f: g + Math.hypot(gx - nu, gy - nv), parent: cur };
+      seen.set(key(nu, nv), node);
+      open.push(node);
+    }
+  }
+  return null; // 失敗不移動（MoveTo 0x41a850）
 }
 function pushObjectAt(x, y) {
   for (const o of state.objects) {
@@ -596,9 +700,14 @@ function pushObjectAt(x, y) {
 }
 // 沿位移分段取樣防切角/穿隧；軸分離滑牆（先全向量，失敗試 GP 兩軸分量）
 function moveStep(p, dx, dy) {
+  // 原版 ProcessMove 查目標 AP 格 altitude（0x100381c0）；起點格不查，
+  // 否則出生在阻擋格的怪物（全圖 12/367）永遠出不來（第九輪收尾修正）
+  const [sax, say] = wpToAP(p.x, p.y);
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
   for (let i = 1; i <= steps; i++) {
     const nx = p.x + dx * i / steps, ny = p.y + dy * i / steps;
+    const [ax, ay] = wpToAP(nx, ny);
+    if (ax === sax && ay === say) continue;
     if (blocked(nx, ny)) return false;
   }
   p.x += dx; p.y += dy; return true;
@@ -643,11 +752,11 @@ function tryMove(p, dx, dy, isPlayer) {
     p.x = 64 * ax + 32 * (ay & 1); p.y = 16 * ay;
     return;
   }
-  // AI 貼牆滑動（路徑近似，推定）：分解為 GP 兩軸分量逐一嘗試
-  const [u, v] = gpVec(dx, dy);
-  const se = [u, u / 2], ne = [v, -v / 2]; // GP(u,0)->WP(u,u/2)；GP(0,v)->WP(v,-v/2)
-  if (Math.abs(u) >= Math.abs(v)) { moveStep(p, se[0], se[1]); moveStep(p, ne[0], ne[1]); }
-  else { moveStep(p, ne[0], ne[1]); moveStep(p, se[0], se[1]); }
+  // 第九輪：原版 AI 不滑牆（CMotionMove::GetPath 0x1003d160 被擋放棄整條路徑），
+  // 移除舊貼牆滑動；snap 回 AP 格心等下次輪詢 A* 重算
+  const [ax, ay] = wpToAP(p.x, p.y);
+  p.x = 64 * ax + 32 * (ay & 1); p.y = 16 * ay;
+  if (p.astarPath) p.astarPath = null;
 }
 
 // ---------- 選單 ----------
@@ -743,19 +852,22 @@ function helpUpdate() {
 const QUEST_BY_ID = {};
 D.quests.forEach(q => { QUEST_BY_ID[q.id] = q; });
 function progressIdx(code) { return PROGRESS_ORDER.indexOf(code); }
+// 第九輪 progress（audit_a §5）：P=max(目前場景, ARRIVE 集合)，字串字典序（0x43d4d0）
+function progressCode() {
+  let P = (state.mapCode || '0000').slice(0, 4);
+  (state.arrive || []).forEach(a => { if (a.slice(0,4) > P) P = a.slice(0,4); });
+  return P;
+}
 function termSatisfied(terms) {
   return terms.every(t => {
-    if (!t || t.trim().startsWith(';')) return true; // mission 註解列（B-2，A102）
-    const p = t.split(/\s+/);
-    if (p[0] === 'happen') {
-      const cur = progressIdx(state.progress);
-      return cur >= progressIdx(p[1]) && cur <= progressIdx(p[2]);
-    }
-    if (p[0] === 'quest_process') return state.questState[p[1]] === 'active';
-    if (p[0] === 'have_object') return (state.inventory[p[1]] || 0) >= (+p[2] || 1);
-    if (p[0] === 'arrive') return !!state.visited[p[1]];
-    if (p[0] === 'forever' || p[0] === '<item>' || p[0] === '</item>') return true;
-    return false;
+    if (!t || t.trim().startsWith(';')) return true; // 資料註解列，載入層略過
+    const p = t.trim().split(/\s+/);
+    const P = progressCode();
+    if (p[0] === 'happen') return p.length >= 3 && P >= p[1] && P <= p[2]; // 兩端皆含 0x438610
+    if (p[0] === 'quest_process') return !!state.questState[p[1]]; // status!=0 0x439820
+    if (p[0] === 'have_object') return (state.inventory[p[1]] || 0) === (+p[2] || 1); // 恰等 0x438b00
+    if (p[0] === 'arrive') return p.length >= 2 && P > p[1]; // 嚴格大於 0x438b00
+    return false; // forever/未知 term 判定函數回傳 0（對話流程另行處理）
   });
 }
 function applyRewards(rewards) {
@@ -811,11 +923,8 @@ function talkTo(ent) {
       } else applyRewards(ready.reward_finish);
       sfxId(16); // 任務完成（已證實）
       if (ready.id.startsWith('A-')) {
-        const target = ready.id.slice(2);
-        let next = PROGRESS_ORDER[progressIdx(target) + 1];
-        if (next && /09$/.test(next)) next = PROGRESS_ORDER[progressIdx(next) + 1] || next;
-        if (next) state.progress = next;
-        showMessage('主線推進：' + (MAP_NAMES[PROGRESS_ORDER[progressIdx(state.progress)]] || state.progress));
+        // 第九輪：progress 由 ARRIVE 推導，不再自創推進（audit_a §5.5）
+        showMessage('主線推進：' + (MAP_NAMES[progressCode()] || progressCode()));
       } else showMessage('完成任務：' + ready.title);
     });
     return;
@@ -1251,15 +1360,24 @@ function updateGame(dt) {
         p.moving = true;
         state.stepT -= 0.08;
         if (state.stepT <= 0) { state.stepT = p.tiptoe ? 0.42 : 0.4; sfxId(p.tiptoe ? 4 : 3); }
-        // 動畫幀率：一般 runa seq1011 B=10、躡腳 walk seq1014 B=12（ASG）
-        p.animT += 0.08 * (p.tiptoe ? 12 : 10);
-        p.frame = Math.floor(p.animT);
+        p.moveAnimT = 0.12; // 第九輪：移動狀態跨幀保持（見下）
       }
     }
     state.lastDirKey = v.key;
     if (buffered) break;
   }
   if (!v) { state.lastDirKey = null; state.inputGateT = Math.max(state.inputGateT, 0); }
+  // 第九輪根因修正（使用者回報「移動的時候人物不會變換圖片動作」）：
+  // 舊版 p.moving 只在 80ms 輪詢閘門步進的那一幀為 true，60fps 下約 4/5 幀
+  // 為 false 而繪製站立 staa，runa 幀又只在閘門推進，看起來定格滑行。
+  // 改：實際位移後 moveAnimT 保持 0.12 秒跨幀，動畫幀以真實 dt 連續推進
+  // （runa seq1011 10fps、躡腳 walk seq1014 12fps，ASG 證據）。
+  if (p.moveAnimT > 0) {
+    p.moveAnimT -= dt;
+    p.moving = true;
+    p.animT += dt * (p.tiptoe ? 12 : 10);
+    p.frame = Math.floor(p.animT);
+  }
   if (state.inputGateT < -0.4) state.inputGateT = -0.4; // 防切分頁後暴衝
   if (p.attackT > 0) p.attackT -= dt;
   if (p.hurtT > 0) p.hurtT -= dt;
@@ -1283,18 +1401,19 @@ function updateGame(dt) {
         if (state.keyCount > 0) {
           state.keyCount--; door.opened = true; clearDoorAlt(door);
           showMessage('用金鑰匙打開了門'); sfxId(13);
-        } else showMessage('這是鑰匙門，需要金鑰匙');
+        } else { showMessage('這是鑰匙門，需要金鑰匙'); sfxId(18); } // 開門失敗提示音（0x42dfb0，第九輪）
       } else if (door.leverDoor) {
-        showMessage('這道門要由拉把開啟'); sfxId(12); // bar 提示（r3 §4.2）
+        showMessage('這道門要由拉把開啟'); sfxId(18); // bar 提示音 ID18（0x42dfd0，第九輪更正舊 ID12）
       } else {
         door.opened = true; clearDoorAlt(door); showMessage('打開了門'); sfxId(11);
       }
       return;
     }
     if (state.equipped && state.attackCdT<=0) {
-      // 攻擊冷卻 situation3 近似 0.4s（A235，精確值未解）
-      state.attackCdT = 0.4; p.attackT = 0.4;
       const info = ITEM_INFO[state.equipped];
+      // 第九輪：攻擊時長/冷卻=seq 時長 875-1000ms（audit_a §3），非固定 0.4s
+      const wv = WEAPON_VIS[info.v1] || {dur:0.875};
+      state.attackCdT = wv.dur; p.attackT = wv.dur; p.attackDur = wv.dur;
       const ranged = info.kind === 'ranged';
       const range = (ranged ? 8 : 3) * CELL; // 已證實
       if (ranged) sfxId(15);
@@ -1305,7 +1424,8 @@ function updateGame(dt) {
           angleCos(p.dir,p,e) >= Math.cos(80*Math.PI/180))
         .sort((a,b)=>gpDist(a,p)-gpDist(b,p))[0];
       if (target) {
-        target.stunT = Math.max(target.stunT, SLEEP_SEC[target.base] || 5);
+        target.stunT = Math.max(target.stunT,
+          ((target.recLo||3500) + Math.random() * ((target.recHi||6000)-(target.recLo||3500))) / 1000); // 第21/22欄（第九輪）
         const ms = MON_SOUND[target.base]; if (ms) sfxId(ms[3]);
         target.state = 'stun';
         showMessage(ranged ? '怪物睡著了' : '怪物被打暈了');
@@ -1361,13 +1481,13 @@ function updateGame(dt) {
       if (state.socksDone >= state.socksTotal && state.socksTotal > 0) { finishMap(true); return; }
     }
   });
-  // LINK 出口：GP 距離判定（區域矩形資料不足，A248 部分）；逐件卸貨退款、
-  // 偽裝清除；0001 訓練教室不建結算（finishMap 處理）
+  // LINK 出口：第九輪改 GP 矩形包含判定（GetArea 0x426e66，audit_c C23），
+  // 取代舊中心距離≤64；逐件卸貨退款、偽裝清除
   const m = state.map;
-  if (state.mapCode !== '0000' && !state.finished && m.spawns.LINK) {
-    const link={x:m.spawns.LINK[0],y:m.spawns.LINK[1]};
-    const birth=m.spawns.BIRTH;
-    if ((!birth || link.x!==birth[0] || link.y!==birth[1]) && gpDist(p,link)<=64) {
+  if (state.mapCode !== '0000' && !state.finished && m.areas && m.areas.LINK) {
+    const [x1,x2,y1,y2] = m.areas.LINK;
+    const gx = p.x/2 + p.y, gy = p.x/2 - p.y; // WP->GP
+    if (gx >= x1 && gx <= x2 && gy >= y1 && gy <= y2) {
       const queue=state.slots.filter(Boolean);
       state.slots=[null,null,null,null,null,null];
       state.equipped=null; state.equipT=0;
@@ -1383,18 +1503,30 @@ function updateGame(dt) {
   updateStateMusic(dt);
   if (state.hp <= 0 && !p.dead) { p.dead = true; sfxId(19); finishMap(false); }
 }
-function canDetect(e) {
+function canDetect(e, dt = 0) {
+  // 第九輪感知改版（audit_b §2.2，0x418150）：正常移動不查角度；
+  // 站立/躡腳/偽裝移動查 90°；視線門檻 60；睡怪吵醒延遲第25欄。
   const p = state.player;
-  if (gpDist(e,p) > e.sight) return false; // GP 度量（A213）
-  if (state.disguise) {
-    if (!p.moving) return false; // 站立偽裝不被偵測（已證實）
-    const info = ITEM_INFO[state.disguise];
-    if (info && info.v1 % 2 === 0) return false; // 偽裝2移動不暴露（已證實）
+  if (gpDist(e,p) > e.sight) { e.wakeT = 0; return false; }
+  if (!lineFree(e, p, 60)) { e.wakeT = 0; return false; }
+  const disguised = !!state.disguise;
+  const dInfo = disguised ? ITEM_INFO[state.disguise] : null;
+  if (e.state === 'sleep') {
+    // 站立/躡腳/偽裝不吵醒；否則須持續達第25欄（500ms）
+    if (!p.moving || p.tiptoe || disguised) { e.wakeT = 0; return false; }
+    e.wakeT = (e.wakeT || 0) + dt;
+    if (e.wakeT * 1000 < (e.wakeMs || 500)) return false;
+    return true;
   }
-  if (e.state === 'sleep' && (p.tiptoe || !p.moving)) return false; // 躡腳不吵醒
-  // 視角 90°（已證實；situation13 的 45° 條件語意未解，A213 部分）
-  if (angleCos(e.dir,e,p) < Math.cos(Math.PI/4)) return false;
-  return lineFree(e, p);
+  if (disguised) {
+    if (!p.moving) return false; // 站立偽裝不暴露
+    if (dInfo && dInfo.v1 % 2 === 0) return false; // 偽裝2移動不暴露
+    // 偽裝1移動暴露但查 90°
+    return angleCos(e.dir,e,p) >= Math.cos(Math.PI/4);
+  }
+  if (p.moving && !p.tiptoe) return true; // 正常移動不查角度（第九輪更正）
+  // 站立/躡腳查 90°（situation13 的 45° 語意未解，不實作）
+  return angleCos(e.dir,e,p) >= Math.cos(Math.PI/4);
 }
 function updateEnts(dt) {
   const p = state.player;
@@ -1413,7 +1545,9 @@ function updateEnts(dt) {
     }
     if (e.stunT > 0) {
       e.stunT -= dt;
-      if (e.stunT <= 0) e.state = 'patrol';
+      // 第九輪：到期直接轉追擊攻擊者（state7 handler 0x419cf0），非回巡邏
+      if (e.stunT <= 0) { e.state = 'chase'; e.longT = 0;
+        e.longDur = (e.longLo + Math.random()*(e.longHi-e.longLo))/1000; }
       return;
     }
     const d = gpDist(e,p);
@@ -1430,9 +1564,9 @@ function updateEnts(dt) {
       e.pollT = e.pollMs / 1000;
       // 誘餌偵測：感知半徑內 + 視線（A221，r2 §3.3）
       const lure = state.lures.find(l=>gpDist(e,l)<=e.sight && lineFree(e,l));
-      if (lure && e.state !== 'sleep' && e.state !== 'ritual') {
+      if (lure) { // 第九輪：state3/4/5（睡/舞/拜）亦偵測誘餌（0x4188d0）
         e.state='lured'; e.lureT=lure.t; e.lurePos={x:lure.x,y:lure.y};
-      } else if (canDetect(e)) {
+      } else if (canDetect(e, e.pollMs / 1000)) {
         if (e.state === 'sleep') { showMessage('怪物醒了！'); }
         if (e.state !== 'chase') { const ms = MON_SOUND[e.base]; if (ms) sfxId(ms[2]); }
         e.state = 'chase';
@@ -1448,21 +1582,33 @@ function updateEnts(dt) {
     if (e.state === 'sleep' || e.state === 'ritual') return;
     if (e.state === 'chase') {
       e.chaseT = (e.chaseT||0) + dt;
+      // 第九輪追擊放棄：偽裝站立（0x419085）；距離>感知在輪詢處理
+      if (state.disguise && !p.moving) { e.state = 'patrol'; e.astarPath = null; return; }
+      // 第九輪長週期停頓（第17/18欄 8-10秒，停第19/20欄 0.8-1.8秒，0x41915e）
+      if (e.pauseT > 0) { e.pauseT -= dt; return; }
+      e.longT = (e.longT || 0) + dt;
+      if (!e.longDur) e.longDur = (e.longLo + Math.random()*(e.longHi-e.longLo))/1000;
+      if (e.longT > e.longDur) {
+        e.longT = 0;
+        e.longDur = (e.longLo + Math.random()*(e.longHi-e.longLo))/1000;
+        e.pauseT = ((e.pauseLo||1000) + Math.random()*((e.pauseHi||1800)-(e.pauseLo||1000)))/1000;
+        return;
+      }
       // type2 中距帶（第13/14欄，A219 部分：特效/投射語意未解，
       // 以站位+同傷害/冷卻近似）；帶外追擊、帶內停步攻擊
       const inBand = e.type2 && e.bandHi>0 &&
-        d > e.bandLo*CELL && d <= e.bandHi*CELL && d > 3*CELL;
+        d > e.bandLo*CELL && d <= e.bandHi*CELL; // 第九輪移除多餘 d>3格（audit_b §2.4）
       if (!inBand) moveEntToward(e, p, (MON_SPEED[e.base]||[40,160])[1]*dt);
       else e.dir = dirFromDelta(p.x-e.x, p.y-e.y);
       // 近戰觸發 GP Chebyshev ≤1格、命中 GP半徑3格角度≤80°（A218）
       const meleeTrig = gpCheb(e,p) <= CELL;
       if ((meleeTrig || inBand) && e.atkCdT <= 0 && e.atk > 0) {
         e.atkCdT = (e.atkLo + Math.random() * (e.atkHi - e.atkLo)) / 1000;
-        const hit = inBand ? lineFree(e,p)
+        const hit = inBand ? lineFree(e,p,32) // 中距視線門檻32（第九輪）
           : (d <= 3*CELL && angleCos(e.dir,e,p) >= Math.cos(80*Math.PI/180));
         if (hit) {
           state.hp -= e.atk;
-          p.hurtT = 0.6;
+          p.hurtT = 0.6; // 非原版欄位（原版無無敵/擊退，audit_b §5），不參與判定
           showMessage('被怪物攻擊！生命 -' + e.atk);
           const ms = MON_SOUND[e.base]; if (ms) sfxId(ms[0]);
           sfxId(23); // 玩家受傷（已證實）
@@ -1479,12 +1625,33 @@ function updateEnts(dt) {
   });
 }
 function moveEntToward(e, target, gpStep) {
-  const dx = target.x - e.x, dy = target.y - e.y;
+  // 第九輪：A* 路徑逐格走（每次目標格改變或路徑耗盡/被擋才重算，
+  // 對應原版每次 MoveTo 重算、輪詢第26欄節流）；無路徑不移動
+  const [tgu, tgv] = wpToMP(target.x, target.y);
+  const goalKey = tgu + ',' + tgv;
+  const now = performance.now();
+  const needPath = !e.astarPath || e.astarIdx >= e.astarPath.length;
+  const goalMoved = e.astarGoal !== goalKey;
+  // 重算節流：原版 MoveTo 受第26欄輪詢控制；目標格改變但路徑未耗盡時
+  // 至多每 pollMs 重算一次，避免每幀 A* 拖慢（第九輪效能修正）
+  if (needPath || (goalMoved && now >= (e.nextAstarT || 0))) {
+    e.nextAstarT = now + (e.pollMs || 200);
+    e.astarPath = astarPath(e, target, 1);
+    e.astarIdx = 0; e.astarGoal = goalKey;
+    if (!e.astarPath) return;
+  }
+  let wp = e.astarPath[e.astarIdx];
+  while (wp && Math.hypot(wp.x - e.x, wp.y - e.y) < 6) wp = e.astarPath[++e.astarIdx];
+  if (!wp) { // 路徑走完，朝精確目標微調（原版不補精確點，此為到達判定容差）
+    e.astarPath = null; return;
+  }
+  if (blocked(wp.x, wp.y)) { e.astarPath = null; return; } // 被擋放棄整條
+  const dx = wp.x - e.x, dy = wp.y - e.y;
   const len = Math.hypot(dx, dy);
   if (!len) return;
   e.dir = dirFromDelta(dx, dy);
   const sx = dx / len, sy = dy / len;
-  const step = gpStep / Math.sqrt(sx * sx / 2 + 2 * sy * sy); // GP->WP
+  const step = Math.min(len, gpStep / Math.sqrt(sx * sx / 2 + 2 * sy * sy));
   tryMove(e, sx * step, sy * step, false);
 }
 function updateStateMusic(dt) {
@@ -1629,11 +1796,17 @@ function drawGame(showUi=true) {
           : base + (p.moving ? 'walk0000' : 'stop0000');
         drawChar('SANT', act, p.dir, p.moving ? p.frame : Math.floor(state.time * 6), sx, sy);
       } else if (p.attackT > 0) {
-        drawChar('SANT', 'SANTbbba0000', p.dir, Math.floor((0.4 - p.attackT) * 12), sx, sy);
+        const wv = weaponVis() || {attack:'SANTbbba0000',fps:8,dur:0.875};
+        drawChar('SANT', wv.attack, p.dir,
+          Math.floor(((p.attackDur||wv.dur) - p.attackT) * wv.fps), sx, sy);
       } else if (p.moving) {
-        drawChar('SANT', state.pushing ? 'SANTpush0000' : p.tiptoe ? 'SANTwalk0000' : 'SANTruna0000', p.dir, p.frame, sx, sy);
+        const wv = weaponVis();
+        drawChar('SANT', state.pushing ? 'SANTpush0000' : p.tiptoe ? 'SANTwalk0000'
+          : (wv ? wv.move : 'SANTruna0000'), p.dir, p.frame, sx, sy);
       } else {
-        drawChar('SANT', 'SANTstaa0000', p.dir, Math.floor(state.time * 6), sx, sy);
+        const wv = weaponVis();
+        drawChar('SANT', wv ? wv.stand : 'SANTstaa0000', p.dir,
+          Math.floor(state.time * 6), sx, sy);
       }
       // 受傷不加自創紅閃（C088）
     }
@@ -1752,7 +1925,7 @@ function saveGame(slot) {
                  presents: state.presents, slots: state.slots, equipped: state.equipped,
                  equipT: state.equipT, disguise: state.disguise, disguiseT: state.disguiseT,
                  backpack: state.backpack, mapState: state.mapState,
-                 keyCount: state.keyCount, progress: state.progress,
+                 keyCount: state.keyCount, progress: progressCode(), arrive: state.arrive,
                  questState: state.questState, inventory: state.inventory,
                  introSeen: state.introSeen, visited: state.visited,
                  barDisabled: state.barDisabled, freeSlots: state.freeSlots,
@@ -1791,6 +1964,7 @@ function loadGame(slot) {
   state.mapState=(d.mapState&&typeof d.mapState==='object')?d.mapState:{};
   state.keyCount=Math.max(0,num(d.keyCount,d.hasKey?1:0));
   state.progress=PROGRESS_ORDER.includes(d.progress)?d.progress:'0000';
+  state.arrive=Array.isArray(d.arrive)?d.arrive.filter(a=>typeof a==='string'):[]; // 舊存檔無 arrive 則空集合（明標不以 visited 推導）
   state.questState=(d.questState&&typeof d.questState==='object')?d.questState:{};
   state.inventory=(d.inventory&&typeof d.inventory==='object')?d.inventory:{};
   state.introSeen=(d.introSeen&&typeof d.introSeen==='object')?d.introSeen:{};
@@ -1811,7 +1985,7 @@ function newGame() {
   state.slots = [null, null, null, null, null, null]; state.equipped = null;
   state.equipT=0; state.backpack=[]; state.mapState={}; state.lures=[];
   state.keyCount = 0; state.disguise = null; state.disguiseT = 0;
-  state.progress = '0000'; state.questState = {}; state.inventory = {};
+  state.progress = '0000'; state.arrive = []; state.questState = {}; state.inventory = {};
   state.introSeen = {}; state.visited = {}; state.barDisabled = false; state.freeSlots = 0;
   // 信件後先進 0001 訓練教室（Mail.mrf target=PLAY00010001，C011），
   // 完成/LINK 後回小鎮播 rdhh 對話（finishMap）
