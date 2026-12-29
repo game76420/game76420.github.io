@@ -877,6 +877,7 @@ const player = {
    ============================================================ */
 const keys = {};
 let bufferedJump = false, bufferedSwing = false; // 短按（keydown+keyup 在兩 update 間）不被吃掉
+let joyUpHeld = false; // 虛擬搖桿正推在左上／上／右上（手機追加：按住落地自動連續跳，鍵盤與實體搖桿維持原版 latch）
 let windowPaused = false; // blur暫停
 let manualPaused = false; // GB START手動暫停，與blur分開(原版失活旗標單一來源0x40ff34)
 let pendingGameOver = false; // 過關/前置期死亡延後檢查(0x4080d1)
@@ -935,7 +936,7 @@ window.addEventListener("keyup", e=>{ keys[e.code]=false;
 canvas.addEventListener("pointerdown", ()=>{
   if(canStartFromInput()) startGame();
 });
-window.addEventListener("blur", ()=>{ windowPaused=true; for(const k in keys) keys[k]=false; for(const k in inputBits) inputBits[k]=false; bufferedJump=bufferedSwing=false; });
+window.addEventListener("blur", ()=>{ windowPaused=true; for(const k in keys) keys[k]=false; for(const k in inputBits) inputBits[k]=false; bufferedJump=bufferedSwing=false; joyUpHeld=false; });
 window.addEventListener("focus", ()=>{ windowPaused=false; });
 
 /* ============================================================
@@ -1336,7 +1337,11 @@ function updatePlayer(){
   player.vx = Math.max(-10, Math.min(10, player.vx));
   player.x += player.vx;
   player.x = Math.max(32-player.w/2, Math.min(608-player.w/2, player.x));
-  if(inp.jump && player.y === GAME_PARAMS.floorY && !player.jumpLatch){
+  // 手機搖桿追加：搖桿持續推在左上／上／右上（joyUpHeld）時不看 latch，站在地面就跳、
+  // 落地下一幀自動再跳＝連續跳；空中那條仍看 latch，所以不會在空中重複觸發或飄高。
+  // 放開上半部（或只推左右／下）就停止。鍵盤與實體搖桿 joyUpHeld 恆 false，維持原版 latch。
+  if(inp.jump && player.y === GAME_PARAMS.floorY && (!player.jumpLatch || joyUpHeld)){
+    if(joyUpHeld && player.vy > 0) player.vy = 0; // 剛好落在地面那幀 vy 還向下時，連續跳仍是完整跳高
     player.vy += GAME_PARAMS.jumpVelocity; player.onGround = false; player.jumpLatch = true; // vy-=35(0x40a1b8)
     play("pyon");
   } else if(inp.jump && player.y < GAME_PARAMS.floorY && !player.jumpLatch){
@@ -2343,7 +2348,7 @@ function draw(){
     dragging = false;
     activeTouchId = null;
     if(knob){ knob.style.left = knobCenterOffset + "px"; knob.style.top = knobCenterOffset + "px"; }
-    joyDX = 0; joyDY = 0;
+    joyDX = 0; joyDY = 0; joyUpHeld = false;
     keys["ArrowLeft"] = keys["ArrowRight"] = keys["ArrowUp"] = keys["ArrowDown"] = false;
     directionIndicators.forEach(function(indicator){ indicator.classList.remove("active"); });
   }
@@ -2363,9 +2368,10 @@ function draw(){
     joyDY = dy / maxDist;
     keys["ArrowLeft"]  = joyDX < -0.2;
     keys["ArrowRight"] = joyDX > 0.2;
-    const upNow = joyDY < -0.2;
+    const upNow = joyDY < -0.2; // 左上／上／右上都算（斜推同時保留左右移動）
     if(upNow && !keys["ArrowUp"]) bufferedJump = true; // 短推上不被40ms幀吃掉
     keys["ArrowUp"]    = upNow;
+    joyUpHeld = upNow; // 按住不放：落地自動連續跳（見 updatePlayer 地面跳躍判定）
     keys["ArrowDown"]  = joyDY > 0.2;
     updateDirectionIndicators();
   }
