@@ -8,8 +8,14 @@
 // Deep繪製switch 0x4075b7/出生switch 0x405fee、Sky繪製0x40e796：選圖方向與
 // 精靈對應修正（pair=[左向,右向]），敵速改原版整數px/幀範圍，出生x=-320/896
 // 越界消失重生（不反彈）。仍推定：射頻、Boss2/3周耐久、Sky傾斜選幀、Space精靈對應。
+// 第七輪（2026-12-30）使用者指定追加「遊戲本體要無框，等比放到最大」：
+// 磚牆框為原版640x480一部分（四邊32px框圖案0x9d9、主畫面32-608x32-352、
+// HUD y352-416、底框y416-480）。本輪裁掉框：畫布改576x384（遊玩區576x320
+// ＋HUD 64），繪製以(-32,-32)平移原邏輯座標、HUD改在新座標滿寬重繪
+// （Score/Left/雷達不裁），邏輯/規則/速度不變；拖曳座標換算同步修正。
+// 此為使用者指定介面追加，與原版畫面分開揭露。
 window.SuperDepthGame = (function () {
-  var W = 640, H = 480;
+  var W = 576, H = 384; // 第七輪無框畫布（原640x480裁四邊32px框＋底框）
   var PF = { x: 32, y: 32, w: 576, h: 320 }; // 主畫面區
   var api = null;
   var state = 'title'; // title|ready|play|hit|clear|gameover|ending|rank|name
@@ -320,10 +326,10 @@ window.SuperDepthGame = (function () {
     // 海空面左右拖、宇宙/魔王面上下拖；按鈕/鍵盤優先
     if (Engine.drag) {
       if ((t === 1 || t === 2) && d === 0) {
-        var tx = Engine.drag.x - 32;
+        var tx = Engine.drag.x; // 無框畫布座標=原邏輯x-32，船身左緣目標=手指x
         if (Math.abs(tx - player.x) > 2) player.x += (tx > player.x ? 1 : -1) * Math.min(power.speed, Math.abs(tx - player.x));
       } else if ((t === 3 || t === 4) && dy === 0) {
-        var ty = Engine.drag.y - 16;
+        var ty = Engine.drag.y + 16; // 無框畫布座標=原邏輯y-32，船身中心對手指
         if (Math.abs(ty - player.y) > 2) player.y += (ty > player.y ? 1 : -1) * Math.min(power.speed, Math.abs(ty - player.y));
       }
     }
@@ -562,21 +568,14 @@ window.SuperDepthGame = (function () {
   }
 
   // ---------- 繪圖 ----------
-  function drawFrame() {
-    // 四邊32px框圖案0x9d9（黑/灰編織）+ HUD灰面板0x9ba/9bf/9b9（0x401f34/0x4093d0）
+  function drawHudPanel() {
+    // 第七輪無框：不繪原版四邊32px磚牆框與底框；HUD灰面板滿寬
+    // （原HUD面板0x9ba/9bf/9b9 y352-416，平移至新畫布y320-384滿寬576）
     var ctx = Engine.ctx;
-    ctx.fillStyle = '#1c1c1c';
-    ctx.fillRect(0, 0, W, 32); ctx.fillRect(0, 416, W, 64);
-    ctx.fillRect(0, 0, 32, H); ctx.fillRect(608, 0, 32, H);
-    ctx.fillStyle = '#3d3d3d';
-    for (var y = 0; y < H; y += 16) for (var x = 0; x < W; x += 16) {
-      if (x >= 32 && x < 608 && y >= 32 && y < 416) continue;
-      if (((x + y) / 16) % 2 === 0) ctx.fillRect(x, y, 16, 8);
-    }
-    ctx.fillStyle = '#a4a4a4'; // HUD面板 y352-416
-    ctx.fillRect(0, 352, 240, 64); ctx.fillRect(400, 352, 240, 64);
-    ctx.fillStyle = '#c0dcc0'; ctx.fillRect(0, 352, 240, 3); ctx.fillRect(400, 352, 240, 3);
-    ctx.fillStyle = '#4a4a4a'; ctx.fillRect(0, 413, 240, 3); ctx.fillRect(400, 413, 240, 3);
+    ctx.fillStyle = '#a4a4a4';
+    ctx.fillRect(0, 320, W, 64);
+    ctx.fillStyle = '#c0dcc0'; ctx.fillRect(0, 320, W, 3);
+    ctx.fillStyle = '#4a4a4a'; ctx.fillRect(0, 381, W, 3);
   }
 
   function drawBackground() {
@@ -638,8 +637,11 @@ window.SuperDepthGame = (function () {
 
   function draw() {
     var ctx = Engine.ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
+    // 無框：原邏輯座標平移(-32,-32)，主畫面32-608x32-352貼齊畫布左右上緣
+    ctx.setTransform(1, 0, 0, 1, -32, -32);
     drawBackground();
     ctx.save();
     ctx.beginPath(); ctx.rect(PF.x, PF.y, PF.w, PF.h); ctx.clip();
@@ -688,8 +690,11 @@ window.SuperDepthGame = (function () {
       Engine.text(p.text, 320, 176, 18, p.color || '#fff', 'center', true);
     });
     ctx.restore();
-    drawFrame();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    drawHudPanel();
     drawHud();
+    // 狀態文字（Stage/Ready等）維持原邏輯座標平移，與遊玩區對齊
+    ctx.setTransform(1, 0, 0, 1, -32, -32);
     if (state === 'ready') {
       // Stage col32 row10 紅 + 面號白、Ready col36 row10 紅（0x40a840/0x40a8e0）
       Engine.text('Stage', 256, 160, 18, '#ff0000', 'left', true);
@@ -705,26 +710,28 @@ window.SuperDepthGame = (function () {
     } else if (state === 'ending') {
       Engine.drawSprite('ending_earth192#0', 254, 60);
     }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   function drawHud() {
-    // Score(10,360)紅/值(10,392)白、Left(60,360)紅/值(62,392)白（0x40959f，fntred/fntwhite）
-    Engine.text('Score', 10, 360, 14, '#ff0000', 'left', true);
-    Engine.text(String(score).padStart(5, '0') + '0', 10, 392, 14, '#ffffff', 'left', true);
-    Engine.text('Left', 60, 360, 14, '#ff0000', 'left', true);
-    Engine.text(String(Math.max(0, left)).padStart(2, '0'), 62, 392, 14, '#ffffff', 'left', true);
-    // 雷達：x240-400、infoarea上下邊(y352/408)、黑底160x48(y360)（0x409433/0x409563）
+    // 無框新座標（原Score(10,360)/Left(60,360) y-32；x維持不裁切，0x40959f）
+    Engine.text('Score', 10, 328, 14, '#ff0000', 'left', true);
+    Engine.text(String(score).padStart(5, '0') + '0', 10, 360, 14, '#ffffff', 'left', true);
+    Engine.text('Left', 60, 328, 14, '#ff0000', 'left', true);
+    Engine.text(String(Math.max(0, left)).padStart(2, '0'), 62, 360, 14, '#ffffff', 'left', true);
+    // 雷達：原x240-400平移-32→208-368（576畫布置中）、黑底160x48 y328
+    // （原y360，0x409433/0x409563）、infoarea上下邊y320/376
     var ctx = Engine.ctx;
     ctx.fillStyle = '#000';
-    ctx.fillRect(240, 360, 160, 48);
-    for (var ix = 240; ix < 400; ix += 16) {
-      Engine.drawSprite('infoarea1#0', ix, 352);
-      Engine.drawSprite('infoarea2#0', ix, 408);
+    ctx.fillRect(208, 328, 160, 48);
+    for (var ix = 208; ix < 368; ix += 16) {
+      Engine.drawSprite('infoarea1#0', ix, 320);
+      Engine.drawSprite('infoarea2#0', ix, 376);
     }
-    // 雷達點：dotX=280+x/8、dotY=362+y/8、8x4（Hoot白點4x4隔幀閃爍）（0x4097a0）
+    // 雷達點：原dotX=280+x/8、dotY=362+y/8，平移(-32,-32)
     function radarDot(x, y, color, w, h) {
       ctx.fillStyle = color;
-      ctx.fillRect(Math.round(280 + x / 8), Math.round(362 + y / 8), w || 8, h || 4);
+      ctx.fillRect(Math.round(248 + x / 8), Math.round(330 + y / 8), w || 8, h || 4);
     }
     var t = stageType(stage);
     var radarColor = t === 3

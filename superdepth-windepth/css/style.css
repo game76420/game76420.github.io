@@ -21,14 +21,14 @@ input { user-select: text; -webkit-user-select: text; }
 .card {
   flex: 1 1 300px; max-width: none; cursor: pointer; text-align: center;
   background: rgba(2, 16, 48, .82); color: #eaf2ff;
-  border: 2px solid #4da3ff; border-radius: 14px; padding: 18px 14px 16px;
+  border: none; border-radius: 14px; padding: 18px 14px 16px; /* 第七輪選單無框 */
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   font-family: inherit;
 }
 .card:hover, .card:focus-visible { border-color: #ffd94d; background: rgba(6, 32, 84, .92); outline: none; }
 .card-img {
   width: 100%; min-height: 92px; display: flex; align-items: center; justify-content: center;
-  background: #000; border-radius: 8px; padding: 8px;
+  background: transparent; border-radius: 8px; padding: 8px;
 }
 .card-img img { max-width: 100%; max-height: min(160px, 24dvh); image-rendering: pixelated; }
 .card-title { font-size: 26px; font-weight: 700; }
@@ -37,6 +37,9 @@ input { user-select: text; -webkit-user-select: text; }
 .menu-note { max-width: 860px; text-align: center; color: #cfe6ff; font-size: 14px; line-height: 1.7; margin: 0; }
 
 /* ---------- 遊戲 ---------- */
+/* 第七輪：遊戲本體無框等比放到最大。Super Depth 磚牆框為原版640x480
+   一部分，使用者指定裁框：畫布576x384（遊玩區576x320＋HUD64），
+   本體貼齊左右邊；WinDepth 512x384原本無框滿版。 */
 /* 第六輪：畫面等比放最大、左右不留縫隙（橫豎都是）。
    頂列改半透明疊加不佔高度，畫布以視窗寬高雙上限等比撐到最大：
    寬度先到頂時左右貼齊（無縫）；4:3 畫面在寬螢幕高度先到頂時，
@@ -192,13 +195,17 @@ input { user-select: text; -webkit-user-select: text; }
   .card-title { font-size: 24px; }
   .menu-note { font-size: 13px; line-height: 1.6; }
 
-  /* 頂列精簡（豎版回到流內排在畫面上方，不疊遊戲）；
-     選單/暫停移到控制區底部中央（小顆），頂列只留標題與音效 */
+  /* 第七輪：頂列改半透明疊加畫面上緣，不佔高度、不擠本體；
+     選單/暫停在控制區底部中央（小顆），頂列只留標題與音效 */
   #topbar {
-    position: static; background: #02102e; pointer-events: auto;
+    position: absolute; top: 0; left: 0; right: 0; z-index: 10;
+    background: transparent; pointer-events: none;
     padding: calc(4px + env(safe-area-inset-top)) 8px 4px; gap: 6px;
   }
-  #topbar button { padding: 6px 10px; font-size: 14px; min-height: 40px; }
+  #topbar button {
+    pointer-events: auto; padding: 6px 10px; font-size: 14px; min-height: 40px;
+    background: rgba(10, 42, 102, .55); border-color: rgba(77, 163, 255, .7);
+  }
   #btn-menu, #btn-pause { display: none; }
   #game-title { font-size: 15px; white-space: nowrap; overflow: hidden; text-align: left; }
 
