@@ -749,7 +749,7 @@ function syncMirrorInactive(force178){
     }
     var par=si.getAttribute("preserveAspectRatio")||"";
     items.push({href:href,x:x,y:y,w:w,h:h,op:op<1?String(op):"",si:si,clip:clip,
-      excl:clip&&clip.id==="cityClip"?[[6,456,204,104],[216,528,576,28],[0,570,800,8],[792,93,8,485]]:[],
+      excl:clip&&clip.id==="cityClip"?[[0,561,800,17],[783,93,17,485]]:[]/*v181桌機修回:舊內嵌縮小圖/資訊帶排除區(v174-a已移除該二者)造成城市窗灰塊灰條,改與作用中舞台相同只排除捲軸*/,
       fit:/slice/.test(par)?"cover":/meet/.test(par)?"contain":"fill"});
   });
   window.__perf178.mirrorDraws++;
