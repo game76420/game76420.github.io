@@ -136,14 +136,14 @@ function _loopGuard(name,fn){try{fn();}catch(e){loop._err=(loop._err||0)+1;if(lo
 function _topSig(){const _g=(k,d)=>_safeRead(G,k,d);let st=null;try{st=Array.isArray(_g('stores',null))&&_g('stores',[]).length?store():null;}catch(e){st=null;}
 const _fin=(k,d)=>{const v=_g(k,d);return typeof v==='number'&&!Number.isFinite(v)?_cashNorm(v):v;};return[_fin('cash',''),_fin('year',''),_fin('month',''),_fin('day',''),_fin('hour',''),_fin('minute',''),_fin('speed',''),_fin('active',''),Array.isArray(_g('stores',null))?_g('stores',[]).length:0,st?_safeRead(st,'name',''):"",st?_safeRead(st,'dayIncome',0):0,st?(()=>{try{return Math.round(storeRep(st));}catch(e){return 0;}})():0,(typeof ORIG!=="undefined"&&ORIG&&Array.isArray(ORIG.btn))?[!!ORIG.btn[120],!!ORIG.btn[173],!!ORIG.btn[235],!!ORIG.btn[240]].join(""):""].join("|");}
 function loop(ts){try{requestAnimationFrame(loop);}catch(e){try{setTimeout(()=>loop(performance.now()),16);}catch(_){}}
-if(!Number.isFinite(ts))return;const dt=Math.min(0.1,Math.max(0,(ts-(Number.isFinite(lastTs)?lastTs:ts))/1000||0));lastTs=ts;if(G&&G.phase==="play"&&[0.5,1,2,5].includes(numStrict(G.speed))&&!layoutMode&&!G._setupBranch)/*v165 E06開分店流程sim暫停0x42d3bc,速度選單改速不推進*/_loopGuard("tick",()=>{const _sp=numStrict(G.speed),_m=dt*7.5*_sp;if(typeof _v146CandDeadline==="function")_v146CandDeadline();tick(_m);if(_sp===5)tick(_m);/*v146 S1快速延遲20ms每pass跑2次0x471091,75遊戲分/秒*/});if(G&&typeof G==="object"&&!Array.isArray(G)&&Array.isArray(G.stores)&&G.stores.length){if(!Number.isFinite(autosaveTimer)||autosaveTimer<0)autosaveTimer=0;autosaveTimer+=dt;/*v146 S6無自動存檔排程*/}
+if(!Number.isFinite(ts))return;loop._dtRaw=Math.max(0,(ts-(Number.isFinite(lastTs)?lastTs:ts))/1000||0);const dt=Math.min(0.1,loop._dtRaw);lastTs=ts;if(G&&G.phase==="play"&&[0.5,1,2,5].includes(numStrict(G.speed))&&!layoutMode&&!G._setupBranch)/*v165 E06開分店流程sim暫停0x42d3bc,速度選單改速不推進*/_loopGuard("tick",()=>{const _sp=numStrict(G.speed),_m=dt*7.5*_sp;if(typeof _v146CandDeadline==="function")_v146CandDeadline();/*v178 tick與渲染解耦:幀時超過100ms上限時以相同單次步長補跑(最多3 pass),遊戲時間不因繪製卡頓慢動作;單次tick步長與規則不變*/const _passes=(Number.isFinite(loop._dtRaw)&&loop._dtRaw>0.15)?2:1;/*上限2pass,避免補跑本身加重卡頓*/window.__perf178.tickPasses+=_passes;for(let _pi=0;_pi<_passes;_pi++){tick(_m);if(_sp===5)tick(_m);}/*v146 S1快速延遲20ms每pass跑2次0x471091,75遊戲分/秒*/});if(G&&typeof G==="object"&&!Array.isArray(G)&&Array.isArray(G.stores)&&G.stores.length){if(!Number.isFinite(autosaveTimer)||autosaveTimer<0)autosaveTimer=0;autosaveTimer+=dt;/*v146 S6無自動存檔排程*/}
 {/*v177效能:matchMedia快取;繪製間隔依實測draw耗時EMA自適應(慢裝置不被繪製塞爆,tick/輸入有呼吸,遊戲時間不慢動作);模態開啟時背景繪製降至400ms*/
  if(!loop._mqRM){try{loop._mqRM=matchMedia("(prefers-reduced-motion: reduce)");loop._mqCoarse=matchMedia("(pointer:coarse)");}catch(e){loop._mqRM={matches:false};loop._mqCoarse={matches:false};}}
  let _ovNow=null;try{_ovNow=document.querySelector("#overlay");}catch(e){}
  const _ovOpenNow=!!(_ovNow&&_ovNow.style&&_ovNow.style.display==="flex");
- const _baseDraw=loop._mqRM.matches?250:(loop._mqCoarse.matches?(numStrict(G&&G.speed)>=2?66:125):(numStrict(G&&G.speed)>=2?33:66));
+ const _baseDraw=loop._mqRM.matches?250:(loop._mqCoarse.matches?(numStrict(G&&G.speed)>=2?80:140):(numStrict(G&&G.speed)>=2?33:66));/*v178:手機繪製上限約12.5fps,留tick/輸入呼吸;桌機不變*/
  const _ema=(window.__perf177&&window.__perf177.drawMsEma)||0;
- const _drawInt=_ovOpenNow?Math.max(400,_baseDraw):Math.max(_baseDraw,Math.min(200,_ema*0.85));
+ const _drawInt=_ovOpenNow?Math.max(400,_baseDraw):Math.max(_baseDraw,Math.min(250,_ema*0.85));/*v178:慢裝置繪製間隔上限200->250ms,tick/輸入優先*/
  if(document.visibilityState!=="hidden"&&ts-(loop._draw||0)>_drawInt){loop._draw=ts;
   const _ds=performance.now();_loopGuard("draw",()=>draw());
   const _dd=performance.now()-_ds;
@@ -681,6 +681,12 @@ function labelOf(el){return (el.textContent||"").replace("✓","").trim();}
 function sync167(){
   try{
     var bar=q("#menubar");if(!bar)return;
+    /* v178:選單狀態簽章未變且2秒內不全掃重寫屬性(MO已過濾場景變動,此為第二道) */
+    var _sig167=[typeof G!=="undefined"&&G?G.phase:"",typeof G!=="undefined"&&G?G.speed:"",
+      typeof G!=="undefined"&&G?G.showMood:"",bar.querySelector('.dead-menu[aria-expanded="true"]')?"open":""].join("|");
+    var _now167=Date.now();
+    if(sync167._sig===_sig167&&_now167-(sync167._t||0)<2000){window.__perf178.sync167Skip++;return;}
+    sync167._sig=_sig167;sync167._t=_now167;
     bar.style.width="min(928px,100%)";bar.style.marginLeft="auto";bar.style.marginRight="auto";
     bar.style.fontFamily=FONT;bar.style.fontSize="13px";
     bar.setAttribute("data-v167-mainmenu","MainMenu3@0x314df7 client928");

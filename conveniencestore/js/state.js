@@ -2,6 +2,37 @@
 window.__perf177={morphCalls:0,morphNodes:0,chromeFast:0,chromeFull:0,htmlSync:0,htmlSyncSkip:0,mirrorSync:0,liveSkip:0,syncAllSkip:0,drawMsEma:0,drawCalls:0};
 window.__v177Coarse=(function(){try{var mq=matchMedia("(pointer:coarse)");return function(){return mq.matches;};}catch(e){return function(){return false;};}})();
 window.__v177Gate=(function(){var last={};return function(key,coarseMs,fineMs){try{if(document.visibilityState==="hidden")return false;}catch(e){}var now=Date.now(),ms=window.__v177Coarse()?coarseMs:fineMs;if(last[key]&&now-last[key]<ms)return false;last[key]=now;return true;};})();
+/* v178 效能架構(HTML適配,非原版規則):計數+場景變動不觸發全域掃描型MutationObserver。
+   根因量測:舞台dyn每幀morph的childList變動使sync167/scan153/tick154等十餘支
+   body subtree觀察者每幀全文件掃描(微任務3.1s/15s)。場景內無表單控件,過濾
+   #stage/#htmlImgLayer/鏡像/非作用中窗body的childList與characterData;
+   attributes(視窗class/style切換)與場景外變動原樣保留,功能不變。 */
+window.__perf178={canvasDraws:0,canvasItems:0,mirrorDraws:0,frozenSkip:0,moFiltered:0,moKept:0,sync167Skip:0,tickPasses:0};
+(function(){try{
+ var OrigMO=window.MutationObserver;if(!OrigMO||OrigMO._v178)return;
+ function inScene(r){
+  if(r.type==="attributes")return false;
+  var el=r.target&&r.target.nodeType===1?r.target:(r.target&&r.target.parentElement);
+  var inIna=false;
+  for(var a=el;a;a=a.parentElement){
+   if(a.id==="stage"||a.id==="htmlImgLayer"||a.id==="htmlImgDyn")return true;
+   if(a.className&&typeof a.className==="string"&&a.className.indexOf("mdi167-mirror")>=0)return true;
+   if(a.className&&typeof a.className==="string"&&a.className.indexOf("mdi-float-body")>=0)inIna=true;
+   if(inIna&&a.id==="mdiFloatInactive")return true;
+   if(a===document.body)break;
+  }
+  return false;
+ }
+ function WrappedMO(cb){
+  return new OrigMO(function(recs,obs){
+   var keep=[];
+   for(var i=0;i<recs.length;i++){if(inScene(recs[i]))window.__perf178.moFiltered++;else keep.push(recs[i]);}
+   if(keep.length){window.__perf178.moKept+=keep.length;cb(keep,obs);}
+  });
+ }
+ WrappedMO.prototype=OrigMO.prototype;WrappedMO._v178=true;
+ window.MutationObserver=WrappedMO;
+}catch(e){}})();
 function _repairField(o,k,fb){if(!o||typeof o!=="object")return fb;try{return o[k];}catch(e){try{Object.defineProperty(o,k,{value:fb,enumerable:true,writable:true,configurable:true});}catch(_){}return fb;}}
 function _safeRead(o,k,fb){try{return o?o[k]:fb;}catch(e){return fb;}}
 function _cashNorm(v){v=numStrict(v)==null?v:Math.trunc(numStrict(v));if(v===Infinity)return 1e12;if(v===-Infinity)return-1e12;const n=numStrict(v);return n==null?0:clamp(n,-1e12,1e12);}

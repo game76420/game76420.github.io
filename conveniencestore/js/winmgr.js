@@ -783,15 +783,15 @@ document.addEventListener("click",function(e){
   var frame=null,titleEl=null,titleText=null,minBtn=null,bodyEl=null,handleEl=null,placeholder=null;
   var saved=null,minimized=false,raised=false,lastMode=null,lastChrome=null;
   function syncMirror(){
-    try{ if(typeof _syncHtmlImgLayer==="function")_syncHtmlImgLayer(); }catch(e){}
+    /* v178:不再每次syncChrome都掃描舞台圖片同步鏡像層(draw/interval已承接),
+       只負責layer歸屬與顯示狀態,避免強制layout與重複掃描 */
     var layer=document.getElementById("htmlImgLayer");
     if(layer&&bodyEl&&layer.parentNode!==bodyEl){
       bodyEl.appendChild(layer);
       layer.style.left="0px";layer.style.top="0px";layer.style.width="100%";layer.style.height="100%";
-    }else if(layer&&bodyEl){
-      layer.style.left="0px";layer.style.top="0px";layer.style.width="100%";layer.style.height="100%";
     }
-    if(layer)layer.style.display=minimized?"none":"";
+    if(layer){var _disp=minimized?"none":"";
+      if(layer.style.display!==_disp)layer.style.display=_disp;}
   }
   function clampFrame(){
     if(!frame||minimized)return;

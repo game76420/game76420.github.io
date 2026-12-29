@@ -787,3 +787,13 @@ canvas[data-minimap],#cityViewportCanvas{image-rendering:auto}
  .mdi-float{box-shadow:2px 2px 0 rgba(0,0,0,.35)}
  #overlay .box,.dfm94-wrap{box-shadow:0 3px 8px rgba(0,0,0,.28)}
 }
+
+/* v178 效能架構(HTML適配):canvas圖片層合成隔離;手機減少大模糊陰影與
+   backdrop blur重繪(外觀近似不變,截圖對照);defs符號svg已display:none */
+#htmlImgLayer,.mdi167-mirror{transform:translateZ(0)}
+@media (pointer:coarse){
+ #stage{box-shadow:0 2px 6px rgba(0,0,0,.35)}
+ #overlay{backdrop-filter:none}
+}
+#htmlImgDyn{transform:translateZ(0)}
+.mdi-min #htmlImgDyn,.mdi-min #htmlImgLayer{display:none}
