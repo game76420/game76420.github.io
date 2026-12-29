@@ -1,5 +1,11 @@
 'use strict';
-/* 《聖誕任務》HTML 重製第五輪（audit A/B/C error 修復；基底第四輪 SFG 全圖層+AP/WP）
+/* 《聖誕任務》HTML 重製第八輪（走動/穿牆/映射修正；基底第七輪）
+   第八輪證據：方向鍵 Up/PageUp=GP dir1(NE)、Right/PageDown=dir3(SE)、
+   Down/End=dir5(SW)、Left/Home=dir7(NW)（CountDirPos 0x10066d70、輸入
+   0x42d960 優先序，r2 §1.3）；碰撞=altitude AP格（SetOccupy 0x10053d40，
+   def f13高度+f15 5x5 footprint，ProcessMove 0x100381c0）；精靈狀態→動作
+   依 ASG seq id（shar chaa/swel swim/寶寶 slee+braw/deer asys+dfoo 等）。
+   /* 第五輪（audit A/B/C error 修復；基底第四輪 SFG 全圖層+AP/WP）
    第五輪證據要點：named 道具名與 _good 箱逐圖等量（箱內容指定、money 走寶物池）、
    named keyN 為鑰匙門點、_doorXX&target 拉把與門點逐圖全對應、&long 含 &l=type2
    （非長感知，r2 §3.1）、MRF 座標表（選單/設定/讀檔/說明/Quest/結算/面板）。
@@ -117,7 +123,9 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => {
   keys[e.code] = false;
-  if (DIR_CODES[e.code]) dirBuffer = { vec: DIR_CODES[e.code], t: performance.now() };
+  const isoDir = { ArrowUp:0, PageUp:0, ArrowRight:1, PageDown:1,
+                   ArrowDown:2, End:2, ArrowLeft:3, Home:3 }[e.code];
+  if (isoDir !== undefined) dirBuffer = { dir: isoDir, t: performance.now() };
 });
 function clearKeys(){ for(const k in keys) keys[k]=false;
   for(const k in touchDir) touchDir[k]=false;
@@ -139,18 +147,18 @@ const DBTN_ARROW = { n:'ArrowUp', s:'ArrowDown', w:'ArrowLeft', e:'ArrowRight' }
 // 方向，移動速度照原版（不做類比速度）。主方向同步方向鍵供選單導覽，
 // 與第五輪方向鈕行為一致。pointer capture 追蹤，拖出底盤不丟失；
 // 與 A/B 各自 pointer，多點觸控可邊走邊攻擊/互動。
-const STICK_DIRS = ['e','se','s','sw','w','nw','n','ne'];
-const STICK_VEC = { e:[1,0], se:[1,1], s:[0,1], sw:[-1,1],
-                    w:[-1,0], nw:[-1,-1], n:[0,-1], ne:[1,-1] };
+// 搖桿量化為原版四個等角方向（NE/SE/SW/NW，第八輪）；選單導覽同步方向鍵
+const STICK_DIRS = ['ne','se','sw','nw'];
+const STICK_ARROW = { ne:'ArrowUp', se:'ArrowRight', sw:'ArrowDown', nw:'ArrowLeft' };
 const stickEl = document.getElementById('stick');
 let stickPointer = null, stickDir = null;
 function setStickDir(dir) {
   if (dir === stickDir) return;
-  const prevCode = DBTN_ARROW[stickDir];
+  const prevCode = STICK_ARROW[stickDir];
   if (prevCode) keys[prevCode] = false;
   stickDir = dir;
   for (const d of STICK_DIRS) touchDir[d] = (d === dir);
-  const code = DBTN_ARROW[dir];
+  const code = STICK_ARROW[dir];
   if (code) { if (!keys[code]) pressedQueue.push(code); keys[code] = true; }
 }
 function stickMove(e) {
@@ -164,14 +172,11 @@ function stickMove(e) {
   stickEl.style.setProperty('--kx', kx.toFixed(1) + 'px');
   stickEl.style.setProperty('--ky', ky.toFixed(1) + 'px');
   if (dist < Math.max(10, radius * 0.18)) setStickDir(null); // 死區
-  else {
-    const sector = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
-    setStickDir(STICK_DIRS[((sector % 8) + 8) % 8]);
-  }
+  else setStickDir(dx >= 0 ? (dy > 0 ? 'se' : 'ne') : (dy > 0 ? 'sw' : 'nw'));
 }
 function resetJoystick(keepBuffer) {
   if (keepBuffer && stickDir)
-    dirBuffer = { vec: STICK_VEC[stickDir], t: performance.now() }; // 短推補走一步（同 C106）
+    dirBuffer = { dir: STICK_DIRS.indexOf(stickDir), t: performance.now() }; // 短推補走一步
   stickPointer = null;
   setStickDir(null);
   stickEl.classList.remove('on');
@@ -358,7 +363,7 @@ const state = {
   inputGateT: 0, lastDirKey: null, stepT: 0, equipT: 0, finished: false,
   optionReturn: 'menu', loadReturn: 'menu', questSel: 0, teamScroll: 0, teamT: 0,
   overwrite: null, mapState: {}, backpack: [], lures: [], levers: [],
-  attackCdT: 0, pushSfxT: 0, linkExit: null, exitSel: 0,
+  attackCdT: 0, pushSfxT: 0, pushing: false, linkExit: null, exitSel: 0, alt: null, pushCells: {},
 };
 function newPlayer(x, y) {
   return { x, y, dir: 1, frame: 0, animT: 0, moving: false, tiptoe: false,
@@ -369,29 +374,67 @@ function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 function showMessage(t) { state.message = t; state.messageT = 3; }
 
 // ---------- 角色動畫 ----------
+// 狀態->動作顯式映射（第八輪，ASG seq id 證據，audit_sprite §3.2/§5.1）。
+// 舊 suffix fallback 為死碼（slice 長度不等）且會配錯（SANT stop->dinostop），移除。
+const ACT_MAP = {
+  shar:{chas:'sharchaa0000'}, swel:{walk:'swelswim0000'},
+  abob:{stop:'abobslee0000',walk:'abobslee0000',chas:'abobbraw0000'},
+  babd:{stop:'babdslee0000',walk:'babdslee0000',chas:'babdbraw0000'},
+  babs:{stop:'babsslee0000',walk:'babsslee0000',chas:'babsbraw0000'},
+  deer:{stop:'deerasys0000',walk:'deerdfoo0000'},
+  gamb:{walk:'gambfoot0000'},
+  rdhh:{stop:'rdh1stop0000',walk:'rdh_foot0000'},
+};
 function charAction(charName, actionKey) {
   const c = D.chars[charName];
   if (!c) return null;
+  const st = actionKey.slice(4, 8);
+  const mapped = ACT_MAP[charName] && ACT_MAP[charName][st];
+  if (mapped && c[mapped]) return c[mapped];
   if (c[actionKey]) return c[actionKey];
-  const suffix = actionKey.slice(4);
-  for (const k in c) if (k.slice(4, 8) === suffix) return c[k];
   return null;
 }
+// ASG sequence 段內幀序（audit_sprite §5.3）；未列者全段循環
+const FRAME_SEQ = {
+  'SANTstaa0000':[0,1,2,1,0],
+  'aborstop0000':[0,1,2,1,0],'aborwalk0000':[0,1,2,3,2,1],'aborslee0000':[0,1,2,1,0],
+  'deatstop0000':[4,5,6,5,4],'deatslee0000':[1,2,3,0,3,2,1],
+  'ddogstop0000':[6,7,8,7,6],'ddogwalk0000':[0,1,2,3],'ddogslee0000':[0,1,2,1,0],
+  'piggstop0000':[0,1,2,1,0],'piggchas0000':[0,1,2,3],'piggslee0000':[0,1,2,1,0],
+  'sharstop0000':[0,1,2,1,0],'sharchaa0000':[0,1,2,3],'sharslee0000':[0,1,2,1,0],
+  'swelstop0000':[0,1,2,1,0],'swelswim0000':[0,1,2,1],'swelchas0000':[0,1,2,1],
+  'swelslee0000':[0,1,2,1,0],
+  'abobslee0000':[0,1,2,1],'abobbraw0000':[0,1,2,1],
+  'babdslee0000':[0,1,2,1,0],'babdbraw0000':[0,1,2,1],
+  'babsslee0000':[0,1,2,1,0],'babsbraw0000':[0,1,2,1],
+};
 function drawChar(charName, actionKey, dir, frame, px, py) {
   const act = charAction(charName, actionKey);
   if (!act) return;
   const im = img('image/char/' + act.file.replace('.png', '.webp'));
   if (!im.complete || !im.naturalWidth) return;
+  if (act.frames % 4 !== 0) { // girltask 非方向動作（E5）
+    const f = ((frame % act.frames) + act.frames) % act.frames;
+    ctx.drawImage(im, f * act.w, 0, act.w, act.h, px - act.ax, py - act.ay, act.w, act.h);
+    return;
+  }
   const fpd = Math.max(1, Math.floor(act.frames / 4));
-  const f = (dir % 4) * fpd + (frame % fpd);
+  const seq = FRAME_SEQ[actionKey] ||
+    (ACT_MAP[charName] && FRAME_SEQ[ACT_MAP[charName][actionKey.slice(4,8)]]);
+  const inner = seq ? seq[((frame % seq.length) + seq.length) % seq.length]
+                    : ((frame % fpd) + fpd) % fpd;
+  const f = (dir % 4) * fpd + Math.min(inner, fpd - 1);
   ctx.drawImage(im, f * act.w, 0, act.w, act.h, px - act.ax, py - act.ay, act.w, act.h);
 }
 function dirFromDelta(dx, dy) {
-  // dir 0-3 = NE/SE/SW/NW（與 DIR_VEC 一致）；以 GP 兩軸主導者判定（A213）
+  // dir 0-3 = NE/SE/SW/NW。GP 兩軸 (u=SE軸 GP.x, v=NE軸 GP.y) 主導者判定；
+  // 純螢幕東/西（|u|=|v|）依 dy 符號取 SE/NE、SW/NW，避免舊版一律 NE/SW
+  // 造成往右走背對鏡頭（第八輪）。
   if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return 1;
-  const [u, v] = gpVec(dx, dy); // u=SE軸, v=NE軸
-  if (Math.abs(v) >= Math.abs(u)) return v >= 0 ? 0 : 2;
-  return u >= 0 ? 1 : 3;
+  const [u, v] = gpVec(dx, dy);
+  if (Math.abs(v) > Math.abs(u)) return v > 0 ? 0 : 2;
+  if (Math.abs(u) > Math.abs(v)) return u > 0 ? 1 : 3;
+  return dx >= 0 ? (dy > 0 ? 1 : 0) : (dy > 0 ? 2 : 3);
 }
 const DIR_VEC = [[1, -0.5], [1, 0.5], [-1, 0.5], [-1, -0.5]]; // NE SE SW NW (WP)
 
@@ -409,6 +452,14 @@ function loadMap(code, spawn) {
   state.map = m; state.mapCode = code;
   state.visited[code] = true;
   state.objects = m.objects.map(o => [...o]);
+  // altitude AP 格 120x360（第八輪，SetOccupy 證據；alt_rle 由 SFG 重建）
+  state.alt = new Int16Array(120 * 360);
+  if (m.alt_rle) for (const ay in m.alt_rle)
+    m.alt_rle[ay].forEach(([ax, val, run]) => {
+      for (let i = 0; i < run; i++) state.alt[(+ay) * 120 + ax + i] = val;
+    });
+  state.pushCells = {};
+  (m.dyn_push || []).forEach(d => { state.pushCells[d.wp[0] + ',' + d.wp[1]] = d; });
   let sp = spawn;
   if (!sp) sp = m.spawns.BIRTH || m.spawns.LINK || [320, 240];
   state.player = newPlayer(sp[0], sp[1]);
@@ -498,27 +549,34 @@ function loadMap(code, spawn) {
     state.socks.forEach((x,i)=>{ if(ms.socks&&ms.socks[i]) x.done=true; });
     state.boxes.forEach((x,i)=>{ if(ms.boxes&&ms.boxes[i]) x.used=true; });
     state.items.forEach((x,i)=>{ if(ms.items&&ms.items[i]) x.taken=true; });
-    state.doors.forEach((x,i)=>{ if(ms.doors&&ms.doors[i]) x.opened=true; });
+    state.doors.forEach((x,i)=>{ if(ms.doors&&ms.doors[i]) { x.opened=true; clearDoorAlt(x); } });
     state.socksDone = state.socks.filter(x=>x.done).length;
   }
   state.dialog = null; state.finished = false;
   showMessage(MAP_NAMES[code] || code);
 }
 
-// ---------- 碰撞（格子佔據近似；footprint 精確形狀未解，推定） ----------
-function blocked(x, y, ignore) {
-  const m = state.map;
-  for (const o of state.objects) {
-    if (o===ignore) continue;
-    const d = m.defs[o[0]];
-    if (!d || !d.mask) continue;
-    if (d.name.startsWith('_sock') || d.name.startsWith('_good') || d.name.startsWith('_bad')) continue;
-    if (d.w < 220 && Math.abs(o[1] - x) < 28 && Math.abs(o[2] - y) < 20) {
-      if (state.doors.some(dr => dr.opened && Math.abs(dr.x-o[1])<8 && Math.abs(dr.y-o[2])<8)) continue;
-      return true;
-    }
-  }
-  return false;
+// ---------- 碰撞（altitude AP 格，第八輪） ----------
+// 原版：SetOccupy 0x10053d40 以 def f13(高度)+f15(5x5 footprint) 寫 AP 格，
+// ProcessMove 0x100381c0 目標格 altitude!=0 或超出 120x360 即阻擋。
+// 舊版物件矩形 56x40 漏擋 66.3% 阻擋格（穿牆）、走廊誤擋（無法正常走）。
+function wpToAP(x, y) {
+  const a = Math.round((x / 2 + y) / 32), b = Math.round((x / 2 - y) / 32);
+  return ((a + b) & 1) ? [(a + b - 1) / 2, 2 * Math.floor((a - 1 - b) / 2) + 1]
+                       : [(a + b) / 2, 2 * Math.floor((a - b) / 2)];
+}
+function blocked(x, y) {
+  if (!state.alt) return false;
+  const [ax, ay] = wpToAP(x, y);
+  if (ax < 0 || ax >= 120 || ay < 0 || ay >= 360) return true;
+  return state.alt[ay * 120 + ax] !== 0;
+}
+function clearDoorAlt(door) {
+  // 開門 footprint 格寫 0（SwitchDoor 同法，含覆蓋鄰格副作用）
+  (state.map.dyn_doors || []).forEach(d => {
+    if (Math.abs(d.wp[0] - door.x) < 8 && Math.abs(d.wp[1] - door.y) < 8)
+      d.cells.forEach(([ax, ay]) => { state.alt[ay * 120 + ax] = 0; });
+  });
 }
 function lineFree(a, b) {
   const steps = Math.max(2, Math.floor(dist(a, b) / 16));
@@ -528,30 +586,68 @@ function lineFree(a, b) {
   }
   return true;
 }
-function pushObjectAt(x,y){
+function pushObjectAt(x, y) {
   for (const o of state.objects) {
     const d = state.map.defs[o[0]];
     if (d && /^(_push|_move|_mix-)/.test(d.name) &&
-        Math.abs(o[1]-x)<28 && Math.abs(o[2]-y)<20) return o;
+        Math.abs(o[1] - x) < 28 && Math.abs(o[2] - y) < 20) return o;
   }
   return null;
 }
+// 沿位移分段取樣防切角/穿隧；軸分離滑牆（先全向量，失敗試 GP 兩軸分量）
+function moveStep(p, dx, dy) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
+  for (let i = 1; i <= steps; i++) {
+    const nx = p.x + dx * i / steps, ny = p.y + dy * i / steps;
+    if (blocked(nx, ny)) return false;
+  }
+  p.x += dx; p.y += dy; return true;
+}
 function tryMove(p, dx, dy, isPlayer) {
-  // 推箱連續位移：箱與玩家同速（玩家推箱速度上限在 updateGame 降至 18GP/s，
-  // r3 §1.4）；推箱音約 0.5 秒一次（A210）
   if (isPlayer && (dx || dy)) {
-    const o = pushObjectAt(p.x+dx, p.y+dy);
+    const o = pushObjectAt(p.x + dx, p.y + dy);
     if (o) {
-      if (!blocked(o[1]+dx, o[2]+dy, o)) {
-        o[1]+=dx; o[2]+=dy;
-        if (state.pushSfxT<=0){ sfxId(7); state.pushSfxT=0.5; }
-        if (!blocked(p.x+dx, p.y+dy, o)) { p.x+=dx; p.y+=dy; }
+      const key = Math.round(o[1]) + ',' + Math.round(o[2]);
+      const dyn = state.pushCells[key] ||
+        (state.map.dyn_push || []).find(d => Math.abs(d.wp[0]-o[1])<40 && Math.abs(d.wp[1]-o[2])<40);
+      // 箱目的地：先暫清箱 footprint 再查，失敗還原
+      let saved = [];
+      if (dyn) { saved = dyn.cells.map(([ax,ay]) => state.alt[ay*120+ax]);
+                 dyn.cells.forEach(([ax,ay]) => { state.alt[ay*120+ax] = 0; }); }
+      const boxOk = !blocked(o[1] + dx, o[2] + dy);
+      if (boxOk) {
+        o[1] += dx; o[2] += dy;
+        if (state.pushSfxT <= 0) { sfxId(7); state.pushSfxT = 0.5; }
+        if (dyn) { // footprint 隨 AP 格更新
+          const [nax, nay] = wpToAP(o[1], o[2]);
+          const [oax, oay] = dyn.ap;
+          if (nax !== oax || nay !== oay) {
+            dyn.cells = dyn.cells.map(([ax,ay]) => [ax + nax - oax, ay + nay - oay]);
+            dyn.ap = [nax, nay];
+          }
+          dyn.cells.forEach(([ax,ay]) => { state.alt[ay*120+ax] = dyn.f13; });
+          delete state.pushCells[key];
+          state.pushCells[Math.round(o[1]) + ',' + Math.round(o[2])] = dyn;
+        }
+        moveStep(p, dx, dy);
+      } else if (dyn) {
+        dyn.cells.forEach(([ax,ay], i) => { state.alt[ay*120+ax] = saved[i]; });
       }
       return;
     }
   }
-  if (!blocked(p.x + dx, p.y)) p.x += dx;
-  if (!blocked(p.x, p.y + dy)) p.y += dy;
+  if (moveStep(p, dx, dy)) return;
+  if (isPlayer) {
+    // 原版 ProcessMove 被擋：snap 回目前 AP 格中心、無貼牆滑動（audit_move §2.1）
+    const [ax, ay] = wpToAP(p.x, p.y);
+    p.x = 64 * ax + 32 * (ay & 1); p.y = 16 * ay;
+    return;
+  }
+  // AI 貼牆滑動（路徑近似，推定）：分解為 GP 兩軸分量逐一嘗試
+  const [u, v] = gpVec(dx, dy);
+  const se = [u, u / 2], ne = [v, -v / 2]; // GP(u,0)->WP(u,u/2)；GP(0,v)->WP(v,-v/2)
+  if (Math.abs(u) >= Math.abs(v)) { moveStep(p, se[0], se[1]); moveStep(p, ne[0], ne[1]); }
+  else { moveStep(p, ne[0], ne[1]); moveStep(p, se[0], se[1]); }
 }
 
 // ---------- 選單 ----------
@@ -1037,22 +1133,18 @@ function drawSlot() {
 
 // ---------- 遊戲更新 ----------
 function inputVector() {
-  let sx = 0, sy = 0;
-  if (keys.ArrowLeft || touchDir.w) sx -= 1;
-  if (keys.ArrowRight || touchDir.e) sx += 1;
-  if (keys.ArrowUp || touchDir.n) sy -= 1;
-  if (keys.ArrowDown || touchDir.s) sy += 1;
-  if (keys.Home || touchDir.nw) { sx -= 1; sy -= 1; }
-  if (keys.PageUp || touchDir.ne) { sx += 1; sy -= 1; }
-  if (keys.End || touchDir.sw) { sx -= 1; sy += 1; }
-  if (keys.PageDown || touchDir.se) { sx += 1; sy += 1; }
-  const len = Math.hypot(sx, sy);
-  if (!len) return null;
-  sx /= len; sy /= len;
-  const speed = 160; // 玩家 160 GP/s（ASG 已證實）；GP->WP 依方向換算
-  const k = speed / Math.sqrt(sx * sx / 2 + 2 * sy * sy);
-  const dx = sx * k, dy = sy * k;
-  return { dx, dy, sx, sy, key: sx.toFixed(2) + ',' + sy.toFixed(2) };
+  // 原版只有四個等角移動方向（r2 §1.3 證據）：Up/PageUp=NE、Right/PageDown=SE、
+  // Down/End=SW、Left/Home=NW，優先序如列。舊版螢幕八方向（正東/正北/45度斜）
+  // 與精靈朝向不一致，是「走動怪怪的」主因（第八輪）。
+  let dir = -1;
+  if (keys.ArrowUp || keys.PageUp || touchDir.ne) dir = 0;
+  else if (keys.ArrowRight || keys.PageDown || touchDir.se) dir = 1;
+  else if (keys.ArrowDown || keys.End || touchDir.sw) dir = 2;
+  else if (keys.ArrowLeft || keys.Home || touchDir.nw) dir = 3;
+  if (dir < 0) return null;
+  const [vx, vy] = DIR_VEC[dir];
+  // GP 速度 160 沿 GP 軸 -> WP 速度 160*(1,±0.5)（NE: GP(0,160)->WP(160,-80)）
+  return { dx: 160 * vx, dy: 160 * vy, dir, key: 'iso' + dir };
 }
 function updateGame(dt) {
   const p = state.player;
@@ -1129,38 +1221,46 @@ function updateGame(dt) {
     if (state.disguiseT <= 0) { state.disguise = null; showMessage('偽裝效果結束'); sfxId(5); }
   }
   p.tiptoe = !!(keys.ShiftLeft || keys.ShiftRight || keys.AltLeft || keys.AltRight || touchTiptoe);
-  // 80ms 輸入輪詢閘門 + 轉向消耗一次輪詢（已證實）
+  // 80ms 輸入輪詢閘門 + 轉向消耗一次輪詢（已證實）。第八輪：累積真實 dt
+  // 逐閘門補步（低幀率手機/FB 不再慢動作走不動），每幀最多補 5 步。
   state.inputGateT -= dt;
   let v = inputVector();
-  if (!v && dirBuffer && performance.now()-dirBuffer.t < 350 && state.inputGateT<=0) {
-    // 短按方向補走一步（C106）
-    const [sx0,sy0]=dirBuffer.vec; dirBuffer=null;
-    const len=Math.hypot(sx0,sy0), sx=sx0/len, sy=sy0/len;
-    const k=160/Math.sqrt(sx*sx/2+2*sy*sy);
-    v={dx:sx*k,dy:sy*k,sx,sy,key:sx.toFixed(2)+','+sy.toFixed(2)};
+  let buffered = false;
+  if (!v && dirBuffer && performance.now() - dirBuffer.t < 350 && state.inputGateT <= 0) {
+    const dir = dirBuffer.dir; dirBuffer = null; buffered = true;
+    const [vx, vy] = DIR_VEC[dir];
+    v = { dx: 160 * vx, dy: 160 * vy, dir, key: 'iso' + dir };
   }
   p.moving = false;
-  if (v && !p.dead && state.inputGateT <= 0) {
-    state.inputGateT = 0.08;
-    const nd = dirFromDelta(v.dx, v.dy);
-    if (nd !== p.dir && state.lastDirKey !== v.key) {
-      p.dir = nd; // 只轉向不移動
+  let guard = 0;
+  while (v && !p.dead && state.inputGateT <= 0 && guard++ < 5) {
+    state.inputGateT += 0.08;
+    const nd = v.dir;
+    if (nd !== p.dir) {
+      p.dir = nd; // 只轉向不移動（已證實）
     } else {
       p.dir = nd;
       let scale = p.tiptoe ? 0.525 : 1; // 躡腳 84/160（已證實）
       if (state.disguise) scale = ({stree:.2,snow:.2,wbox:.167,paint:.225,scare:.167,dino:.231})[state.disguise] || .2;
-      // 推箱時玩家降至 18GP/s（A210）
-      if (pushObjectAt(p.x+v.dx*scale*0.08, p.y+v.dy*scale*0.08))
-        scale = Math.min(scale, 18/160);
+      if (pushObjectAt(p.x + v.dx * scale * 0.08, p.y + v.dy * scale * 0.08))
+        scale = Math.min(scale, 18 / 160); // 推箱 18GP/s（A210）
+      state.pushing = !!pushObjectAt(p.x + v.dx * scale * 0.08, p.y + v.dy * scale * 0.08);
+      const ox = p.x, oy = p.y;
       tryMove(p, v.dx * scale * 0.08, v.dy * scale * 0.08, true);
-      p.moving = true;
-      state.stepT -= 0.08;
-      if (state.stepT <= 0) { state.stepT = p.tiptoe ? 0.42 : 0.4; sfxId(p.tiptoe ? 4 : 3); }
-      p.animT += 0.08 * (p.tiptoe ? 6 : 10);
-      p.frame = Math.floor(p.animT);
+      if (p.x !== ox || p.y !== oy) {
+        p.moving = true;
+        state.stepT -= 0.08;
+        if (state.stepT <= 0) { state.stepT = p.tiptoe ? 0.42 : 0.4; sfxId(p.tiptoe ? 4 : 3); }
+        // 動畫幀率：一般 runa seq1011 B=10、躡腳 walk seq1014 B=12（ASG）
+        p.animT += 0.08 * (p.tiptoe ? 12 : 10);
+        p.frame = Math.floor(p.animT);
+      }
     }
     state.lastDirKey = v.key;
-  } else if (!v) state.lastDirKey = null;
+    if (buffered) break;
+  }
+  if (!v) { state.lastDirKey = null; state.inputGateT = Math.max(state.inputGateT, 0); }
+  if (state.inputGateT < -0.4) state.inputGateT = -0.4; // 防切分頁後暴衝
   if (p.attackT > 0) p.attackT -= dt;
   if (p.hurtT > 0) p.hurtT -= dt;
   // 空白鍵：對話（3格）/ 開門 / 攻擊
@@ -1172,7 +1272,7 @@ function updateGame(dt) {
       .sort((a,b)=>gpDist(a,p)-gpDist(b,p))[0];
     if (lever) {
       let opened=0;
-      lever.targets.forEach(dr=>{ if(!dr.opened){dr.opened=true;opened++;} });
+      lever.targets.forEach(dr=>{ if(!dr.opened){dr.opened=true;clearDoorAlt(dr);opened++;} });
       showMessage(opened ? '拉動拉把，門開了' : '拉動拉把');
       sfxId(12); return;
     }
@@ -1181,13 +1281,13 @@ function updateGame(dt) {
     if (door) {
       if (door.keyDoor) {
         if (state.keyCount > 0) {
-          state.keyCount--; door.opened = true;
+          state.keyCount--; door.opened = true; clearDoorAlt(door);
           showMessage('用金鑰匙打開了門'); sfxId(13);
         } else showMessage('這是鑰匙門，需要金鑰匙');
       } else if (door.leverDoor) {
         showMessage('這道門要由拉把開啟'); sfxId(12); // bar 提示（r3 §4.2）
       } else {
-        door.opened = true; showMessage('打開了門'); sfxId(11);
+        door.opened = true; clearDoorAlt(door); showMessage('打開了門'); sfxId(11);
       }
       return;
     }
@@ -1494,7 +1594,12 @@ function drawGame(showUi=true) {
       const e = d.e;
       let action = e.base + 'stop0000';
       if (e.isMonster) {
-        if (e.state === 'sleep' || e.state === 'stun') action = e.base + 'slee0000';
+        if (e.state === 'sleep') action = e.base + 'slee0000';
+        else if (e.state === 'stun') {
+          const stunAct = {abor:'abordizz0000',deat:'deatclub0000',ddog:'ddogclub0000',
+            pigg:'piggdizz0000',shar:'sharelec0000',swel:'swelelec0000'}[e.base];
+          action = stunAct || e.base + 'slee0000'; // seq1111 暈眩（第八輪）
+        }
         else if (e.state === 'chase' || e.state === 'lured') action = e.base + 'chas0000';
         else action = e.base + 'walk0000';
       } else if (e.path.length > 1) action = e.base + 'walk0000';
@@ -1514,15 +1619,21 @@ function drawGame(showUi=true) {
       if(info) drawIconFit(iconPath(info.icon),sx,sy-14,34,
                            repId==='key'?48:0);
     } else if (d.kind === 'player') {
-      let action = 'SANTstaa0000';
+      // 第八輪映射：攻擊 bbba（seq1101，非 stab 站立環視）、移動 runa
+      // （seq1011）/躡腳 walk（seq1014）、站立 staa idle 幀序、偽裝站立專用圖
       if (state.disguise) {
-        action = state.disguise === 'dino' ? 'dinowalk0000' :
-                 state.disguise === 'scare' ? 'scarwalk0000' : 'santbast0000';
-        drawChar('SANT', action, p.dir, p.moving ? p.frame : 0, sx, sy);
+        const base = state.disguise === 'dino' ? 'dino' :
+                     state.disguise === 'scare' ? 'scar' : 'santba';
+        const act = base === 'santba'
+          ? (p.moving ? 'santbaru0000' : 'santbast0000')
+          : base + (p.moving ? 'walk0000' : 'stop0000');
+        drawChar('SANT', act, p.dir, p.moving ? p.frame : Math.floor(state.time * 6), sx, sy);
+      } else if (p.attackT > 0) {
+        drawChar('SANT', 'SANTbbba0000', p.dir, Math.floor((0.4 - p.attackT) * 12), sx, sy);
+      } else if (p.moving) {
+        drawChar('SANT', state.pushing ? 'SANTpush0000' : p.tiptoe ? 'SANTwalk0000' : 'SANTruna0000', p.dir, p.frame, sx, sy);
       } else {
-        if (p.attackT > 0) action = 'SANTstab0000';
-        else if (p.moving) action = 'SANTwalk0000';
-        drawChar('SANT', action, p.dir, p.moving || p.attackT > 0 ? p.frame : 0, sx, sy);
+        drawChar('SANT', 'SANTstaa0000', p.dir, Math.floor(state.time * 6), sx, sy);
       }
       // 受傷不加自創紅閃（C088）
     }
@@ -1712,7 +1823,7 @@ function newGame() {
 // ---------- 主迴圈 ----------
 let lastT = performance.now();
 function frame(now) {
-  const dt = Math.max(0, Math.min(0.05, (now - lastT) / 1000));
+  const dt = Math.max(0, Math.min(0.25, (now - lastT) / 1000)); // 第八輪：低幀率不慢動作
   lastT = now;
   state.time += dt;
   if (state.messageT > 0) state.messageT -= dt;
@@ -1968,4 +2079,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 測試用掛鉤（不影響遊玩）
-window.__xmas = { state, loadMap, giveItem, useSlot, talkTo, newGame, finishMap };
+window.__xmas = { state, loadMap, giveItem, useSlot, talkTo, newGame, finishMap, blocked, wpToAP, inputVector };
