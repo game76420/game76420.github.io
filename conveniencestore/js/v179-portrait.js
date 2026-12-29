@@ -20,9 +20,9 @@ var css=[
 "#d90MdiBar{height:49px!important;width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}",
 "#d90MdiBar::-webkit-scrollbar{display:none}",
 "#d90MdiInner{transform:scale(1)!important}",
-"#d90MdiBar [data-d91-pause]{left:298px!important;top:3px!important;width:86px!important;height:20px!important}",
+"#d90MdiBar [data-d91-pause]{left:282px!important;top:3px!important;width:102px!important;height:20px!important}",/*v180豎版適配:金額欄加寬86->102px(右緣384不變)修「元」字右側裁切,暫停鈕同寬對齊*/
 "#d90MdiInner>span[aria-label='總金額']{display:none!important}",
-"#d90TotalMoney{left:298px!important;top:26px!important;width:86px!important;height:20px!important;line-height:20px!important;font-size:12.5px!important;white-space:nowrap!important;overflow:hidden!important}",
+"#d90TotalMoney{left:282px!important;top:26px!important;width:102px!important;height:20px!important;line-height:20px!important;font-size:12.5px!important;white-space:nowrap!important;overflow:hidden!important}",
 /* ---- 狀態列貼底保留 v176，字級還原可讀（舊版 scale .42 高 9px） ---- */
 "#d90MdiStatus{height:24px!important;width:100%!important;overflow:hidden!important}",
 "#d90MdiStatusInner{transform:scale(1)!important;width:100%!important;height:24px!important}",
@@ -40,22 +40,22 @@ var css=[
 "body:not(.v135-setup-mode) .mdi-float-body{height:75vw!important}",
 ".mdi-float-resize{display:none!important}",
 /* ---- 營運紀錄（既有 logCard，桌機隱藏）：豎版填下半灰空，進貨/結帳紀錄可見（適配） ---- */
-"body.v179-on.v179-play .logCard{display:block!important;position:fixed!important;left:0;right:0;top:calc(139px + 75vw);bottom:84px;z-index:30;margin:0!important;padding:6px 10px!important;overflow:hidden}",
+"body.v179-on.v179-play .logCard{display:block!important;position:fixed!important;left:0;right:0;top:calc(139px + 75vw);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;margin:0!important;padding:6px 10px!important;overflow:hidden}",/*v180豎版適配:底部列safe-area留白,快速測試鈕/分頁/紀錄/提示整組上移(inset=0同v179)*/
 ".logCard summary{font-size:15px;font-weight:700;min-height:32px;line-height:32px;cursor:pointer}",
 "body.v179-on.v179-play #log{max-height:none!important;height:calc(100% - 36px);overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;font-size:14px;line-height:1.55}",
 /* ---- 商店/城市大分頁鈕（適配追加，非原版；拇指區、>=48px） ---- */
 ".v179-tabs{display:none}",
-"body.v179-on.v179-play .v179-tabs{display:flex!important;position:fixed;left:0;bottom:24px;width:calc(100vw - 132px);height:56px;z-index:45;background:#d4d0c8;border-top:2px outset #fff}",
+"body.v179-on.v179-play .v179-tabs{display:flex!important;position:fixed;left:0;bottom:calc(24px + env(safe-area-inset-bottom,0px));width:calc(100vw - 132px);height:56px;z-index:45;background:#d4d0c8;border-top:2px outset #fff}",
 ".v179-tabs button{flex:1 1 0;min-height:56px;height:56px;font-size:17px;font-weight:700;border-radius:0;border:1px outset #fff;background:#d4d0c8;color:#222;touch-action:manipulation}",
 ".v179-tabs button[aria-pressed='true']{background:#0080c0;color:#fff;border-style:inset}",
 /* ---- 快速測試鈕（張書維指定追加保留）：適中 124x56、拇指區、不擋畫面 ---- */
-"#btnQuickTest{right:8px!important;bottom:24px!important;width:124px!important;min-width:124px!important;height:56px!important;min-height:56px!important;padding:0!important;font-size:16px!important;z-index:46!important}",
+"#btnQuickTest{right:8px!important;bottom:calc(24px + env(safe-area-inset-bottom,0px))!important;width:124px!important;min-width:124px!important;height:56px!important;min-height:56px!important;padding:0!important;font-size:16px!important;z-index:46!important}",
 /* ---- msgBar/提示貼底保留 v176 位置概念，上移至分頁列上方 ---- */
-"#msgBar{left:8px!important;right:8px!important;width:auto!important;transform:none!important;bottom:88px!important;font-size:14.5px!important;max-height:3.4em!important}",
-"#msgToast{bottom:88px!important;max-width:calc(100vw - 16px)!important;font-size:14px!important}",
+"#msgBar{left:8px!important;right:8px!important;width:auto!important;transform:none!important;bottom:calc(88px + env(safe-area-inset-bottom,0px))!important;font-size:14.5px!important;max-height:3.4em!important}",
+"#msgToast{bottom:calc(88px + env(safe-area-inset-bottom,0px))!important;max-width:calc(100vw - 16px)!important;font-size:14px!important}",
 /* ---- 背景載入條不擋：移到紀錄區右上、pointer-events none ---- */
 "#v140bg{left:auto!important;right:8px!important;bottom:auto!important;top:calc(143px + 75vw)!important;pointer-events:none!important;font-size:11px!important}",
-"body.v135-setup-mode #v140bg{top:auto!important;bottom:88px!important}",
+"body.v135-setup-mode #v140bg{top:auto!important;bottom:calc(88px + env(safe-area-inset-bottom,0px))!important}",
 /* ---- 功能窗 cs-win/v158-win：全寬、dvh 高、捲動順暢 ---- */
 ".cs-win{left:0!important;right:0!important;width:100vw!important;max-width:100vw!important;top:95px!important;max-height:calc(100dvh - 175px)!important;overflow:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}",
 ".cs-win.cs-win-min{top:auto!important;bottom:84px!important;width:auto!important;max-height:48px!important}",

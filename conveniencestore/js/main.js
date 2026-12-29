@@ -198,17 +198,18 @@ const q=a=>cv.querySelector(`[data-d90-act="${a}"]`);const bgc=q("setupBgm"),soc
 }catch(e){}return r;};openDfm89._v146=true;}
 /* --- 倉庫 setup6-10 --- */
 let _whClearPending=false;
-function _whFix(zero){try{const qEl=document.querySelector("#d88WhQty");if(!qEl)return;const q=clamp(Math.round(+qEl.value||0),0,500),items=[..._d88WhSel].filter(id=>Object.hasOwn(P,id)),stage=Object.entries(_d91WhStage).filter(([id,n])=>Object.hasOwn(P,id)&&n>0),stageUnits=stage.reduce((a,[,n])=>a+n,0),units=zero?0:items.length*q,raw=zero?0:_whMoney(items.map(id=>[id,q])),cum=_whMoney(stage);
+function _whFix(zero,light){try{const qEl=document.querySelector("#d88WhQty");if(!qEl)return;/*v180效能(HTML適配):light=拉數量中只更新數量/金額文字,不重寫全部商品列;公式與最終欄位值同v179*/const q=clamp(Math.round(+qEl.value||0),0,500),items=[..._d88WhSel].filter(id=>Object.hasOwn(P,id)),stage=Object.entries(_d91WhStage).filter(([id,n])=>Object.hasOwn(P,id)&&n>0),stageUnits=stage.reduce((a,[,n])=>a+n,0),units=zero?0:items.length*q,raw=zero?0:_whMoney(items.map(id=>[id,q])),cum=_whMoney(stage);
 const set=(id,v)=>{const el=document.querySelector(id);if(el)el.textContent=v;};
 set("#d88WhPreUnit",String(units));set("#d88WhPreMoney",raw+"元");set("#d88WhMoney",cum+"元");
 try{G.warehouseCap=warehouseCapCalc();}catch(_){}
 const last=G.warehouseCap-warehouseUsed()-stageUnits,lastEl=document.querySelector("#d88WhLast");if(lastEl){lastEl.textContent=String(last);lastEl.style.background="";}const preEl=document.querySelector("#d88WhPreUnit");if(preEl)preEl.style.background=(last-units<0)?"#ff0000":"";/*v150x1 W1預估量紅底=容量-現存-暫存-預估<0 0x4e6281-0x4e629b;W2剩餘空間不扣預估且不變紅0x4e59d2-0x4e59fa*/
 const cashEl=document.querySelector("#d88WhCash");if(cashEl){const proj=_cashNorm(G.cash)+_d91WhPaid-cum-raw;cashEl.textContent=proj+"元";cashEl.style.background=proj<0?"#ff0000":"";}
-document.querySelectorAll("[data-d88-whrow]").forEach(el=>{const id=el.dataset.d88Whrow;if(P[id])el.innerHTML=_d88WhRow(P[id],_d91WhStage[id]||0);});
+if(!light)document.querySelectorAll("[data-d88-whrow]").forEach(el=>{const id=el.dataset.d88Whrow;if(P[id])el.innerHTML=_d88WhRow(P[id],_d91WhStage[id]||0);});
 }catch(e){}}/*setup6剩餘扣預估/列只暫存0x4e62c4;setup7累計只暫存*/
 if(typeof openWarehouse88==="function"&&!openWarehouse88._v146){const _origWh=openWarehouse88;openWarehouse88=function(nested,keep,opts){if(!keep)_d88WhSort=false;/*setup10排序不跨次FormShow重置*/const r=_origWh(nested,keep,opts);/*v146多視窗opts透傳*/const zero=_whClearPending;_whClearPending=false;_whFix(zero);/*setup9清除後預估歸零0x4e725d*/
 try{const qEl=document.querySelector("#d88WhQty"),tr=document.querySelector("#d88WhTrack");
-if(qEl)qEl.addEventListener("input",()=>_whFix(false));if(tr)tr.addEventListener("input",()=>_whFix(false));
+let _whRaf=0;const _whLight=()=>{if(_whRaf)return;_whRaf=requestAnimationFrame(()=>{_whRaf=0;_whFix(false,true);});};/*v180 rAF合併輕量更新,放開change完整刷新*/
+if(qEl){qEl.addEventListener("input",_whLight);qEl.addEventListener("change",()=>_whFix(false));}if(tr){tr.addEventListener("input",_whLight);tr.addEventListener("change",()=>_whFix(false));}
 document.querySelectorAll("[data-d88-whsel]").forEach(c=>c.addEventListener("change",()=>_whFix(false)));
 document.querySelectorAll("[data-d88-wh]").forEach(b=>{let preQ=0,preEn=false,preF=null;b.addEventListener("click",()=>{preQ=qEl?clamp(Math.round(+qEl.value||0),0,500):0;preEn=!!(qEl&&!qEl.disabled);if(b.dataset.d88Wh==="clear")_whClearPending=true;if(b.dataset.d88Wh==="sort"){preF={};["#d88WhPreUnit","#d88WhPreMoney","#d88WhMoney","#d88WhLast","#d88WhCash"].forEach(id=>{const el=document.querySelector(id);if(el)preF[id]=[el.textContent,el.style.background];});}},true);/*v149x1 X05排序不重算預估欄0x4e7928*/
 b.addEventListener("click",()=>{const k=b.dataset.d88Wh;if(k==="apply"){if(qEl)qEl.value=preQ;if(tr)tr.value=preQ;try{stockQtyDraft=preQ;}catch(_){}_whFix(false);}/*setup8進貨後不清零數量0x4e6634*/
