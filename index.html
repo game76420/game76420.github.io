@@ -893,6 +893,14 @@
                         <i class="fas fa-play"></i> 開始遊戲
                     </button>
                 </div>
+                <div class="game-card" onclick="openBattleMarine()">
+                    <img src="icon/battle-marine.jpg" alt="歡樂潛水艇" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
+                    <h3>歡樂潛水艇</h3>
+                    <p>台灣第一版經典線上潛艇對戰 HTML5 單機重製，調貝茲軌跡、蓄力射魚雷，房間名稱分簡單/普通/困難跟 AI 打，手機電腦都能玩！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
                 <div class="game-card" onclick="openRodentsRevenge()">
                     <img src="icon/rodents-revenge.png" alt="老鼠復仇記" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
                     <h3>老鼠復仇記</h3>
@@ -1412,6 +1420,12 @@
         // 瘋狂坦克遊戲
         function openFortress() {
             window.open("fortress/index.html", "_blank");
+        }
+
+
+        // 歡樂潛水艇遊戲
+        function openBattleMarine() {
+            window.open("battle-marine/index.html", "_blank");
         }
 
         // Hexxagon 遊戲

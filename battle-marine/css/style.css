@@ -10,20 +10,34 @@ html,body{margin:0;padding:0;background:#02121f;color:#dff4ff;font-family:"Micro
 #loginId{left:44.7%;top:40.4%;width:27.8%;height:4.0%}
 #loginPw{left:44.7%;top:46.7%;width:27.8%;height:4.0%}
 /* 暫停/說明：畫面上方中央，離拇指區最遠、最不容易誤觸 */
-#pauseBtn{position:absolute;top:4px;left:50%;transform:translateX(-50%);width:34px;height:22px;font-size:10px;background:rgba(0,40,70,.55);color:#bfe9ff;border:1px solid rgba(140,220,255,.6);border-radius:4px;cursor:pointer;z-index:5}
+#pauseBtn{position:absolute;top:4px;left:50%;transform:translateX(-50%);width:34px;height:22px;font-size:10px;background:rgba(0,40,70,.38);color:#bfe9ff;border:1px solid rgba(140,220,255,.6);border-radius:4px;cursor:pointer;z-index:5}
 #hint{font-size:12px;color:#8fc7e8;padding:4px 8px;text-align:center}
 
 /* ---------- 手機大按鈕（第三輪，比照爆爆王掌機排列：只要排列、無外殼） ---------- */
 #touch{display:none}
 #touch button{background:rgba(0,70,115,.82);color:#e8f8ff;border:2px solid rgba(150,225,255,.85);font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;padding:0}
 #touch button.on,#touch button:active{background:rgba(0,150,215,.92);transform:scale(.94);filter:brightness(1.25)}
-#tLeft{display:grid;grid-template-areas:". up ." "left down right"}
-#tLeft .d-up{grid-area:up}#tLeft .d-left{grid-area:left}
-#tLeft .d-down{grid-area:down}#tLeft .d-right{grid-area:right}
+#touch button.urgent{background:rgba(200,60,40,.94);border-color:#ffe95e;color:#fff} /* 第十輪：射完提示按結束回合交給 AI */
+/* 圓形虛擬搖桿（第六輪追加，比照 PC原人：圓形底座＋搖桿頭跟手、放開回中） */
+#joy{position:relative;flex:none;border-radius:50%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  background:radial-gradient(circle,rgba(0,70,115,.55) 0 58%,rgba(0,45,80,.85) 60% 100%);
+  border:2px solid rgba(150,225,255,.85)}
+#joy::before,#joy::after{content:"";position:absolute;background:rgba(180,235,255,.22)}
+#joy::before{left:50%;top:8px;bottom:8px;width:1px}
+#joy::after{top:50%;left:8px;right:8px;height:1px}
+#joyKnob{position:absolute;left:29%;top:29%;width:42%;height:42%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 35% 30%,rgba(90,200,250,.95),rgba(0,90,150,.95) 70%);
+  border:2px solid rgba(200,240,255,.9);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+#joy.on #joyKnob{background:radial-gradient(circle at 35% 30%,#ffd83d,rgba(220,140,0,.95) 70%)}
+.joy-arrow{position:absolute;color:rgba(200,240,255,.75);font-size:15px;line-height:1;pointer-events:none}
+.ja-up{top:7px;left:50%;transform:translateX(-50%)}
+.ja-down{bottom:7px;left:50%;transform:translateX(-50%)}
+.ja-left{left:7px;top:50%;transform:translateY(-50%)}
+.ja-right{right:7px;top:50%;transform:translateY(-50%)}
 #tAim{display:grid}
 #tAim .a-p1u{grid-area:p1u}#tAim .a-p2u{grid-area:p2u}#tAim .a-p3u{grid-area:p3u}
 #tAim .a-p1d{grid-area:p1d}#tAim .a-p2d{grid-area:p2d}#tAim .a-p3d{grid-area:p3d}
-#tAct{display:grid;grid-template-columns:1fr 1fr}
+#tAct{display:grid;grid-template-columns:repeat(5,1fr)} /* 第八輪：道具1-4+結束回合 */
 #fireBtn{background:rgba(190,45,20,.88)!important;border-color:#ffb59a!important;border-radius:50%}
 #fireBtn.on,#fireBtn:active{background:rgba(235,80,35,.95)!important}
 #fireBtn small{font-weight:normal}
@@ -34,7 +48,7 @@ html,body{margin:0;padding:0;background:#02121f;color:#dff4ff;font-family:"Micro
   body.battle #wrap{justify-content:flex-start}
   #stage{width:100vw}
   #hint{display:none}
-  body.battle #touch{
+  body.touch-ui.battle #touch{
     display:grid;flex:1;width:100vw;min-height:0;
     grid-template-areas:"left right" "aim aim" "act act" "pause pause";
     grid-template-columns:auto 1fr;grid-template-rows:auto auto auto auto;
@@ -43,23 +57,23 @@ html,body{margin:0;padding:0;background:#02121f;color:#dff4ff;font-family:"Micro
     padding:10px calc(12px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
     background:linear-gradient(#06324f,#02121f);
   }
-  #tLeft{grid-area:left;gap:10px}
-  #tLeft button{width:clamp(62px,17.5vw,80px);height:clamp(62px,17.5vw,80px);border-radius:50%;font-size:24px}
+  #tLeft{grid-area:left}
+  #joy{width:min(44vw,23dvh);height:min(44vw,23dvh)}
   #tRight{grid-area:right}
   #fireBtn{width:clamp(118px,33vw,142px);height:clamp(118px,33vw,142px);font-size:22px}
   #fireBtn small{font-size:13px}
   #tAim{grid-area:aim;width:100%;gap:10px;grid-template-areas:"p1u p2u p3u" "p1d p2d p3d";grid-template-columns:1fr 1fr 1fr}
   #tAim button{height:clamp(60px,9.5dvh,78px);border-radius:16px;font-size:19px}
   #tAct{grid-area:act;width:100%;gap:10px}
-  #tAct button{height:clamp(54px,8dvh,66px);border-radius:16px;font-size:18px}
+  #tAct button{height:clamp(54px,8dvh,66px);border-radius:14px;font-size:15px;padding:0 2px}
   #touchPause{grid-area:pause;width:min(30vw,124px);min-width:96px;height:40px;border-radius:12px;font-size:14px;opacity:.85}
 }
 
 /* 橫版手機：GBA 式兩側排列，半透明大按鈕疊兩側下角/側邊，不遮中央戰鬥與 HUD 軌跡面板 */
-@media (orientation:landscape) and (pointer:coarse){
-  #hint{display:none}
+@media (orientation:landscape){
+  body.touch-ui #hint{display:none} /* 第十二輪桌機橫版保留鍵盤說明 */
   #stage{width:min(100vw,calc(100dvh*4/3))}
-  body.battle #touch{
+  body.touch-ui.battle #touch{
     display:grid;position:fixed;inset:0;z-index:4;pointer-events:none;
     grid-template-areas:"pause . ." "left . right" "act . aim";
     grid-template-columns:auto 1fr auto;grid-template-rows:auto 1fr auto;
@@ -69,15 +83,17 @@ html,body{margin:0;padding:0;background:#02121f;color:#dff4ff;font-family:"Micro
   #touch .tcluster{pointer-events:auto}
   #touch button{background:rgba(0,70,115,.52)}
   #fireBtn{background:rgba(190,45,20,.58)!important}
-  #tLeft{grid-area:left;gap:8px}
-  #tLeft button{width:clamp(46px,13dvh,56px);height:clamp(46px,13dvh,56px);border-radius:50%;font-size:19px}
+  #tLeft{grid-area:left;pointer-events:auto}
+  #joy{width:clamp(112px,34dvh,140px);height:clamp(112px,34dvh,140px);background:radial-gradient(circle,rgba(0,70,115,.38) 0 58%,rgba(0,45,80,.6) 60% 100%)}
+  .joy-arrow{font-size:13px}
   #tRight{grid-area:right;align-self:center}
   #fireBtn{width:clamp(94px,26dvh,114px);height:clamp(94px,26dvh,114px);font-size:19px}
   #fireBtn small{font-size:11px}
   #tAim{grid-area:aim;gap:8px;grid-template-areas:"p1u p1d" "p2u p2d" "p3u p3d"}
   #tAim button{width:clamp(68px,19dvh,82px);height:clamp(42px,12dvh,50px);border-radius:14px;font-size:16px}
-  #tAct{grid-area:act;gap:8px}
-  #tAct button{width:clamp(74px,20dvh,86px);height:clamp(44px,12.5dvh,52px);border-radius:14px;font-size:15px}
+  #tAct{grid-area:act;gap:6px;grid-template-columns:1fr 1fr}
+  #tAct button{width:clamp(62px,17dvh,74px);height:clamp(40px,11dvh,48px);border-radius:12px;font-size:13px}
+  #tAct button[data-k=skip]{grid-column:1/-1;width:auto}
   #touchPause{grid-area:pause;pointer-events:auto;width:min(18vw,120px);min-width:84px;height:38px;border-radius:12px;font-size:13px;opacity:.85}
 }
 
@@ -89,7 +105,68 @@ html,body{margin:0;padding:0;background:#02121f;color:#dff4ff;font-family:"Micro
   #loginId{top:39.7%;height:5.4%}
   #loginPw{top:46.0%;height:5.4%} /* 底緣 51.4% 不壓 OK 熱區頂 246/480=51.25% */
 }
-@media (pointer:fine){ #touch{display:none!important} }
+body:not(.touch-ui) #touch{display:none!important}
 
 /* 登入 OK 透明按鈕覆蓋原版 OK 座標：手機瀏覽器擴大輸入框觸控區會吃掉 canvas 上的 OK 點擊 */
-#loginOkBtn{position:absolute;display:none;left:44.7%;top:50.6%;width:27.8%;height:6.2%;background:transparent;border:none;cursor:pointer;z-index:3;touch-action:none}
+#loginOkBtn{position:absolute;display:none;left:44.7%;top:51.3%;width:27.8%;height:3.8%;background:transparent;border:none;cursor:pointer;z-index:3;touch-action:none}
+
+/* ---------- 第五輪：手機逐頁大按鈕（比照彈水阿給 fixed75 #touch-pages）＋鎖右鍵 ---------- */
+html,body{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+input,textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+img,canvas{-webkit-user-drag:none;user-drag:none}
+#touchPages{display:none}
+.touch-page-btn{border:2px solid rgba(255,255,255,.55);background:rgba(0,90,170,.92);color:#fff;
+  border-radius:16px;font-size:19px;font-weight:700;line-height:1.15;padding:6px 4px;min-height:52px;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
+.touch-page-btn small{font-size:13px;font-weight:400;opacity:.9;pointer-events:none}
+.touch-page-btn:active,.touch-page-btn.pressed{background:#ffb400;color:#123;transform:scale(.97)}
+.touch-page-btn.wide{grid-column:1/-1}
+.touch-page-btn.primary{background:rgba(205,60,20,.95);border-color:#ffb59a;font-size:24px}
+.touch-page-btn.primary:active{background:#ffb400}
+.touch-page-btn.selected{outline:3px solid #ffd83d;outline-offset:-3px;background:#0a6fd6}
+.touch-page-btn.disabled{filter:grayscale(1);opacity:.55}
+@media (orientation:portrait){
+  body.touch-ui.page #wrap{justify-content:flex-start}
+  body.touch-ui.page #touchPages{display:grid;flex:1;min-height:0;width:100vw;
+    grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:2.5vw;
+    padding:2.5vw calc(3vw + env(safe-area-inset-right)) calc(2.5vw + env(safe-area-inset-bottom)) calc(3vw + env(safe-area-inset-left));
+    background:linear-gradient(#06324f,#02121f)}
+  body.touch-ui.page #touchPages.cols3{grid-template-columns:repeat(3,1fr)}
+  body.touch-ui.page #touchPages.cols3 .touch-page-btn{font-size:16px}
+  body.touch-ui.page #touchPages.cols3 .touch-page-btn.primary{font-size:22px}
+}
+@media (orientation:landscape){
+  body.touch-ui.page #wrap{flex-direction:row;justify-content:center}
+  body.touch-ui.page #stage{width:min(calc(100dvh*4/3),72vw)}
+  body.touch-ui.page #touchPages{display:grid;flex:1;min-width:0;height:100dvh;
+    grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:1.6dvh;
+    padding:calc(2dvh + env(safe-area-inset-top)) calc(2dvh + env(safe-area-inset-right)) calc(2dvh + env(safe-area-inset-bottom)) 2dvh;
+    background:linear-gradient(#06324f,#02121f)}
+  body.touch-ui.page #touchPages .touch-page-btn{font-size:16px;min-height:40px;border-radius:14px}
+  body.touch-ui.page #touchPages .touch-page-btn.primary{font-size:20px}
+  body.touch-ui.page #touchPages.cols3{grid-template-columns:repeat(3,1fr)}
+  body.touch-ui.page #touchPages.cols3 .touch-page-btn{font-size:14px}
+}
+body:not(.touch-ui) #touchPages{display:none!important}
+
+/* 第七輪：touch-ui 判定下暫停鈕/登入欄位放大（WebView pointer 誤報 fine 時仍生效） */
+body.touch-ui #pauseBtn{width:52px;height:34px;font-size:12px;top:6px;opacity:.75}
+body.touch-ui.battle #pauseBtn{display:none}
+body.touch-ui .loginInput{font-size:16px}
+body.touch-ui #loginId{top:39.7%;height:5.4%}
+body.touch-ui #loginPw{top:46.0%;height:5.4%}
+body.touch-ui #hint{display:none}
+/* 第七輪：逐頁按鈕高度上限（少按鈕頁面不被 grid 拉成整片，仍是大按鈕） */
+body.touch-ui.page #touchPages .touch-page-btn{height:100%;max-height:112px;align-self:center;width:100%} /* 第八輪：填滿 grid 列（原只剩 min-height 52px 不夠大） */
+@media (orientation:landscape){body.touch-ui.page #touchPages .touch-page-btn{max-height:88px}}
+
+/* 第十二輪：短豎屏戰鬥觸控不溢出 */
+@media (orientation:portrait) and (max-height:760px){
+  body.touch-ui.battle #touch{gap:6px;padding-top:6px;padding-bottom:8px}
+  #joy{width:min(36vw,17dvh);height:min(36vw,17dvh)}
+  #fireBtn{width:clamp(92px,28vw,118px);height:clamp(92px,28vw,118px)}
+  #tAim button{height:clamp(44px,7dvh,58px)}
+  #tAct button{height:clamp(42px,6.5dvh,54px)}
+  #touchPause{height:34px}
+}

@@ -5,23 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>歡樂潛水艇 Battle Marine 單機版</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐙</text></svg>">
 </head>
 <body>
 <div id="wrap">
   <div id="stage">
     <canvas id="cv" width="1280" height="960"></canvas>
-    <input id="loginId" class="loginInput" autocomplete="off" placeholder="">
+    <input id="loginId" class="loginInput" autocomplete="off" placeholder="" aria-label="密碼" aria-label="帳號">
     <input id="loginPw" class="loginInput" type="password" autocomplete="off" placeholder="">
     <button id="loginOkBtn" aria-label="登入 OK"></button>
     <button id="pauseBtn" title="暫停/說明">❚❚</button>
   </div>
+  <!-- 手機逐頁大按鈕（第五輪追加，比照彈水阿給 #touch-pages：每一頁各自對應） -->
+  <div id="touchPages"></div>
   <!-- 手機大按鈕（追加設計，比照爆爆王掌機排列：只要排列、無遊戲機外殼） -->
   <div id="touch">
+    <!-- 圓形虛擬搖桿（第六輪追加，比照 PC原人做法：圓形底座＋搖桿頭跟手、放開回中；
+         四方向對應原版方向鍵移動：左/右/上/下/斜向皆原版證實） -->
     <div class="tcluster" id="tLeft">
-      <button data-k="up" class="d-up" aria-label="上移">▲</button>
-      <button data-k="left" class="d-left" aria-label="左移">◀</button>
-      <button data-k="down" class="d-down" aria-label="下移">▼</button>
-      <button data-k="right" class="d-right" aria-label="右移">▶</button>
+      <div id="joy" aria-label="圓形虛擬搖桿（方向移動）">
+        <span class="joy-arrow ja-up">▲</span><span class="joy-arrow ja-down">▼</span>
+        <span class="joy-arrow ja-left">◀</span><span class="joy-arrow ja-right">▶</span>
+        <div id="joyKnob"></div>
+      </div>
     </div>
     <div class="tcluster" id="tAim">
       <button data-k="p1u" class="a-p1u">近▲</button>
@@ -32,7 +38,10 @@
       <button data-k="p3d" class="a-p3d">遠▼</button>
     </div>
     <div class="tcluster" id="tAct">
-      <button data-k="item">道具</button>
+      <button data-k="item0">道具1</button>
+      <button data-k="item1">道具2</button>
+      <button data-k="item2">道具3</button>
+      <button data-k="item3">道具4</button>
       <button data-k="skip">結束回合</button>
     </div>
     <button id="touchPause">暫停/說明</button>
@@ -40,7 +49,7 @@
       <button id="fireBtn">發射<br><small>按住蓄力</small></button>
     </div>
   </div>
-  <div id="hint">方向鍵移動｜Insert/Delete、Home/End、PageUp/PageDown 調整彈道｜空白鍵按住蓄力放開發射｜1-4 道具｜F3 結束回合｜F1 說明</div>
+  <div id="hint">方向鍵移動｜Insert/Delete、Home/End、PageUp/PageDown 調整彈道｜空白鍵按住蓄力放開發射｜1-4 道具｜F3 結束回合｜F1 說明｜Backspace 彈道歸零｜數字鍵5 鏡頭置中</div>
 </div>
 <script src="js/data.js"></script>
 <script src="js/terrain.js"></script>
