@@ -106,6 +106,7 @@ const keys = {};
 const pressedQueue = [];
 const repeatAt = {};
 let dirBuffer = null; // 短按方向佇列（C106）
+const keyDownT = {}; let stickDownT = 0; // 第十輪 C0491：長按放開不補步
 const DIR_CODES = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0],
   Home:[-1,-1], PageUp:[1,-1], End:[-1,1], PageDown:[1,1] };
 addEventListener('keydown', e => {
@@ -119,13 +120,15 @@ addEventListener('keydown', e => {
       repeatAt[e.code] = now; pressedQueue.push(e.code);
     }
   }
+  if (!keys[e.code]) keyDownT[e.code] = performance.now();
   keys[e.code] = true;
 });
 addEventListener('keyup', e => {
   keys[e.code] = false;
   const isoDir = { ArrowUp:0, PageUp:0, ArrowRight:1, PageDown:1,
                    ArrowDown:2, End:2, ArrowLeft:3, Home:3 }[e.code];
-  if (isoDir !== undefined) dirBuffer = { dir: isoDir, t: performance.now() };
+  if (isoDir !== undefined && performance.now() - (keyDownT[e.code]||0) < 200)
+    dirBuffer = { dir: isoDir, t: performance.now() }; // 僅短按（C0491）
 });
 function clearKeys(){ for(const k in keys) keys[k]=false;
   for(const k in touchDir) touchDir[k]=false;
@@ -142,8 +145,8 @@ let touchTiptoe = false;
 if (matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window) document.body.classList.add('touch');
 const DBTN_ARROW = { n:'ArrowUp', s:'ArrowDown', w:'ArrowLeft', e:'ArrowRight' };
 // 圓形虛擬搖桿（使用者追加，第六輪）：圓形底盤＋圓形搖桿頭，拇指拖曳跟隨、
-// 放開回中；死區 = max(10px, 底盤半徑 18%)；角度每 45° 量化為等角八方向
-// （含斜向，與鍵盤方向鍵/Home/PageUp/End/PageDown 判定一致）；推幅只決定
+// 放開回中；死區 = max(10px, 底盤半徑 18%)；角度量化為原版四等角方向
+// （NE/SE/SW/NW，與鍵盤方向鍵/Home/PageUp/End/PageDown 判定一致）；推幅只決定
 // 方向，移動速度照原版（不做類比速度）。主方向同步方向鍵供選單導覽，
 // 與第五輪方向鈕行為一致。pointer capture 追蹤，拖出底盤不丟失；
 // 與 A/B 各自 pointer，多點觸控可邊走邊攻擊/互動。
@@ -175,7 +178,7 @@ function stickMove(e) {
   else setStickDir(dx >= 0 ? (dy > 0 ? 'se' : 'ne') : (dy > 0 ? 'sw' : 'nw'));
 }
 function resetJoystick(keepBuffer) {
-  if (keepBuffer && stickDir)
+  if (keepBuffer && stickDir && performance.now() - stickDownT < 200)
     dirBuffer = { dir: STICK_DIRS.indexOf(stickDir), t: performance.now() }; // 短推補走一步
   stickPointer = null;
   setStickDir(null);
@@ -186,7 +189,7 @@ function resetJoystick(keepBuffer) {
 stickEl.addEventListener('pointerdown', e => {
   if (stickPointer !== null) return; // 已有手指在搖桿上，忽略第二指
   e.preventDefault();
-  stickPointer = e.pointerId;
+  stickPointer = e.pointerId; stickDownT = performance.now();
   try { stickEl.setPointerCapture(e.pointerId); } catch (err) {}
   stickEl.classList.add('on');
   stickMove(e);
@@ -332,7 +335,9 @@ function angleCos(fromDir,a,b){ // fromDir 0-3 iso；回傳與目標方向夾角
   const fl=Math.hypot(fu,fv)||1, tl=Math.hypot(tu,tv)||1;
   return (fu*tu+fv*tv)/(fl*tl);
 }
-// 道具圖示黑底透明化快取（C077）；stripW>0 時只取第一幀（_key 240x48 五幀）
+// 道具圖示快取（C077）；第十輪黑底透明化已烘焙進 image/object/*.png alpha，
+// 不再 runtime getImageData 去黑（file:// 雙擊時 canvas 被 taint、去黑靜默失敗留黑框）。
+// stripW>0 時只取第一幀（_key 240x48 五幀）
 const iconCache={};
 // image/object 中僅有底線檔名的圖示（其餘去底線版存在）
 const UNDERSCORE_ICONS=new Set(['bad01','bad02','bad03','dion','good01','good02','good03','key','money','moneyl','moneym','moneys','sock']);
@@ -345,11 +350,6 @@ function iconImg(src,stripW){
   const w=stripW||im.naturalWidth,h=im.naturalHeight;
   const c=document.createElement('canvas'); c.width=w; c.height=h;
   const g=c.getContext('2d'); g.drawImage(im,0,0,w,h,0,0,w,h);
-  try{ const d=g.getImageData(0,0,w,h);
-    for(let i=0;i<d.data.length;i+=4)
-      if(d.data[i]<24&&d.data[i+1]<24&&d.data[i+2]<24) d.data[i+3]=0;
-    g.putImageData(d,0,0);
-  }catch(e){}
   iconCache[key]=c; return c;
 }
 function drawIconFit(src,cx,cy,box,stripW){
@@ -379,11 +379,11 @@ const state = {
   inputGateT: 0, lastDirKey: null, stepT: 0, equipT: 0, finished: false,
   optionReturn: 'menu', loadReturn: 'menu', questSel: 0, teamScroll: 0, teamT: 0,
   overwrite: null, mapState: {}, backpack: [], lures: [], levers: [],
-  attackCdT: 0, pushSfxT: 0, pushing: false, linkExit: null, exitSel: 0, alt: null, pushCells: {},
+  attackCdT: 0, pushSfxT: 0, pushing: false, linkExit: null, exitSel: 0, alt: null, pushCells: {}, dynPush: [],
 };
 function newPlayer(x, y) {
   return { x, y, dir: 1, frame: 0, animT: 0, moving: false, moveAnimT: 0, tiptoe: false,
-           attackT: 0, hurtT: 0, dead: false };
+           attackT: 0, dead: false };
 }
 function placeToPixel(x, y) { return [x, y]; } // 座標已是 WP 像素
 function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
@@ -483,8 +483,12 @@ function loadMap(code, spawn) {
     m.alt_rle[ay].forEach(([ax, val, run]) => {
       for (let i = 0; i < run; i++) state.alt[(+ay) * 120 + ax + i] = val;
     });
+  // 第十輪：dyn_push 深拷貝。tryMove 會改 dyn.cells/ap，直接引用 data.js
+  // 物件會跨 loadMap 殘留舊 footprint，重進地圖時清錯格、在牆上開洞（穿牆）。
+  state.dynPush = (m.dyn_push || []).map(d => ({ ...d, ap: [...d.ap], wp: [...d.wp],
+    cells: d.cells.map(c => [...c]) }));
   state.pushCells = {};
-  (m.dyn_push || []).forEach(d => { state.pushCells[d.wp[0] + ',' + d.wp[1]] = d; });
+  state.dynPush.forEach(d => { state.pushCells[d.wp[0] + ',' + d.wp[1]] = d; });
   let sp = spawn;
   if (!sp && m.areas && m.areas.BIRTH) {
     // 第九輪：BIRTH rect 內隨機點（0x42b328，audit_c C23）
@@ -546,7 +550,10 @@ function loadMap(code, spawn) {
     const d = m.defs[o[0]];
     if (d && (d.name.startsWith('_good') || d.name.startsWith('_bad'))) {
       const nm = namedAt[o[1]+','+o[2]];
+      // 靈柩（_good-11/-12、_bad-11/-12）、書櫃/攤車等景物容器本身即
+      // _good/_bad def（第十輪逐圖盤點 296 個），同走開箱互動，不另建物件。
       state.boxes.push({ kind: d.name.startsWith('_good') ? 'good' : 'bad',
+                         name: d.name,
                          x: o[1], y: o[2], used: false,
                          content: nm && ITEM_INFO[nm.name] ? nm.name : null });
     }
@@ -594,12 +601,19 @@ function loadMap(code, spawn) {
   showMessage(MAP_NAMES[code] || code);
 }
 
-// ---------- 碰撞（altitude AP 格，第八輪） ----------
-// 原版：SetOccupy 0x10053d40 以 def f13(高度)+f15(5x5 footprint) 寫 AP 格，
-// ProcessMove 0x100381c0 目標格 altitude!=0 或超出 120x360 即阻擋。
-// 舊版物件矩形 56x40 漏擋 66.3% 阻擋格（穿牆）、走廊誤擋（無法正常走）。
+// ---------- 碰撞（altitude AP 格，第八輪；第十輪修正） ----------
+// 原版：SetOccupy 0x10053d40 以 def f13(高度)+f15(5x5 footprint) 寫 MP 格，
+// ProcessMove 0x100381c0 跨 AP 格時目標格 altitude!=0 或超出 120x360 即阻擋，
+// 同 AP 格不查（出生在阻擋格者可走出）、被擋 snap 回目前 AP 格中心、無滑牆。
+// 第十輪根因：data.js alt_rle/dyn_doors 原以轉置 footprint 映射生成
+// （(i,j)=(2-b//5,2-b%5)，與 SetOccupy bit1=0 分支 (2-b%5,2-b//5) 相反），
+// 牆 footprint 與視覺牆垂直、沿牆留缺口而穿牆、走廊側誤擋；已換回正確資料
+// （work/r10/prove_transpose.py 證明、audit_collision10.md 量化）。
+// 原版 round32（GPtoAP 0x10066160/GPtoMP 0x10065f60）：正數 (g+16)/32、
+// 負數 (g-16)/32 截斷，負半格邊界與 Math.round 不同（第十輪對齊）。
+function round32(g) { return Math.trunc((g + (g >= 0 ? 16 : -16)) / 32); }
 function wpToAP(x, y) {
-  const a = Math.round((x / 2 + y) / 32), b = Math.round((x / 2 - y) / 32);
+  const a = round32(x / 2 + y), b = round32(x / 2 - y);
   return ((a + b) & 1) ? [(a + b - 1) / 2, 2 * Math.floor((a - 1 - b) / 2) + 1]
                        : [(a + b) / 2, 2 * Math.floor((a - b) / 2)];
 }
@@ -613,7 +627,9 @@ function clearDoorAlt(door) {
   // 開門 footprint 格寫 0（SwitchDoor 同法，含覆蓋鄰格副作用）
   (state.map.dyn_doors || []).forEach(d => {
     if (Math.abs(d.wp[0] - door.x) < 8 && Math.abs(d.wp[1] - door.y) < 8)
-      d.cells.forEach(([ax, ay]) => { state.alt[ay * 120 + ax] = 0; });
+      d.cells.forEach(([ax, ay]) => {
+        if (ax >= 0 && ax < 120 && ay >= 0 && ay < 360) state.alt[ay * 120 + ax] = 0;
+      });
   });
 }
 // 第九輪視線（audit_b §2.1）：CScene::IsLineFree 0x10056110，MP 格 Bresenham、
@@ -624,8 +640,8 @@ function altAtWP(x, y) {
   if (ax < 0 || ax >= 120 || ay < 0 || ay >= 360) return 99;
   return state.alt[ay * 120 + ax];
 }
-function wpToMP(x, y) { // GP=(x/2+y, x/2-y)，MP 格=GP/32 取整
-  return [Math.round((x / 2 + y) / 32), Math.round((x / 2 - y) / 32)];
+function wpToMP(x, y) { // GP=(x/2+y, x/2-y)，MP 格=GP round32（GPtoMP 0x10065f60）
+  return [round32(x / 2 + y), round32(x / 2 - y)];
 }
 function mpToWP(u, v) { const gx = 32 * u, gy = 32 * v; return [gx + gy, (gx - gy) / 2]; }
 function lineFree(a, b, threshold = 60) {
@@ -700,10 +716,11 @@ function pushObjectAt(x, y) {
 }
 // 沿位移分段取樣防切角/穿隧；軸分離滑牆（先全向量，失敗試 GP 兩軸分量）
 function moveStep(p, dx, dy) {
-  // 原版 ProcessMove 查目標 AP 格 altitude（0x100381c0）；起點格不查，
-  // 否則出生在阻擋格的怪物（全圖 12/367）永遠出不來（第九輪收尾修正）
+  // 原版 ProcessMove 跨 AP 格查目標格 altitude（0x100381c0）；同 AP 格不查，
+  // 否則出生在阻擋格的怪物永遠出不來（第九輪；第十輪正確 alt 下僅 1/387）。
+  // 沿位移每 4px 取樣（原版只查候選點，取樣是防切角/大步穿隧的加嚴，非放寬）。
   const [sax, say] = wpToAP(p.x, p.y);
-  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4));
   for (let i = 1; i <= steps; i++) {
     const nx = p.x + dx * i / steps, ny = p.y + dy * i / steps;
     const [ax, ay] = wpToAP(nx, ny);
@@ -718,29 +735,49 @@ function tryMove(p, dx, dy, isPlayer) {
     if (o) {
       const key = Math.round(o[1]) + ',' + Math.round(o[2]);
       const dyn = state.pushCells[key] ||
-        (state.map.dyn_push || []).find(d => Math.abs(d.wp[0]-o[1])<40 && Math.abs(d.wp[1]-o[2])<40);
-      // 箱目的地：先暫清箱 footprint 再查，失敗還原
-      let saved = [];
-      if (dyn) { saved = dyn.cells.map(([ax,ay]) => state.alt[ay*120+ax]);
-                 dyn.cells.forEach(([ax,ay]) => { state.alt[ay*120+ax] = 0; }); }
-      const boxOk = !blocked(o[1] + dx, o[2] + dy);
+        (state.dynPush || []).find(d => Math.abs(d.wp[0]-o[1])<40 && Math.abs(d.wp[1]-o[2])<40);
+      const inB = (ax, ay) => ax >= 0 && ax < 120 && ay >= 0 && ay < 360;
+      // 箱目的地：先暫清箱 footprint 再查目的地 footprint 全格
+      // （原版 helper 0x44a170 查箱前方格 altitude/活體，第十輪全格加嚴），失敗還原
+      let saved = [], savedCells = null, savedAp = null;
+      if (dyn) { saved = dyn.cells.map(([ax,ay]) => inB(ax,ay) ? state.alt[ay*120+ax] : 0);
+                 savedCells = dyn.cells.map(c => [...c]); savedAp = [...dyn.ap];
+                 dyn.cells.forEach(([ax,ay]) => { if (inB(ax,ay)) state.alt[ay*120+ax] = 0; }); }
+      const [dax, day] = wpToAP(o[1] + dx, o[2] + dy);
+      const destCells = dyn ? dyn.cells.map(([ax,ay]) => [ax + dax - dyn.ap[0], ay + day - dyn.ap[1]])
+                            : [[dax, day]];
+      const boxOk = destCells.every(([ax,ay]) => inB(ax,ay) && state.alt[ay*120+ax] === 0);
       if (boxOk) {
+        const oox = o[1], ooy = o[2];
         o[1] += dx; o[2] += dy;
-        if (state.pushSfxT <= 0) { sfxId(7); state.pushSfxT = 0.5; }
-        if (dyn) { // footprint 隨 AP 格更新
-          const [nax, nay] = wpToAP(o[1], o[2]);
-          const [oax, oay] = dyn.ap;
-          if (nax !== oax || nay !== oay) {
-            dyn.cells = dyn.cells.map(([ax,ay]) => [ax + nax - oax, ay + nay - oay]);
-            dyn.ap = [nax, nay];
-          }
+        let newKey = null;
+        if (dyn) { // footprint 隨 AP 格更新（MoveObj 清舊寫新，0x10052850）
+          dyn.cells = destCells; dyn.ap = [dax, day];
           dyn.cells.forEach(([ax,ay]) => { state.alt[ay*120+ax] = dyn.f13; });
           delete state.pushCells[key];
-          state.pushCells[Math.round(o[1]) + ',' + Math.round(o[2])] = dyn;
+          newKey = Math.round(o[1]) + ',' + Math.round(o[2]);
+          state.pushCells[newKey] = dyn;
+          // 玩家跟進箱原格：原版 situation6 先查箱前方格、通過才接受玩家
+          // 位置並 MoveObj，箱 footprint 不擋玩家本步（audit_move §2.6）；
+          // 暫清 footprint 查玩家步，查完寫回。
+          dyn.cells.forEach(([ax,ay]) => { state.alt[ay*120+ax] = 0; });
         }
-        moveStep(p, dx, dy);
+        const followed = moveStep(p, dx, dy);
+        if (dyn) dyn.cells.forEach(([ax,ay]) => { state.alt[ay*120+ax] = dyn.f13; });
+        if (!followed) {
+          // 玩家被牆擋跟不上：箱與 footprint 全還原，否則箱被隔空推走、
+          // 舊格清 0 在牆線開洞（第十輪）
+          o[1] = oox; o[2] = ooy;
+          if (dyn) {
+            dyn.cells.forEach(([ax,ay]) => { state.alt[ay*120+ax] = 0; });
+            dyn.cells = savedCells; dyn.ap = savedAp;
+            dyn.cells.forEach(([ax,ay], i) => { if (inB(ax,ay)) state.alt[ay*120+ax] = saved[i]; });
+            if (newKey) delete state.pushCells[newKey];
+            state.pushCells[key] = dyn;
+          }
+        } else if (state.pushSfxT <= 0) { sfxId(7); state.pushSfxT = 0.5; }
       } else if (dyn) {
-        dyn.cells.forEach(([ax,ay], i) => { state.alt[ay*120+ax] = saved[i]; });
+        dyn.cells.forEach(([ax,ay], i) => { if (inB(ax,ay)) state.alt[ay*120+ax] = saved[i]; });
       }
       return;
     }
@@ -1255,6 +1292,68 @@ function inputVector() {
   // GP 速度 160 沿 GP 軸 -> WP 速度 160*(1,±0.5)（NE: GP(0,160)->WP(160,-80)）
   return { dx: 160 * vx, dy: 160 * vy, dir, key: 'iso' + dir };
 }
+// ---------- 開箱互動（第十輪，使用者回報面對箱子按方向鍵打不開） ----------
+// 原版證據（靜態反組譯，work/r10/audit_box10.md）：輸入 0x42d960 轉向消耗
+// 一次 80ms 輪詢；同方向才呼叫移動步 0x42d0e0，取前方一格 GetNextPos
+// （32GP）以 GetFirstMovableObj（GameUtl 0x100530f0，只掃該 AP 格具名
+// 物件）找物件，優先序 altitude==32 推箱 > 名稱 Left(5)="_good" /
+// Left(4)="_bad" 互動（vtable+0x50=0x4476b0，不移動）> _sock > 關門。
+// 互動 0x4476b0：status=0 才 SwitchController(1)，good 送 randobj 事件
+// （&後綴指定內容、money 改寶物池，r3 §3.5）+音效9，bad 金幣-10（下限0）
+// +音效8；已開（status!=0）不重複給物。
+// 舊版「碰觸 ≤56WP px 自動開」非原版且失效：斜向接近路徑距箱心最近
+// 57.2~57.7px、又被 altitude footprint 擋下 snap，永遠進不了 56px
+// （第十輪修正前實測）。改為面對+方向鍵（搖桿 touchDir 同路徑）。
+// 推定明標：HTML 連續移動非原版逐格 MotionMove，玩家常停在格外偏移處，
+// 故除原版 exact（前方32GP 的 AP 格==箱 AP 格）外，容許 GP Chebyshev
+// ≤64（2格）且按下方向為朝向箱子的主導 GP 軸時開啟；已開箱只在 exact
+// 時擋下該次移動（比照原版不移動），容許範圍內不擋路。
+function openBox(b) {
+  if (b.used) return false;
+  b.used = true;
+  if (b.kind === 'bad') {
+    state.money = Math.max(0, state.money - 10);
+    showMessage('倒楣！金幣 -10'); sfxId(8);
+  } else {
+    sfxId(9);
+    if (b.content && b.content !== 'money') giveItem(b.content);
+    else if (b.content === 'money') {
+      const it2 = randomFrom(areaPool('treasure')); // money 改寶物池（r3 §3.5）
+      if (it2) giveItem(it2.id); else { state.money += 10; showMessage('金幣 +10'); }
+    } else {
+      const it2 = randomFrom(areaPool('quest'));
+      if (it2) giveItem(it2.id);
+      else { state.money += 10; showMessage('金幣 +10'); }
+    }
+  }
+  return true;
+}
+function facingBox(dir) {
+  const p = state.player;
+  const [vx, vy] = DIR_VEC[dir];
+  const [nax, nay] = wpToAP(p.x + vx * 32, p.y + vy * 32); // 前方一格 AP
+  // 前方格是襪子/拉把時原版 GetFirstMovableObj 回傳該物件而非後方箱子，
+  // 不開箱（襪子/拉把/門/NPC 的既有 Space 互動優先序不變）。
+  const frontNamed = list => list.some(o => {
+    const [ax, ay] = wpToAP(o.x, o.y); return ax === nax && ay === nay;
+  });
+  if (frontNamed(state.socks) || frontNamed(state.levers)) return null;
+  let best = null, bestD = Infinity;
+  for (const b of state.boxes) {
+    const [bax, bay] = wpToAP(b.x, b.y);
+    const exact = bax === nax && bay === nay;
+    if (b.used) { if (exact) return { box: b, used: true }; continue; }
+    const [u, v] = gpVec(b.x - p.x, b.y - p.y); // u=SE軸、v=NE軸（GP）
+    const toward = dir === 0 ? (v > 0 && v >= Math.abs(u))
+      : dir === 1 ? (u > 0 && u >= Math.abs(v))
+      : dir === 2 ? (v < 0 && -v >= Math.abs(u))
+      : (u < 0 && -u >= Math.abs(v));
+    if (!exact && !(toward && Math.max(Math.abs(u), Math.abs(v)) <= 64)) continue;
+    const d = Math.hypot(u, v);
+    if (d < bestD) { bestD = d; best = b; }
+  }
+  return best ? { box: best, used: false } : null;
+}
 function updateGame(dt) {
   const p = state.player;
   if (state.pushSfxT>0) state.pushSfxT-=dt;
@@ -1354,13 +1453,22 @@ function updateGame(dt) {
       if (pushObjectAt(p.x + v.dx * scale * 0.08, p.y + v.dy * scale * 0.08))
         scale = Math.min(scale, 18 / 160); // 推箱 18GP/s（A210）
       state.pushing = !!pushObjectAt(p.x + v.dx * scale * 0.08, p.y + v.dy * scale * 0.08);
-      const ox = p.x, oy = p.y;
-      tryMove(p, v.dx * scale * 0.08, v.dy * scale * 0.08, true);
-      if (p.x !== ox || p.y !== oy) {
-        p.moving = true;
-        state.stepT -= 0.08;
-        if (state.stepT <= 0) { state.stepT = p.tiptoe ? 0.42 : 0.4; sfxId(p.tiptoe ? 4 : 3); }
-        p.moveAnimT = 0.12; // 第九輪：移動狀態跨幀保持（見下）
+      // 開箱（第十輪）：已面對該方向才檢查（轉向輪詢不開箱，比照原版）；
+      // 推箱優先於開箱（原版 altitude==32 分支在 _good/_bad 之前）。
+      // 鍵盤方向鍵與手機搖桿（touchDir）都經 inputVector 走同一路徑。
+      const fb = state.pushing ? null : facingBox(nd);
+      if (fb) {
+        if (!fb.used) openBox(fb.box); // 已開箱 exact 時只擋移動不重複給物
+        state.pushing = false;
+      } else {
+        const ox = p.x, oy = p.y;
+        tryMove(p, v.dx * scale * 0.08, v.dy * scale * 0.08, true);
+        if (p.x !== ox || p.y !== oy) {
+          p.moving = true;
+          state.stepT -= 0.08;
+          if (state.stepT <= 0) { state.stepT = p.tiptoe ? 0.42 : 0.4; sfxId(p.tiptoe ? 4 : 3); }
+          p.moveAnimT = 0.12; // 第九輪：移動狀態跨幀保持（見下）
+        }
       }
     }
     state.lastDirKey = v.key;
@@ -1380,7 +1488,6 @@ function updateGame(dt) {
   }
   if (state.inputGateT < -0.4) state.inputGateT = -0.4; // 防切分頁後暴衝
   if (p.attackT > 0) p.attackT -= dt;
-  if (p.hurtT > 0) p.hurtT -= dt;
   // 空白鍵：對話（3格）/ 開門 / 攻擊
   if (pressed('Space') || pressed('Enter')) {
     const npc = state.ents.find(e => !e.isMonster && dist(e, p) <= 3 * CELL);
@@ -1435,7 +1542,7 @@ function updateGame(dt) {
   // 拾取 MCF 物品（容許約 1 格）
   const scene = SCENE_ITEM[state.mapCode.slice(0, 2)] || SCENE_ITEM['01'];
   state.items.forEach((it, idx) => {
-    if (it.taken || dist(it, p) > 40) return;
+    if (it.taken || gpDist(it, p) > 1.25 * CELL) return; // GP 度量（C0568）
     const mm = it.name.match(/^(fein|supp|trea|lure|we01|we02|upgr|qu01|ure)/);
     if (!mm) return;
     const cat = mm[1];
@@ -1452,29 +1559,11 @@ function updateGame(dt) {
       if (it2) giveItem(it2.id);
     }
   });
-  // 禮物箱（碰觸；good 指定內容/money 寶物池、bad 扣10元）
-  state.boxes.forEach(b => {
-    if (b.used || Math.hypot(b.x - p.x, b.y - p.y) > 56) return;
-    b.used = true;
-    if (b.kind === 'bad') {
-      state.money = Math.max(0, state.money - 10);
-      showMessage('倒楣！金幣 -10'); sfxId(8);
-    } else {
-      sfxId(9);
-      if (b.content && b.content !== 'money') giveItem(b.content);
-      else if (b.content === 'money') {
-        const it2=randomFrom(areaPool('treasure')); // money 改寶物池（r3 §3.5）
-        if (it2) giveItem(it2.id); else { state.money+=10; showMessage('金幣 +10'); }
-      } else {
-        const it2 = randomFrom(areaPool('quest'));
-        if (it2) giveItem(it2.id);
-        else { state.money += 10; showMessage('金幣 +10'); }
-      }
-    }
-  });
+  // 禮物箱/樹木/靈柩改面對+方向鍵開啟（第十輪 facingBox/openBox），
+  // 移除舊碰觸 ≤56px 自動開（非原版且斜向接近永遠進不了範圍）。
   // 襪子放禮物（+100元、音效6，已證實）
   state.socks.forEach(s => {
-    if (!s.done && state.presents > 0 && Math.hypot(s.x - p.x, s.y - p.y) <= 64) {
+    if (!s.done && state.presents > 0 && gpDist(s, p) <= 2 * CELL) { // GP 度量（C0568）
       s.done = true; state.presents--; state.socksDone++; state.money += 100;
       showMessage('把禮物放進襪子（' + state.socksDone + '/' + state.socksTotal + '）金幣+100');
       sfxId(16); // 放襪子（已證實，6是攻擊音）
@@ -1489,6 +1578,10 @@ function updateGame(dt) {
     const gx = p.x/2 + p.y, gy = p.x/2 - p.y; // WP->GP
     if (gx >= x1 && gx <= x2 && gy >= y1 && gy <= y2) {
       const queue=state.slots.filter(Boolean);
+      // 第十輪 C0581：裝備中武器/偽裝/背包一併卸貨退款，不直接清除
+      if (state.equipped && !queue.includes(state.equipped)) queue.push(state.equipped);
+      if (state.disguise && !queue.includes(state.disguise)) queue.push(state.disguise);
+      (state.backpack||[]).forEach(id=>queue.push(id)); state.backpack=[];
       state.slots=[null,null,null,null,null,null];
       state.equipped=null; state.equipT=0;
       state.disguise=null; state.disguiseT=0;
@@ -1501,7 +1594,9 @@ function updateGame(dt) {
   state.lures = state.lures.filter(l=>{ l.t-=dt; return l.t>0; });
   updateEnts(dt);
   updateStateMusic(dt);
-  if (state.hp <= 0 && !p.dead) { p.dead = true; sfxId(19); finishMap(false); }
+  if (state.hp <= 0 && !p.dead) { p.dead = true; p.deadT = 1.0; sfxId(19); }
+  // 第十輪 C0496：播 SANTdeat 死亡動作約 1 秒再結算（時長推定明標）
+  if (p.dead && p.deadT > 0) { p.deadT -= dt; if (p.deadT <= 0) finishMap(false); }
 }
 function canDetect(e, dt = 0) {
   // 第九輪感知改版（audit_b §2.2，0x418150）：正常移動不查角度；
@@ -1538,7 +1633,7 @@ function updateEnts(dt) {
     if (!e.isMonster) {
       if (e.path.length > 1) {
         const target = e.path[e.pathIdx % e.path.length];
-        if (Math.hypot(target[0] - e.x, target[1] - e.y) < 8) e.pathIdx++;
+        if (Math.hypot(target[0] - e.x, target[1] - e.y) < 40) e.pathIdx++;
         else moveEntToward(e, { x: target[0], y: target[1] }, (MON_SPEED[e.base]||[40,40])[0]*dt);
       }
       return;
@@ -1608,7 +1703,6 @@ function updateEnts(dt) {
           : (d <= 3*CELL && angleCos(e.dir,e,p) >= Math.cos(80*Math.PI/180));
         if (hit) {
           state.hp -= e.atk;
-          p.hurtT = 0.6; // 非原版欄位（原版無無敵/擊退，audit_b §5），不參與判定
           showMessage('被怪物攻擊！生命 -' + e.atk);
           const ms = MON_SOUND[e.base]; if (ms) sfxId(ms[0]);
           sfxId(23); // 玩家受傷（已證實）
@@ -1619,7 +1713,7 @@ function updateEnts(dt) {
     e.chaseT = 0;
     if (e.path.length > 1) {
       const target = e.path[e.pathIdx % e.path.length];
-      if (Math.hypot(target[0] - e.x, target[1] - e.y) < 8) e.pathIdx++;
+      if (Math.hypot(target[0] - e.x, target[1] - e.y) < 40) e.pathIdx++;
       else moveEntToward(e, { x: target[0], y: target[1] }, (MON_SPEED[e.base]||[40,160])[0]*dt);
     }
   });
@@ -1768,8 +1862,13 @@ function drawGame(showUi=true) {
           action = stunAct || e.base + 'slee0000'; // seq1111 暈眩（第八輪）
         }
         else if (e.state === 'chase' || e.state === 'lured') action = e.base + 'chas0000';
+        else if (e.state === 'ritual') // 第十輪 C0494：儀式怪用 danc/wors 動作圖
+          action = e.base + (/worship/.test(e.name) ? 'wors0000' : 'danc0000');
         else action = e.base + 'walk0000';
-      } else if (e.path.length > 1) action = e.base + 'walk0000';
+      } else if (state.dialog && state.dialog.speaker === e.base &&
+                 D.chars[e.base] && D.chars[e.base][e.base + 'talk0000'])
+        action = e.base + 'talk0000'; // 第十輪 C0495：對話中播 talk（觸發時機推定）
+      else if (e.path.length > 1) action = e.base + 'walk0000';
       drawChar(e.base, action, e.dir, e.frame, sx, sy);
       // 睡眠靠原版動畫幀，不加 Zz 自創標記（C087）
     } else if (d.kind === 'lure') {
@@ -1788,7 +1887,9 @@ function drawGame(showUi=true) {
     } else if (d.kind === 'player') {
       // 第八輪映射：攻擊 bbba（seq1101，非 stab 站立環視）、移動 runa
       // （seq1011）/躡腳 walk（seq1014）、站立 staa idle 幀序、偽裝站立專用圖
-      if (state.disguise) {
+      if (p.dead) drawChar('SANT', 'SANTdeat0000', p.dir,
+        Math.floor((1.0 - Math.max(0, p.deadT || 0)) * 8), sx, sy);
+      else if (state.disguise) {
         const base = state.disguise === 'dino' ? 'dino' :
                      state.disguise === 'scare' ? 'scar' : 'santba';
         const act = base === 'santba'
