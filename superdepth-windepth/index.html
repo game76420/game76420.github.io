@@ -40,9 +40,10 @@
       <canvas id="game" width="640" height="480"></canvas>
       <div id="overlay" hidden></div>
     </div>
-    <!-- 觸控控制（使用者指定追加，第四輪：圓形搖桿左、圓形按鈕右斜排，
-         豎版比照 Game Boy 排列與高度比例、橫版比照 GBA 兩側排列；
-         只有排列與比例，不做遊戲機外觀/機身/邊框裝飾） -->
+    <!-- 觸控控制（使用者指定追加：圓形搖桿左、圓形按鈕右斜排；
+         第六輪畫面等比放最大、左右不留縫隙：豎版畫面滿寬貼頂、
+         下方控制區，橫版畫面滿版、控制半透明疊加左右下角；
+         只有排列，不做遊戲機外觀/機身/邊框裝飾） -->
     <div id="touch">
       <div class="touch-left">
         <div id="joystick" role="application" aria-label="圓形搖桿：推左右移動，宇宙面推上下">
