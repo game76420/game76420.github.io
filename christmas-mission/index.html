@@ -60,7 +60,7 @@
     var pct = total ? Math.floor(done * 100 / total) : 100;
     if (fill) fill.style.width = pct + '%';
     if (bar) bar.setAttribute('aria-valuenow', String(pct));
-    if (text) text.textContent = '載入中 ' + pct + '%（' + done + '/' + total + '）';
+    if (text) text.textContent = '載入中 ' + pct + '%（' + done + '/' + total + '）' + (failed ? '，失敗 ' + failed : ''); // 第十七輪 C 載入失敗顯示
     window.__loadProgress.done = done;
     window.__loadProgress.failed = failed;
   }
@@ -95,7 +95,8 @@
   // 載入畫面由上方進度條 script 在圖片全載入後移除
   var mq = matchMedia('(pointer:coarse)');
   function markTouch() {
-    if (mq.matches || 'ontouchstart' in window) document.body.classList.add('touch');
+    // 第十七輪 C：依 matches 增減，不只加不移除
+    document.body.classList.toggle('touch', mq.matches || 'ontouchstart' in window);
   }
   markTouch();
   if (mq.addEventListener) mq.addEventListener('change', markTouch);
