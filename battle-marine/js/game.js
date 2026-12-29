@@ -1254,12 +1254,12 @@ document.addEventListener('keydown',e=>{
   if(e.repeat&&['Digit1','Digit2','Digit3','Digit4','F3','Backspace','Space'].includes(e.code))return; // 第九輪：按住不連續用道具/跳回合
   if(e.code==='F1'){e.preventDefault();showHelp=!showHelp;if(showHelp&&battle){battle.charging=false;battle.power=0;}return;}
   if(e.code==='Escape'){e.preventDefault();
-    if(showHelp){keys[e.code]=false;return;} // 第十六輪M-10：說明下除F1/Esc/點擊外按鍵不關說明、不殘留
+    if(showHelp){showHelp=false;keys[e.code]=false;return;} // 第十六輪M-10：Esc關說明
     if(screen==='battle'){go('lobby');return;} // 第八輪：戰鬥可離開（追加）
     if(screen==='result')go('lobby');else if(screen==='room'||screen==='shop')go(screen==='shop'?shopFrom:'lobby'); // 第十二輪結算Esc可退
     else if(screen==='lobby')go('server');else if(screen==='server')go('title');
     return;}
-  if(showHelp){showHelp=false;return;}
+  if(showHelp){keys[e.code]=false;return;} // 第十六輪M-10：說明下除F1/Esc/點擊外按鍵不關說明、不殘留
   if(screen==='title'){go('server');return;}
   if(screen==='server'&&!loginDone&&(e.code==='Enter')){loginDone=true;$('loginPw').value='';$('loginId').style.display=$('loginPw').style.display=$('loginOkBtn').style.display='none';return;}
   if(screen==='battle'&&battle){
