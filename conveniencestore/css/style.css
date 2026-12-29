@@ -775,3 +775,7 @@ canvas[data-minimap],#cityViewportCanvas{image-rendering:auto}
 .dfm88-imgbtn img{max-width:100%;max-height:100%;object-fit:contain}
 .cs-win-min{bottom:24px!important}
 [data-dfm89-form="TShowStaticForm"]{background:#f0e8d8!important}
+
+/*v176 灰色提示條貼底(HTML適配):原版狀態列StatusBar1 DFM @0x314200 0,506 928x22 alBottom貼主窗底;
+  提示條fixed置中、bottom由state.js _msgBarDock依狀態列實際位置貼齊其上方,不懸空(桌機/直/橫一致)*/
+#msgBar{position:fixed;left:50%;right:auto;top:auto;bottom:24px;transform:translateX(-50%);width:min(92vw,760px);z-index:79;margin:0}
