@@ -72,13 +72,22 @@ function saveSettings(){ lsSet('xmas_settings', JSON.stringify({volumes,displayO
       displayOpt=!!d.displayOpt; if(typeof d.soundOn==='boolean') soundOn=d.soundOn; }
   }catch(e){}
 })();
-function sfxId(id) {
-  if (!soundOn || !id || volumes.action<=0) return;
+function sfxId(id, pos) {
+  // 第十三輪 S53：位置音效衰減（0x440770 半徑256GP、音量1-dist/256）；
+  // S54：環境音滑桿作用於位置音效（怪物等環境聲），動作音用 action。
+  const base = pos ? volumes.env : volumes.action;
+  if (!soundOn || !id || base<=0) return;
+  let vol = base/10;
+  if (pos && state.player) {
+    const d = gpDist(pos, state.player);
+    if (d >= 256) return;
+    vol *= 1 - d/256;
+  }
   const name = SOUND_FILES[id] || (id + '.mp3');
   try {
     if (!audioCache[name]) audioCache[name] = new Audio('sound/' + name);
     const a = audioCache[name].cloneNode();
-    a.volume = volumes.action/10; a.play().catch(() => {});
+    a.volume = Math.max(0, Math.min(1, vol)); a.play().catch(() => {});
   } catch (e) {}
 }
 let stateMusic = null; // {name, kind:'danger'|'super'}
@@ -460,6 +469,11 @@ function snapshotMapState(){
   state.mapState[state.mapCode]={
     socks: state.socks.map(x=>x.done), boxes: state.boxes.map(x=>x.used),
     items: state.items.map(x=>x.taken), doors: state.doors.map(x=>x.opened),
+    levers: state.levers.map(x=>!!x.on),
+    push: state.dynPush.map(d=>({wp:[...d.wp],ap:[...d.ap],cells:d.cells.map(c=>[...c])})),
+    pushObj: state.objects.filter(o=>{const df=state.map.defs[o[0]];
+      return df&&/^(_push|_move)/.test(df.name);}).map(o=>[o[1],o[2]]),
+    ents: state.ents.map(e=>({x:e.x,y:e.y,state:e.state,pathIdx:e.pathIdx})),
     socksDone: state.socksDone };
 }
 const NEXT_CHAIN = { '0000':'0001','0001':'0101','0101':'0102','0102':'0103',
@@ -527,8 +541,10 @@ function loadMap(code, spawn) {
              pollMs: st.pollMs, atkLo: st.atkLo, atkHi: st.atkHi,
              astarPath: null, astarIdx: 0, astarGoal: null, wakeT: 0,
              longT: 0, pauseT: 0, idleT: 0,
+             initState: variant.includes('sleep') ? 'sleep' :
+                    (variant.includes('dance') || variant.includes('worship')) ? 'ritual' : 'idle',
              state: variant.includes('sleep') ? 'sleep' :
-                    (variant.includes('dance') || variant.includes('worship')) ? 'ritual' : 'patrol',
+                    (variant.includes('dance') || variant.includes('worship')) ? 'ritual' : 'idle',
              waitT: 0, chaseT: 0, atkCdT: 0, stunT: 0, lureT: 0, lurePos: null, pollT: Math.random() * 0.2 };
   });
   state.items = m.items.map(it => ({ ...it, x: it.pos[0], y: it.pos[1], taken: false }));
@@ -568,7 +584,8 @@ function loadMap(code, spawn) {
     const d = m.defs[n.defi];
     if (!d || !d.name.startsWith('_door')) return;
     const door = { x:n.x, y:n.y, name:n.name, type:d.name,
-                   keyDoor:/^key\d/.test(n.name), leverDoor:false, opened:false };
+                   keyDoor:/^key\d/.test(n.name), leverDoor:false, opened:false,
+                   objIdx: state.objects.findIndex(o=>o[1]===n.x&&o[2]===n.y&&m.defs[o[0]]&&m.defs[o[0]].name===d.name) };
     state.doors.push(door);
     doorByKey[d.name+'&'+n.name]=door;
   });
@@ -584,7 +601,7 @@ function loadMap(code, spawn) {
         if(door){ door.leverDoor=true; targets.push(door); }
       });
     });
-    if(targets.length) state.levers.push({x:n.x,y:n.y,name:n.name,targets});
+    if(targets.length) state.levers.push({x:n.x,y:n.y,name:n.name,targets,on:false,objIdx:state.objects.findIndex(o=>o[1]===n.x&&o[2]===n.y&&m.defs[o[0]]&&m.defs[o[0]].name.startsWith('_OP'))});
   });
   state.pool = [];
   state.lures = []; state.linkExit = null;
@@ -595,7 +612,21 @@ function loadMap(code, spawn) {
     state.boxes.forEach((x,i)=>{ if(ms.boxes&&ms.boxes[i]) x.used=true; });
     state.items.forEach((x,i)=>{ if(ms.items&&ms.items[i]) x.taken=true; });
     state.doors.forEach((x,i)=>{ if(ms.doors&&ms.doors[i]) { x.opened=true; clearDoorAlt(x); } });
+    if (ms.levers) state.levers.forEach((x,i)=>{ x.on=!!ms.levers[i]; });
+    if (Array.isArray(ms.push)) ms.push.forEach((sv,i)=>{ const d=state.dynPush[i];
+      if(d&&sv&&Array.isArray(sv.cells)){ d.cells.forEach(([ax,ay])=>{
+        if(ax>=0&&ax<120&&ay>=0&&ay<360) state.alt[ay*120+ax]=0; });
+        d.wp=[...sv.wp]; d.ap=[...sv.ap]; d.cells=sv.cells.map(c=>[...c]);
+        d.cells.forEach(([ax,ay])=>{ if(ax>=0&&ax<120&&ay>=0&&ay<360) state.alt[ay*120+ax]=d.f13; }); } });
+    if (Array.isArray(ms.pushObj)) { let pi=0;
+      state.objects.forEach(o=>{ const df=m.defs[o[0]];
+        if(df&&/^(_push|_move)/.test(df.name)&&ms.pushObj[pi]){ o[1]=ms.pushObj[pi][0]; o[2]=ms.pushObj[pi][1]; pi++; } });
+      state.pushCells={}; state.dynPush.forEach(d=>{ state.pushCells[d.wp[0]+','+d.wp[1]]=d; }); }
+    if (Array.isArray(ms.ents)) ms.ents.forEach((sv,i)=>{ const e=state.ents[i];
+      if(e&&sv&&isFinite(sv.x)){ e.x=sv.x; e.y=sv.y; e.pathIdx=sv.pathIdx||0;
+        if(['sleep','ritual','idle','patrol'].includes(sv.state)) e.state=sv.state; } });
     state.socksDone = state.socks.filter(x=>x.done).length;
+    state.socks.forEach(x=>{ if(x.done) clearSockAlt(x); });
   }
   state.dialog = null; state.finished = false;
   showMessage(MAP_NAMES[code] || code);
@@ -629,6 +660,25 @@ function clearDoorAlt(door) {
     if (Math.abs(d.wp[0] - door.x) < 8 && Math.abs(d.wp[1] - door.y) < 8)
       d.cells.forEach(([ax, ay]) => {
         if (ax >= 0 && ax < 120 && ay >= 0 && ay < 360) state.alt[ay * 120 + ax] = 0;
+      });
+  });
+}
+function clearSockAlt(sock) {
+  // 第十三輪 A37：原版 put 分支 SetOccupy(sock,0) 0x445775 後 DelObj；
+  // 完成襪子 footprint 格清 0（dyn_doors 同型資料以座標配對，襪子格 alt=99）
+  const [ax, ay] = wpToAP(sock.x, sock.y);
+  for (let dy=-2; dy<=2; dy++) for (let dx=-2; dx<=2; dx++) {
+    const x=ax+dx, y=ay+dy;
+    if (x>=0&&x<120&&y>=0&&y<360&&state.alt[y*120+x]===99) state.alt[y*120+x]=0;
+  }
+}
+function restoreDoorAlt(door) {
+  // 第十三輪 B20/B32：關門還原 altitude（SwitchDoor(obj,0)）
+  (state.map.dyn_doors || []).forEach(d => {
+    if (Math.abs(d.wp[0] - door.x) < 8 && Math.abs(d.wp[1] - door.y) < 8)
+      d.cells.forEach(([ax, ay], i) => {
+        if (ax >= 0 && ax < 120 && ay >= 0 && ay < 360)
+          state.alt[ay * 120 + ax] = d.vals ? d.vals[i] : 60;
       });
   });
 }
@@ -693,7 +743,7 @@ function astarPath(from, to, tol = 1) {
     }
     for (const [du, dv] of DIRS) {
       const nu = cur.u + du, nv = cur.v + dv;
-      if (!pass(nu, nv) && !goalOk(nu, nv)) continue;
+      if (!pass(nu, nv)) continue; // 第十三輪 B063：鄰居須 altitude==0，目標格亦然（0x10069c40）
       if (du && dv && (!pass(cur.u + du, cur.v) || !pass(cur.u, cur.v + dv)))
         continue; // 防切角
       const g = cur.g + 1;
@@ -709,7 +759,7 @@ function astarPath(from, to, tol = 1) {
 function pushObjectAt(x, y) {
   for (const o of state.objects) {
     const d = state.map.defs[o[0]];
-    if (d && /^(_push|_move|_mix-)/.test(d.name) &&
+    if (d && /^(_push|_move)/.test(d.name) &&
         Math.abs(o[1] - x) < 28 && Math.abs(o[2] - y) < 20) return o;
   }
   return null;
@@ -939,7 +989,7 @@ function startDialog(lines, onDone, choice, speaker) {
 function talkTo(ent) {
   sfxId(11);
   const provider = ent.name;
-  const SD = (lines,onDone,choice)=>startDialog(lines,onDone,choice,ent.base);
+  const SD = (lines,onDone,choice)=>startDialog(lines,onDone,choice,ent.name);
   const mine = D.quests.filter(q => q.provider === provider);
   // 1) 可結案（active 且 finish 條件滿足）
   const ready = mine.find(q => state.questState[q.id] === 'active' &&
@@ -992,7 +1042,10 @@ function talkTo(ent) {
   if (provider === 'gamb1' && state.mapCode === '0000') {
     const c1 = state.questState['C-1'];
     if (state.barDisabled) {
-      SD([{ q: '拉把機壞掉了，幫我修好它吧！' }]);
+      // 第十三輪 N15：停用期播 C-1 talk_process/T-4 原版文字，非自創句
+      const c1q = QUEST_BY_ID['C-1'];
+      SD(c1q && c1q.talk_process.length ? c1q.talk_process :
+         [{ q: '拉把機壞掉了，幫我修好它吧！' }]);
       return;
     }
     if (c1 !== 'active' && c1 !== 'done' && termSatisfied(QUEST_BY_ID['C-1'].term_enable)) {
@@ -1018,7 +1071,7 @@ function talkTo(ent) {
   talkQuestOrChat(ent, mine);
 }
 function talkQuestOrChat(ent, mine) {
-  const SD = (lines,onDone,choice)=>startDialog(lines,onDone,choice,ent.base);
+  const SD = (lines,onDone,choice)=>startDialog(lines,onDone,choice,ent.name);
   // 主線可接優先於支線催促（修 B-3 擋 A-0301）
   const mainAvail = mine.find(q => q.id.startsWith('A-') && !state.questState[q.id] &&
     termSatisfied(q.term_enable));
@@ -1072,18 +1125,32 @@ function drawDialog() {
   ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3;
   ctx.strokeRect(40, VIEW_H - 110, W - 80, 100);
   if (line.who === 'santa') drawImg(ui('panel-santa'), 52, VIEW_H - 100);
-  ctx.fillStyle = '#fff'; ctx.font = '18px "Microsoft JhengHei",sans-serif';
-  wrapText(line.text || '', 120, VIEW_H - 78, W - 190, 24);
+  ctx.fillStyle = '#fff';
+  // 第十三輪 N05/N06：長句縮字寬不溢出框、選項列依文字行數下移不重疊
+  let fontPx = 18, lines = 0;
+  do { ctx.font = fontPx + 'px "Microsoft JhengHei",sans-serif';
+       lines = countWrap(line.text || '', W - 190); fontPx--; }
+  while (lines > 3 && fontPx >= 13);
+  wrapText(line.text || '', 120, VIEW_H - 82, W - 190, 22);
   const last = d.idx >= d.lines.length - 1;
   if (last && d.choice) {
     ctx.font = 'bold 17px "Microsoft JhengHei",sans-serif';
+    const optY = Math.min(VIEW_H - 52, VIEW_H - 82 + lines * 22 + 24); d._optY = optY;
     d.choice.options.forEach((t, i) => {
-      const y = VIEW_H - 52 + i * 26;
+      const y = optY + i * 26;
       ctx.fillStyle = 'rgba(255,215,106,0.18)';
       ctx.fillRect(112, y - 19, W - 224, 24);
       ctx.fillStyle = '#ffd76a'; ctx.fillText(t, 120, y);
     });
   }
+}
+function countWrap(text, maxW) {
+  let line = '', n = 1;
+  for (const ch of text.replace(/\n/g, '')) {
+    if (ctx.measureText(line + ch).width > maxW) { n++; line = ch; }
+    else line += ch;
+  }
+  return n;
 }
 function wrapText(text, x, y, maxW, lh) {
   let line = '', yy = y;
@@ -1115,7 +1182,11 @@ function giveItem(id) {
   }
   const slotIdx = slotIndexOf(info);
   // 面板格被佔時舊道具進背包暫存，不遺失（A230 部分：900格背包 UI 未做）
-  if (state.slots[slotIdx] && state.slots[slotIdx] !== id)
+  if (state.slots[slotIdx] === id) {
+    state.backpack.push(id); // 第十三輪 B135：同 id 重複取得入 900 背包不遺失
+    showMessage('拿到' + info.name + '（背包）'); sfxId(21); return;
+  }
+  if (state.slots[slotIdx])
     state.backpack.push(state.slots[slotIdx]);
   state.slots[slotIdx] = id;
   showMessage('拿到' + info.name + '（面板 ' + (slotIdx + 1) + '）');
@@ -1156,8 +1227,8 @@ function useSlot(i) {
     // 誘餌物件落地（A221）：落點為前方約2格（飛行/落點證據不足，推定明標）；
     // 怪物以自身感知半徑偵測誘餌，sfx17 為落地音
     const [fx,fy]=DIR_VEC[state.player.dir];
-    const fl=Math.hypot(fx,fy)||1;
-    const lx=state.player.x+fx/fl*64, ly=state.player.y+fy/fl*32;
+    // 第十三輪 B090：前方 2 格 GP（64GP 沿等角軸），舊公式僅約45GP且偏斜
+    const lx=state.player.x+fx*64, ly=state.player.y+fy*64;
     state.lures.push({ x:lx, y:ly, t:info.v2, id });
     showMessage('丟出' + info.name + '引誘怪物'); sfxId(17);
   }
@@ -1203,12 +1274,10 @@ function drawShop() {
   state.shop.goods.forEach((it, i) => {
     const y = 150 + i * 34;
     if (y > 410) return;
-    drawIconFit(iconPath(it.icon), 128, y-6, 30);
-    const held = state.slots.includes(it.id) || state.backpack.includes(it.id);
+    // 第十三輪 S03：原版清單格式 %d.%s%3d（0x485cb4），無圖示/已持有/元/▶
     ctx.fillStyle = i === state.shop.sel ? '#ffd76a' : '#fff';
-    ctx.fillText((i === state.shop.sel ? '▶' : '　') + (i + 1) + '.' + it.name +
-                 (held ? '（已持有）' : ''), 150, y);
-    ctx.fillText(it.price + ' 元', 440, y);
+    ctx.fillText((i + 1) + '.' + it.name, 150, y);
+    ctx.fillText(String(it.price).padStart(3, ' '), 440, y);
   });
   ctx.fillStyle = '#ffd76a'; ctx.font = '15px sans-serif';
   ctx.fillText('Enter 購買（金幣須大於價格）　Esc／B 離開', 140, 430);
@@ -1396,7 +1465,7 @@ function updateGame(dt) {
       else if (state.click) { // 點選項列（C051）
         const c=state.click; state.click=null;
         d.choice.options.forEach((t,i)=>{
-          const y=VIEW_H-52+i*26;
+          const y=(d._optY||VIEW_H-52)+i*26;
           if(c.x>=112&&c.x<=W-112&&c.y>=y-19&&c.y<=y+5) pick=i;
         });
       }
@@ -1513,27 +1582,35 @@ function updateGame(dt) {
   if (p.attackT > 0) p.attackT -= dt;
   // 空白鍵：對話（3格）/ 開門 / 攻擊
   if (pressed('Space') || pressed('Enter')) {
-    const npc = state.ents.find(e => !e.isMonster && dist(e, p) <= 3 * CELL);
+    // 第十三輪 N01：最近 NPC（原版前方點命中路徑未定位，近似明標，治 find-first 找錯人）
+    const npc = state.ents.filter(e => !e.isMonster && dist(e, p) <= 3 * CELL)
+      .sort((a,b)=>dist(a,p)-dist(b,p))[0];
     if (npc) { talkTo(npc); return; }
     // 拉把：開啟其連結的對應門（複合名多門，A251/B108/B150）
     const lever = state.levers.filter(l=>gpDist(l,p)<=3*CELL)
       .sort((a,b)=>gpDist(a,p)-gpDist(b,p))[0];
     if (lever) {
-      let opened=0;
-      lever.targets.forEach(dr=>{ if(!dr.opened){dr.opened=true;clearDoorAlt(dr);opened++;} });
-      showMessage(opened ? '拉動拉把，門開了' : '拉動拉把');
+      lever.on = !lever.on;
+      lever.targets.forEach(dr=>{
+        dr.opened = lever.on;
+        if (lever.on) clearDoorAlt(dr); else restoreDoorAlt(dr);
+      });
+      showMessage(lever.on ? '拉動拉把，門開了' : '拉動拉把，門關上了');
       sfxId(12); return;
     }
-    const door = state.doors.filter(dr => !dr.opened && gpDist(dr,p) <= 3*CELL)
+    const door = state.doors.filter(dr => gpDist(dr,p) <= 3*CELL)
       .sort((a,b)=>gpDist(a,p)-gpDist(b,p))[0];
     if (door) {
-      if (door.keyDoor) {
+      if (door.opened && (door.keyDoor || door.leverDoor)) { /* 已開不重複 */ }
+      else if (door.keyDoor) {
         if (state.keyCount > 0) {
           state.keyCount--; door.opened = true; clearDoorAlt(door);
           showMessage('用金鑰匙打開了門'); sfxId(13);
         } else { showMessage('這是鑰匙門，需要金鑰匙'); sfxId(18); } // 開門失敗提示音（0x42dfb0，第九輪）
       } else if (door.leverDoor) {
         showMessage('這道門要由拉把開啟'); sfxId(18); // bar 提示音 ID18（0x42dfd0，第九輪更正舊 ID12）
+      } else if (door.opened) {
+        door.opened = false; restoreDoorAlt(door); showMessage('關上了門'); sfxId(11);
       } else {
         door.opened = true; clearDoorAlt(door); showMessage('打開了門'); sfxId(11);
       }
@@ -1547,19 +1624,19 @@ function updateGame(dt) {
       const wv = WEAPON_VIS[info.v1] || {dur:0.875};
       state.attackCdT = wv.dur; p.attackT = wv.dur; p.attackDur = wv.dur;
       const ranged = info.kind === 'ranged';
-      const range = (ranged ? 8 : 3) * CELL; // 已證實
+      const range = (ranged ? 8 : 1) * CELL; // 第十三輪 B110：近戰命中 Chebyshev≤1格（CountAttackTo 0x446d30），3格僅搜尋半徑
       if (ranged) sfxId(15);
       else { if (info.v1 === 3) sfxId(20); sfxId(6); }
       // 單體扇形：GP 半徑 + 角度≤80°；遠程前方2格外（r3 §3.3，A235）
       const target = state.ents.filter(e=>e.isMonster && e.state!=='dead' &&
-          gpDist(e,p)<=range && (!ranged || gpDist(e,p)>2*CELL) &&
+          (ranged ? gpDist(e,p)<=range : gpCheb(e,p)<=CELL) && (!ranged || gpDist(e,p)>2*CELL) &&
           angleCos(p.dir,p,e) >= Math.cos(80*Math.PI/180))
         .sort((a,b)=>gpDist(a,p)-gpDist(b,p))[0];
       if (target) {
         target.stunT = Math.max(target.stunT,
           ((target.recLo||3500) + Math.random() * ((target.recHi||6000)-(target.recLo||3500))) / 1000); // 第21/22欄（第九輪）
-        const ms = MON_SOUND[target.base]; if (ms) sfxId(ms[3]);
-        target.state = 'stun';
+        const ms = MON_SOUND[target.base]; if (ms) sfxId(ms[3], target);
+        target.state = 'stun'; target.weaponSleep = true; // B084 attacker 非空永遠 sleep1112
         showMessage(ranged ? '怪物睡著了' : '怪物被打暈了');
       }
     }
@@ -1589,7 +1666,7 @@ function updateGame(dt) {
   // 襪子放禮物（+100元、音效6，已證實）
   state.socks.forEach(s => {
     if (!s.done && state.presents > 0 && gpDist(s, p) <= 2 * CELL) { // GP 度量（C0568）
-      s.done = true; state.presents--; state.socksDone++; state.money += 100;
+      s.done = true; clearSockAlt(s); state.presents--; state.socksDone++; state.money += 100;
       showMessage('把禮物放進襪子（' + state.socksDone + '/' + state.socksTotal + '）金幣+100');
       sfxId(16); // 放襪子（已證實，6是攻擊音）
       if (state.socksDone >= state.socksTotal && state.socksTotal > 0) { finishMap(true); return; }
@@ -1619,7 +1696,7 @@ function updateGame(dt) {
   state.lures = state.lures.filter(l=>{ l.t-=dt; return l.t>0; });
   updateEnts(dt);
   updateStateMusic(dt);
-  if (state.hp <= 0 && !p.dead) { p.dead = true; p.deadT = 1.0; sfxId(19); }
+  if (state.hp <= 0 && !p.dead) { state.hp = 0; p.dead = true; p.deadT = 5.0; sfxId(19); } // B151 原版5000ms轉場 0x4258bc
   // 第十輪 C0496：播 SANTdeat 死亡動作約 1 秒再結算（時長推定明標）
   if (p.dead && p.deadT > 0) { p.deadT -= dt; if (p.deadT <= 0) finishMap(false); }
 }
@@ -1631,20 +1708,23 @@ function canDetect(e, dt = 0) {
   if (!lineFree(e, p, 60)) { e.wakeT = 0; return false; }
   const disguised = !!state.disguise;
   const dInfo = disguised ? ITEM_INFO[state.disguise] : null;
+  const busy = p.attackT > 0 || state.pushing; // 攻擊/推箱等其他 situation
   if (e.state === 'sleep') {
-    // 站立/躡腳/偽裝不吵醒；否則須持續達第25欄（500ms）
-    if (!p.moving || p.tiptoe || disguised) { e.wakeT = 0; return false; }
+    // B057：攻擊/推箱等非移動動作亦吵醒；站立/躡腳/偽裝不吵醒
+    if ((!p.moving && !busy) || p.tiptoe || disguised) { e.wakeT = 0; return false; }
     e.wakeT = (e.wakeT || 0) + dt;
     if (e.wakeT * 1000 < (e.wakeMs || 500)) return false;
     return true;
   }
+  if (p.tiptoe) // B055：躡腳 situation4 只查90°（含偽裝2）
+    return angleCos(e.dir,e,p) >= Math.cos(Math.PI/4);
   if (disguised) {
-    if (!p.moving) return false; // 站立偽裝不暴露
-    if (dInfo && dInfo.v1 % 2 === 0) return false; // 偽裝2移動不暴露
-    // 偽裝1移動暴露但查 90°
+    if (!p.moving && !busy) return false; // 站立偽裝不暴露
+    if (dInfo && dInfo.v1 % 2 === 0 && !busy) return false; // 偽裝2移動不暴露
     return angleCos(e.dir,e,p) >= Math.cos(Math.PI/4);
   }
-  if (p.moving && !p.tiptoe) return true; // 正常移動不查角度（第九輪更正）
+  if (busy) return true; // B053 攻擊/推箱不查角度
+  if (p.moving) return true; // 正常移動不查角度（第九輪更正）
   // 站立/躡腳查 90°（situation13 的 45° 語意未解，不實作）
   return angleCos(e.dir,e,p) >= Math.cos(Math.PI/4);
 }
@@ -1666,7 +1746,7 @@ function updateEnts(dt) {
     if (e.stunT > 0) {
       e.stunT -= dt;
       // 第九輪：到期直接轉追擊攻擊者（state7 handler 0x419cf0），非回巡邏
-      if (e.stunT <= 0) { e.state = 'chase'; e.longT = 0;
+      if (e.stunT <= 0) { e.weaponSleep=false; e.state = 'chase'; e.longT = 0;
         e.longDur = (e.longLo + Math.random()*(e.longHi-e.longLo))/1000; }
       return;
     }
@@ -1675,7 +1755,7 @@ function updateEnts(dt) {
       e.lureT -= dt;
       if (e.lurePos && gpCheb(e,e.lurePos) > CELL)
         moveEntToward(e, e.lurePos, (MON_SPEED[e.base]||[40,160])[1]*dt);
-      if (e.lureT <= 0 || !state.lures.length) e.state = 'patrol';
+      if (e.lureT <= 0 || !state.lures.length) e.state = e.initState || 'patrol';
       return;
     }
     // AI 輪詢間隔 = Monster.txt 第26欄 ms（已證實欄位）
@@ -1688,7 +1768,8 @@ function updateEnts(dt) {
         e.state='lured'; e.lureT=lure.t; e.lurePos={x:lure.x,y:lure.y};
       } else if (canDetect(e, e.pollMs / 1000)) {
         if (e.state === 'sleep') { showMessage('怪物醒了！'); }
-        if (e.state !== 'chase') { const ms = MON_SOUND[e.base]; if (ms) sfxId(ms[2]); }
+        if (e.state !== 'chase') { const ms = MON_SOUND[e.base]; if (ms) sfxId(ms[2], e);
+          e.longT = 0; e.longDur = (e.longLo + Math.random()*(e.longHi-e.longLo))/1000; } // B075 偵測重置長週期
         e.state = 'chase';
       } else if (e.state === 'chase' && d > e.sight) e.state = 'patrol';
       // 活動範圍 ranges：玩家離開擴張範圍失去目標（A216 部分）
@@ -1700,10 +1781,21 @@ function updateEnts(dt) {
       }
     }
     if (e.state === 'sleep' || e.state === 'ritual') return;
+    if (e.state === 'idle') {
+      // B027 第27欄 idle 站立後轉巡邏；寶寶 idle 轉 sleep（0x41d380）
+      e.idleT = (e.idleT || 0) + dt;
+      if (e.idleT * 1000 >= (e.idleMs || 1500)) {
+        e.idleT = 0;
+        e.state = ['abob','babd','babs'].includes(e.base) ? 'sleep' : 'patrol';
+      }
+      return;
+    }
     if (e.state === 'chase') {
+      if (p.dead) { e.state = e.initState || 'patrol'; e.astarPath = null; return; } // B073 目標死亡放棄
+      if (d > e.sight) { e.state = e.initState || 'patrol'; e.astarPath = null; return; } // B070 放棄不待輪詢
       e.chaseT = (e.chaseT||0) + dt;
       // 第九輪追擊放棄：偽裝站立（0x419085）；距離>感知在輪詢處理
-      if (state.disguise && !p.moving) { e.state = 'patrol'; e.astarPath = null; return; }
+      if (state.disguise && !p.moving) { e.state = e.initState || 'patrol'; e.astarPath = null; return; }
       // 第九輪長週期停頓（第17/18欄 8-10秒，停第19/20欄 0.8-1.8秒，0x41915e）
       if (e.pauseT > 0) { e.pauseT -= dt; return; }
       e.longT = (e.longT || 0) + dt;
@@ -1718,18 +1810,19 @@ function updateEnts(dt) {
       // 以站位+同傷害/冷卻近似）；帶外追擊、帶內停步攻擊
       const inBand = e.type2 && e.bandHi>0 &&
         d > e.bandLo*CELL && d <= e.bandHi*CELL; // 第九輪移除多餘 d>3格（audit_b §2.4）
-      if (!inBand) moveEntToward(e, p, (MON_SPEED[e.base]||[40,160])[1]*dt);
+      if (!inBand || (inBand && !lineFree(e,p,32)))
+        moveEntToward(e, p, (MON_SPEED[e.base]||[40,160])[1]*dt); // B080 帶內視線不通改追擊
       else e.dir = dirFromDelta(p.x-e.x, p.y-e.y);
       // 近戰觸發 GP Chebyshev ≤1格、命中 GP半徑3格角度≤80°（A218）
       const meleeTrig = gpCheb(e,p) <= CELL;
-      if ((meleeTrig || inBand) && e.atkCdT <= 0 && e.atk > 0) {
+      if ((meleeTrig || (inBand && lineFree(e,p,32))) && e.atkCdT <= 0 && e.atk > 0) {
         e.atkCdT = (e.atkLo + Math.random() * (e.atkHi - e.atkLo)) / 1000;
         const hit = inBand ? lineFree(e,p,32) // 中距視線門檻32（第九輪）
           : (d <= 3*CELL && angleCos(e.dir,e,p) >= Math.cos(80*Math.PI/180));
         if (hit) {
-          state.hp -= e.atk;
+          state.hp = Math.max(0, state.hp - e.atk);
           showMessage('被怪物攻擊！生命 -' + e.atk);
-          const ms = MON_SOUND[e.base]; if (ms) sfxId(ms[0]);
+          const ms = MON_SOUND[e.base]; if (ms) sfxId(ms[0], e);
           sfxId(23); // 玩家受傷（已證實）
         }
       }
@@ -1740,6 +1833,14 @@ function updateEnts(dt) {
       const target = e.path[e.pathIdx % e.path.length];
       if (Math.hypot(target[0] - e.x, target[1] - e.y) < 40) e.pathIdx++;
       else moveEntToward(e, { x: target[0], y: target[1] }, (MON_SPEED[e.base]||[40,160])[0]*dt);
+    } else {
+      // B066 無路徑點：action rect 隨機點巡邏（GetRandPos96 0x419500，範圍近似明標）
+      if (!e.randTarget || Math.hypot(e.randTarget.x-e.x, e.randTarget.y-e.y) < 40) {
+        const a = Math.random()*Math.PI*2, r = 96 + Math.random()*96;
+        e.randTarget = { x: e.path[0][0] + Math.cos(a)*r, y: e.path[0][1] + Math.sin(a)*r/2 };
+        if (blocked(e.randTarget.x, e.randTarget.y)) e.randTarget = null;
+      }
+      if (e.randTarget) moveEntToward(e, e.randTarget, (MON_SPEED[e.base]||[40,160])[0]*dt);
     }
   });
 }
@@ -1815,8 +1916,10 @@ function openGameMenu() {
 function drawGame(showUi=true) {
   const m = state.map, p = state.player;
   const [ppx, ppy] = placeToPixel(p.x, p.y);
-  state.cam.x = ppx - W / 2;
-  state.cam.y = ppy - VIEW_H / 2;
+  // 第十三輪接縫細線（使用者手機回報）：相機取整，靜態磚/物件目的座標
+  // 全整數，避免手機 GPU 小數座標邊緣 AA 透出黑底格線（work/r13/seam_fix.md）
+  state.cam.x = Math.round(ppx - W / 2);
+  state.cam.y = Math.round(ppy - VIEW_H / 2);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, VIEW_H);
   const atlas = img('image/map/' + state.mapCode + '.png');
   if (atlas.complete && atlas.naturalWidth && m.layers) {
@@ -1855,7 +1958,7 @@ function drawGame(showUi=true) {
   // 舊版 depth=WP y 單一排序：玩家站牆/門東北側端（物件偏移 +96,+16）時
   // 整面牆 sprite 蓋掉玩家右半身（穿模）；原版 cover 半平面不成立不重畫。
   // altitude/footprint 不參與繪製（證實），物件格=placement AP 格。
-  const doneSockObjs = new Set(state.socks.filter(s => s.done).map(s => s.objIdx));
+  const doneSockObjs = new Set(); // 第十三輪：完成襪畫 frame1 不移除
   const apOf = (x, y) => wpToAP(x, y);
   const cellGP = (apx, apy) => [32 * apx + 16 * (apy & 1) + 16 * apy,
                                  32 * apx + 16 * (apy & 1) - 16 * apy]; // APtoGP 0x10066050
@@ -1874,6 +1977,10 @@ function drawGame(showUi=true) {
   // image/map/<code>_open.png、def.rect1/ax1/ay1。
   const openAtlas = img('image/map/' + state.mapCode + '_open.png');
   const usedBoxObjs = new Set(state.boxes.filter(b => b.used).map(b => b.objIdx));
+  // 第十三輪 B16-B31：門/拉把 status=1 畫 frame1（同容器機制）
+  state.doors.forEach(dr => { if (dr.opened && dr.objIdx >= 0) usedBoxObjs.add(dr.objIdx); });
+  state.levers.forEach(l => { if (l.on && l.objIdx >= 0) usedBoxObjs.add(l.objIdx); });
+  state.socks.forEach(sk => { if (sk.done) usedBoxObjs.add(sk.objIdx); });
   // RenderMask 真身（第十二輪證實）：遮罩面 SetOpacity(50,白,0) 在
   // Sys2D 0x10028630 把 (x+y) 奇格填白、SetColorKey(白) 使白格透明，
   // 疊到精靈暫存面後以黑為色鍵貼回——即棋盤網點穿孔，不是灰色 alpha。
@@ -1892,9 +1999,15 @@ function drawGame(showUi=true) {
     const sx = d.px - state.cam.x, sy = d.py - state.cam.y;
     const opened = usedBoxObjs.has(d.idx) && def.rect1 &&
                    openAtlas.complete && openAtlas.naturalWidth;
-    const src = opened ? openAtlas : atlas;
-    const r = opened ? def.rect1 : def.rect;
-    const ax = opened ? def.ax1 : def.ax, ay = opened ? def.ay1 : def.ay;
+    // 第十三輪 A55/F12：f12(SetSpeed)>0 物件依原版 GetCurFrame 播幀
+    // （每 1000/f12 ms 進幀循環，Sys2D 0x1001e180）
+    const animF = (!opened && def.anim && def.f12 &&
+                   openAtlas.complete && openAtlas.naturalWidth)
+      ? def.anim[Math.floor(state.time * def.f12) % def.anim.length] : null;
+    const src = (opened || animF) ? openAtlas : atlas;
+    const r = opened ? def.rect1 : animF ? animF : def.rect;
+    const ax = opened ? def.ax1 : animF ? animF[4] : def.ax;
+    const ay = opened ? def.ay1 : animF ? animF[5] : def.ay;
     if (!clipRect) {
       ctx.drawImage(src, r[0], r[1], r[2], r[3], sx - ax, sy - ay, r[2], r[3]);
       return;
@@ -1918,8 +2031,11 @@ function drawGame(showUi=true) {
   };
   // 靜態層：objects 全畫在動態之下
   objList.forEach(d => {
-    if (d.px < state.cam.x - 300 || d.px > state.cam.x + W + 300 ||
-        d.py < state.cam.y - 300 || d.py > state.cam.y + VIEW_H + 300) return;
+    const def = m.defs[d.o[0]];
+    if (!def || !def.rect) return;
+    const ox = d.px - def.ax, oy = d.py - def.ay; // A56 以 sprite rect 相交剔除
+    if (ox + def.rect[2] < state.cam.x || ox > state.cam.x + W ||
+        oy + def.rect[3] < state.cam.y || oy > state.cam.y + VIEW_H) return;
     drawObj(d, null);
   });
   // AP 格索引供 cover 掃描（窗 apx±3、apy+1..+15）
@@ -1974,13 +2090,14 @@ function drawGame(showUi=true) {
         else if (e.state === 'stun') {
           const stunAct = {abor:'abordizz0000',deat:'deatclub0000',ddog:'ddogclub0000',
             pigg:'piggdizz0000',shar:'sharelec0000',swel:'swelelec0000'}[e.base];
-          action = stunAct || e.base + 'slee0000'; // seq1111 暈眩（第八輪）
+          action = e.weaponSleep ? e.base + 'slee0000'
+            : (stunAct || e.base + 'slee0000'); // B084 武器命中 sleep1112
         }
         else if (e.state === 'chase' || e.state === 'lured') action = e.base + 'chas0000';
         else if (e.state === 'ritual') // 第十輪 C0494：儀式怪用 danc/wors 動作圖
           action = e.base + (/worship/.test(e.name) ? 'wors0000' : 'danc0000');
         else action = e.base + 'walk0000';
-      } else if (state.dialog && state.dialog.speaker === e.base &&
+      } else if (state.dialog && state.dialog.speaker === e.name &&
                  D.chars[e.base] && D.chars[e.base][e.base + 'talk0000'])
         action = e.base + 'talk0000'; // 第十輪 C0495：對話中播 talk（觸發時機推定）
       else if (e.path.length > 1) action = e.base + 'walk0000';
@@ -2005,14 +2122,24 @@ function drawGame(showUi=true) {
       // 第八輪映射：攻擊 bbba（seq1101，非 stab 站立環視）、移動 runa
       // （seq1011）/躡腳 walk（seq1014）、站立 staa idle 幀序、偽裝站立專用圖
       if (p.dead) drawChar('SANT', 'SANTdeat0000', p.dir,
-        Math.floor((1.0 - Math.max(0, p.deadT || 0)) * 8), sx, sy);
+        Math.floor((5.0 - Math.max(0, p.deadT || 0)) * 8), sx, sy);
       else if (state.disguise) {
-        const base = state.disguise === 'dino' ? 'dino' :
-                     state.disguise === 'scare' ? 'scar' : 'santba';
-        const act = base === 'santba'
-          ? (p.moving ? 'santbaru0000' : 'santbast0000')
-          : base + (p.moving ? 'walk0000' : 'stop0000');
-        drawChar('SANT', act, p.dir, p.moving ? p.frame : Math.floor(state.time * 6), sx, sy);
+        // B097-100 偽裝外觀逐種：stree stst/stwa、snow shso/shwa、
+        // wbox bost/bowa、paint scst/scwa（seq1201-1214）
+        const DISG = { stree:['SANTstst0000','SANTstwa0000'],
+          snow:['SANTshso0000','SANTshwa0000'], wbox:['SANTbost0000','SANTbowa0000'],
+          paint:['SANTscst0000','SANTscwa0000'] };
+        if (DISG[state.disguise]) {
+          drawChar('SANT', DISG[state.disguise][p.moving?1:0], p.dir,
+            p.moving ? p.frame : Math.floor(state.time * 6), sx, sy);
+        } else {
+          const base = state.disguise === 'dino' ? 'dino' :
+                       state.disguise === 'scare' ? 'scar' : 'santba';
+          const act = base === 'santba'
+            ? (p.moving ? 'santbaru0000' : 'santbast0000')
+            : base + (p.moving ? 'walk0000' : 'stop0000');
+          drawChar('SANT', act, p.dir, p.moving ? p.frame : Math.floor(state.time * 6), sx, sy);
+        }
       } else if (p.attackT > 0) {
         const wv = weaponVis() || {attack:'SANTbbba0000',fps:8,dur:0.875};
         drawChar('SANT', wv.attack, p.dir,
@@ -2117,7 +2244,10 @@ function drawResults() {
   drawImg(ui('result-back'), 13, 9);
   drawImg(ui(['rgood','rsoso','rbad'][grade]+'000'+(1+Math.floor(state.time*2)%2)), 13, 9);
   const total=Math.min(7,r.total||0), done=Math.min(total,r.socks||0);
-  for (let i=0;i<total;i++) {
+  // H29 原版每1000ms逐一顯示襪子/寶寶
+  if (!r._t0) r._t0 = state.time;
+  const shown = Math.min(total, Math.floor(state.time - r._t0) + 1);
+  for (let i=0;i<shown;i++) {
     const sf=Math.floor(state.time*6+i)%6;
     ctx.save(); if(i>=done) ctx.globalAlpha=0.35;
     drawImg(ui('sock'+(i+1)+'-000'+sf), 178+i*63, 9, 63, 197);
@@ -2128,15 +2258,18 @@ function drawResults() {
   const area=(r.mapCode||'0101').slice(0,2);
   const baby = area==='02' ? ['baby03',147,294,65] :
                area==='03' ? ['baby02',161,288,64] : ['baby01',163,290,64];
-  for (let i=0;i<total;i++) {
+  for (let i=0;i<shown;i++) {
     ctx.save(); if(i>=done) ctx.globalAlpha=0.35;
     drawImg(ui(baby[0]+'-000'+(Math.floor(state.time*6+i)%7)), baby[1]+i*baby[3], baby[2]);
     ctx.restore();
   }
-  if (grade===0) drawImg(ui('happy-000'+(Math.floor(state.time*6)%8)), 22, 135, 143, 227);
-  else if (grade===1) drawImg(ui('santa-0000'), 22, 135, 143, 227);
-  else drawImg(ui('unhappy-000'+(Math.floor(state.time*6)%5)), 22, 135, 143, 227);
-  drawImg(ui('enter-000'+(Math.floor(state.time*2)%2)), 15, 376, 148, 42);
+  // H30/H31 Finish MRF：聖誕老人 0,99 188x300（區間微差）、enter 逐區座標
+  const santaPos = area==='02' ? [1,101] : area==='03' ? [1,103] : [0,99];
+  const enterPos = area==='02' ? [16,384] : area==='03' ? [16,386] : [15,376];
+  if (grade===0) drawImg(ui('happy-000'+(Math.floor(state.time*6)%8)), santaPos[0], santaPos[1], 188, 300);
+  else if (grade===1) drawImg(ui('santa-0000'), santaPos[0], santaPos[1], 188, 300);
+  else drawImg(ui('unhappy-000'+(Math.floor(state.time*6)%5)), santaPos[0], santaPos[1], 188, 300);
+  drawImg(ui('enter-000'+(Math.floor(state.time*2)%2)), enterPos[0], enterPos[1], 148, 42);
 }
 function saveGame(slot) {
   snapshotMapState();
@@ -2183,11 +2316,17 @@ function loadGame(slot) {
   state.mapState=(d.mapState&&typeof d.mapState==='object')?d.mapState:{};
   state.keyCount=Math.max(0,num(d.keyCount,d.hasKey?1:0));
   state.progress=PROGRESS_ORDER.includes(d.progress)?d.progress:'0000';
-  state.arrive=Array.isArray(d.arrive)?d.arrive.filter(a=>typeof a==='string'):[]; // 舊存檔無 arrive 則空集合（明標不以 visited 推導）
-  state.questState=(d.questState&&typeof d.questState==='object')?d.questState:{};
-  state.inventory=(d.inventory&&typeof d.inventory==='object')?d.inventory:{};
-  state.introSeen=(d.introSeen&&typeof d.introSeen==='object')?d.introSeen:{};
-  state.visited=(d.visited&&typeof d.visited==='object')?d.visited:{};
+  // V11 逐欄 schema 驗證，防 arrive=["9999"] 使 P 爆炸等損壞存檔
+  const validCodes = Object.keys(D.maps);
+  state.arrive=Array.isArray(d.arrive)?d.arrive.filter(a=>validCodes.includes(a)):[];
+  const cleanObj=(o,ok)=>{ const r={}; if(o&&typeof o==='object')
+    Object.keys(o).forEach(k=>{ if(ok(k,o[k])) r[k]=o[k]; }); return r; };
+  state.questState=cleanObj(d.questState,(k,v)=>QUEST_BY_ID[k]&&
+    ['active','done','given'].includes(v));
+  state.inventory=cleanObj(d.inventory,(k,v)=>ITEM_INFO[k]&&isFinite(v)&&v>=0);
+  state.introSeen=cleanObj(d.introSeen,(k,v)=>QUEST_BY_ID[k]&&!!v);
+  state.visited=cleanObj(d.visited,(k,v)=>validCodes.includes(k)&&!!v);
+  state.mapState=cleanObj(state.mapState,k=>validCodes.includes(k));
   state.barDisabled=!!d.barDisabled; state.freeSlots=Math.max(0,num(d.freeSlots,0));
   if (d.volumes) ['music','env','action'].forEach(k=>{
     if(isFinite(d.volumes[k])) volumes[k]=Math.max(0,Math.min(10,d.volumes[k])); });
