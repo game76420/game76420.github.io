@@ -13,13 +13,13 @@ input { user-select: text; -webkit-user-select: text; }
 /* ---------- 選單 ---------- */
 #menu {
   flex: 1; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 18px; padding: 20px 14px;
+  justify-content: center; gap: 18px; padding: 16px 8px;
   background: linear-gradient(#7fd4ff 0%, #1a6fd4 18%, #063a8f 42%, #021a4d 75%, #000818 100%);
 }
 #menu h1 { margin: 0; font-size: clamp(26px, 6vw, 40px); letter-spacing: .2em; text-shadow: 0 2px 8px #000a; }
-.cards { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; width: 100%; max-width: 920px; }
+.cards { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; width: 100%; max-width: none; }
 .card {
-  flex: 1 1 300px; max-width: 440px; cursor: pointer; text-align: center;
+  flex: 1 1 300px; max-width: none; cursor: pointer; text-align: center;
   background: rgba(2, 16, 48, .82); color: #eaf2ff;
   border: 2px solid #4da3ff; border-radius: 14px; padding: 18px 14px 16px;
   display: flex; flex-direction: column; align-items: center; gap: 8px;
@@ -30,32 +30,43 @@ input { user-select: text; -webkit-user-select: text; }
   width: 100%; min-height: 92px; display: flex; align-items: center; justify-content: center;
   background: #000; border-radius: 8px; padding: 8px;
 }
-.card-img img { max-width: 100%; max-height: 120px; image-rendering: pixelated; }
+.card-img img { max-width: 100%; max-height: min(160px, 24dvh); image-rendering: pixelated; }
 .card-title { font-size: 26px; font-weight: 700; }
 .card-sub { color: #9fd0ff; font-size: 14px; }
 .card-desc { color: #d6e8ff; font-size: 15px; line-height: 1.5; }
 .menu-note { max-width: 860px; text-align: center; color: #cfe6ff; font-size: 14px; line-height: 1.7; margin: 0; }
 
 /* ---------- 遊戲 ---------- */
-#stage { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+/* 第六輪：畫面等比放最大、左右不留縫隙（橫豎都是）。
+   頂列改半透明疊加不佔高度，畫布以視窗寬高雙上限等比撐到最大：
+   寬度先到頂時左右貼齊（無縫）；4:3 畫面在寬螢幕高度先到頂時，
+   左右只剩比例必然的最小留邊（不拉伸變形、不裁切 HUD）。 */
+#stage { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 #stage[hidden], #menu[hidden] { display: none; }
 #topbar {
-  display: flex; align-items: center; gap: 8px; padding: 6px 10px;
-  background: #02102e; flex: 0 0 auto;
+  position: absolute; top: 0; left: 0; right: 0; z-index: 10;
+  display: flex; align-items: center; gap: 8px;
+  padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right))
+           6px calc(10px + env(safe-area-inset-left));
+  background: transparent; pointer-events: none;
 }
 #topbar button {
-  background: #0a2a66; color: #eaf2ff; border: 1px solid #4da3ff;
+  pointer-events: auto;
+  background: rgba(10, 42, 102, .72); color: #eaf2ff; border: 1px solid rgba(77, 163, 255, .85);
   border-radius: 8px; padding: 8px 14px; font-size: 15px; cursor: pointer; font-family: inherit;
 }
-#game-title { flex: 1; text-align: center; font-weight: 700; font-size: 17px; }
+#game-title {
+  flex: 1; text-align: center; font-weight: 700; font-size: 17px;
+  text-shadow: 0 1px 4px #000, 0 0 10px #000c;
+}
 #canvas-wrap {
   flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
   position: relative; background: #000;
 }
 #game {
   image-rendering: pixelated; image-rendering: crisp-edges;
-  width: min(100%, calc((100dvh - 64px) * var(--ar, 1.3333)));
-  height: auto; max-height: 100%;
+  width: min(100vw, calc(100dvh * var(--ar, 1.3333)));
+  height: auto; max-height: 100dvh;
   touch-action: none; user-select: none; -webkit-user-select: none;
 }
 #overlay {
@@ -171,7 +182,7 @@ input { user-select: text; -webkit-user-select: text; }
 @media (orientation: portrait) and (max-width: 900px) {
   #menu {
     justify-content: flex-start; gap: 12px;
-    padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+    padding: calc(14px + env(safe-area-inset-top)) 8px calc(14px + env(safe-area-inset-bottom));
   }
   #menu h1 { font-size: 28px; }
   .cards { flex: 1; flex-direction: column; flex-wrap: nowrap; gap: 12px; min-height: 0; }
@@ -181,8 +192,12 @@ input { user-select: text; -webkit-user-select: text; }
   .card-title { font-size: 24px; }
   .menu-note { font-size: 13px; line-height: 1.6; }
 
-  /* 頂列精簡；選單/暫停移到控制區底部中央（小顆），頂列只留標題與音效 */
-  #topbar { padding: calc(4px + env(safe-area-inset-top)) 8px 4px; gap: 6px; }
+  /* 頂列精簡（豎版回到流內排在畫面上方，不疊遊戲）；
+     選單/暫停移到控制區底部中央（小顆），頂列只留標題與音效 */
+  #topbar {
+    position: static; background: #02102e; pointer-events: auto;
+    padding: calc(4px + env(safe-area-inset-top)) 8px 4px; gap: 6px;
+  }
   #topbar button { padding: 6px 10px; font-size: 14px; min-height: 40px; }
   #btn-menu, #btn-pause { display: none; }
   #game-title { font-size: 15px; white-space: nowrap; overflow: hidden; text-align: left; }
@@ -214,15 +229,15 @@ input { user-select: text; -webkit-user-select: text; }
   #touch-center { bottom: calc(16px + env(safe-area-inset-bottom)); }
 }
 
-/* ---------- 手機橫版（第四輪：GBA 式兩側排列） ----------
-   螢幕置中佔中央，圓形搖桿在左側、圓形按鈕在右側，
-   控制區與螢幕同高分居兩側；底部中央小顆選單/暫停。
-   只有排列與比例，無遊戲機外觀。 */
+/* ---------- 手機橫版（第六輪：畫面等比放最大、控制疊加） ----------
+   取消左右控制區佔寬：畫布以視窗寬高雙上限等比撐到最大，
+   圓形搖桿/圓鈕改半透明疊加在畫面左右下角（排列位置不變），
+   選單/暫停小鈕疊底部中央、音效疊右上角。無遊戲機外觀。 */
 @media (orientation: landscape) and (max-height: 600px) {
   #menu {
     justify-content: center; gap: 8px;
-    padding: calc(8px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right))
-             calc(8px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+    padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right))
+             calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
   }
   #menu h1 { font-size: 24px; }
   .cards { flex-wrap: nowrap; gap: 12px; }
@@ -250,23 +265,23 @@ input { user-select: text; -webkit-user-select: text; }
   }
   #btn-sound { margin-left: auto; }
 
-  /* 螢幕置中、盡量大，兩側留得下搖桿與圓鈕（各約 150px） */
+  /* 畫面等比放最大：不再預留左右控制區寬度，控制改疊加 */
   #canvas-wrap { flex: 1; min-height: 0; }
   #game {
-    width: min(calc(100vw - 308px), calc(100dvh * var(--ar, 1.3333)));
+    width: min(100vw, calc(100dvh * var(--ar, 1.3333)));
     height: auto; max-height: 100dvh;
   }
   #overlay { position: fixed; inset: 0; z-index: 20; }
   .panel { max-height: calc(100dvh - 20px); padding: 14px 18px; }
   .panel button { min-height: 48px; }
 
-  /* 兩側控制區與螢幕同高：搖桿左側垂直置中、圓鈕右側垂直置中斜排 */
+  /* 控制半透明疊加畫面左右下角：搖桿左下、圓鈕右下斜排（排列位置不變） */
   #touch {
     display: flex; position: fixed; inset: 0; z-index: 9;
     background: transparent; pointer-events: none;
-    align-items: center; justify-content: space-between;
+    align-items: flex-end; justify-content: space-between;
     padding: 8px calc(12px + env(safe-area-inset-right))
-             calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+             calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
   }
   .touch-left, .touch-right { pointer-events: none; }
   #joystick {
