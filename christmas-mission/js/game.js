@@ -389,6 +389,7 @@ const state = {
   optionReturn: 'menu', loadReturn: 'menu', questSel: 0, teamScroll: 0, teamT: 0,
   overwrite: null, mapState: {}, backpack: [], lures: [], levers: [],
   attackCdT: 0, pushSfxT: 0, pushing: false, linkExit: null, exitSel: 0, alt: null, pushCells: {}, dynPush: [],
+  drops: [], entrySave: null,
 };
 function newPlayer(x, y) {
   return { x, y, dir: 1, frame: 0, animT: 0, moving: false, moveAnimT: 0, tiptoe: false,
@@ -474,18 +475,16 @@ function snapshotMapState(){
     pushObj: state.objects.filter(o=>{const df=state.map.defs[o[0]];
       return df&&/^(_push|_move)/.test(df.name);}).map(o=>[o[1],o[2]]),
     ents: state.ents.map(e=>({x:e.x,y:e.y,state:e.state,pathIdx:e.pathIdx})),
+    drops: (state.drops||[]).map(d=>({id:d.id,x:d.x,y:d.y})),
     socksDone: state.socksDone };
 }
 const NEXT_CHAIN = { '0000':'0001','0001':'0101','0101':'0102','0102':'0103',
   '0103':'0201','0201':'0202','0202':'0203','0203':'0301','0301':'0302',
   '0302':'0303','0303':'0000' }; // 場景 next 鏈（audit_a §5.1）
 function loadMap(code, spawn) {
-  if(state.mapCode && state.mapCode!==code) {
-    snapshotMapState();
-    // 第九輪 ARRIVE：離開場景加入 next 場景（0x43d690/0x424dd0）
-    const nx = NEXT_CHAIN[state.mapCode];
-    if (nx && !state.arrive.includes(nx)) state.arrive.push(nx);
-  }
+  if(state.mapCode && state.mapCode!==code) snapshotMapState();
+  // 第十四輪 D14：ARRIVE 僅 LINK/魯道夫/場景切換/讀檔/作弊加入 next
+  // （0x43d690 五呼叫點），loadMap 不再通用加入（死亡/結算回鎮不推進）。
   const m = D.maps[code];
   state.map = m; state.mapCode = code;
   state.progress = progressCode(); // 衍生顯示值（ARRIVE 推導，第九輪）
@@ -616,7 +615,9 @@ function loadMap(code, spawn) {
     if (Array.isArray(ms.push)) ms.push.forEach((sv,i)=>{ const d=state.dynPush[i];
       if(d&&sv&&Array.isArray(sv.cells)){ d.cells.forEach(([ax,ay])=>{
         if(ax>=0&&ax<120&&ay>=0&&ay<360) state.alt[ay*120+ax]=0; });
-        d.wp=[...sv.wp]; d.ap=[...sv.ap]; d.cells=sv.cells.map(c=>[...c]);
+        if(!Array.isArray(sv.wp)||!Array.isArray(sv.ap)) return;
+        d.wp=[...sv.wp]; d.ap=[...sv.ap];
+        d.cells=sv.cells.filter(c=>Array.isArray(c)).map(c=>[...c]);
         d.cells.forEach(([ax,ay])=>{ if(ax>=0&&ax<120&&ay>=0&&ay<360) state.alt[ay*120+ax]=d.f13; }); } });
     if (Array.isArray(ms.pushObj)) { let pi=0;
       state.objects.forEach(o=>{ const df=m.defs[o[0]];
@@ -628,7 +629,19 @@ function loadMap(code, spawn) {
     state.socksDone = state.socks.filter(x=>x.done).length;
     state.socks.forEach(x=>{ if(x.done) clearSockAlt(x); });
   }
+  state.drops = (ms && Array.isArray(ms.drops))
+    ? ms.drops.filter(d=>d&&ITEM_INFO[d.id]&&isFinite(d.x)&&isFinite(d.y))
+        .map(d=>({id:d.id,x:+d.x,y:+d.y})) : [];
   state.dialog = null; state.finished = false;
+  // 第十四輪 D52：進場快照（原版 __SAV__ 語意近似），死亡重載同一場景還原
+  snapshotMapState();
+  state.entrySave = JSON.parse(JSON.stringify({
+    mapCode: code, hp: state.hp, money: state.money, presents: state.presents,
+    slots: state.slots, equipped: state.equipped, equipT: state.equipT,
+    disguise: state.disguise, disguiseT: state.disguiseT, backpack: state.backpack,
+    inventory: state.inventory, questState: state.questState, arrive: state.arrive,
+    keyCount: state.keyCount, barDisabled: state.barDisabled,
+    freeSlots: state.freeSlots, mapState: state.mapState }));
   showMessage(MAP_NAMES[code] || code);
 }
 
@@ -935,48 +948,90 @@ function helpUpdate() {
   }
 }
 
-// ---------- 任務系統（mission 腳本已證實結構） ----------
+// ---------- 任務系統（第十四輪照原版狀態機重寫，audit_d D01-D33） ----------
+// 原版 status 0未啟動/1進行中/2進行中(預設)/3完成；present 空(talk)與
+// A-0101 初始 status2（0x42b076/0x42b0f0）。分派 0x437670 清單序：
+// 可結案 > 可接取 > doca/docb/rdhh 特殊 > status1/2 process。
 const QUEST_BY_ID = {};
 D.quests.forEach(q => { QUEST_BY_ID[q.id] = q; });
+function qs(id) { return state.questState[id] || 0; }
+function setQs(id, v) { if (v) state.questState[id] = v; else delete state.questState[id]; }
+function initQuestState() {
+  state.questState = {};
+  D.quests.forEach(q => { if (!q.present) setQs(q.id, 2); });
+  setQs('A-0101', 2);
+}
 function progressIdx(code) { return PROGRESS_ORDER.indexOf(code); }
-// 第九輪 progress（audit_a §5）：P=max(目前場景, ARRIVE 集合)，字串字典序（0x43d4d0）
+// progress（audit_a §5）：P=max(目前場景, ARRIVE 集合)，字串字典序（0x43d4d0）
 function progressCode() {
   let P = (state.mapCode || '0000').slice(0, 4);
   (state.arrive || []).forEach(a => { if (a.slice(0,4) > P) P = a.slice(0,4); });
   return P;
 }
+function arriveAdd(code) { // 0x43d690 去重加入
+  if (code && !state.arrive.includes(code)) state.arrive.push(code);
+}
+function objectCount(id) {
+  // D09：計數涵蓋面板/背包兩陣列（0x4039a0）；inventory 為背包任務物
+  let n = state.inventory[id] || 0;
+  state.slots.forEach(x => { if (x === id) n++; });
+  (state.backpack || []).forEach(x => { if (x === id) n++; });
+  if (state.equipped === id) n++;
+  if (state.disguise === id) n++;
+  if (['skull','croco','bear'].includes(id)) n += state.presents;
+  return n;
+}
 function termSatisfied(terms) {
   return terms.every(t => {
-    if (!t || t.trim().startsWith(';')) return true; // 資料註解列，載入層略過
+    if (!t || t.trim().startsWith(';')) return true; // B-2 分號列：原版疑不可結案(D10)，保留可完成待裁決
     const p = t.trim().split(/\s+/);
     const P = progressCode();
     if (p[0] === 'happen') return p.length >= 3 && P >= p[1] && P <= p[2]; // 兩端皆含 0x438610
-    if (p[0] === 'quest_process') return !!state.questState[p[1]]; // status!=0 0x439820
-    if (p[0] === 'have_object') return (state.inventory[p[1]] || 0) === (+p[2] || 1); // 恰等 0x438b00
+    if (p[0] === 'quest_process') return qs(p[1]) !== 0; // status!=0 0x439820
+    if (p[0] === 'have_object') return p.length >= 3 && objectCount(p[1]) === (+p[2]); // 恰等 0x438b00
     if (p[0] === 'arrive') return p.length >= 2 && P > p[1]; // 嚴格大於 0x438b00
-    return false; // forever/未知 term 判定函數回傳 0（對話流程另行處理）
+    return false; // forever/未知 term 回 0
   });
+}
+function throwItem(id) {
+  // D26：give_object/獎勵為場景 Throw 掉落、玩家拾取（0x44ed50），非直接入庫
+  if (!ITEM_INFO[id]) return;
+  const p = state.player;
+  const [vx, vy] = DIR_VEC[p.dir] || [1, 0.5];
+  state.drops.push({ id, x: p.x + vx * 48, y: p.y + vy * 48 });
+  showMessage('得到' + ITEM_INFO[id].name + '（掉在地上，靠近拾取）');
 }
 function applyRewards(rewards) {
   rewards.forEach(r => {
     const p = r.split(/\s+/);
-    if (p[0] === 'give_object') {
-      const n = +p[2] || 1;
-      if (ITEM_INFO[p[1]] && ITEM_INFO[p[1]].kind === 'quest' &&
-          ['skull', 'croco', 'bear'].includes(p[1])) state.presents += n;
-      else state.inventory[p[1]] = (state.inventory[p[1]] || 0) + n;
-      showMessage('拿到' + (ITEM_INFO[p[1]] ? ITEM_INFO[p[1]].name : p[1]));
-      sfxId(21);
-    } else if (p[0] === 'disable_object' && p[1] === 'bar') state.barDisabled = true;
+    if (p[0] === 'give_object') { throwItem(p[1]); sfxId(21); }
+    else if (p[0] === 'disable_object' && p[1] === 'bar') state.barDisabled = true;
     else if (p[0] === 'enable_object' && p[1] === 'bar') {
-      state.barDisabled = false; state.freeSlots = 3; // 對話證實免費三次
+      state.barDisabled = false; state.freeSlots = 3; // 0x44f40d
     }
   });
 }
-function activeMainQuest() {
-  return D.quests.find(q => q.id.startsWith('A-') && state.questState[q.id] === 'active');
+function finishQuest(q) {
+  // D20/D25/D30：先獎勵後對話；title+present 皆非空無條件 rand%3 隨機一件
+  // (0x44ed50)；have_object 不扣物；status=3
+  if (q.title && q.present) {
+    const kind = ['lure','melee','ranged'][Math.floor(Math.random()*3)];
+    const it = randomFrom(areaPool(kind));
+    if (it) throwItem(it.id);
+    sfxId(16); // missonend
+  }
+  applyRewards(q.reward_finish);
+  setQs(q.id, 3);
 }
-function startDialog(lines, onDone, choice, speaker) {
+function acceptQuest(q, speaker) {
+  // D19：reward_enable、SetStatus(1) 在 talk_begin 之前
+  applyRewards(q.reward_enable);
+  setQs(q.id, 1);
+  if (q.title && q.present) { showMessage('接到任務：' + q.title); sfxId(21); }
+  startDialog(q.talk_begin.length ? q.talk_begin : [{ q: q.present }],
+              null, null, speaker, q.id);
+}
+function startDialog(lines, onDone, choice, speaker, questId) {
   const flat = [];
   lines.forEach(it => {
     if (it.q) flat.push({ text: it.q, who: speaker || 'npc' });
@@ -984,134 +1039,68 @@ function startDialog(lines, onDone, choice, speaker) {
   });
   if (!flat.length) flat.push({ text:'……', who: speaker || 'npc' });
   state.dialog = { lines: flat, idx: 0, onDone: onDone || null,
-                   choice: choice || null, speaker: speaker || '' };
+                   choice: choice || null, choiceSel: 0,
+                   speaker: speaker || '', questId: questId || null };
+}
+function endDialog() {
+  const d = state.dialog;
+  state.dialog = null;
+  if (!d) return;
+  // D21：對話結束結案檢查 0x43b0d0（continue/intro 空 term_finish 立即結案給物）
+  if (d.questId) {
+    const q = QUEST_BY_ID[d.questId];
+    if (q && qs(q.id) === 1 && termSatisfied(q.term_finish)) finishQuest(q);
+  }
+  if (d.onDone) d.onDone();
+}
+function processDialog(ent, mine) {
+  const q = mine.find(x => (qs(x.id) === 1 || qs(x.id) === 2) &&
+                            x.talk_process.length);
+  if (q) { startDialog(q.talk_process, null, null, ent.name); return true; }
+  return false;
 }
 function talkTo(ent) {
   sfxId(11);
   const provider = ent.name;
-  const SD = (lines,onDone,choice)=>startDialog(lines,onDone,choice,ent.name);
-  const mine = D.quests.filter(q => q.provider === provider);
-  // 1) 可結案（active 且 finish 條件滿足）
-  const ready = mine.find(q => state.questState[q.id] === 'active' &&
-    q.term_finish.length && !q.term_finish.includes('forever') && termSatisfied(q.term_finish));
+  if (provider === 'docb1') state.hp = 100; // D32：無論分支回滿
+  const mine = D.quests.filter(q => q.provider === provider); // 清單序
+  // 1) 可結案（status1/2 且 finish 滿足；continue 走對話結束檢查 D21）
+  const ready = mine.find(q => (qs(q.id) === 1 || qs(q.id) === 2) &&
+    q.present !== 'continue' && termSatisfied(q.term_finish));
   if (ready) {
-    SD(ready.talk_finish.length ? ready.talk_finish : [{ q: '任務已經完成' }], () => {
-      ready.term_finish.forEach(t => {
-        const p = t.split(/\s+/);
-        if (p[0] === 'have_object')
-          state.inventory[p[1]] = Math.max(0, (state.inventory[p[1]] || 0) - (+p[2] || 1));
-      });
-      state.questState[ready.id] = 'done';
-      if (!ready.reward_finish.length) {
-        // reward_finish 空：rand%3 lure/近戰/遠程 area 池一件（r3 §3.5，A227）
-        const kind=['lure','melee','ranged'][Math.floor(Math.random()*3)];
-        const it=randomFrom(areaPool(kind));
-        if (it) giveItem(it.id);
-      } else applyRewards(ready.reward_finish);
-      sfxId(16); // 任務完成（已證實）
-      if (ready.id.startsWith('A-')) {
-        // 第九輪：progress 由 ARRIVE 推導，不再自創推進（audit_a §5.5）
-        showMessage('主線推進：' + (MAP_NAMES[progressCode()] || progressCode()));
-      } else showMessage('完成任務：' + ready.title);
-    });
+    finishQuest(ready);
+    if (ready.talk_finish.length)
+      startDialog(ready.talk_finish, null, null, ent.name);
     return;
   }
-  // 2) continue 給物者
-  const giver = mine.find(q => q.present === 'continue' &&
-    state.questState[q.id] !== 'done' && termSatisfied(q.term_enable));
-  if (giver) {
-    if (state.questState[giver.id] === 'given') {
-      SD(giver.talk_process.length ? giver.talk_process : giver.talk_begin);
-    } else {
-      SD(giver.talk_begin, () => {
-        state.questState[giver.id] = 'given';
-        applyRewards(giver.reward_finish);
-      });
-    }
-    return;
-  }
-  // 商店 / 拉霸 / 傳送特殊 NPC（exe 字串證實選項文字）
+  // 2) 可接取（status0 且 enable 滿足，清單序；B-3 在 A 主線前不被餓死）
+  const avail = mine.find(q => qs(q.id) === 0 && termSatisfied(q.term_enable));
+  if (avail) { acceptQuest(avail, ent.name); return; }
+  // 3) 特殊 NPC（doca/docb/rdhh，0x437670；gamb1 無拉霸選單 D37）
   if (provider === 'doca1' || provider === 'docb1') {
-    if (provider === 'docb1') state.hp = 100; // 醫生回滿（已證實）
-    SD([{ q: provider === 'doca1' ? '嗨！小公公你好，任務執行得如何？需要幫忙嗎？'
+    startDialog([{ q: provider === 'doca1' ? '嗨！小公公你好，任務執行得如何？需要幫忙嗎？'
                                            : '啊！小公公，真高興見到你！近來可好？需要幫忙嗎？' }],
       null, { options: ['1.我要買道具', '2.我要聊天'],
-              actions: [() => openShop(provider), () => talkQuestOrChat(ent, mine)] });
-    return;
-  }
-  if (provider === 'gamb1' && state.mapCode === '0000') {
-    const c1 = state.questState['C-1'];
-    if (state.barDisabled) {
-      // 第十三輪 N15：停用期播 C-1 talk_process/T-4 原版文字，非自創句
-      const c1q = QUEST_BY_ID['C-1'];
-      SD(c1q && c1q.talk_process.length ? c1q.talk_process :
-         [{ q: '拉把機壞掉了，幫我修好它吧！' }]);
-      return;
-    }
-    if (c1 !== 'active' && c1 !== 'done' && termSatisfied(QUEST_BY_ID['C-1'].term_enable)) {
-      talkQuestOrChat(ent, mine); return;
-    }
-    SD([{ q: '拉一次只要十塊錢，要試試運氣嗎？' }], null,
-      { options: ['1.拉把（10元）', '2.聊天'],
-        actions: [() => openSlot(), () => talkQuestOrChat(ent, mine)] });
+              actions: [() => openShop(provider),
+                        () => processDialog(ent, mine)] }, ent.name);
     return;
   }
   if (provider === 'rdhh1' && state.mapCode === '0000') {
-    const main = activeMainQuest();
-    if (main) {
-      const target = main.id.slice(2);
-      SD([{ q: '你的裝備都整理好了嗎？若是都準備完畢，我們就可以出發了。' }], null,
+    // D41/D42：A-<progress> status!=0 出發；目的地 progressCode()
+    const target = progressCode();
+    const mq = QUEST_BY_ID['A-' + target];
+    if (mq && qs(mq.id) !== 0 && qs(mq.id) !== 3) {
+      startDialog([{ q: '你的裝備都整理好了嗎？若是都準備完畢，我們就可以出發了。' }], null,
         { options: ['1.好，我們啟程吧！', '2.再等會兒，我還沒準備好哪！'],
           actions: [() => {
+            arriveAdd(NEXT_CHAIN[state.mapCode]); // 魯道夫呼叫點 0x43ae30
             state.screen = 'loadscreen'; state.loadDest = target; state.loadT = 1.2;
-          }, () => {}] });
+          }, () => {}] }, ent.name);
       return;
     }
   }
-  talkQuestOrChat(ent, mine);
-}
-function talkQuestOrChat(ent, mine) {
-  const SD = (lines,onDone,choice)=>startDialog(lines,onDone,choice,ent.name);
-  // 主線可接優先於支線催促（修 B-3 擋 A-0301）
-  const mainAvail = mine.find(q => q.id.startsWith('A-') && !state.questState[q.id] &&
-    termSatisfied(q.term_enable));
-  if (mainAvail) {
-    SD(mainAvail.talk_begin.length ? mainAvail.talk_begin : [{ q: mainAvail.present }], () => {
-      state.questState[mainAvail.id] = 'active';
-      applyRewards(mainAvail.reward_enable);
-      showMessage('接到任務：' + mainAvail.title); sfxId(21);
-    });
-    return;
-  }
-  // 3) active 母任務催促
-  const active = mine.find(q => state.questState[q.id] === 'active');
-  if (active) {
-    SD(active.talk_process.length ? active.talk_process :
-      [{ q: active.present || active.title }]);
-    return;
-  }
-  // 4) 可接任務（happen 窗口內）
-  const avail = mine.find(q => q.file === 'mission.txt' && q.present !== 'continue' &&
-    !state.questState[q.id] && termSatisfied(q.term_enable));
-  if (avail) {
-    SD(avail.talk_begin.length ? avail.talk_begin : [{ q: avail.present }], () => {
-      state.questState[avail.id] = 'active';
-      applyRewards(avail.reward_enable);
-      showMessage('接到任務：' + avail.title); sfxId(21);
-    });
-    return;
-  }
-  // 5) intro 自我介紹（首次）
-  const intro = mine.find(q => q.file === 'intro.txt');
-  if (intro && !state.introSeen[intro.id]) {
-    state.introSeen[intro.id] = true;
-    SD(intro.talk_begin);
-    return;
-  }
-  // 6) talk 閒聊
-  const chat = mine.find(q => q.file === 'talk.txt');
-  if (chat) { SD(chat.talk_process.length ? chat.talk_process : chat.talk_begin); return; }
-  SD([{ q: '（' + ent.name + '）' }]);
+  // 4) process 催促/閒聊（status1/2）
+  processDialog(ent, mine);
 }
 function drawDialog() {
   // 原版 npc_talk_01/santa_talk_0 圖未在 game/image 內（本輪只能改 game.js），
@@ -1138,7 +1127,7 @@ function drawDialog() {
     const optY = Math.min(VIEW_H - 52, VIEW_H - 82 + lines * 22 + 24); d._optY = optY;
     d.choice.options.forEach((t, i) => {
       const y = optY + i * 26;
-      ctx.fillStyle = 'rgba(255,215,106,0.18)';
+      ctx.fillStyle = i === (d.choiceSel||0) ? 'rgba(255,215,106,0.45)' : 'rgba(255,215,106,0.18)';
       ctx.fillRect(112, y - 19, W - 224, 24);
       ctx.fillStyle = '#ffd76a'; ctx.fillText(t, 120, y);
     });
@@ -1247,6 +1236,10 @@ function shopUpdate() {
   const s = state.shop;
   if (pressed('ArrowUp')) s.sel = (s.sel + s.goods.length - 1) % s.goods.length;
   if (pressed('ArrowDown')) s.sel = (s.sel + 1) % s.goods.length;
+  for (let i = 1; i <= 9; i++) // D36：數字鍵選購（0x43b010）
+    if ((pressed('Digit'+i) || pressed('Numpad'+i)) && s.goods[i-1]) {
+      s.sel = i - 1; pressedQueue.push('Enter');
+    }
   if (pressed('Enter') || pressed('Space')) {
     const it = s.goods[s.sel];
     if (it && state.money > it.price) { // 嚴格大於（已證實）
@@ -1290,7 +1283,7 @@ function openSlot() {
 }
 function slotUpdate(dt) {
   const s = state.slot;
-  if (pressed('Escape')) { state.slot = null; state.screen = 'game'; return; }
+  if (pressed('Escape') && !s.spinning) { state.slot = null; state.screen = 'game'; return; }
   if (s.spinning) {
     pressed('Enter'); pressed('Space'); state.click = null; // 轉動中丟棄輸入（C114）
     s.t -= dt;
@@ -1307,6 +1300,7 @@ function slotUpdate(dt) {
         const it = randomFrom(areaPool(kinds[s.reels[0]]));
         if (it) { s.msg = '三同！得到' + it.name; giveItem(it.id); }
       } else s.msg = '沒中，再試一次？';
+      if (state.barDisabled) s.msg = '拉把機壞掉了';
     }
     return;
   }
@@ -1318,7 +1312,8 @@ function slotUpdate(dt) {
     else if (c.x<110||c.x>W-110||c.y<80||c.y>400) { state.slot=null; state.screen='game'; return; }
   }
   if (pull) {
-    if (state.freeSlots > 0 || state.money >= 10) {
+    // D38 三閘門：停用/轉動中/金幣<10 不啟動（免費次數亦須金幣>=10）
+    if (!state.barDisabled && state.money >= 10) {
       s.free = state.freeSlots > 0;
       if (s.free) state.freeSlots--; else state.money -= 10;
       s.spinning = true; s.t = 3; s.msg = '轉動中…';
@@ -1452,17 +1447,24 @@ function updateGame(dt) {
         const ok=state.linkExit.success; state.linkExit=null; finishMap(ok);
       }
     }
-    updateEnts(dt); return;
+    return; // 卸貨中怪物停攻（D06 修正，推定）
+  }
+  if (p.dead) { // D04/D05：死亡狀態不可操作，5秒後重載同一場景
+    p.deadT -= dt;
+    if (p.deadT <= 0) reloadAfterDeath();
+    return;
   }
   if (state.dialog) {
-    pressed('Escape'); pressed('KeyH'); // 對話中擋 Esc/H（C047/C048）
     const d = state.dialog;
     const last = d.idx >= d.lines.length - 1;
     if (last && d.choice) {
       let pick = -1;
       if (pressed('Digit1') || pressed('Numpad1')) pick = 0;
       else if (pressed('Digit2') || pressed('Numpad2')) pick = 1;
-      else if (state.click) { // 點選項列（C051）
+      else if (pressed('ArrowUp') || pressed('ArrowDown'))
+        d.choiceSel = 1 - (d.choiceSel || 0); // 追加操作（Q11，手機/方向鍵）
+      else if (pressed('Enter') || pressed('Space')) pick = d.choiceSel || 0;
+      else if (state.click) {
         const c=state.click; state.click=null;
         d.choice.options.forEach((t,i)=>{
           const y=(d._optY||VIEW_H-52)+i*26;
@@ -1476,14 +1478,14 @@ function updateGame(dt) {
       }
       return;
     }
-    if (pressed('Enter') || pressed('Space') || state.click) {
+    // D64：Space 推進、其他鍵結束對話（觸發結案檢查）；點擊推進為追加
+    if (pressed('Space') || state.click) {
       state.click = null;
       d.idx++;
-      if (d.idx >= d.lines.length) {
-        const done = d.onDone;
-        state.dialog = null;
-        if (done) done();
-      }
+      if (d.idx >= d.lines.length) endDialog();
+    } else if (pressedQueue.length) {
+      pressedQueue.length = 0;
+      endDialog();
     }
     return;
   }
@@ -1502,7 +1504,10 @@ function updateGame(dt) {
     if (clickBox && nearestBoxAssist() === clickBox) { openBox(clickBox); return; }
   }
   for (let i = 1; i <= 6; i++)
-    if (pressed('Digit'+i) || pressed('Numpad'+i)) useSlot(i-1); // C100
+    if (pressed('Digit'+i) || pressed('Numpad'+i)) {
+      if (state.mapCode === '0000' && i > 1) continue; // D63 小鎮僅1可用
+      useSlot(i-1);
+    }
   if (pressed('Tab') && state.disguise) {
     state.disguise = null; state.disguiseT = 0; showMessage('解除偽裝'); sfxId(5);
   }
@@ -1586,6 +1591,9 @@ function updateGame(dt) {
     const npc = state.ents.filter(e => !e.isMonster && dist(e, p) <= 3 * CELL)
       .sort((a,b)=>dist(a,p)-dist(b,p))[0];
     if (npc) { talkTo(npc); return; }
+    // D37：拉霸由場景 _OPcasino 物件觸發（3616,2576），非 gamb1 選單
+    if (state.mapCode === '0000' &&
+        gpDist({x:3616,y:2576}, p) <= 3 * CELL) { openSlot(); return; }
     // 拉把：開啟其連結的對應門（複合名多門，A251/B108/B150）
     const lever = state.levers.filter(l=>gpDist(l,p)<=3*CELL)
       .sort((a,b)=>gpDist(a,p)-gpDist(b,p))[0];
@@ -1661,6 +1669,11 @@ function updateGame(dt) {
       if (it2) giveItem(it2.id);
     }
   });
+  // Throw 掉落拾取（D26）
+  state.drops = (state.drops || []).filter(dr => {
+    if (gpDist(dr, p) <= 1.25 * CELL) { giveItem(dr.id); return false; }
+    return true;
+  });
   // 禮物箱/樹木/靈柩改面對+方向鍵開啟（第十輪 facingBox/openBox），
   // 移除舊碰觸 ≤56px 自動開（非原版且斜向接近永遠進不了範圍）。
   // 襪子放禮物（+100元、音效6，已證實）
@@ -1669,7 +1682,7 @@ function updateGame(dt) {
       s.done = true; clearSockAlt(s); state.presents--; state.socksDone++; state.money += 100;
       showMessage('把禮物放進襪子（' + state.socksDone + '/' + state.socksTotal + '）金幣+100');
       sfxId(16); // 放襪子（已證實，6是攻擊音）
-      if (state.socksDone >= state.socksTotal && state.socksTotal > 0) { finishMap(true); return; }
+      // D46：襪子全滿不自動結算，靠 LINK 離場（0x445660）
     }
   });
   // LINK 出口：第九輪改 GP 矩形包含判定（GetArea 0x426e66，audit_c C23），
@@ -1679,6 +1692,7 @@ function updateGame(dt) {
     const [x1,x2,y1,y2] = m.areas.LINK;
     const gx = p.x/2 + p.y, gy = p.x/2 - p.y; // WP->GP
     if (gx >= x1 && gx <= x2 && gy >= y1 && gy <= y2) {
+      arriveAdd(NEXT_CHAIN[state.mapCode]); // LINK 呼叫點 0x426efe
       const queue=state.slots.filter(Boolean);
       // 第十輪 C0581：裝備中武器/偽裝/背包一併卸貨退款，不直接清除
       if (state.equipped && !queue.includes(state.equipped)) queue.push(state.equipped);
@@ -1696,9 +1710,7 @@ function updateGame(dt) {
   state.lures = state.lures.filter(l=>{ l.t-=dt; return l.t>0; });
   updateEnts(dt);
   updateStateMusic(dt);
-  if (state.hp <= 0 && !p.dead) { state.hp = 0; p.dead = true; p.deadT = 5.0; sfxId(19); } // B151 原版5000ms轉場 0x4258bc
-  // 第十輪 C0496：播 SANTdeat 死亡動作約 1 秒再結算（時長推定明標）
-  if (p.dead && p.deadT > 0) { p.deadT -= dt; if (p.deadT <= 0) finishMap(false); }
+  if (state.hp <= 0 && !p.dead) { state.hp = 0; p.dead = true; p.deadT = 5.0; sfxId(19); } // 5000ms 0x4257e0
 }
 function canDetect(e, dt = 0) {
   // 第九輪感知改版（audit_b §2.2，0x418150）：正常移動不查角度；
@@ -1883,25 +1895,41 @@ function updateStateMusic(dt) {
     if (musicOffT > 2.5) stopStateMusic(); // 解除約2.5秒停止（已證實）
   }
 }
+function reloadAfterDeath() {
+  // D52/D53：死亡逾5000ms重載同一場景（PLAY<目前場景>+__SAV__），
+  // 不經結算、不回鎮；還原進場快照（__SAV__ 語意近似，推定明標）
+  const es = state.entrySave;
+  const code = state.mapCode;
+  if (es && es.mapCode === code) {
+    const c = JSON.parse(JSON.stringify(es));
+    state.hp = c.hp > 0 ? c.hp : 100; state.money = c.money;
+    state.presents = c.presents; state.slots = c.slots;
+    state.equipped = c.equipped; state.equipT = c.equipT;
+    state.disguise = c.disguise; state.disguiseT = c.disguiseT;
+    state.backpack = c.backpack; state.inventory = c.inventory;
+    state.questState = c.questState; state.arrive = c.arrive;
+    state.keyCount = c.keyCount; state.barDisabled = c.barDisabled;
+    state.freeSlots = c.freeSlots; state.mapState = c.mapState;
+  } else state.hp = 100;
+  state.mapCode = null; // 不 snapshot 死亡場景狀態
+  loadMap(code);
+  state.screen = 'game';
+}
 function finishMap(success) {
   if (state.finished) return;
   state.finished = true;
   snapshotMapState();
-  // 0000/0001 不建結算畫面（r3 §3.6，A248/C011）：訓練教室後回小鎮
+  // 0000/0001 不建結算（D47）；訓練後回小鎮不自動播 rdhh 對話（D55 無證據移除）
   if (state.mapCode==='0001' || state.mapCode==='0000') {
-    if (state.hp<=0) state.hp=100;
     loadMap('0000'); state.screen='game';
-    const rdhh=state.ents.find(e=>e.name==='rdhh1');
-    if (rdhh) talkTo(rdhh);
     return;
   }
   const total = state.socksTotal, done = state.socksDone;
-  // 結算門檻公式（已證實）：good done>floor(5total/6)；soso done>floor((total-(5total%6))/2)
+  // 結算等級公式（D48）：good done>floor(5total/6)；soso done>floor(total/2)
   let grade = 2;
   if (total > 0 && done > Math.floor(total * 5 / 6)) grade = 0;
   else if (total > 0 && done > Math.floor((total - (total * 5 % 6)) / 2)) grade = 1;
-  if (!success) grade = 2; // 死亡/失敗顯示失敗等級（A247）
-  state.result = { success: success && grade < 2, grade, socks: done, total,
+  state.result = { success: grade < 2, grade, socks: done, total,
                    money: state.money, hp: Math.max(0, state.hp),
                    mapCode: state.mapCode };
   state.screen = 'results';
@@ -2076,6 +2104,7 @@ function drawGame(showUi=true) {
   state.ents.forEach(e => drawList.push({ kind: 'ent', e, px: e.x, py: e.y }));
   state.items.forEach(it => { if (!it.taken) drawList.push({ kind: 'item', it, px: it.x, py: it.y }); });
   state.lures.forEach(l => drawList.push({ kind: 'lure', l, px: l.x, py: l.y }));
+  (state.drops || []).forEach(dr => drawList.push({ kind: 'drop', dr, px: dr.x, py: dr.y }));
   drawList.push({ kind: 'player', px: ppx, py: ppy });
   // 動態掃描序以 (apy,apx) 近似原版對角掃描（推定）
   drawList.forEach(d => { const [apx, apy] = apOf(d.px, d.py); d.apx = apx; d.apy = apy; });
@@ -2107,6 +2136,10 @@ function drawGame(showUi=true) {
     } else if (d.kind === 'lure') {
       const info=ITEM_INFO[d.l.id];
       if(info) drawIconFit(iconPath(info.icon),sx,sy-14,34);
+    } else if (d.kind === 'drop') {
+      const info=ITEM_INFO[d.dr.id];
+      if(info) drawIconFit(iconPath(info.icon),sx,sy-14,34);
+      coverRedraw(d.px, d.py, [sx - 17, sy - 31, 34, 34]);
     } else if (d.kind === 'item') {
       // 地面道具畫道具圖示本身（C086）；類別代表圖示依場景裝備表
       const scene=SCENE_ITEM[state.mapCode.slice(0,2)]||SCENE_ITEM['01'];
@@ -2321,8 +2354,14 @@ function loadGame(slot) {
   state.arrive=Array.isArray(d.arrive)?d.arrive.filter(a=>validCodes.includes(a)):[];
   const cleanObj=(o,ok)=>{ const r={}; if(o&&typeof o==='object')
     Object.keys(o).forEach(k=>{ if(ok(k,o[k])) r[k]=o[k]; }); return r; };
-  state.questState=cleanObj(d.questState,(k,v)=>QUEST_BY_ID[k]&&
-    ['active','done','given'].includes(v));
+  state.questState={};
+  if (d.questState && typeof d.questState==='object')
+    Object.keys(d.questState).forEach(k=>{
+      if (!QUEST_BY_ID[k]) return;
+      const v=d.questState[k];
+      const n=[1,2,3].includes(v)?v:v==='active'?1:v==='done'?3:v==='given'?3:0;
+      if (n) state.questState[k]=n;
+    });
   state.inventory=cleanObj(d.inventory,(k,v)=>ITEM_INFO[k]&&isFinite(v)&&v>=0);
   state.introSeen=cleanObj(d.introSeen,(k,v)=>QUEST_BY_ID[k]&&!!v);
   state.visited=cleanObj(d.visited,(k,v)=>validCodes.includes(k)&&!!v);
@@ -2342,11 +2381,13 @@ function newGame() {
   state.hp = 100; state.money = 0; state.presents = 0;
   state.slots = [null, null, null, null, null, null]; state.equipped = null;
   state.equipT=0; state.backpack=[]; state.mapState={}; state.lures=[];
+  state.drops=[]; state.dialog=null; state.shop=null; state.slot=null;
+  state.result=null; state.linkExit=null; state.menuSel=0;
   state.keyCount = 0; state.disguise = null; state.disguiseT = 0;
-  state.progress = '0000'; state.arrive = []; state.questState = {}; state.inventory = {};
+  state.progress = '0000'; state.arrive = []; state.inventory = {};
+  initQuestState(); // D16/D17：talk 與 A-0101 初始 status2
   state.introSeen = {}; state.visited = {}; state.barDisabled = false; state.freeSlots = 0;
-  // 信件後先進 0001 訓練教室（Mail.mrf target=PLAY00010001，C011），
-  // 完成/LINK 後回小鎮播 rdhh 對話（finishMap）
+  // 信件後先進 0001 訓練教室（Mail.mrf target=PLAY00010001）
   state.mapCode=null;
   loadMap('0001');
   state.screen = 'game';
@@ -2457,6 +2498,8 @@ function frame(now) {
         (state.loadReturn==='gamemenu'?'loading-back2':'loading-back');
       drawImg(ui(back),0,0,W,H);
       const SLOT_RECTS=[[210,145,317,72],[210,217,317,71],[210,288,317,75]];
+      if (state.messageT > 0) { ctx.font='bold 18px "Microsoft JhengHei",sans-serif';
+        textStroke(state.message, 210, 130, '#ffe9a8'); }
       SLOT_RECTS.forEach((r,i)=>
         drawImg(ui('load0'+(i+1)+(i===state.loadSel?'-light':'')),r[0],r[1]));
       if (pressed('ArrowUp')) state.loadSel=(state.loadSel+2)%3;
@@ -2545,35 +2588,39 @@ function frame(now) {
       break;
     }
     case 'quest': {
-      // Quest.mrf：quest-back + 7 顆 quest-bu（C066 部分：7鈕語意未解，
-      // 以進行中/已完成任務清單呈現）
+      // D56：MenuQuest 固定21筆（0x48ca3c）；status0尚未啟動/3已完成/1,2 title+present
       ctx.fillStyle='#000'; ctx.fillRect(0,0,W,H);
       drawImg(ui('quest-back'),0,0,W,H);
       const Q_RECTS=[[215,140,38,35],[212,175,38,30],[211,205,38,31],
                      [211,236,38,31],[215,268,36,30],[219,298,34,31],[223,329,36,32]];
-      const list=D.quests.filter(q=>state.questState[q.id]==='active'||
-                                     state.questState[q.id]==='done');
-      state.questSel=Math.max(0,Math.min(state.questSel,Math.max(0,list.length-1)));
+      const QIDS=['A-0101','A-0102','A-0103','A-0201','A-0202','A-0203',
+        'A-0301','A-0302','A-0303','B-1','B-2','B-3','C-1','C-2','C-3',
+        'C-4','C-5','C-6','C-7','C-8','C-9'];
+      const list=QIDS.map(id=>QUEST_BY_ID[id]).filter(Boolean);
+      state.questSel=Math.max(0,Math.min(state.questSel,list.length-1));
+      const qoff=Math.max(0,Math.min(state.questSel-3,list.length-7));
       Q_RECTS.forEach((r,i)=>{
-        const has=i<list.length;
-        drawImg(ui('quest-bu0'+(i+1)+((has&&i===state.questSel)?'light':'get')),r[0],r[1]);
+        const idx=qoff+i;
+        drawImg(ui('quest-bu0'+(i+1)+(idx===state.questSel?'light':'get')),r[0],r[1]);
       });
       ctx.font='bold 19px "Microsoft JhengHei",sans-serif';
-      if (!list.length) textStroke('目前沒有進行中的任務',300,200);
+      const q=list[state.questSel], st=qs(q.id);
+      if (st===0) textStroke('任務尚未啟動',285,190,'#ffe9a8');
+      else if (st===3) textStroke('任務已經完成',285,190,'#ffe9a8');
       else {
-        const q=list[state.questSel];
-        textStroke((state.questState[q.id]==='done'?'【完成】':'【進行中】')+
-                   (q.title||q.id),285,190,'#ffe9a8');
+        textStroke(q.title||q.id,285,190,'#ffe9a8');
         ctx.font='17px "Microsoft JhengHei",sans-serif';
         wrapText(q.present||'',285,225,300,26);
       }
+      ctx.font='15px sans-serif'; ctx.fillStyle='#ffd76a';
+      ctx.fillText((state.questSel+1)+' / '+list.length,285,370);
       if (pressed('ArrowUp')) state.questSel=Math.max(0,state.questSel-1);
-      if (pressed('ArrowDown')) state.questSel=Math.min(Math.max(0,list.length-1),state.questSel+1);
+      if (pressed('ArrowDown')) state.questSel=Math.min(list.length-1,state.questSel+1);
       if (state.click) {
         const c=state.click; state.click=null;
         Q_RECTS.forEach((r,i)=>{
-          if(i<list.length&&c.x>=r[0]&&c.x<=r[0]+r[2]&&c.y>=r[1]&&c.y<=r[1]+r[3])
-            state.questSel=i;
+          if(c.x>=r[0]&&c.x<=r[0]+r[2]&&c.y>=r[1]&&c.y<=r[1]+r[3])
+            state.questSel=qoff+i;
         });
         if (Math.hypot(c.x-95,c.y-425)<=48) state.screen='game';
       }
@@ -2598,11 +2645,21 @@ function frame(now) {
       drawResults();
       if (pressed('Enter') || pressed('Space') || state.click) {
         state.click = null;
-        if (state.hp <= 0) state.hp = 100; // 死亡回鎮恢復量未解，暫全回復（推定明標）
-        loadMap('0000');
-        state.screen = 'game';
+        // D50：0303 結算後 ANIMEND 結局（0x425ae0 case4），否則回小鎮
+        if (state.result && state.result.mapCode === '0303') state.screen = 'ending';
+        else { loadMap('0000'); state.screen = 'game'; }
       }
       break;
+    case 'ending': {
+      // ANIMEND.MRF 內容屬 Movies 缺包未自創劇情；以原版 happy/enter 圖呈現（推定）
+      drawImg(ui('finish-back'),0,0,W,H);
+      drawImg(ui('happy-000'+(Math.floor(state.time*6)%8)),306,60,188,300);
+      drawImg(ui('enter-000'+(Math.floor(state.time*2)%2)),326,386,148,42);
+      if (pressed('Enter') || pressed('Space') || state.click) {
+        state.click = null; state.screen = 'menu';
+      }
+      break;
+    }
   }
   // toast 只在遊戲畫面（C068）；click 每幀末清除防殘留誤觸（C112/C113）
   state.click = null;
@@ -2611,4 +2668,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 測試用掛鉤（不影響遊玩）
-window.__xmas = { state, loadMap, giveItem, useSlot, talkTo, newGame, finishMap, blocked, wpToAP, inputVector };
+window.__xmas = { state, loadMap, giveItem, useSlot, talkTo, newGame, finishMap, blocked, wpToAP, inputVector, qs, progressCode, endDialog, reloadAfterDeath };
