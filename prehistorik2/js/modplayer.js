@@ -12,6 +12,23 @@
                  428,404,381,360,339,320,302,285,269,254,240,226,
                  214,202,190,180,170,160,151,143,135,127,120,113,
                  107,101,95,90,85,80,75,71,67,63,60,56];
+  // R8原版36音period表DS:0xE73與step-delta表DS:0xEBB（note_index1-36）：
+  // 推進比=(256+delta)/256 @8403.36Hz，period428比1.0、214比2.0
+  var ORIG_PERIODS = [856,808,762,720,678,640,604,570,538,508,480,453,
+                      428,404,381,360,339,320,302,285,269,254,240,226,
+                      214,202,190,180,170,160,151,143,135,127,120,113];
+  var STEP_DELTA = [-129,-121,-113,-104,-95,-85,-75,-64,-53,-41,-28,-15,
+                    0,15,31,48,67,86,106,128,151,175,200,228,
+                    256,286,320,352,388,428,469,510,555,606,657,713];
+  function origRate(period) {
+    // period量化到36音表最近值（12支MOD非零period皆恰為表值，R8核對）
+    var best = 0, bd = 1e9;
+    for (var i = 0; i < ORIG_PERIODS.length; i++) {
+      var dd = Math.abs(ORIG_PERIODS[i] - period);
+      if (dd < bd) { bd = dd; best = i; }
+    }
+    return (8403.36 * (256 + STEP_DELTA[best]) / 256) / 44100;
+  }
   function parseMOD(buf) {
     var d = new Uint8Array(buf);
     function str(o, n) { var s = ''; for (var i = 0; i < n; i++) if (d[o + i]) s += String.fromCharCode(d[o + i]); return s; }
@@ -174,18 +191,15 @@
     var g = this.ctx.createGain();
     g.gain.value = this.chanGainValue(ch);
     src.connect(g); g.connect(this.gain);
-    // 原版步長表量化（0x1F1A）：period 量化到最近音階後查步長，
-    // 與 PAL 公式差 +11~+24 cents；此處以量化 period 近似。
-    var qPeriod = PERIODS[this.noteIndex(ch.period)];
-    var rate = (7093789.2 / (qPeriod * 2)) / 44100 * 1.008;
-    src.playbackRate.value = rate;
+    // R8精確：36音period/delta表推進比（取代PAL公式近似）
+    src.playbackRate.value = origRate(ch.period);
     src.start(when, Math.min(buf.duration - 0.001, (offset || 0) / 44100));
     src.onended = function () { try { src.disconnect(); g.disconnect(); } catch (e) {} };
     ch.source = src; ch.gain = g;
   };
   ModPlayer.prototype.setRate = function (ch, period, when) {
     if (ch.source && period > 0) {
-      ch.source.playbackRate.setValueAtTime((7093789.2 / (period * 2)) / 44100 * 1.008, when);
+      ch.source.playbackRate.setValueAtTime(origRate(period), when); // R8
     }
   };
   ModPlayer.prototype.setVol = function (ch, when) {
@@ -252,5 +266,8 @@
     this.muted = !!on;
     if (this.gain) this.gain.gain.value = on ? 0 : 0.35;
   };
+  ModPlayer.origRate = origRate;
+  ModPlayer.ORIG_PERIODS = ORIG_PERIODS;
+  ModPlayer.STEP_DELTA = STEP_DELTA;
   window.ModPlayer = ModPlayer;
 })();
