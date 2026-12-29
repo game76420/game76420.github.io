@@ -1,25 +1,25 @@
-# 《便利商店精裝版》HTML 重製版 — 交接給下一個 AI（更新至 v144.10，2026-12-26）
+# 《便利商店精裝版》HTML 重製版 — 交接給下一個 AI（更新至 v174，2026-12-29）
 
 ## 接手提示詞（使用者原意）
 
-> 請接手《便利商店精裝版》HTML 重製：先把 GitHub archive https://github.com/game76420/game76420.github.io/tree/main/conveniencestore-archive 全部下載、讀完本交接文件再開始。公開遊玩版 https://game76420.github.io/conveniencestore/ 。舊版 HTML 遊戲本體已刪除，archive 只放最新版 v144.10 完整壓縮包分片。
+> 請接手《便利商店精裝版》HTML 重製：先把 GitHub archive https://github.com/game76420/game76420.github.io/tree/main/conveniencestore-archive 全部下載、讀完本交接文件再開始。公開遊玩版 https://game76420.github.io/conveniencestore/ 。舊版 HTML 遊戲本體已刪除，archive 只放最新版 v174 完整壓縮包分片。
 
-> 本文件取代舊版交接（舊版停在 v132／v102–v113、v128–v132 日誌）。接手前先讀完本文件，再解壓最新 zip 工作。
+> 本文件為歷版交接累積更新（v174 為最新，見文末 v154–v174 日誌與 §16）。接手前先讀完本文件，再解壓最新 zip 工作。
 
 ## 0. 目前狀態（一句話）
 
-- **最新已交付：v144.10**（穩定性核對專項），GitHub 公開版已同步部署 v144.10。
-- **公開遊玩網址：https://game76420.github.io/conveniencestore/**（repo `game76420/game76420.github.io` 的 `conveniencestore/`，`?v=14410` 防快取）。
-- **下一版基底：v144.10**（本機工作副本 `work_v144_10/`；不在 GitHub 時從本 archive 的 zip 還原，見 §2）。前版保留不動、複製一份工作。
-- **真機未確認**：v144.10 店內穩定/開店流程使用者尚未真機回報（Redmi Note 14 5G），模擬驗證不冒充真機；流程真機確認前不開介面修漂亮專項（使用者 2026-12-24 決定）。
-- 使用者：張書維，手機 Android Redmi Note 14 5G（真機回報以此為準），**手機直式與橫式都要顧**，全程繁體中文溝通。
+- **最新已交付：v174**（14 張原版截圖逐視窗設計對齊，修正 40 餘項），GitHub 公開版已同步部署 v174（`?v=1740`）。
+- **公開遊玩網址：https://game76420.github.io/conveniencestore/**（repo `game76420/game76420.github.io` 的 `conveniencestore/`）。
+- **下一版基底：v174**（本機工作副本 `work_v174/`；不在 GitHub 時從本 archive 的 zip 還原，見 §2）。前版保留不動、複製一份工作。**v157 已作廢，絕不作基底或程式來源。**
+- **真機未確認**：Redmi Note 14 5G／FB／Safari 未測，模擬驗證不冒充真機。
+- 使用者：張書維，手機 Android Redmi Note 14 5G，**手機直式與橫式都要顧**，全程繁體中文溝通。快速測試鈕為使用者指定追加（HTML 適配、非原版），後續不得移除。
 
 ## 1. 本 archive 資料夾內容（`conveniencestore-archive/`）
 
 | 檔案 | 說明 | 可否更動 |
 |---|---|---|
 | `便利商店_交接給下一個AI.md` | 本文件 | 每版同步更新 |
-| `conveniencestore_v144.10.zip.b64.part00`–`part03` | 最新遊戲 zip 的 base64 分片（見 §2 還原） | 換新版時整組替換 |
+| `conveniencestore_v174.zip.b64.part00`–`part03` | 最新遊戲 zip 的 base64 分片（見 §2 還原） | 換新版時整組替換 |
 | `CSDATA.z01`＋`CSDATA.zip` | 原版資料分割壓縮（須併接 .z01+.zip 才解得出 48 檔，只解 .zip 僅 15 檔） | **原版檔，不動** |
 | `便利商店動畫修正版.z01`＋`.zip` | 原版動畫（含 START.TON／AOVER.TON，無 cs.exe） | **原版檔，不動** |
 | `便利商店精裝版_Win11修正版.zip` | 含修正過的原版 cs.exe，**反編譯證據來源** | **原版檔，不動** |
@@ -28,20 +28,20 @@
 
 ## 2. 最新 zip 還原方式（重要）
 
-GitHub 連接器（MCP snapshot push）只能傳 UTF-8 文字、不能傳二進位，所以 zip 以 base64 分片上傳。還原：
+zip 以 base64 分片上傳（每片 3,120,845 bytes）。還原：
 
 ```bash
-cat conveniencestore_v144.10.zip.b64.part00 conveniencestore_v143.2.zip.b64.part01 \
-    conveniencestore_v143.2.zip.b64.part02 conveniencestore_v143.2.zip.b64.part03 \
-  | base64 -d > conveniencestore_v143.2.zip
-sha256sum conveniencestore_v143.2.zip
-# 必須等於 87b4d17eb669ac8524b4872a9334fcff7cd3b1c93194f9d46de20ec5f08ace3f
+cat conveniencestore_v174.zip.b64.part00 conveniencestore_v174.zip.b64.part01 \
+    conveniencestore_v174.zip.b64.part02 conveniencestore_v174.zip.b64.part03 \
+  | base64 -d > conveniencestore_v174.zip
+sha256sum conveniencestore_v174.zip
+# 必須等於 518ac94a20de8de4e295c7283c8f870448a3487ffb8193287318565795b69777
 ```
 
-- zip 大小 **8,837,878 bytes**，SHA-256 `5159ba5fd82661897be4ccc471777d283c2973dd28716f4e8573a8a27ce608e2`（分片還原已驗證一致）。
-- 整包不壓縮 **10,752,528 bytes**（≤15MB 目標），zip 內 2,638 項目（含目錄），解壓根目錄、`file://` 可開。
-- 內含：`index.html`、`css/style.css`、`js/*.js`、`image/`、`sound/`、`sw.js`、`README.txt`、更新紀錄 v142／v142.1／v143／v143.1／v143.2、**資源提取器 v102**（`便利商店資源提取器.py`＋說明，與遊戲同包）。
-- 提取器無實質更新（新證據／解析修正／功能防護）就**不要升版號、不產新 zip 充數**，回報明說維持 v102。
+- zip 大小 **9,362,535 bytes**，SHA-256 `518ac94a20de8de4e295c7283c8f870448a3487ffb8193287318565795b69777`（分片串接還原已驗證一致）。
+- 整包不壓縮 **11,818,723 bytes**（≤15MB 目標），zip 內 2,708 項目，解壓根目錄雙擊 `index.html`（`file://`）可開，不要在壓縮檔內直接點開。
+- 內含：`index.html`、`css/`、`js/`、`image/`、`sound/`、`sw.js`、`README.txt`、更新紀錄 v142–v174（v157/v158/v163 紀錄缺，v157 作廢）、**資源提取器 v104**（`便利商店資源提取器.py`＋說明，975,793 bytes，與遊戲同包）。
+- 提取器無實質更新就**不要升版號**，回報明說維持 v104。
 
 ## 3. 開發鐵則（使用者原話要點，必須持續遵守）
 
@@ -276,3 +276,23 @@ v143.2 配置窗置中不漏畫布、v143.1 進貨全選勾選與扣款、v143 �
 - 反編譯查證完整修正 113 項（名義115去重2：B01/B02音樂勾選因F01證實CS隱藏背景音樂設定不可達不計），partial/HTML適配分開計；提取器維持 v104。
 - 重點：結帳/選貨計時、逐店榜單、Borland rand、廣告第25整點、TestForm1/2密技窗、打地鼠決定攻擊、CS隱藏BGM選單。
 - 配置/多視窗/閃爍/黑背景/人事迴歸通過；待裁決未處理：TON、FK移除、地圖難度收斂、✕、遮罩半透明。真機未測。
+
+## v154–v174 更新（2026-12-27～12-29，逐條證據見本機各版交付報告/證據清單與 zip 內更新紀錄）
+
+- v154 全方位排查 145 項：商店/城市證實 MDI 浮動子窗、節日窗關不掉、顧客走到外面、邊走邊轉、開店人事未跳出皆修。v154 起使用者指示先不更新 GitHub、只給 zip（至 v173），v174 經同意才上傳。
+- v155 店員/顧客行為＋更衣屏風 lpDressing（#94 空屏風/#95 掛衣，固定位置非配置物件）接回。v156 列表點選（手機 36px 列高適配）、尋路改回 BFS。
+- **v157 改壞作廢**（移除經營面板嘗試），從 v156 重改為 v158：經營面板整合移除、原版模式、泡泡台詞索引 +603、欄位對齊。後續不得恢復六分頁經營面板。
+- v159 AI 行為全面修正 123 項。v160 更衣屏風半透明適配（後被 v161 取代移除）。**v161 大門定案：牆面玻璃門，入口格 (5,0)、出口格 (6,0)**，前景 7 格為店員更衣/待機區，顧客不得從前景進出。v162 收銀台店員派遣（df70=店內顧客數）站位 (7.5,1)。v163 人物 destY 座標修正。v164 人物遮擋排序、台詞三行不截斷（頭上只有表情圖示泡泡，文字在人物資料窗）。
+- v165 YouTube 對照 110 項、v166 視窗樣式/浮動 131 項、v167 視窗樣式續輪 166 項（MDI 雙框即時渲染、系統選單、最小化停靠）。
+- v168 使用者指定追加**快速測試鈕**（一鍵進已開好營運商店，HTML 適配明標、不得移除），同步 Muse 空間「便利商店精裝版試玩」(bian-li-shang-dian-jing-zhuang-ban-shi-wan)。v169 查證 1404 項修 29、v170 新查證 1696 項修 18。
+- v171 店員不結帳卡住修復（換班空窗＋讓行死鎖＋隊頭 exact gate＋補貨 chain）。v172 長測 12 run×30 日抓顧客走廊死鎖全店凍結並修。v173 不同條件矩陣 24 run×90 日：補貨派遣、狹窄佈局凍結、toShelf 死鎖等修；商譽崩落證實原版平衡、對手收入為適配偏差待裁決。
+- **v174（最新，2026-12-29）**：使用者上傳 14 張原版截圖要求視窗設計完全對齊，逐視窗修正 40 餘項（主窗 MDI/商店/城市、編輯器/配置/倉庫/定價、人事雙窗/專家/人物），附並排對照圖。仍有差距明標：對話框標題深藍＋✕ vs 原版淺色無 ✕（全域口徑待裁決）、編輯器一體窗、人物肖像。zip 9,362,535 B SHA-256 `518ac94a…b69777`，公開版 `?v=1740`，archive 只放 v174 分片，空間同步 v174。真機未測。
+- 待裁決未處理：TON、FK 移除、地圖/難度收斂、✕ 保留、模態遮罩半透明、頭上自動文字泡泡、隊頭原版遮擋、標題列淺色/✕ 全域口徑、對手逐店模擬還原。截圖須裁切放大商店內部、人物完整、逐張分開。
+
+## 16. 目前狀態（v174，2026-12-29）
+
+- 公開版 https://game76420.github.io/conveniencestore/ 已部署 v174（`?v=1740`）並實開驗證；archive 只留 v174 分片＋本交接＋原版三包（CSDATA／動畫修正版／Win11 修正版，不動），舊 v153 分片已刪。
+- 公開版建置：遊戲本體＋素材內嵌分片 `js/assets1-8.js`＋`js/shim.js`（assets/shim 須在 v140-loading 前載入），另 `image/sftoy/` 與 favicon 實檔；提取器與更新紀錄不上公開版。只動 `conveniencestore/` 與 `conveniencestore-archive/`，勿動其他專案資料夾。
+- 下一版基底 v174；上傳節奏照使用者當次指示（先 zip/空間測試或直接傳 GitHub 不假設固定流程）。
+
+*交接時間：2026-12-29。最新版 v174。*

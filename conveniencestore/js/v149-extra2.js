@@ -161,19 +161,7 @@ function postprocess(){
   for(var m=0;m<menuItems.length;m++){
     if(/^ /.test(menuItems[m].textContent||"")&&menuItems[m].style.whiteSpace!=="pre")menuItems[m].style.whiteSpace="pre";
   }
-  /* X16 視窗選單停用狀態 */
-  var winCount=0;
-  try{if(typeof _winReg!=="undefined"&&_winReg)_winReg.forEach(function(r){if(r&&r.el&&getComputedStyle(r.el).display!=="none")winCount++;});}catch(e){}
-  for(var w=0;w<menuItems.length;w++){
-    var lab=(menuItems[w].textContent||"").replace("✓","").trim();
-    if(lab==="視窗重疊顯示"||lab==="視窗並排顯示"||lab==="全部最小化"){
-      var dis=winCount===0;
-      if(menuItems[w].disabled!==dis)menuItems[w].disabled=dis;
-      var aria=dis?"true":"false";
-      if(menuItems[w].getAttribute("aria-disabled")!==aria)menuItems[w].setAttribute("aria-disabled",aria);
-      menuItems[w].style.opacity=dis?"0.5":"";
-    }
-  }
+  /*v165 D17 視窗選單啟用依MDIChildCount(UpdateMenuItems 0x410530),由v155-e統一,移除依非模態窗數覆寫*/
   /* X18 TotalMoneyText「金額: %d元」+AutoSize+負值紅底(DFM 0x314b8e,0x439418,0x4b945c) */
   var money=document.querySelector("#d90TotalMoney");
   if(money&&typeof G!=="undefined"&&G){

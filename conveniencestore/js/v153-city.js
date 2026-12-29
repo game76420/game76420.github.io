@@ -32,7 +32,7 @@ function sellAdd(st,pid,qty){
  qty=Math.trunc(+qty);
  if(!isObj(st)||!pid||!(qty>0))return;
  var m=sellMap(st,"_v153SellThis");
- m[pid]=(Math.trunc(+m[pid])||0)+qty;
+ m[pid]=(((Math.trunc(+m[pid])||0)+qty)%65536+65536)%65536;/*v159 F13 per-store word 0x42bca6*/
 }
 /* C01 目前店結帳逐店記錄:以 G.monthSales 差額歸屬結帳店(HTML 實作手段) */
 if(typeof checkoutOne==="function"){
@@ -43,7 +43,7 @@ if(typeof checkoutOne==="function"){
   safe(function(){
    var after=(typeof G!=="undefined"&&G&&isObj(G.monthSales))?G.monthSales:{};
    Object.keys(after).forEach(function(pid){
-    sellAdd(s,pid,(+after[pid]||0)-(+before[pid]||0));
+    var _delta=(+after[pid]||0)-(+before[pid]||0);if(_delta>0)sellAdd(s,pid,_delta);/*v170 D monthSales重置/減少非word wrap,改前負差取模成幻影銷量;逐店word wrap在sellAdd內*/
    });
   });
   return r;
@@ -73,12 +73,13 @@ if(typeof branchHourly==="function"){
  };
 }
 /* C03 月底逐店輪替:上月=本月、本月清零(取代第4週快照);同年月只輪替一次 */
-var _rotatedKey=null;
+var _rotatedKey=null;var _rotatedOwner=null;/*v166 E06 月底輪替0x471cf3無條件;以G物件身分重置,同session讀回月結前存檔再月結仍輪替*/
 if(typeof endMonth==="function"){
  var _origEndMonth=endMonth;
  endMonth=function(){
   safe(function(){
    var key=(G.year||0)+"-"+(G.month||0);
+   if(_rotatedOwner!==G){_rotatedOwner=G;_rotatedKey=null;}
    if(_rotatedKey===key)return;
    _rotatedKey=key;
    (G.stores||[]).forEach(function(st){
@@ -113,9 +114,9 @@ function rankListHTML(rows){
   var nm=String((typeof P!=="undefined"&&P[row[0]])?P[row[0]].name:row[0]);
   var w=[...nm].reduce(function(a,c){return a+(c.codePointAt(0)>255?2:1);},0);
   var esc=(typeof escUI==="function")?escUI:function(x){return String(x);};
-  return '<li role="listitem" style="height:18px;line-height:18px;white-space:pre;font-family:monospace" title="'+
+  return '<li role="listitem" class="v158-rankrow" title="'+
    esc(nm+"　"+row[1]+" 件")+'"><span class="sr-only">第 '+(ri+1)+'名，</span>'+
-   esc(nm+" ".repeat(Math.max(0,14-w))+String(row[1]).padStart(2))+"</li>";
+   '<span class="v158-rankname">'+esc(nm)+'</span><span class="v158-rankqty">'+row[1]+"</span></li>";/*v158C同型:grid欄86+39*/
  }).join("");
 }
 var _sellSelIdx=0;
@@ -146,7 +147,7 @@ function fixSellCheck(initial){
  if(portrait&&portrait.getAttribute("data-v153-tile")!=="1"){
   portrait.setAttribute("data-v153-tile","1");
   safe(function(){
-   if(typeof _csbtnTileBg==="function")_csbtnTileBg(portrait,64+Math.floor(Math.random()*5));
+   if(typeof _csbtnTileBg==="function")_csbtnTileBg(portrait,64+(typeof csRand==="function"?csRand():Math.floor(Math.random()*32768))%5/*v154 B21 壁紙64+rand()%5殘留入口*/);
   });
  }
 }
@@ -169,11 +170,11 @@ function fixDfmSellCheck(){
    var el=form.querySelector('[data-dfm89="'+name+'"]');
    if(!el)return;
    var rows=rankOrig(map);
-   el.textContent=rows.length?rows.map(function(row){
+   var _esc=(typeof escUI==="function")?escUI:function(x){return String(x);};
+   el.innerHTML=rows.length?rows.map(function(row){
     var nm=String((typeof P!=="undefined"&&P[row[0]])?P[row[0]].name:row[0]);
-    var w=[...nm].reduce(function(a,c){return a+(c.codePointAt(0)>255?2:1);},0);
-    return nm+" ".repeat(Math.max(0,14-w))+String(row[1]).padStart(2);
-   }).join("\n"):"尚無資料";
+    return '<div class="v158-rankrow" role="option" aria-disabled="true"><span class="v158-rankname">'+_esc(nm)+'</span><span class="v158-rankqty">'+row[1]+"</span></div>";/*v158C同型:grid欄86+39*/
+   }).join(""):"尚無資料";
   };
   setList("LastMonthList",sellMap(st,"_v153SellLast"));
   setList("ThisMonthList",sellMap(st,"_v153SellThis"));
@@ -202,7 +203,7 @@ if(typeof showExpertSpeech==="function"){
    var top=rankOrig(sellMap(st,"_v153SellThis"))[0];
    var lines;
    if(top){
-    var seg=SELL_SUGGEST[Math.floor(Math.random()*3)];
+    var seg=SELL_SUGGEST[(typeof csRand==="function"?csRand():Math.floor(Math.random()*32768))%3]/*v154 B23 賣店建議rand()%3*/;
     var nm=String((typeof P!=="undefined"&&P[top[0]])?P[top[0]].name:top[0]);
     lines=seg.map(function(s){return s.split("%s").join(nm);});
    }else{
@@ -229,13 +230,28 @@ if(typeof _missingExpert==="function"){
     return origLog.apply(this,arguments);
    };
   }
+  /*v165 D04 sim內層模態抑制:原版0x42e7bc只開一非模態倒數窗,OH照播*/
+  var origExpert=(typeof showExpertSpeech==="function")?showExpertSpeech:null;
+  if(origExpert)showExpertSpeech=function(){return false;};
   var r;
   try{r=_origMissing.apply(this,arguments);}
-  finally{if(origLog)logMsg=origLog;}
+  finally{if(origLog)logMsg=origLog;if(origExpert)showExpertSpeech=origExpert;}
   if(captured&&typeof showExpertSpeech==="function"){
-   var lines=captured.split("\n").map(function(x){return x.trim();});
-   while(lines.length<3)lines.push("");
+   var lines=null;
+   if(typeof CSD_TALK_LINES!=="undefined"&&Array.isArray(CSD_TALK_LINES)){
+    for(var gi=686;gi<=690&&!lines;gi++){
+     var e=CSD_TALK_LINES[gi];if(!Array.isArray(e))continue;
+     var pat=e.join("").split("%s").map(function(x){return x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");}).join(".+");
+     if(new RegExp("^"+pat+"$").test(captured)){
+      var m=captured.match(new RegExp("^"+e.join("").split("%s").map(function(x){return x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");}).join("(.+)")+"$"));
+      var prod=m?m[1]:"";
+      lines=[e[0]||"",e[1]||"",e[2]||""].map(function(x){return x.split("%s").join(prod);});
+     }
+    }
+   }
+   if(!lines){lines=captured.split("\n").map(function(x){return x.trim();});while(lines.length<3)lines.push("");}
    safe(function(){if(typeof playSound==="function")playSound("OH");});
+   _suggestAt=0;
    safe(function(){
     showExpertSpeech("market",lines.slice(0,3),{mode:1,nonModal:true});
    });
@@ -251,6 +267,7 @@ if(typeof _missingExpert==="function"){
        "%s把他的分店," / "%s 給賣掉了," / "加油加油~"。 */
 var _pendingForm=null;
 function openForm153(cls,labels){
+ if(_pendingForm&&_pendingForm.cls===cls&&Date.now()-_pendingForm.at<8000)return;/*v170 D同事件窗待開不重複排隊*/
  var open=function(){
   safe(function(){if(typeof openDfm89==="function")openDfm89(cls);});
   _pendingForm={cls:cls,labels:labels,at:Date.now()};
@@ -280,7 +297,7 @@ function openCCS153(l1,l2,l3){
   var btn=(typeof csbtnImg==="function")?csbtnImg(0,"確定","width:40px;height:40px;display:block"):"確定";
   var html='<div data-v153-ccs="1" style="position:relative;width:300px;height:260px;overflow:hidden">'+
    lab(179,l1)+lab(203,l2)+lab(227,l3)+
-   '<button type="button" id="v153CcsOk" title="確定" aria-label="確定" style="position:absolute;left:240px;top:80px;width:40px;height:40px;padding:0;background:transparent;border:0">'+btn+"</button></div>";
+   '<button type="button" id="v153CcsOk" aria-label="確定"/*v165 D16 TCCS Image1 Hint無ShowHint不顯示tooltip*/ style="position:absolute;left:240px;top:80px;width:40px;height:40px;padding:0;background:transparent;border:0">'+btn+"</button></div>";
   safe(function(){
    if(typeof showOverlay==="function"&&typeof dfmBox==="function"){
     showOverlay(dfmBox(300,260,"忍痛割~       愛!",html,"v152-nopad"));
@@ -315,9 +332,9 @@ function fixPendingForm(){
 /* C14 TEnemyDead 台詞:FormShow 0x4dfff8 隨機抽 Csd group28(794-798)三段 */
 var ENEMY_DEAD=[
  ["唉！真是天妒英才！竟會讓我失敗","！",""],
- ["我不相信我會輸！天啊！","","看啥！我只是運氣不好罷了！"],
- ["看啥！我只是運氣不好罷了！","","給我記住！下次讓你好看！"],
- ["給我記住！下次讓你好看！","","我…我……我…失…敗……了！"],
+ ["我不相信我會輸！天啊！","",""],/*v165 D01 group28 794-798逐筆三段,不借下一筆*/
+ ["看啥！我只是運氣不好罷了！","",""],
+ ["給我記住！下次讓你好看！","",""],
  ["我…我……我…失…敗……了！","",""]
 ];
 var _deadRivalName=null;
@@ -325,7 +342,7 @@ function fixEnemyDead(){
  document.querySelectorAll('[data-dfm89-form="TEnemyDead"]').forEach(function(form){
   if(form.getAttribute("data-v153-dead")==="1")return;
   form.setAttribute("data-v153-dead","1");
-  setLabels(form,ENEMY_DEAD[Math.floor(Math.random()*ENEMY_DEAD.length)]);
+  setLabels(form,ENEMY_DEAD[(typeof csRand==="function"?csRand():Math.floor(Math.random()*32768))%ENEMY_DEAD.length]/*v154 B23 倒閉台詞rand()%len*/);
   /* C20 連鎖 logo:FormShow 0x4e0289-0x4e02a0 圖 index=連鎖欄位+75 */
   safe(function(){
    var img=form.querySelector('[data-dfm89="Image2"]');
@@ -396,7 +413,7 @@ if(typeof logMsg==="function"){
 if(typeof city49Release==="function"){
  var _origRelease=city49Release;
  city49Release=function(cell){
-  var wasPlayer=isObj(cell)&&cell.owner==="player";
+  var wasPlayer=isObj(cell)&&cell.owner==="player"&&!(typeof window!=="undefined"&&window._city49Restoring);/*v170 D還原釋放不變草地*/
   var r=_origRelease.apply(this,arguments);
   if(wasPlayer&&isObj(cell)){
    safe(function(){
@@ -456,7 +473,7 @@ function fixSuggestBox(){
  var top=rankOrig(sellMap(st,"_v153SellThis"))[0];
  var lines;
  if(top){
-  var seg=SELL_SUGGEST[Math.floor(Math.random()*3)];
+  var seg=SELL_SUGGEST[(typeof csRand==="function"?csRand():Math.floor(Math.random()*32768))%3]/*v154 B23 賣店建議rand()%3*/;
   var nm=String((typeof P!=="undefined"&&P[top[0]])?P[top[0]].name:top[0]);
   lines=seg.map(function(s){return s.split("%s").join(nm);});
  }else lines=SELL_SUGGEST[2].slice();

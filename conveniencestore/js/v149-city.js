@@ -69,7 +69,7 @@ if(typeof openMoneyControl88==="function"){
       var n=Math.min(12,completed);
       var hist=(Array.isArray(s.income12)?s.income12.slice(-12):[]).map(function(v){return Number.isFinite(+v)?Math.trunc(+v):0;});
       while(hist.length<n)hist.unshift(0); /*P1:原版零初始化歷史左補0*/
-      hist=hist.slice(-Math.max(n,0));
+      hist=n>0?hist.slice(-n):[];/*v169 D:slice(-0)等於全取,完成月數0時誤顯*/
       var curMonth=Math.min(12,Math.max(1,+G.month||1));
       var labels=hist.map(function(_,i){var back=hist.length-i;return ((curMonth-1-back)%12+12)%12+1;});
       var box=document.querySelector("[data-v148-money-chart] svg");
@@ -126,15 +126,16 @@ setInterval(function(){
 /* ===== 專家模態攔截共用 ===== */
 function expert(kind,lines,opts){
   if(typeof showExpertSpeech!=="function")return false;
-  opts=opts||{};opts.mode=0;if(opts.rawLines==null)opts.rawLines=(kind!=="design");opts.force=true;
+  opts=opts||{};opts.mode=0;if(opts.rawLines==null)opts.rawLines=true/*v165 D08 TSEditProSpeech三Label全覆寫0x469c40,不前置設計介紹*/;opts.force=true;
   return showExpertSpeech(kind,lines,opts);
 }
 /* 6. P6 破產:首月警告模態(0x450437,三行0x6346e0/6346f0/63470a,ShowModal 0x45057c);
       連續第二月破產模態(0x44ffa4,三行0x63465c/634675/63468b,ShowModal 0x450131)後進既有結局。 */
-var _bankruptShown=false;
+var _bankruptShown=false;var _bankruptOwner=null;/*v165 A2 新局/讀檔重置工作階段旗標*/
 if(typeof showOverlay==="function"){
   var _origShowOverlay=showOverlay;
   showOverlay=function(html,nested,keepStack){
+    if(typeof G!=="undefined"&&_bankruptOwner!==G){_bankruptOwner=G;_bankruptShown=false;}
     if(typeof html==="string"&&html.indexOf("GAME OVER")>=0&&html.indexOf("週轉時間已經到了")>=0&&!_bankruptShown){
       _bankruptShown=true;
       var self=this,args=arguments;
@@ -186,7 +187,7 @@ if(typeof notifyInfo==="function"){
    觸發0x42e508:hour==12;type:12月4週19/1月4週20/4月3週22/7月4週21/8月4週18/12月2週23;
    FormShow 0x4f2d3c:TYF群組type隨機句;ShowModal mode0不倒數。JS CSD群組18-23對應。 */
 var FEST={ "12-4":19,"1-4":20,"4-3":22,"7-4":21,"8-4":18,"12-2":23 };
-var _festShown={};
+var _festShown={};var _festOwner=null;
 if(typeof hourly==="function"){
   var _origHourly=hourly;
   hourly=function(){
@@ -194,14 +195,22 @@ if(typeof hourly==="function"){
     safe(function(){
       if(!G||G.phase!=="play"||G.gameOver||+G.hour!==12)return;
       if(typeof layoutMode!=="undefined"&&layoutMode)return;
-      var week=Math.min(4,Math.ceil((+G.day||1)/7));
+      var week=Math.max(1,Math.min(4,Math.trunc(+G.day)||1));/*v165 D05 G.day即月內週1-4,觸發0x42e508*/
       var type=FEST[(+G.month)+"-"+week];
       if(type==null)return;
+      if(_festOwner!==G){_festOwner=G;_festShown={};}
       var key=G.year+"-"+G.month+"-"+week;
       if(_festShown[key])return;
-      _festShown[key]=1;
-      var line=safe(function(){return typeof csdText==="function"?csdText(type,"",null):"";})||"";
-      if(line)expert("manager",[line,"",""],{});
+      /*v170 D:專家窗真顯示後才標記,台詞缺席/開窗失敗下個整點可重試*/
+      /*v165 D06/D07 FormShow 0x4f2d3c:group18-23起點742+（type-18)*5,rand%5三段;表單TSpecialStoreMan=special*/
+      var starts={18:742,19:747,20:752,21:757,22:762,23:767};
+      var seg=null;
+      if(typeof CSD_TALK_LINES!=="undefined"&&Array.isArray(CSD_TALK_LINES)){
+        var e=CSD_TALK_LINES[starts[type]+((typeof csRand==="function"?csRand():Math.floor(Math.random()*32768))%5)];
+        if(Array.isArray(e))seg=[e[0]||"",e[1]||"",e[2]||""];
+      }
+      if(!seg){var line=safe(function(){return typeof csdText==="function"?csdText(type,"",null):"";})||"";seg=[line,"",""];}
+      if(seg[0]&&expert("special",seg,{}))_festShown[key]=1;
     });
     return r;
   };

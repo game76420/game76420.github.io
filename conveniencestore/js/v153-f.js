@@ -45,12 +45,24 @@ document.addEventListener("click",function(e){
   if(typeof showExpertSpeech!=="function")return;
   e.preventDefault();e.stopPropagation();
   try{if(typeof playSound==="function")playSound("Sure");}catch(err){}
-  var top=null;
+  /*v165 D09 Image2Click 0x4bc578 dfm89路徑:StoreBox所選店本月第一名rand%3+676/無678三段*/
+  var lines=["什麼東西賣得好，就多擺一點貨架","，多進一點貨呀！這種道理也不懂","啊！"];
   try{
-    if(typeof monthBest==="function")top=monthBest();
+    var form=b.closest('[data-dfm89-form="TSellCheck"]');
+    var sel=form?form.querySelector('[data-dfm89="StoreBox"] select,[data-dfm89="StoreBox"]'):null;
+    var idx=sel?Math.trunc(+sel.value)||0:0;
+    var st=(typeof G!=="undefined"&&G&&Array.isArray(G.stores))?G.stores[Math.max(0,Math.min(idx,G.stores.length-1))]:null;
+    var top=(st&&window._v153City&&window._v153City.rankOrig)?window._v153City.rankOrig(st._v153SellThis||{})[0]:null;
+    if(top){
+      var SEG=[["以我專業的素養來說，多進點兒%s","吧！",""],
+               ["好消息！%s榮登銷售排行榜第一名","！",""],
+               ["什麼東西賣得好，就多擺一點貨架","，多進一點貨呀！這種道理也不懂","啊！"]];
+      var nm=String((typeof P!=="undefined"&&P[top[0]])?P[top[0]].name:top[0]);
+      lines=SEG[(typeof csRand==="function"?csRand():Math.floor(Math.random()*32768))%3]
+        .map(function(x){return x.split("%s").join(nm);});
+    }
   }catch(err){}
-  var line=top?("本月銷售最佳商品是「"+top.name+"」。"):"尚無銷售紀錄。";
-  showExpertSpeech("market",[line],{force:true});
+  showExpertSpeech("market",lines,{force:true});
 },true);
 
 /* 後處理:選單/tooltip/文案/title 逐字核對 */

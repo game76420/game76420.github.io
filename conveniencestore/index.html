@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 fill=%27%230080c0%27/%3E%3Ctext x=%2750%27 y=%2768%27 font-size=%2752%27 text-anchor=%27middle%27 fill=%27white%27%3E%E4%BE%BF%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/webp" href="image/form-icon-main.webp"> <!--v165 G10 TMainForm Icon.Data原版圖示(form-icon-main),舊版自創SVG便字-->
 <meta name="theme-color" content="#0080c0"> <!--v58#25 SpeedPanel藍#0080C0作瀏覽器主題色-->
 <meta name="description" content="便利商店精裝版 HTML 重製版：選地建店、貨架配置、進貨定價、人事、宣傳、分店對手、財務與攻擊。"> <!--v105 C15 meta描述移除CF/DFM除錯詞--> <!--v61#49 index城市說明meta:鳥瞰/縮小圖Hint/CF49x49/CityGuide303x251/綠紅框,舊版無description分享與搜尋只剩標題-->
 <meta name="keywords" content="便利商店精裝版,進貨定價,人事,宣傳,分店,財務,城市鳥瞰圖">
@@ -19,50 +19,51 @@
 <meta name="twitter:description" content="便利商店精裝版 HTML 重製版：選地建店、貨架配置、進貨定價、人事、宣傳、分店對手、財務與攻擊。">
 <meta property="og:image:alt" content="便利商店精裝版主選單"> <!--v61#50 index城市關鍵字meta對齊工具列Hint(城市鳥瞰圖/城市縮小圖/都市計劃專家),舊版無keywords-->
 <title>便利商店精裝版</title> <!-- TMainForm Caption -->
-<link rel="stylesheet" href="css/style.css?v=1530">
+<link rel="stylesheet" href="css/style.css?v=1740">
 <!--v144.10 公開版無image實檔,移除preload避免404(HTML適配)-->
-<link rel="preload" as="script" href="js/cf-data.js?v=1530"> <!--v130 F13 載入序最前三支資料腳本補preload(HTML適配),舊版只預載data/orig-assets,cf/preset/state仍循序等-->
-<link rel="preload" as="script" href="js/preset-data.js?v=1530">
-<link rel="preload" as="script" href="js/state.js?v=1530">
-<link rel="preload" as="script" href="js/data.js?v=1530"> <!--v129 F19 大型資料/素材腳本平行預載,舊版body尾逐支循序下載-->
-<link rel="preload" as="script" href="js/orig-assets.js?v=1530"> <!--v129 F12 主選單底圖預載,舊版等orig-assets探測後才下載標題閃代替圖;file://相對路徑同樣有效-->
-<link rel="preload" as="script" href="js/ui.js?v=1530"> <!--v132 C23 最大四支本體腳本(ui/sim/render/main,各185-403KB)補preload平行下載(HTML適配),舊版只預載資料腳本,本體循序等到body尾才下載 -->
-<link rel="preload" as="script" href="js/sim.js?v=1530">
-<link rel="preload" as="script" href="js/render.js?v=1530">
-<link rel="preload" as="script" href="js/main.js?v=1530">
+<link rel="preload" as="script" href="js/cf-data.js?v=1740"> <!--v130 F13 載入序最前三支資料腳本補preload(HTML適配),舊版只預載data/orig-assets,cf/preset/state仍循序等-->
+<link rel="preload" as="script" href="js/preset-data.js?v=1740">
+<link rel="preload" as="script" href="js/state.js?v=1740">
+<link rel="preload" as="script" href="js/data.js?v=1740"> <!--v129 F19 大型資料/素材腳本平行預載,舊版body尾逐支循序下載-->
+<link rel="preload" as="script" href="js/orig-assets.js?v=1740"> <!--v129 F12 主選單底圖預載,舊版等orig-assets探測後才下載標題閃代替圖;file://相對路徑同樣有效-->
+<link rel="preload" as="script" href="js/ui.js?v=1740"> <!--v132 C23 最大四支本體腳本(ui/sim/render/main,各185-403KB)補preload平行下載(HTML適配),舊版只預載資料腳本,本體循序等到body尾才下載 -->
+<link rel="preload" as="script" href="js/sim.js?v=1740">
+<link rel="preload" as="script" href="js/render.js?v=1740">
+<link rel="preload" as="script" href="js/main.js?v=1740">
 <script>/* v110 C 圖片載入失敗fallback:破圖改同尺寸替代框保留alt文字,舊肖像/專家圖無onerror顯示破圖圖示且版面跳動;csmaj主圖與已有onerror者除外 */
 document.addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="IMG"||t.id==="csmajImg"||t.hasAttribute("onerror")||t.dataset.imgBroken)return;if(/image\/(csmaj|csw|csbtn|csnp|cscs|cscon|cscd)\//.test(t.getAttribute("src")||""))return; /* v130 F03 原版素材硬編碼圖交orig-assets capture換槽位/TYF退路,舊版此handler先註冊先把img換span佔位,TYF補齊也上不了畫面 */t.dataset.imgBroken="1";if(!t.alt||t.getAttribute("aria-hidden")==="true"){var _ph=document.createElement("span");_ph.setAttribute("aria-hidden","true");if(t.className)_ph.className=t.className;if(t.id)_ph.id=t.id;if(t.getAttribute("style"))_ph.setAttribute("style",t.getAttribute("style"));for(var _k in t.dataset)_ph.dataset[_k]=t.dataset[_k];if(t.title)_ph.title=t.title;["width","height"].forEach(function(a){if(t.getAttribute(a))_ph.setAttribute(a,t.getAttribute(a));}); /* v121 C1 裝飾破圖佔位aria-hidden不保留tabindex,舊可聚焦卻對讀屏隱藏的幽靈停點;資訊圖佔位仍保留tabindex(v120 C02) */_ph.style.display="inline-block";var _pw=parseFloat(t.style&&t.style.width)||t.clientWidth||+t.getAttribute("width")||24,_phh=parseFloat(t.style&&t.style.height)||t.clientHeight||+t.getAttribute("height")||24;if(!_ph.style.width)_ph.style.width=_pw+"px";if(!_ph.style.height)_ph.style.height=_phh+"px";_ph.style.aspectRatio=_pw+"/"+_phh; /* v116 C11;v119 C 裝飾破圖佔位保留class/style/id/data不塌陷 */t.replaceWith(_ph);return;} /* v115 C40 */ /* v111 C 裝飾圖(alt空)載入失敗直接移除,舊版顯示「圖片載入失敗」文字佔工具列圖示位 */var sp=document.createElement("span");sp.className=(t.className?t.className+" ":"")+"img-broken"; /* v111 C 替代框保留原class,舊版版面選擇器失效 */if(t.closest&&t.closest("button")){sp.setAttribute("aria-hidden","true");var _b=t.closest("button");if(_b&&!_b.getAttribute("aria-label")&&!(_b.textContent||"").trim())_b.setAttribute("aria-label",t.alt||"圖片載入失敗");} /* v113 C 圖示鈕破圖後按鈕名保留:舊替代框aria-hidden且按鈕無aria-label/文字,讀屏只報未命名按鈕 */else{sp.setAttribute("role","img");sp.setAttribute("aria-label",t.alt||"圖片載入失敗");} /* v112 C 按鈕內破圖替代框不重複播報:舊版role=img+aria-label與按鈕名稱同文讀屏報兩次 */ if(t.title)sp.title=t.title; /* v112 C 替代框保留原title,舊版hover說明消失 */ sp.textContent=t.alt||"圖片載入失敗";if(t.id)sp.id=t.id;for(var _k2 in t.dataset)sp.dataset[_k2]=t.dataset[_k2];["width","height","tabindex"].forEach(function(a){if(t.getAttribute(a))sp.setAttribute(a,t.getAttribute(a));});if(t.getAttribute("aria-label")&&!t.closest("button"))sp.setAttribute("aria-label",t.getAttribute("aria-label")); /* v120 C02 資訊破圖替代保留尺寸/tabindex/aria-label,舊可聚焦圖破圖後鍵盤不可達 */if(t.getAttribute("style"))sp.setAttribute("style",t.getAttribute("style")); /* v119 C 資訊破圖替代框保留id/data */var _w=parseFloat(t.style&&t.style.width)||t.clientWidth||t.width,_h=parseFloat(t.style&&t.style.height)||t.clientHeight||t.height;if(_w)sp.style.width=_w+"px";if(_h)sp.style.height=_h+"px"; /* v113 C 替代框用實際顯示尺寸:舊t.width取原圖寬85px撐破40px圖示鈕 */t.replaceWith(sp);},true);</script>
 <style>/* v140 載入畫面(分段:第一段開局必需完成即進入,其餘背景續載)(原版TProgressForm DFM0x327d58版面;放大/計數列為HTML適配) */
 #v140load{position:fixed;inset:0;z-index:999;background:#12283d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));box-sizing:border-box}
 #v140load::before{content:"";position:absolute;inset:0;background:rgba(8,22,38,.45)}
-.v140-form{position:relative;width:min(92vw,461px);aspect-ratio:307/157;background:#d4d0c8;border:2px outset #f4f1ea;box-shadow:0 18px 50px rgba(0,0,0,.55);container-type:inline-size;font-family:"Microsoft JhengHei","PingFang TC",sans-serif}
+.v140-form{position:relative;width:min(92vw,461px);width:min(92dvw,461px);/*v169E適配:dvw優先、vw fallback,手機網址列伸縮時載入框不跳寬*/aspect-ratio:307/157;background:#d4d0c8;/*v165 G08 Bevel1 Visible=False不畫outset框;Color clBtnFace*/box-shadow:0 18px 50px rgba(0,0,0,.55);container-type:inline-size;font-family:"細明體","Microsoft JhengHei","PingFang TC",sans-serif}/*v165 G07 TProgressForm Font.Name細明體*/
 .v140-flame{position:absolute;left:0;width:9.12%;height:auto;display:block}
-#v140label{position:absolute;left:21.5%;top:63.7%;width:60%;font-size:5.21cqw;line-height:1.1;color:#000;white-space:nowrap}
+#v140label{position:absolute;left:21.5%;top:63.7%;width:33.9%;height:10.2%;/*v165 G07 Label1 66,100 104x16/307x157*/font-size:16px;font-size:5.21cqw;line-height:1.1;/*v169E適配:cqw不支援的舊內建瀏覽器以16px fallback,避免繼承字級撐破Label1框*/color:#000;white-space:nowrap}
 #v140bar{position:absolute;left:2.6%;top:77.7%;width:94.1%;height:16.6%;border:1px inset #999;background:#fff;overflow:hidden;box-sizing:border-box}
 #v140fill{display:block;height:100%;width:0;background:#0080c0}
 #v140count{position:relative;color:#fff;font-size:14px;text-shadow:0 1px 3px rgba(0,0,0,.8);font-family:"Microsoft JhengHei","PingFang TC",sans-serif}
 #v140load.v140-done{opacity:0;pointer-events:none;transition:opacity .25s}
+/*v165 適配A4 手機觸控:選單鈕取消雙擊縮放延遲與點擊高亮(不改玩法)*/ #menubar button,#btnQuickTest{touch-action:manipulation;-webkit-tap-highlight-color:transparent}/*v169E適配:快速測試鈕在menubar外,舊版未取消雙擊縮放延遲/點擊高亮*/
 </style>
 </head>
 <body data-dfm-main="936x574" data-dfm-speedpanel="928x49" data-dfm-statusbar="928x22" data-dfm-sedit="709x567" data-dfm-warehouse="587x311" data-dfm-setcargo="613x289" data-csmaj="413x411@170,161" data-dfm-caption="便利商店精裝版" data-dfm-hint="便利商店" data-city-map="CF 49x49" data-city-guide="CityGuide 303x251 都市計劃專家" data-city-hints="城市鳥瞰圖 城市縮小圖" data-city-stretch="StretchForm 200x100" data-city-legend="17項" data-city-legend-source="ui.js CITY_LEGEND17" data-city-blocked="道路11-52 沙地5-10 工地53 不可改建" data-city-detail="地價 消費人口 道路鄰接">
 <div id="v140load" role="dialog" aria-modal="true" aria-label="遊戲載入中"><!-- v140 先載入畫面,第一段開局必需素材完成即進入,其餘背景續載(使用者回報載入太久);版面照原版TProgressForm DFM0x327d58 -->
-<div class="v140-form" data-dfm-form="TProgressForm" data-dfm-pos="307x157 bsNone poScreenCenter">
+<div class="v140-form" data-dfm-form="TProgressForm" data-dfm-pos="307x157 bsNone fsStayOnTop poScreenCenter clBtnFace">
 <img data-cs-src="image/progress.webp" alt="" aria-hidden="true" width="304" height="154" style="position:absolute;left:.65%;top:.64%;width:99%;height:98.1%;object-fit:fill;display:block"><!-- v147 C3 TProgressForm Image9 Picture.Data 304x154@2,1 -->
-<div id="v140label" aria-live="polite">遊戲載入中...  0%</div>
-<div id="v140bar" role="progressbar" aria-label="素材載入進度" aria-valuemin="0" aria-valuemax="4800" aria-valuenow="0" aria-valuetext="0 / 410（0%）"><i id="v140fill"></i></div>
+<div id="v140label" aria-live="polite">遊戲載入中...</div><!--v165 G06 Label1 Caption原文,百分比只在適配計數列-->
+<div id="v140bar" role="progressbar" aria-label="素材載入進度" aria-valuemin="0" aria-valuemax="4800" aria-valuenow="0" aria-valuetext="0 / 9（0%）"><i id="v140fill"></i></div>
 </div>
-<div id="v140count">0 / 410</div>
+<div id="v140count">0 / 9</div><!--v165 G09 stage1實為9檔(csmaj0,7-12+csbtn167,168),舊410為過期硬編碼-->
 </div>
-<script src="js/v140-loading.js?v=1530"></script>
-<script src="js/assets1.js?v=1530"></script>
-<script src="js/assets2.js?v=1530"></script>
-<script src="js/assets3.js?v=1530"></script>
-<script src="js/assets4.js?v=1530"></script>
-<script src="js/assets5.js?v=1530"></script>
-<script src="js/assets6.js?v=1530"></script>
-<script src="js/assets7.js?v=1530"></script>
-<script src="js/assets8.js?v=1530"></script>
-<script src="js/shim.js?v=1530"></script>
+<script src="js/assets1.js?v=1740"></script>
+<script src="js/assets2.js?v=1740"></script>
+<script src="js/assets3.js?v=1740"></script>
+<script src="js/assets4.js?v=1740"></script>
+<script src="js/assets5.js?v=1740"></script>
+<script src="js/assets6.js?v=1740"></script>
+<script src="js/assets7.js?v=1740"></script>
+<script src="js/assets8.js?v=1740"></script>
+<script src="js/shim.js?v=1740"></script>
+<script src="js/v140-loading.js?v=1740"></script>
  <!--v61#51 body標城市圖規格(CF49x49/CityGuide303x251/鳥瞰縮小圖Hint)供除錯與樣式定位,舊版只有主表單Caption/Hint--> <!--v60#34 TMainForm Caption/Hint,wsMaximized-->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><!-- v132 C26 G組轉交:合成SVG符號清查更新——無引用#car/#door定義已刪(v132 G02街道合成層移除後無use);bld-*為legacy城市備援(citySVG8x6Legacy僅city49MainSVG缺失時引用,原版素材優先);p-*供picon動態引用(#p-+類別)、bld-shop標題卡 --><defs>
 <g id="shelf-dry"><ellipse cx="0" cy="4" rx="56" ry="12" fill="rgba(0,0,0,.20)"/><polygon points="-52.0,-100.0 0.0,-74.0 0.0,0.0 -52.0,-26.0" fill="rgb(190,112,26)" stroke="rgba(60,40,20,.5)"/><polygon points="0.0,-74.0 52.0,-100.0 52.0,-26.0 0.0,0.0" fill="#e8c898" stroke="rgba(60,40,20,.5)"/><polygon points="-50.4,-27.2 -1.6,-2.8 -1.6,-5.8 -50.4,-30.2" fill="rgba(255,255,255,.92)" stroke="rgba(90,70,40,.35)" stroke-width=".7"/><polygon points="1.6,-2.8 50.4,-27.2 50.4,-30.2 1.6,-5.8" fill="rgba(255,255,255,.92)" stroke="rgba(90,70,40,.35)" stroke-width=".7"/><polygon points="-49.4,-29.7 -42.9,-26.4 -42.9,-43.5 -49.4,-46.7" fill="#f2c14e" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-49.4,-46.7 -42.9,-43.5 -42.9,-46.5 -49.4,-49.7" fill="rgb(255,231,116)"/><circle cx="-46.1" cy="-36.6" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-41.3,-25.7 -34.8,-22.4 -34.8,-39.4 -41.3,-42.7" fill="#e85da8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-41.3,-42.7 -34.8,-39.4 -34.8,-42.4 -41.3,-45.7" fill="rgb(255,131,206)"/><circle cx="-38.1" cy="-32.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-33.3,-21.6 -26.8,-18.4 -26.8,-35.4 -33.3,-38.6" fill="#e83d3d" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-33.3,-38.6 -26.8,-35.4 -26.8,-38.4 -33.3,-41.6" fill="rgb(255,99,99)"/><circle cx="-30.0" cy="-28.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-25.2,-17.6 -18.7,-14.4 -18.7,-31.4 -25.2,-34.6" fill="#f2c14e" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-25.2,-34.6 -18.7,-31.4 -18.7,-34.4 -25.2,-37.6" fill="rgb(255,231,116)"/><circle cx="-22.0" cy="-24.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-17.2,-13.6 -10.7,-10.3 -10.7,-27.3 -17.2,-30.6" fill="#e85da8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-17.2,-30.6 -10.7,-27.3 -10.7,-30.3 -17.2,-33.6" fill="rgb(255,131,206)"/><circle cx="-13.9" cy="-20.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-9.1,-9.5 -2.6,-6.3 -2.6,-23.3 -9.1,-26.5" fill="#e83d3d" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-9.1,-26.5 -2.6,-23.3 -2.6,-26.3 -9.1,-29.5" fill="rgb(255,99,99)"/><circle cx="-5.8" cy="-16.4" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="2.6,-6.3 9.1,-9.6 9.1,-26.6 2.6,-23.3" fill="#fff3d6" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="2.6,-23.3 9.1,-26.6 9.1,-29.6 2.6,-26.3" fill="rgb(255,255,252)"/><circle cx="5.8" cy="-16.4" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="10.7,-10.3 17.2,-13.6 17.2,-30.6 10.7,-27.3" fill="#2ab8a8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="10.7,-27.3 17.2,-30.6 17.2,-33.6 10.7,-30.3" fill="rgb(80,222,206)"/><circle cx="13.9" cy="-20.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="18.7,-14.4 25.2,-17.6 25.2,-34.6 18.7,-31.4" fill="#5db85d" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="18.7,-31.4 25.2,-34.6 25.2,-37.6 18.7,-34.4" fill="rgb(131,222,131)"/><circle cx="22.0" cy="-24.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="26.8,-18.4 33.3,-21.6 33.3,-38.6 26.8,-35.4" fill="#fff3d6" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="26.8,-35.4 33.3,-38.6 33.3,-41.6 26.8,-38.4" fill="rgb(255,255,252)"/><circle cx="30.0" cy="-28.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="34.8,-22.4 41.3,-25.7 41.3,-42.7 34.8,-39.4" fill="#2ab8a8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="34.8,-39.4 41.3,-42.7 41.3,-45.7 34.8,-42.4" fill="rgb(80,222,206)"/><circle cx="38.1" cy="-32.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="42.9,-26.5 49.4,-29.7 49.4,-46.7 42.9,-43.5" fill="#5db85d" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="42.9,-43.5 49.4,-46.7 49.4,-49.7 42.9,-46.5" fill="rgb(131,222,131)"/><circle cx="46.2" cy="-36.6" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-50.4,-51.2 -1.6,-26.8 -1.6,-29.8 -50.4,-54.2" fill="rgba(255,255,255,.92)" stroke="rgba(90,70,40,.35)" stroke-width=".7"/><polygon points="1.6,-26.8 50.4,-51.2 50.4,-54.2 1.6,-29.8" fill="rgba(255,255,255,.92)" stroke="rgba(90,70,40,.35)" stroke-width=".7"/><polygon points="-49.4,-53.7 -42.9,-50.5 -42.9,-67.5 -49.4,-70.7" fill="#9b7fe8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-49.4,-70.7 -42.9,-67.5 -42.9,-70.5 -49.4,-73.7" fill="rgb(193,165,255)"/><circle cx="-46.1" cy="-60.6" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-41.3,-49.7 -34.8,-46.4 -34.8,-63.4 -41.3,-66.7" fill="#e85d3d" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-41.3,-66.7 -34.8,-63.4 -34.8,-66.4 -41.3,-69.7" fill="rgb(255,131,99)"/><circle cx="-38.1" cy="-56.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-33.3,-45.6 -26.8,-42.4 -26.8,-59.4 -33.3,-62.6" fill="#3d9be8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-33.3,-62.6 -26.8,-59.4 -26.8,-62.4 -33.3,-65.6" fill="rgb(99,193,255)"/><circle cx="-30.0" cy="-52.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-25.2,-41.6 -18.7,-38.4 -18.7,-55.4 -25.2,-58.6" fill="#9b7fe8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-25.2,-58.6 -18.7,-55.4 -18.7,-58.4 -25.2,-61.6" fill="rgb(193,165,255)"/><circle cx="-22.0" cy="-48.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-17.2,-37.6 -10.7,-34.3 -10.7,-51.3 -17.2,-54.6" fill="#e85d3d" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-17.2,-54.6 -10.7,-51.3 -10.7,-54.3 -17.2,-57.6" fill="rgb(255,131,99)"/><circle cx="-13.9" cy="-44.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-9.1,-33.5 -2.6,-30.3 -2.6,-47.3 -9.1,-50.5" fill="#3d9be8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-9.1,-50.5 -2.6,-47.3 -2.6,-50.3 -9.1,-53.5" fill="rgb(99,193,255)"/><circle cx="-5.8" cy="-40.4" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="2.6,-30.3 9.1,-33.5 9.1,-50.5 2.6,-47.3" fill="#f2c14e" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="2.6,-47.3 9.1,-50.5 9.1,-53.5 2.6,-50.3" fill="rgb(255,231,116)"/><circle cx="5.8" cy="-40.4" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="10.7,-34.3 17.2,-37.6 17.2,-54.6 10.7,-51.3" fill="#e85da8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="10.7,-51.3 17.2,-54.6 17.2,-57.6 10.7,-54.3" fill="rgb(255,131,206)"/><circle cx="13.9" cy="-44.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="18.7,-38.4 25.2,-41.6 25.2,-58.6 18.7,-55.4" fill="#e83d3d" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="18.7,-55.4 25.2,-58.6 25.2,-61.6 18.7,-58.4" fill="rgb(255,99,99)"/><circle cx="22.0" cy="-48.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="26.8,-42.4 33.3,-45.6 33.3,-62.6 26.8,-59.4" fill="#f2c14e" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="26.8,-59.4 33.3,-62.6 33.3,-65.6 26.8,-62.4" fill="rgb(255,231,116)"/><circle cx="30.0" cy="-52.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="34.8,-46.4 41.3,-49.7 41.3,-66.7 34.8,-63.4" fill="#e85da8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="34.8,-63.4 41.3,-66.7 41.3,-69.7 34.8,-66.4" fill="rgb(255,131,206)"/><circle cx="38.1" cy="-56.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="42.9,-50.5 49.4,-53.7 49.4,-70.7 42.9,-67.5" fill="#e83d3d" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="42.9,-67.5 49.4,-70.7 49.4,-73.7 42.9,-70.5" fill="rgb(255,99,99)"/><circle cx="46.2" cy="-60.6" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-50.4,-75.2 -1.6,-50.8 -1.6,-53.8 -50.4,-78.2" fill="rgba(255,255,255,.92)" stroke="rgba(90,70,40,.35)" stroke-width=".7"/><polygon points="1.6,-50.8 50.4,-75.2 50.4,-78.2 1.6,-53.8" fill="rgba(255,255,255,.92)" stroke="rgba(90,70,40,.35)" stroke-width=".7"/><polygon points="-49.4,-77.7 -42.9,-74.5 -42.9,-91.5 -49.4,-94.7" fill="#5db85d" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-49.4,-94.7 -42.9,-91.5 -42.9,-94.5 -49.4,-97.7" fill="rgb(131,222,131)"/><circle cx="-46.1" cy="-84.6" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-41.3,-73.7 -34.8,-70.4 -34.8,-87.4 -41.3,-90.7" fill="#fff3d6" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-41.3,-90.7 -34.8,-87.4 -34.8,-90.4 -41.3,-93.7" fill="rgb(255,255,252)"/><circle cx="-38.1" cy="-80.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-33.3,-69.6 -26.8,-66.4 -26.8,-83.4 -33.3,-86.6" fill="#2ab8a8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-33.3,-86.6 -26.8,-83.4 -26.8,-86.4 -33.3,-89.6" fill="rgb(80,222,206)"/><circle cx="-30.0" cy="-76.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-25.2,-65.6 -18.7,-62.4 -18.7,-79.4 -25.2,-82.6" fill="#5db85d" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-25.2,-82.6 -18.7,-79.4 -18.7,-82.4 -25.2,-85.6" fill="rgb(131,222,131)"/><circle cx="-22.0" cy="-72.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-17.2,-61.6 -10.7,-58.3 -10.7,-75.3 -17.2,-78.6" fill="#fff3d6" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-17.2,-78.6 -10.7,-75.3 -10.7,-78.3 -17.2,-81.6" fill="rgb(255,255,252)"/><circle cx="-13.9" cy="-68.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-9.1,-57.5 -2.6,-54.3 -2.6,-71.3 -9.1,-74.5" fill="#2ab8a8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="-9.1,-74.5 -2.6,-71.3 -2.6,-74.3 -9.1,-77.5" fill="rgb(80,222,206)"/><circle cx="-5.8" cy="-64.4" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="2.6,-54.3 9.1,-57.5 9.1,-74.5 2.6,-71.3" fill="#9b7fe8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="2.6,-71.3 9.1,-74.5 9.1,-77.5 2.6,-74.3" fill="rgb(193,165,255)"/><circle cx="5.8" cy="-64.4" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="10.7,-58.3 17.2,-61.6 17.2,-78.6 10.7,-75.3" fill="#e85d3d" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="10.7,-75.3 17.2,-78.6 17.2,-81.6 10.7,-78.3" fill="rgb(255,131,99)"/><circle cx="13.9" cy="-68.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="18.7,-62.4 25.2,-65.6 25.2,-82.6 18.7,-79.4" fill="#3d9be8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="18.7,-79.4 25.2,-82.6 25.2,-85.6 18.7,-82.4" fill="rgb(99,193,255)"/><circle cx="22.0" cy="-72.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="26.8,-66.4 33.3,-69.6 33.3,-86.6 26.8,-83.4" fill="#9b7fe8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="26.8,-83.4 33.3,-86.6 33.3,-89.6 26.8,-86.4" fill="rgb(193,165,255)"/><circle cx="30.0" cy="-76.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="34.8,-70.4 41.3,-73.7 41.3,-90.7 34.8,-87.4" fill="#e85d3d" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="34.8,-87.4 41.3,-90.7 41.3,-93.7 34.8,-90.4" fill="rgb(255,131,99)"/><circle cx="38.1" cy="-80.5" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="42.9,-74.5 49.4,-77.7 49.4,-94.7 42.9,-91.5" fill="#3d9be8" stroke="rgba(70,45,20,.4)" stroke-width=".8"/><polygon points="42.9,-91.5 49.4,-94.7 49.4,-97.7 42.9,-94.5" fill="rgb(99,193,255)"/><circle cx="46.2" cy="-84.6" r="2.4" fill="rgba(255,255,255,.88)"/><polygon points="-52.0,-100.0 0.0,-126.0 52.0,-100.0 0.0,-74.0" fill="rgb(255,180,94)" stroke="rgba(60,40,20,.5)"/><polygon points="-52.0,-100.0 0.0,-74.0 0.0,-67.0 -52.0,-93.0" fill="rgb(208,130,44)"/><polygon points="0.0,-74.0 52.0,-100.0 52.0,-93.0 0.0,-67.0" fill="rgb(230,152,66)"/></g>
@@ -248,55 +249,685 @@ document.addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!==
 <g id="p-basket"><path d="M-11 -3 L11 -3 L8 11 L-8 11Z" fill="#e07b1a"/><path d="M-11 -3 L0 -3 L0 11 L-8 11Z" fill="rgba(255,255,255,.2)"/><path d="M-7 -3 Q0 -14 7 -3" stroke="#a85a10" stroke-width="2.6" fill="none"/></g>
 <g id="p-box"><polygon points="-11,-4 0,-10 11,-4 11,8 0,13 -11,8" fill="#c98a54"/><polygon points="-11,-4 0,1 11,-4 0,-10" fill="#e0aa72"/><path d="M0 1 L0 13" stroke="#8a5a34"/></g>
 </defs></svg>
-<a class="skip-link" href="#tabs">跳至經營分頁</a><h1 class="sr-only">便利商店精裝版</h1><!-- v110 C 跳至分頁連結+h1,舊鍵盤須逐Tab過選單列且頁面無標題階層 --><div id="menubar" data-dfm-form="TMainForm" data-dfm-outer="936x574" data-dfm-client="928x528" data-dfm-pos="MDI主視窗外框936x574/client928x528(適配:選單列)" role="toolbar" aria-label="主選單與速度"><!-- v144 M1/M10 選單無下拉/中文title為HTML適配,原版MainMenu3子選單與英文Hint未還原 --><!-- v128 I18 HTML適配:死選單span改真button,點擊/Enter顯示說明(既有main.js .dead-menu綁定msg(title),不改玩法;店面買賣hidden與選單可見性0x434b48不動) --><button type="button" class="dead-menu" data-menu-name="系統" title="File related commands">系統</button>　<button type="button" class="dead-menu" data-menu-name="店面買賣">店面買賣</button>　<button type="button" class="dead-menu" data-menu-name="視窗" title="Window related commands such as Tile and Cascade">視窗</button>　<button type="button" class="dead-menu" data-menu-name="說明" title="Help topics">說明</button><span class="menuSpacer"></span><button type="button" data-speed="5" title="速度：快速" aria-pressed="false">快速</button><button type="button" data-speed="2" title="速度：中等" aria-pressed="true">中等</button><button type="button" data-speed="1" title="速度：有點慢" aria-pressed="false">有點慢</button><button type="button" data-speed="0.5" title="速度：很慢" aria-pressed="false">很慢</button><button type="button" data-speed="0" title="速度：時間停止" aria-pressed="false">時間停止</button> <!-- v144 M2 預設中等Checked DFM Delay2,開局停時間為適配runtime同步 --><!--v58#27 速度五檔依DFM選單序快速/中等/有點慢/很慢/時間停止+Hint/aria-pressed,舊版反序-->
-  <button type="button" id="btnSave" aria-haspopup="dialog" title="存檔（選 1-5 槽，槽 1 為自動存檔）">存檔</button><button type="button" id="btnLoad" aria-haspopup="dialog" title="讀檔（選 1-5 槽）">讀檔</button><button type="button" id="btnNew" aria-haspopup="dialog" title="新的遊戲（目前進度將消失，存檔保留）">新的遊戲</button><button type="button" id="btnMood" title="顯示泡泡" aria-pressed="true">顯示泡泡</button><button type="button" id="btnMdi90" title="切換經典主畫面工具列" aria-pressed="false">經典主畫面</button><!--v108 C 文案外漏+切換態--></div><!--v64#16 速度/存檔/讀檔/新遊戲併入原版選單列右側,不再另起一條HTML工具列與SVG SpeedPanel重複--><!--v60#35 選單Hint英文原值(系統/視窗/說明)--><!--v58#26 TMainMenu:店面買賣Visible=False不顯示--><!--v116 A32 主選單對照:系統(新的地圖/載入存檔1-5/儲存存檔1-5/速度五檔Delay2中等Checked/顯示心情泡泡Checked/設定/背景音樂設定:點播春天1-冬天2+隨機播放+恢復預設值/離開)、店面買賣Visible=False->商店購買、視窗(重疊/並排/全部最小化/全部關閉)、說明(關於便利商店/補貨囉!);隱藏停用:N6設定底圖/MenuItem21設定不劃Visible=False Enabled=False、CitySave儲存城市的資料1-3 Visible=False、SpeedButton2商品設定Visible=False、Edit1 Visible=False;僅登錄不自創功能,隱藏項不顯示。初始速度時間停止aria-pressed=true與setup階段一致(開局後renderTop同步)。-->
+<a class="skip-link" href="#stage">跳至遊戲主畫面</a><h1 class="sr-only">便利商店精裝版</h1><!-- v110 C 跳至分頁連結+h1,舊鍵盤須逐Tab過選單列且頁面無標題階層 --><div id="menubar" data-dfm-form="TMainForm" data-dfm-outer="936x574" data-dfm-client="928x528" data-dfm-pos="MDI主視窗外框936x574/client928x528(適配:選單列)" role="toolbar" aria-label="主選單與速度"><!-- v144 M1/M10 選單無下拉/中文title為HTML適配,原版MainMenu3子選單與英文Hint未還原 --><!-- v128 I18 HTML適配:死選單span改真button,點擊/Enter顯示說明(既有main.js .dead-menu綁定msg(title),不改玩法;店面買賣hidden與選單可見性0x434b48不動) --><button type="button" class="dead-menu" data-menu-name="系統" title="File related commands">系統</button>　<button type="button" class="dead-menu" data-menu-name="店面買賣" hidden>店面買賣</button><!--v165 G01 DFM N1 Visible=False,setup階段隱藏,開局後ui.js renderTop顯示(0x434b48)-->　<button type="button" class="dead-menu" data-menu-name="視窗" title="Window related commands such as Tile and Cascade">視窗</button>　<button type="button" class="dead-menu" data-menu-name="說明" title="Help topics">說明</button><!--v158 移除經營面板:六功能改winmgr浮動視窗,選單列入口為HTML適配(原版入口主工具列專家圖/店內子工具列)-->　<button type="button" data-v158-open="ops" aria-haspopup="dialog" title="開啟營運窗">營運</button><button type="button" data-v158-open="stock" aria-haspopup="dialog" title="這裡是倉庫啦~">進貨定價</button><!--v165 G11 TWareHouseSet Caption這裡是倉庫啦~(v166 DFM 0x391f5c Big5-UAO f9d8=裡)--><button type="button" data-v158-open="staff" aria-haspopup="dialog" title="人事專家">人事</button><!--v165 G11 SpeedPanel Image4 Hint人事專家--><button type="button" data-v158-open="ads" aria-haspopup="dialog" title="傳播媒體專家">宣傳</button><!--v165 G11 Image6 Hint傳播媒體專家--><button type="button" data-v158-open="branch" aria-haspopup="dialog" title="絕地任務">分店對手</button><!--v165 G11 TAttackForm Caption絕地任務--><button type="button" data-v158-open="fin" aria-haspopup="dialog" title="會計專家">財務</button><!--v165 G11 Image5 Hint會計專家--><span class="menuSpacer"></span><button type="button" data-speed="5" aria-pressed="false">快速</button><button type="button" data-speed="2" aria-pressed="true">中等</button><button type="button" data-speed="1" aria-pressed="false">有點慢</button><button type="button" data-speed="0.5" aria-pressed="false">很慢</button><button type="button" data-speed="0" aria-pressed="false">時間停止</button> <!-- v144 M2 預設中等Checked DFM Delay2,開局停時間為適配runtime同步 --><!--v58#27 速度五檔依DFM選單序快速/中等/有點慢/很慢/時間停止+Hint/aria-pressed,舊版反序-->
+  <button type="button" id="btnSave" aria-haspopup="dialog">儲存</button><!--v165 G04 DFM MenuItem9 Caption儲存,無Hint不掛title;槽位便利商店存檔1-5--><button type="button" id="btnLoad" aria-haspopup="dialog">載入</button><!--v165 G04 DFM MenuItem3 Caption載入--><button type="button" id="btnNew" aria-haspopup="dialog" title="Create a new file">新的地圖</button><!--v165 G02 DFM MenuItem2 Caption新的地圖 Hint=Create a new file--><button type="button" id="btnMood" aria-pressed="true">顯示心情泡泡</button><!--v165 G03 DFM N7 Caption顯示心情泡泡 Checked=True,無Hint--><button type="button" id="btnMdi90" title="切換經典主畫面工具列" aria-pressed="false">經典主畫面</button><!--v108 C 文案外漏+切換態--></div><!--v64#16 速度/存檔/讀檔/新遊戲併入原版選單列右側,不再另起一條HTML工具列與SVG SpeedPanel重複--><!--v60#35 選單Hint英文原值(系統/視窗/說明)--><!--v58#26 TMainMenu:店面買賣Visible=False不顯示--><!--v116 A32 主選單對照:系統(新的地圖/載入存檔1-5/儲存存檔1-5/速度五檔Delay2中等Checked/顯示心情泡泡Checked/設定/背景音樂設定:點播春天1-冬天2+隨機播放+恢復預設值/離開)、店面買賣Visible=False->商店購買、視窗(重疊/並排/全部最小化/全部關閉)、說明(關於便利商店/補貨囉!);隱藏停用:N6設定底圖/MenuItem21設定不劃Visible=False Enabled=False、CitySave儲存城市的資料1-3 Visible=False、SpeedButton2商品設定Visible=False、Edit1 Visible=False;僅登錄不自創功能,隱藏項不顯示。初始速度時間停止aria-pressed=true與setup階段一致(開局後renderTop同步)。-->
 <!--v118 C54 topbar死DOM刪除-->
-<main id="layout" aria-label="遊戲主畫面與經營面板" data-dfm-form="TMainForm" data-dfm-outer="936x574" data-dfm-client="928x528" data-dfm-pos="MDI外框936x574/client928x528(適配:含右面板)">
-  <div id="stageWrap" data-dfm-form="TMajorForm" data-dfm-caption="MajorForm" data-dfm-client="800x600" data-dfm-pos="Major800x600">
+<!--v168 張書維指定追加(HTML適配,非原版選單):快速測試一鍵進入已開好營運商店;後續不得移除--><button type="button" id="btnQuickTest" class="quick-test-btn" data-v168-origin="html-adapt" data-adapt="HTML適配追加:快速測試,非原版規則" title="快速測試（追加功能）：直接進入一間已開好、營運中的商店觀察" aria-label="快速測試，直接進入已開好的商店">▶ 快速測試</button>
+<main id="layout" aria-label="遊戲主畫面" data-dfm-form="TMainForm" data-dfm-outer="936x574" data-dfm-client="928x528" data-dfm-pos="MDI外框936x574/client928x528">
+  <div id="stageWrap" data-dfm-form="TMajorForm" data-dfm-caption="MajorForm" data-dfm-client="800x600" data-dfm-pos="800x600 bsNone fsStayOnTop poDesktopCenter">
     <span id="stageStatus" class="sr-only"></span><svg id="stage" aria-describedby="stageStatus" width="800" height="600" tabindex="0" role="group" data-dfm-event="dblclick-only" data-city-view="城市鳥瞰圖" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet" aria-label="商店內部舞台。城市鳥瞰時為城市街道圖；配置模式方向鍵移格、Enter擺放或刪除、R旋轉。狀態摘要見舞台說明" title="商店內部／城市鳥瞰圖" data-city-legend="17項"></svg><!--v61#54 主畫布aria/title補城市鳥瞰圖與CF49x49街道圖,舊版只標商店內部鳥瞰時名稱不符--><!--v60#38 TInStore Caption=商店內部,畫布僅OnDblClick-->
     <div id="layoutBar" data-dfm-form="TSEdit" data-dfm-client="709x567" data-dfm-caption="商店編輯器" data-dfm-pos="SEdit709x567(適配:配置面板)" style="display:none"></div>
     <div id="msgBar" hidden aria-hidden="true"></div> <!-- v134.1 使用者指示:移除歡迎橫條擋畫面;原版無此字串/浮層,訊息改短暫提示 --> <!-- v134 B13 載入提示避免白屏誤認當機;B2 button語意 --> <!--v58#28 訊息列即時播報--><!--v60#36 訊息列名稱更正為DFM Caption「便利商店精裝版」,舊版「經營王」無證據-->
     <details class="card logCard"><summary>營運紀錄</summary><div id="log" tabindex="0" role="log" aria-live="off" aria-label="營運紀錄，可捲動"></div> <!--v113 C 紀錄捲動區鍵盤可聚焦+log語意,舊div鍵盤捲不到舊紀錄--></details><!--v64#20 營運紀錄預設收合,不在舞台下另占一列與狀態列重疊-->
   </div>
-  <section id="panel" aria-label="經營面板" data-dfm-pos="專家表單區(依分頁套原版Client尺寸)">
-    <div class="tabs" id="tabs" tabindex="-1" role="tablist" aria-label="經營分頁"><!--v64#19 分頁移除emoji只留csbtn圖示+文字,對齊原版專家表單入口-->
-      <button type="button" data-tab="ops" id="tab-ops" role="tab" aria-controls="tabBody" aria-selected="true" class="sel">營運</button><button type="button" data-tab="stock" id="tab-stock" role="tab" tabindex="-1" aria-controls="tabBody" aria-selected="false" title="這裏是倉庫啦~／商品價格設定" aria-label="進貨定價"><span class="tabIcon" data-icon="14"></span>進貨定價</button><button type="button" data-tab="staff" id="tab-staff" role="tab" tabindex="-1" aria-controls="tabBody" aria-selected="false"><span class="tabIcon" data-icon="20"></span>人事<span class="tab-badge" id="staffBadge" hidden aria-hidden="true"></span></button> <!-- v127 C08 應徵者到來徽章,舊在其他分頁/捲到面板時不知有人來面試 --><button type="button" data-tab="ads" id="tab-ads" role="tab" tabindex="-1" aria-controls="tabBody" aria-selected="false"><span class="tabIcon" data-icon="34"></span>宣傳</button><button type="button" data-tab="branch" id="tab-branch" role="tab" tabindex="-1" aria-controls="tabBody" aria-selected="false" title="分店對手：城市圖例、地價消費人口明細、商店清單與連鎖排名" aria-label="分店對手，城市圖例、地價消費人口明細、商店清單與連鎖排名"><span class="tabIcon" data-icon="30"></span>分店對手</button> <!--v61#55 分店對手分頁Hint/aria標城市地段與商店清單,舊版分頁鈕無說明--><button type="button" data-tab="fin" id="tab-fin" role="tab" tabindex="-1" aria-controls="tabBody" aria-selected="false"><span class="tabIcon" data-icon="36"></span>財務</button>
-    </div>
-    <div id="tabBody" role="tabpanel" aria-labelledby="tab-ops" tabindex="-1"></div> <!--v105 C16 tabpanel以aria-labelledby連目前分頁(renderTab同步),可聚焦捲讀--> <!--v104 C34 補tabpanel語意-->
-  </section> <!--v120 C01 panel改section地標,舊div role=region-->
 </main> <!--v120 C01 layout改main地標,舊div role=main-->
 <!--v118 C54 statusBar死DOM刪除-->
 <div id="winLayer"></div><div id="overlay" data-dfm-pos="彈窗表單區(Client尺寸見各dfmBox)" role="dialog" aria-modal="true" aria-hidden="true" aria-label="彈窗"> <!--v58#28c 彈窗初始aria-hidden與display同步--><div class="box" id="overlayBox" tabindex="-1"></div></div><span id="msgLive" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span><div id="msgToast" hidden aria-hidden="true"></div> <!-- v127 C11 手機捲到面板/彈窗開啟時msgBar在舞台上看不到,toast鏡像可見回饋(aria-hidden不重複播報) --> <!-- v124 C01 彈窗開啟時背景inert使msgBar即時區不可達,此區在inert清單外鏡像播報 --><!--55 彈窗aria-->
-<script defer src="js/cf-data.js?v=1530"></script> <!--v61#57 CF49x49格值(cf-data)先於ui.js載入,城市縮小圖/街道統計才有CSCon道路11-52可算-->
-<script defer src="js/data.js?v=1530"></script><script defer src="js/csd-talk.js?v=1530"></script> <!--v116 A28 csd-data.js重複份已刪,CSD_GROUPS以data.js內嵌版為唯一來源-->
-<script defer src="js/preset-data.js?v=1530"></script>
-<script defer src="js/state.js?v=1530"></script>
-<script defer src="js/orig-assets.js?v=1530"></script>
-<script defer src="js/setup.js?v=1530"></script>
-<script defer src="js/dfm99-forms.js?v=1530"></script> <!--v99 隨機事件字串表:寶箱27句/SpecialDay/節日組號-->
-<script defer src="js/sim.js?v=1530"></script>
-<script defer src="js/sprite-meta.js?v=1530"></script>
-<script defer src="js/render.js?v=1530"></script>
-<script defer src="js/city49.js?v=1530"></script> <!--v65 城市49x49等角捲動街道圖核心:CF格值+CSCon切片拼貼+縮小圖跳轉-->
-<script defer src="js/dfm94-forms.js?v=1530"></script> <!--v94 視窗稽核:62表單BorderStyle/Position/Client/外框全表-->
-<script defer src="js/ui.js?v=1530"></script> <!--v63#61 ui.js城市街道:17項圖例統一入口/不可改建彙總/縮小圖200x100/都市計劃專家,須在data/state之後載入--><!--v62#41 ui.js城市街道-->
-<script defer src="js/dfm-forms.js?v=1530"></script>
-<script defer src="js/dfm89-forms.js?v=1530"></script>
-<script defer src="js/dfm90-forms.js?v=1530"></script>
-<script defer src="js/dfm91-forms.js?v=1530"></script> <!--v91 四季音樂點播+MDI原圖/子視窗定位+專家肖像--> <!--v90 DFM骨架表單接實資料/動作+主畫面MDI工具列--> <!--v88 DFM元件座標表單:人事/宣傳/財務/攻擊/進貨/定價六張CS表單絕對定位彈窗-->
-<script defer src="js/dfm95-forms.js?v=1530"></script> <!--v95 視窗內容:62表單背景平鋪/183底板/確定取消圖形鈕-->
-<script defer src="js/dfm96-forms.js?v=1530"></script> <!--v96 14表單背景/公式圖/迴歸/音效-->
-<script defer src="js/winmgr.js?v=1530"></script> <!--v146 多視窗還原:非模態層winLayer/showWindow,須在dfm表單後、main前,file://相對路徑可開-->
-<script defer src="js/main.js?v=1530"></script>
-<script defer src="js/v148-city.js?v=1530"></script> <!--v148城市/專家/宣傳/開店-->
-<script defer src="js/v149-city.js?v=1530"></script> <!--v149城市/專家/宣傳/開店-->
-<script defer src="js/v150-city.js?v=1530"></script> <!--v150城市/專家/開店:人事專家優先-->
-<script defer src="js/v149-extra2.js?v=1530"></script> <!--v149主選單/財務/音效/文案-->
-<script defer src="js/v150-extra2.js?v=1530"></script> <!--v150主選單/財務/音效/文案-->
-<script src="js/v153-b.js?v=1530"></script>
-<script defer src="js/v153-city.js?v=1530"></script> <!--v153城市/專家/開店:逐店榜單/事件模態-->
-<script defer src="js/v137-mobile.js?v=1530"></script> <!--v137 手機效能/豎版/音樂離開即停(HTML適配)-->
+<script defer src="js/cf-data.js?v=1740"></script> <!--v61#57 CF49x49格值(cf-data)先於ui.js載入,城市縮小圖/街道統計才有CSCon道路11-52可算-->
+<script defer src="js/data.js?v=1740"></script><script defer src="js/csd-talk.js?v=1740"></script> <!--v116 A28 csd-data.js重複份已刪,CSD_GROUPS以data.js內嵌版為唯一來源-->
+<script defer src="js/preset-data.js?v=1740"></script>
+<script defer src="js/state.js?v=1740"></script>
+<script defer src="js/orig-assets.js?v=1740"></script>
+<script defer src="js/setup.js?v=1740"></script>
+<script defer src="js/dfm99-forms.js?v=1740"></script> <!--v99 隨機事件字串表:寶箱27句/SpecialDay/節日組號-->
+<script defer src="js/sim.js?v=1740"></script>
+<script defer src="js/sprite-meta.js?v=1740"></script>
+<script defer src="js/render.js?v=1740"></script>
+<script defer src="js/city49.js?v=1740"></script> <!--v65 城市49x49等角捲動街道圖核心:CF格值+CSCon切片拼貼+縮小圖跳轉-->
+<script defer src="js/dfm94-forms.js?v=1740"></script> <!--v94 視窗稽核:62表單BorderStyle/Position/Client/外框全表-->
+<script defer src="js/ui.js?v=1740"></script> <!--v63#61 ui.js城市街道:17項圖例統一入口/不可改建彙總/縮小圖200x100/都市計劃專家,須在data/state之後載入--><!--v62#41 ui.js城市街道-->
+<script defer src="js/dfm-forms.js?v=1740"></script>
+<script defer src="js/dfm89-forms.js?v=1740"></script>
+<script defer src="js/dfm90-forms.js?v=1740"></script>
+<script defer src="js/dfm91-forms.js?v=1740"></script> <!--v91 四季音樂點播+MDI原圖/子視窗定位+專家肖像--> <!--v90 DFM骨架表單接實資料/動作+主畫面MDI工具列--> <!--v88 DFM元件座標表單:人事/宣傳/財務/攻擊/進貨/定價六張CS表單絕對定位彈窗-->
+<script defer src="js/dfm95-forms.js?v=1740"></script> <!--v95 視窗內容:62表單背景平鋪/183底板/確定取消圖形鈕-->
+<script defer src="js/dfm96-forms.js?v=1740"></script> <!--v96 14表單背景/公式圖/迴歸/音效-->
+<script defer src="js/winmgr.js?v=1740"></script> <!--v146 多視窗還原:非模態層winLayer/showWindow,須在dfm表單後、main前,file://相對路徑可開;v166 B48 setup.js專家/都市計劃浮窗不經winmgr為例外,模態時由winmgr降z+inert-->
+<script defer src="js/main.js?v=1740"></script>
+<script defer src="js/v148-city.js?v=1740"></script> <!--v148城市/專家/宣傳/開店-->
+<script defer src="js/v149-city.js?v=1740"></script> <!--v149城市/專家/宣傳/開店-->
+<script defer src="js/v150-city.js?v=1740"></script> <!--v150城市/專家/開店:人事專家優先-->
+<script defer src="js/v149-extra2.js?v=1740"></script> <!--v149主選單/財務/音效/文案-->
+<script defer src="js/v150-extra2.js?v=1740"></script> <!--v150主選單/財務/音效/文案-->
+<script src="js/v153-b.js?v=1740"></script>
+<script defer src="js/v153-city.js?v=1740"></script> <!--v153城市/專家/開店:逐店榜單/事件模態-->
+<script defer src="js/v154-city.js?v=1740"></script> <!--v154城市/專家/開店:節日窗關閉/人事自動跳出/三段台詞-->
+<script defer src="js/v155-e.js?v=1740"></script> <!--v155 E系統/城市/專家/開店/多視窗DFM-->
+<script defer src="js/v137-mobile.js?v=1740"></script> <!--v137 手機效能/豎版/音樂離開即停(HTML適配)-->
+<script defer src="js/v153-f.js?v=1740"></script><script defer src="js/v154-f.js?v=1740"></script><script defer src="js/v155-f.js?v=1740"></script>
+<script defer src="js/v174-a.js?v=1740"></script> <!--v174-a 視窗對齊:MDI主窗全寬/子窗標題動態店名+暫停/最大化停用鈕/作用中裁切/縮小圖右下/停靠樣式--> <!--v155 F組主選單/財務/音效/文案/小遊戲/手機--> <!--v153 F組主選單/財務/音效/文案-->
+<script>
+/* ===== v166 實作員3 MDI 主視窗（audit_v166_c_mdi.md）=====
+   證據：TMainForm fsMDIForm/Caption「便利商店精裝版」/clAppWorkSpace（DFM 0x313cf4、
+   Color 0x313d86）；SpeedPanel 928x49（0x3142ba）與 StatusBar 928x22（0x314200）
+   屬主窗；TInStore 713x460 fsMDIChild（0x3122b0）、TMDIChild 426x395 fsMDIChild
+   （0x321c24），BorderIcons 皆 [biSystemMenu,biMinimize]（0x31235d/0x321ccc）
+   ＝系統選單圖示＋最小化＋關閉、無最大化；FormClose 否決 InStore 0x4b3ad0
+   （caNone 0x4b3ae6）、MDIChild 0x40261c（caNone 0x4027ec、連帶關 Stretch
+   0x402790）；視窗選單 Cascade 0x4104f4/Tile 0x4104fc（水平）/全部最小化
+   0x410504/全部關閉 0x4273d0，啟用條件 UpdateMenuItems 0x410530
+   （MDIChildCount>0，全部關閉恆啟用）。
+   partial 明標：單一 #stage 承載作用中子窗即時渲染，非作用中子窗保留最後
+   畫面快照（原版兩窗皆即時更新）；舞台 800x600 複合座標未拆，子窗框內
+   letterbox；setup/layout 階段維持單舞台（城市子窗存在計數仍依原版）。
+   本層在 index.html 末端、待 defer 腳本與 winmgr 浮動框就緒後啟動，
+   不改 winmgr/dfm*-forms/sim/css（樣式皆 inline 或既有 class）。 */
+(function(){
+"use strict";
+var tries=0;
+function ready(){
+  return document.getElementById("mdiFloat")&&document.getElementById("stage")&&
+    typeof viewMode!=="undefined"&&typeof G!=="undefined";
+}
+function boot(){
+  if(!ready()){if(++tries<200)setTimeout(boot,50);return;}
+  try{init166();}catch(e){if(window.console)console.warn("[v166 MDI]",e);}
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(boot,0);});
+else setTimeout(boot,0);
+
+function init166(){
+  var stage=document.getElementById("stage");
+  var wrap=document.getElementById("stageWrap");
+  var layout=document.getElementById("layout");
+  var frame=document.getElementById("mdiFloat"); /* 作用中子窗槽（winmgr 建立） */
+  if(!stage||!wrap||!frame||document.getElementById("mdiFloatInactive"))return;
+
+  /* ---- P0-1 主窗 chrome：經典 DOM 版預設且唯一 ---- */
+  function ensureClassic(){
+    try{if(typeof d91ToggleMdi==="function")d91ToggleMdi(true);}catch(e){}
+    var b=document.getElementById("btnMdi90");
+    if(b&&!b.dataset.v166){
+      b.dataset.v166="1";b.setAttribute("aria-pressed","true");
+      b.title="主工具列與狀態列屬主視窗（SpeedPanel/StatusBar），固定顯示";
+      b.onclick=function(){ensureClassic();
+        if(typeof msg==="function")msg("主工具列與狀態列屬主視窗，固定於工作區上下。");};
+    }
+  }
+  ensureClassic();
+
+  /* ---- P2-1 工作區底色 clAppWorkSpace #808080（inline，不改 css） ---- */
+  if(layout){layout.style.background="#808080";layout.style.position="relative";}
+  wrap.style.position="relative";wrap.style.background="#808080";
+  wrap.style.minHeight="min(720px,calc(100dvh - 170px))";
+  document.title="便利商店精裝版";
+
+  /* ---- 子窗狀態 ---- */
+  var CH={
+    store:{mode:"store",cls:"TInStore",caption:"商店內部",dw:713,dh:460,
+           exists:false,closed:false,min:false,geom:null,snap:"",snapVB:"0 0 800 600"},
+    city:{mode:"city",cls:"TMDIChild",caption:"城市鳥瞰",dw:426,dh:395,
+          exists:true,closed:false,min:false,geom:null,snap:"",snapVB:"0 0 800 600"}
+  };
+  var lastMode=(viewMode==="city")?"city":"store";
+  var dual=false,lastPhase=null,snapTried={};
+
+  /* ---- 非作用中子窗框（雙框並存） ---- */
+  var frame2=document.createElement("div");
+  frame2.id="mdiFloatInactive";frame2.className="mdi-float mdi-inactive";
+  frame2.setAttribute("role","group");
+  frame2.style.display="none";
+  var title2=document.createElement("div");
+  title2.className="mdi-float-title";title2.tabIndex=0;
+  title2.setAttribute("aria-label","子視窗標題列，點選切換為作用中視窗");
+  var sys2=document.createElement("button");
+  sys2.type="button";sys2.className="mdi-float-sys";sys2.dataset.v166Sys="inactive";
+  sys2.setAttribute("aria-label","系統選單");sys2.title="系統選單";
+  sys2.style.cssText="flex:none;width:18px;height:16px;padding:0;border:0;background:transparent;cursor:pointer";
+  sys2.innerHTML='<img src="image/form-icon-main.webp" alt="" width="16" height="16" style="display:block">';
+  var cap2=document.createElement("span");cap2.className="mdi-float-caption";
+  var min2=document.createElement("button");
+  min2.type="button";min2.className="mdi-float-min";min2.textContent="—";
+  min2.setAttribute("aria-label","最小化");min2.title="最小化";
+  var close2=document.createElement("button");
+  close2.type="button";close2.className="mdi-float-min";close2.textContent="✕";
+  close2.setAttribute("aria-label","關閉");close2.title="關閉";
+  title2.appendChild(sys2);title2.appendChild(cap2);
+  title2.appendChild(min2);title2.appendChild(close2);
+  var body2=document.createElement("div");body2.className="mdi-float-body";
+  body2.style.overflow="hidden";
+  var snapSvg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  snapSvg.setAttribute("viewBox","0 0 800 600");
+  snapSvg.setAttribute("preserveAspectRatio","xMidYMid meet");
+  snapSvg.setAttribute("aria-hidden","true");
+  snapSvg.style.cssText="width:100%;height:100%;display:block;pointer-events:none;background:#808080";
+  body2.appendChild(snapSvg);
+  frame2.appendChild(title2);frame2.appendChild(body2);
+  document.body.appendChild(frame2);
+
+  /* ---- 作用中框補系統選單鈕＋關閉鈕（biSystemMenu 含關閉） ---- */
+  var title1=frame.querySelector(".mdi-float-title");
+  var sys1=frame.querySelector(".mdi-float-sys");
+  var min1=frame.querySelector(".mdi-float-min");
+  var close1=document.createElement("button");
+  close1.type="button";close1.className="mdi-float-min";close1.textContent="✕";
+  close1.setAttribute("aria-label","關閉");close1.title="關閉";
+  if(title1&&!title1.querySelector("[data-v166-close]")){
+    close1.dataset.v166Close="1";title1.appendChild(close1);
+  }
+  if(sys1&&sys1.tagName!=="BUTTON"){
+    sys1.setAttribute("role","button");sys1.tabIndex=0;
+    sys1.setAttribute("aria-label","系統選單");sys1.title="系統選單";
+    sys1.style.cursor="pointer";
+    sys1.innerHTML='<img src="image/form-icon-main.webp" alt="" width="16" height="16" style="display:block;pointer-events:none">';
+  }
+
+  function other(m){return m==="city"?"store":"city";}
+  function isPlay(){return !!(G&&G.phase==="play"&&Array.isArray(G.stores)&&G.stores.length);}
+  function isLayout(){return (typeof layoutMode!=="undefined"&&layoutMode)||
+    document.body.classList.contains("v131-layout-mode");}
+  function modalOpen(){var ov=document.getElementById("overlay");
+    return !!(ov&&ov.style&&ov.style.display==="flex");}
+  function wsRect(){
+    var r=(layout||wrap).getBoundingClientRect();
+    return {left:r.left,top:r.top,width:r.width,
+            height:Math.max(320,Math.min(r.height,window.innerHeight-r.top-30))};
+  }
+  function defGeom(m,idx,cascade){
+    var ws=wsRect(),c=CH[m];
+    /* P2-2 初始尺寸依 DFM 比例（713x460/426x395），等比放大至可用寬
+       上限 store 760/city 500（舞台複合座標適配，明標 partial） */
+    var cap=(m==="store")?760:500;
+    var w=Math.max(280,Math.min(cap,ws.width-16-(idx?28:0)));
+    var h=Math.round(w*c.dh/c.dw)+25;
+    h=Math.min(h,Math.max(240,ws.height-8));
+    var off=idx?(cascade?28:Math.min(320,Math.max(28,ws.width-w-16))):0;
+    return {left:Math.round(ws.left+8+off),
+            top:Math.round(Math.max(4,ws.top+8+(idx?28:0))),
+            width:Math.round(w),height:Math.round(h)};
+  }
+  function clampGeom(g){
+    g.width=Math.max(260,Math.min(g.width,window.innerWidth-8));
+    g.height=Math.max(160,Math.min(g.height,window.innerHeight-8));
+    g.left=Math.max(-(g.width-80),Math.min(g.left,window.innerWidth-80));
+    g.top=Math.max(0,Math.min(g.top,window.innerHeight-24));
+    return g;
+  }
+  function applyGeom(el,g){
+    if(!g)return;clampGeom(g);
+    el.style.position="fixed";el.style.margin="0";
+    el.style.left=g.left+"px";el.style.top=g.top+"px";
+    el.style.width=g.width+"px";el.style.height=g.height+"px";
+    var bd=el.querySelector(".mdi-float-body");
+    if(bd){bd.style.height="calc(100% - 25px)";bd.style.overflow="hidden";}
+  }
+  function dockGeom(m){
+    var ws=wsRect();
+    var slot=(m==="store")?0:1;
+    var status=document.getElementById("d90MdiStatus");
+    var bottom=status?status.getBoundingClientRect().top:ws.top+ws.height;
+    return {left:Math.round(Math.max(4,ws.left+8+slot*256)),/*v174-a 停靠寬248比照原版截圖，標題不截斷*/
+            top:Math.round(Math.max(4,bottom-34)),width:248,height:28};
+  }
+  function snapshotActive(){
+    var c=CH[lastMode];if(!c||!isPlay()||isLayout())return;
+    try{
+      var clone=stage.cloneNode(true);
+      clone.querySelectorAll("[id]").forEach(function(n){n.removeAttribute("id");});
+      clone.querySelectorAll("[tabindex]").forEach(function(n){n.removeAttribute("tabindex");});
+      clone.querySelectorAll("image").forEach(function(n){
+        n.removeAttribute("style");});
+      clone.querySelectorAll(".d152-mainchrome").forEach(function(n){n.remove();});
+      c.snap=clone.innerHTML;
+      c.snapVB=stage.getAttribute("viewBox")||"0 0 800 600";
+    }catch(e){}
+  }
+  function renderInactive(){
+    var m=other(lastMode),c=CH[m];
+    cap2.textContent=c.caption;
+    frame2.dataset.mdiChild=c.cls;
+    frame2.setAttribute("aria-label",c.caption+"（非作用中子視窗，點選切換）");
+    if(c.snap&&snapSvg.innerHTML!==c.snap){
+      snapSvg.setAttribute("viewBox",c.snapVB);
+      snapSvg.innerHTML=c.snap;
+    }
+    min2.textContent=c.min?"▢":"—";
+    min2.setAttribute("aria-label",c.min?"還原":"最小化");
+    min2.title=c.min?"還原":"最小化";
+    frame2.classList.toggle("mdi-min",!!c.min);
+    frame2.style.zIndex=c.min?"48":"37";
+    if(!dual||!c.exists){frame2.style.display="none";return;}
+    frame2.style.display="";
+    if(c.min){var d=dockGeom(m);
+      frame2.style.position="fixed";frame2.style.margin="0";
+      frame2.style.left=d.left+"px";frame2.style.top=d.top+"px";
+      frame2.style.width="248px";frame2.style.height="auto";/*v174-a*/
+    }else{
+      if(!c.geom)c.geom=defGeom(m,1);
+      applyGeom(frame2,c.geom);
+    }
+  }
+  function syncActiveGeomFromFrame(){
+    var c=CH[lastMode];
+    if(!dual||!c||c.min||frame.classList.contains("mdi-min"))return;
+    if(frame.style.position!=="fixed")return;
+    var r=frame.getBoundingClientRect();
+    c.geom={left:Math.round(r.left),top:Math.round(r.top),
+            width:Math.round(r.width),height:Math.round(r.height)};
+  }
+  function applyActive(){
+    var c=CH[lastMode];
+    if(!dual)return;
+    if(!c.exists){frame.style.display="none";return;}
+    frame.style.display="";
+    if(c.min){
+      if(window._mdiFloat&&!window._mdiFloat.isMinimized())window._mdiFloat.minimize();
+      var d=dockGeom(lastMode);
+      frame.style.left=d.left+"px";frame.style.top=d.top+"px";
+      frame.style.width="248px";frame.style.height="auto";/*v174-a*/
+      frame.style.zIndex="48";
+    }else{
+      if(window._mdiFloat&&window._mdiFloat.isMinimized())window._mdiFloat.restore();
+      var ph=document.getElementById("mdiFloatPlaceholder");
+      if(ph&&ph.parentNode)ph.parentNode.removeChild(ph); /* G7 placeholder 殘留修正 */
+      if(!c.geom)c.geom=defGeom(lastMode,0);
+      applyGeom(frame,c.geom);
+      stage.style.setProperty("width","100%","important");
+      stage.style.setProperty("height","100%","important");
+      var bd=frame.querySelector(".mdi-float-body");
+      if(bd){bd.style.height="calc(100% - 25px)";bd.style.overflow="hidden";}
+    }
+  }
+  function enterDual(){
+    if(dual)return;dual=true;
+    if(!CH[lastMode].geom)CH[lastMode].geom=defGeom(lastMode,0);
+    if(!CH[other(lastMode)].geom)CH[other(lastMode)].geom=defGeom(other(lastMode),1);
+    applyActive();renderInactive();
+  }
+  function exitDual(){
+    if(!dual)return;dual=false;
+    syncActiveGeomFromFrame();
+    frame2.style.display="none";
+    /* 還原單舞台 in-flow（setup/layout）：清殘高/placeholder、插回原序位 */
+    if(window._mdiFloat&&window._mdiFloat.isMinimized())window._mdiFloat.restore();
+    frame.style.display="";frame.style.position="";frame.style.left="";
+    frame.style.top="";frame.style.width="";frame.style.height="";
+    frame.style.margin="";
+    var bd=frame.querySelector(".mdi-float-body");
+    if(bd){bd.style.height="";bd.style.overflow="";}
+    stage.style.removeProperty("width");stage.style.removeProperty("height");
+    var ph=document.getElementById("mdiFloatPlaceholder");
+    if(ph&&ph.parentNode)ph.parentNode.removeChild(ph);
+    if(frame.parentNode!==wrap){
+      var lb=document.getElementById("layoutBar");
+      if(lb&&lb.parentNode===wrap)wrap.insertBefore(frame,lb);
+      else wrap.insertBefore(frame,wrap.firstChild);
+    }
+  }
+  function switchTo(m,opts){
+    opts=opts||{};
+    if(m===lastMode&&dual){applyActive();renderInactive();return;}
+    snapshotActive();
+    syncActiveGeomFromFrame();
+    lastMode=m;
+    CH[m].exists=true;CH[m].closed=false;
+    if(opts.restore)CH[m].min=false;
+    if(typeof viewMode!=="undefined"&&viewMode!==m){
+      viewMode=m;
+      if(typeof renderAll==="function")renderAll();
+      else if(typeof draw==="function")draw();
+    }
+    if(dual){applyActive();renderInactive();}
+    syncMenu166();
+  }
+
+  /* ---- FormClose 否決（caNone） ---- */
+  function veto(m){
+    if(m==="city"){
+      /* Main+0x6a79 開店流程 / +0xd1241 攻擊選目標（v148 對映） */
+      if((typeof _setupFlow!=="undefined"&&_setupFlow)||
+         (typeof _attackTargetMode!=="undefined"&&_attackTargetMode))return true;
+      if(G&&(G.phase==="setup"||G._openFlow))return true;
+      return false;
+    }
+    /* store+0xdf7c 對映未解（audit C §4）：以配置模式/開店未完成推定明標 */
+    if(isLayout())return true;
+    var s=(typeof store==="function")?store():null;
+    if(s&&s.notOpen===true)return true;
+    return false;
+  }
+  function closeStretch166(){
+    try{
+      if(typeof isWindowOpen==="function"&&isWindowOpen("TStretchForm")&&
+         typeof hideWindow==="function")hideWindow("TStretchForm",{silent:false});
+    }catch(e){}
+  }
+  function closeChild(m){
+    var c=CH[m];
+    if(!c.exists)return true;
+    if(veto(m)){
+      if(typeof msg==="function")msg(c.caption+"目前無法關閉。");
+      return false; /* caNone 否決，不真關 */
+    }
+    c.exists=false;c.closed=true;c.min=false;
+    if(m==="city")closeStretch166(); /* 0x402790 連帶關 Stretch */
+    if(m===lastMode){
+      var o=other(m);
+      if(CH[o].exists&&isPlay()){switchTo(o,{restore:true});}
+      else{frame.style.display="none";renderInactive();}
+    }else renderInactive();
+    syncMenu166();
+    return true;
+  }
+  function minimizeChild(m){
+    var c=CH[m];if(!c.exists||c.min)return;
+    if(m===lastMode)syncActiveGeomFromFrame();
+    c.min=true;
+    if(m===lastMode)applyActive();else renderInactive();
+  }
+  function restoreChild(m){
+    var c=CH[m];if(!c.exists)return;
+    c.min=false;
+    if(m!==lastMode){switchTo(m,{restore:true});return;}
+    applyActive();renderInactive();
+  }
+
+  /* ---- 系統選單（還原/移動/大小/最小化/關閉，無最大化） ---- */
+  var sysMenu=null;
+  function closeSysMenu(){if(sysMenu){sysMenu.remove();sysMenu=null;}}
+  function openSysMenu(m,anchor){
+    closeSysMenu();
+    var c=CH[m],r=anchor.getBoundingClientRect();
+    sysMenu=document.createElement("div");
+    sysMenu.setAttribute("role","menu");
+    sysMenu.style.cssText="position:fixed;z-index:80;background:#d4d0c8;border:2px outset #fff;"+
+      "font-family:細明體,PMingLiU,serif;font-size:13px;padding:2px;min-width:110px;"+
+      "left:"+Math.round(r.left)+"px;top:"+Math.round(r.bottom+2)+"px";
+    [["還原",!c.min,function(){restoreChild(m);}],
+     ["移動",false,function(){
+        var t=(m===lastMode?title1:title2);if(t)t.focus();
+        if(typeof msg==="function")msg("Alt 加方向鍵移動視窗。");}],
+     ["大小",false,function(){
+        var h=(m===lastMode?frame:frame2).querySelector(".mdi-float-resize");
+        if(h)h.focus();
+        if(typeof msg==="function")msg("方向鍵調整視窗大小，或拖曳四邊。");}],
+     ["最小化",c.min,function(){minimizeChild(m);}],
+     ["關閉",false,function(){closeChild(m);}]
+    ].forEach(function(it){
+      var b=document.createElement("button");
+      b.type="button";b.textContent=it[0];b.disabled=!!it[1];
+      b.setAttribute("role","menuitem");
+      b.style.cssText="display:block;width:100%;text-align:left;background:transparent;"+
+        "border:0;border-radius:0;padding:3px 14px;font:inherit;cursor:pointer";
+      b.onclick=function(){closeSysMenu();it[2]();};
+      sysMenu.appendChild(b);
+    });
+    document.body.appendChild(sysMenu);
+    var first=sysMenu.querySelector("button:not([disabled])");
+    if(first)first.focus();
+  }
+  document.addEventListener("pointerdown",function(e){
+    if(sysMenu&&!sysMenu.contains(e.target))closeSysMenu();
+  },true);
+  document.addEventListener("keydown",function(e){
+    if(e.key==="Escape")closeSysMenu();
+  },true);
+
+  /* ---- 標題列按鈕/雙擊/點選置前 ---- */
+  close1.addEventListener("click",function(e){e.stopPropagation();closeChild(lastMode);});
+  close2.addEventListener("click",function(e){e.stopPropagation();closeChild(other(lastMode));});
+  min2.addEventListener("click",function(e){
+    e.stopPropagation();
+    var m=other(lastMode);
+    if(CH[m].min)restoreChild(m);else minimizeChild(m);
+  });
+  if(sys1)sys1.addEventListener("click",function(e){
+    e.stopPropagation();openSysMenu(lastMode,sys1);});
+  sys2.addEventListener("click",function(e){
+    e.stopPropagation();openSysMenu(other(lastMode),sys2);});
+  /* G8 雙擊標題僅還原（無 biMaximize，正常狀態不最小化）：
+     capture 攔截 winmgr 的 toggle 最小化 */
+  document.addEventListener("dblclick",function(e){
+    var t=e.target&&e.target.closest?e.target.closest(".mdi-float-title"):null;
+    if(!t)return;
+    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    if(t===title2){var m=other(lastMode);if(CH[m].min)restoreChild(m);}
+    else if(CH[lastMode].min)restoreChild(lastMode);
+  },true);
+  /* 點選非作用中框：切換作用中（置前）；標題拖曳接續拖作用中框 */
+  frame2.addEventListener("pointerdown",function(e){
+    if(e.button!==0)return;
+    if(e.target.closest("button"))return;
+    var m=other(lastMode),wasTitle=!!e.target.closest(".mdi-float-title");
+    var sx=e.clientX,sy=e.clientY;
+    switchTo(m,{restore:CH[m].min});
+    if(wasTitle&&!CH[m].min){
+      var g=CH[m].geom||defGeom(m,0),ox=g.left,oy=g.top,pid=e.pointerId;
+      var mv=function(ev){
+        if(pid!=null&&ev.pointerId!==pid)return;
+        g.left=Math.round(ox+ev.clientX-sx);g.top=Math.round(oy+ev.clientY-sy);
+        clampGeom(g);applyGeom(frame,g);
+      };
+      var up=function(ev){
+        if(ev&&pid!=null&&ev.pointerId!==pid)return;
+        document.removeEventListener("pointermove",mv);
+        document.removeEventListener("pointerup",up);
+        document.removeEventListener("pointercancel",up);
+      };
+      document.addEventListener("pointermove",mv);
+      document.addEventListener("pointerup",up);
+      document.addEventListener("pointercancel",up);
+      e.preventDefault();
+    }
+  },true);
+  /* 切換前先快照作用中畫面（capture 先於各切換 handler） */
+  document.addEventListener("pointerdown",function(){snapshotActive();},true);
+  document.addEventListener("keydown",function(e){
+    if(e.ctrlKey&&e.key==="F6")snapshotActive();
+  },true);
+  /* 已關閉子窗的再開啟入口：工具列城市鳥瞰圖（SetFocus 語意 0x4105cc） */
+  document.addEventListener("click",function(e){
+    var icon=e.target&&e.target.closest?
+      e.target.closest('#d90MdiBar [data-d90-icon="城市鳥瞰圖"]'):null;
+    if(icon&&!CH.city.exists&&isPlay()){
+      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+      switchTo("city",{restore:true});
+    }
+  },true);
+
+  /* ---- P2-2 四邊/四角縮放（bsSizeable 推定） ---- */
+  function addHandles(el,getMode){
+    [["n","ns-resize","left:8px;right:8px;top:0;height:6px"],
+     ["s","ns-resize","left:8px;right:8px;bottom:0;height:6px"],
+     ["w","ew-resize","top:8px;bottom:8px;left:0;width:6px"],
+     ["e","ew-resize","top:8px;bottom:8px;right:0;width:6px"],
+     ["nw","nwse-resize","left:0;top:0;width:12px;height:12px"],
+     ["ne","nesw-resize","right:0;top:0;width:12px;height:12px"],
+     ["sw","nesw-resize","left:0;bottom:0;width:12px;height:12px"],
+     ["se","nwse-resize","right:0;bottom:0;width:14px;height:14px"]
+    ].forEach(function(hd){
+      var h=document.createElement("div");
+      h.dataset.v166Resize=hd[0];
+      h.style.cssText="position:absolute;z-index:7;touch-action:none;cursor:"+hd[1]+";"+hd[2];
+      h.addEventListener("pointerdown",function(e){
+        if(e.button!==0)return;
+        var m=getMode(),c=CH[m];
+        if(c.min)return;
+        if(m!==lastMode)switchTo(m,{restore:true});
+        var g=CH[m].geom||(CH[m].geom=defGeom(m,0));
+        var sx=e.clientX,sy=e.clientY,o={left:g.left,top:g.top,width:g.width,height:g.height};
+        var dir=hd[0],pid=e.pointerId;
+        var mv=function(ev){
+          if(pid!=null&&ev.pointerId!==pid)return;
+          var dx=ev.clientX-sx,dy=ev.clientY-sy;
+          if(dir.indexOf("e")>=0)g.width=o.width+dx;
+          if(dir.indexOf("s")>=0)g.height=o.height+dy;
+          if(dir.indexOf("w")>=0){g.width=o.width-dx;g.left=o.left+dx;}
+          if(dir.indexOf("n")>=0){g.height=o.height-dy;g.top=o.top+dy;}
+          if(g.width<260){if(dir.indexOf("w")>=0)g.left-=260-g.width;g.width=260;}
+          if(g.height<160){if(dir.indexOf("n")>=0)g.top-=160-g.height;g.height=160;}
+          clampGeom(g);applyGeom(frame,g);
+        };
+        var up=function(ev){
+          if(ev&&pid!=null&&ev.pointerId!==pid)return;
+          document.removeEventListener("pointermove",mv);
+          document.removeEventListener("pointerup",up);
+          document.removeEventListener("pointercancel",up);
+        };
+        document.addEventListener("pointermove",mv);
+        document.addEventListener("pointerup",up);
+        document.addEventListener("pointercancel",up);
+        e.preventDefault();e.stopPropagation();
+      });
+      el.appendChild(h);
+    });
+  }
+  addHandles(frame,function(){return lastMode;});
+  addHandles(frame2,function(){return other(lastMode);});
+
+  /* ---- P1 視窗選單四功能（作用於 MDI 子窗註冊表） ---- */
+  function existingModes(){
+    var a=[];
+    if(CH.store.exists)a.push("store");
+    if(CH.city.exists)a.push("city");
+    return a;
+  }
+  function syncMenu166(){
+    var on=existingModes().length>0; /* UpdateMenuItems 0x410530 */
+    document.querySelectorAll(".v132-menu-item").forEach(function(item){
+      var lab=(item.textContent||"").replace("✓","").trim();
+      if(lab==="視窗重疊顯示"||lab==="視窗並排顯示"||lab==="全部最小化"){
+        item.disabled=!on;
+        item.setAttribute("aria-disabled",on?"false":"true");
+        item.style.opacity=on?"":"0.5";
+      }else if(lab==="全部關閉"){
+        item.disabled=false; /* 恆啟用 */
+        item.setAttribute("aria-disabled","false");
+        item.style.opacity="";
+      }
+    });
+  }
+  window.cascadeWindows=function(){ /* WM_MDICASCADE 階梯 */
+    var modes=existingModes();if(!modes.length||!dual)return;
+    modes.forEach(function(m,i){
+      CH[m].min=false;CH[m].geom=defGeom(m,i,true);
+    });
+    applyActive();renderInactive();syncMenu166();
+  };
+  window.tileWindows=function(){ /* WM_MDITILE 水平：上下並排、全寬 */
+    var modes=existingModes();if(!modes.length||!dual)return;
+    var ws=wsRect(),n=modes.length;
+    var eachH=Math.max(180,Math.floor(ws.height/n));
+    modes.forEach(function(m,i){
+      CH[m].min=false;
+      CH[m].geom={left:Math.round(ws.left+4),top:Math.round(ws.top+4+i*eachH),
+                  width:Math.round(ws.width-8),height:eachH-4};
+    });
+    applyActive();renderInactive();syncMenu166();
+  };
+  window.minimizeAllWindows=function(){ /* 0x410504 只作用 MDI 子窗 */
+    existingModes().forEach(function(m){CH[m].min=true;});
+    if(dual){applyActive();renderInactive();}
+    syncMenu166();
+  };
+  window.closeAllMdi166=function(){ /* 0x4273d0 經 FormClose＋Stretch */
+    existingModes().slice().forEach(function(m){closeChild(m);});
+    if(!veto("city"))closeStretch166();
+    syncMenu166();
+  };
+  /* winmgr 選單攔截的全部關閉後段改走真關閉（原最小化承接退役） */
+  window._mdiMinimizeForCloseAll=function(){window.closeAllMdi166();};
+
+  /* ---- P2-3 setup 選地窗註冊鍵改名避衝突 ----
+     setup.js/winmgr 不在本員檔案範圍，以包裝層把 showWindow 等的
+     "TMDIChild"（僅 setup 選地窗使用此鍵）改註冊為 TMDIChildSetup，
+     使全部關閉 only 表與最小化資格表不誤傷；hide 否決守衛保留。 */
+  (function(){
+    function map(cls){return cls==="TMDIChild"?"TMDIChildSetup":cls;}
+    ["showWindow","isWindowOpen","focusWindow","windowElement","restoreWindow"]
+    .forEach(function(name){
+      if(typeof window[name]!=="function"||window[name]._v166)return;
+      var orig=window[name];
+      var wrapped=function(cls){
+        var args=[].slice.call(arguments);args[0]=map(cls);
+        return orig.apply(this,args);
+      };
+      wrapped._v166=true;window[name]=wrapped;
+    });
+    if(typeof window.hideWindow==="function"&&!window.hideWindow._v166){
+      var origHide=window.hideWindow;
+      var wrappedHide=function(cls,opts){
+        opts=opts||{};
+        if(cls==="TMDIChild"&&!opts.silent&&!opts.force&&veto("city"))return false;
+        return origHide.call(this,map(cls),opts);
+      };
+      wrappedHide._v166=true;window.hideWindow=wrappedHide;
+    }
+  })();
+
+  window.__mdi166={CH:CH,closeChild:closeChild,switchTo:switchTo,
+    existingModes:existingModes,syncMenu:syncMenu166};
+
+  /* ---- 主同步迴圈：模式/階段切換、最小化狀態、選單啟用 ---- */
+  setInterval(function(){
+    try{
+      ensureClassic();
+      var phase=G?G.phase:null;
+      if(lastPhase==="play"&&phase!=="play"){
+        /* 新局重置存在狀態：城市子窗 FormCreate 即建立、商店隨用建立 */
+        CH.city.exists=true;CH.city.closed=false;CH.city.min=false;
+        CH.store.exists=false;CH.store.closed=false;CH.store.min=false;
+        CH.store.geom=null;CH.city.geom=null;snapTried={};
+      }
+      lastPhase=phase;
+      if(isPlay()&&!CH.store.closed)CH.store.exists=true;
+      var mode=(viewMode==="city")?"city":"store";
+      if(mode!==lastMode){
+        /* 外部切換（工具列/點店/Ctrl+F6）：快照已由 capture 先行，
+           此處換框幾何與標題；被關閉者視為再開啟（SetFocus） */
+        syncActiveGeomFromFrame();
+        lastMode=mode;CH[mode].exists=true;CH[mode].closed=false;
+        if(dual){applyActive();renderInactive();}
+      }
+      if(isPlay()&&!isLayout()){
+        if(!dual)enterDual();
+        else{
+          /* winmgr 最小化/還原同步回子窗狀態 */
+          var winMin=!!(window._mdiFloat&&window._mdiFloat.isMinimized());
+          if(winMin&&!CH[lastMode].min){CH[lastMode].min=true;applyActive();}
+          else if(!winMin&&CH[lastMode].min&&frame.style.display!=="none"){
+            CH[lastMode].min=false;applyActive();
+          }
+          else if(!CH[lastMode].min&&CH[lastMode].exists){
+            syncActiveGeomFromFrame();
+            var ph=document.getElementById("mdiFloatPlaceholder");
+            if(ph&&ph.parentNode)ph.parentNode.removeChild(ph);
+          }
+          renderInactive();
+        }
+        /* 非作用中快照首次生成（暫切渲染後還原，同幀內不閃爍） */
+        var om=other(lastMode);
+        if(CH[om].exists&&!CH[om].snap&&!snapTried[om]&&!modalOpen()&&!CH[lastMode].min){
+          snapTried[om]=1;
+          var keep=lastMode;
+          viewMode=om;if(typeof draw==="function")draw();
+          var keepMode=lastMode;lastMode=om;snapshotActive();lastMode=keepMode;
+          viewMode=keep;if(typeof draw==="function")draw();
+          renderInactive();
+        }
+      }else if(dual){
+        exitDual();
+      }else{
+        /* setup/layout：placeholder/框序殘留修正（G7） */
+        var ph2=document.getElementById("mdiFloatPlaceholder");
+        if(ph2&&ph2.parentNode&&!(window._mdiFloat&&window._mdiFloat.isMinimized()))
+          ph2.parentNode.removeChild(ph2);
+        if(frame.parentNode===document.body&&
+           !(window._mdiFloat&&window._mdiFloat.isMinimized())){
+          frame.style.position="";frame.style.left="";frame.style.top="";
+          frame.style.width="";frame.style.height="";frame.style.margin="";
+          var lb=document.getElementById("layoutBar");
+          if(lb&&lb.parentNode===wrap)wrap.insertBefore(frame,lb);
+          else wrap.insertBefore(frame,wrap.firstChild);
+        }
+      }
+      syncMenu166();
+    }catch(e){}
+  },250);
+  syncMenu166();
+}
+})();
+</script>
 <noscript><style>#v140load{display:none}</style><div class="card">便利商店精裝版需要啟用 JavaScript 才能遊玩。</div></noscript> <!--v61#58 noscript說明城市鳥瞰/縮小圖/CityGuide需JS,舊版停用JS只剩空白舞台-->
-<script defer src="js/v153-f.js?v=1530"></script> <!--v153 F組主選單/財務/音效/文案-->
 </body>
 </html>

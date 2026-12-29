@@ -95,7 +95,7 @@ function showExpertSpeechV148(kind,tips,opts){
   }
   var box=document.querySelector('[data-v148-expert="'+kind+'"]');
   var wrap=box?box.closest(".dfm94-box")||box.parentElement:null;
-  safe(function(){var bx=document.querySelector(".v136-tile");if(bx&&typeof _csbtnTileBg==="function")_csbtnTileBg(bx,64+Math.floor(Math.random()*5));});
+  safe(function(){var bx=wrap;if(bx&&typeof _csbtnTileBg==="function")/*v165 D13 壁紙套本專家窗FormShow rand%5+64*/_csbtnTileBg(bx,64+(typeof csRand==="function"?csRand():Math.floor(Math.random()*32768))%5/*v154 B21 壁紙64+rand()%5殘留入口*/);});
   $$v("[data-v148-expert-btn]",box||document).forEach(function(b){
     b.onclick=function(){safe(function(){playSound("Sure");});done(+b.getAttribute("data-v148-expert-btn")===0);};
   });
@@ -145,13 +145,30 @@ if(typeof confirmOverlay==="function"){
     if(t.indexOf("想要我去偵查一下嗎?")===0){ /* A12 0x407828 ModalResult=1才扣10000 */
       return showExpertSpeechV148("detect",["想要我去偵查一下嗎?","只要10000元而已啦!","貪財貪財!"],{mode:0,
         onOk:function(){if(typeof onOk==="function")onOk();
-          safe(function(){if(typeof openDfm89==="function")openDfm89("TShowStaticForm");});}, /* ShowStatic顯示結果 */
+          safe(function(){if(typeof openDfm89==="function")openDfm89("TShowStaticForm");});
+          /*v165 D19 FormShow 0x502f19:總金額=對手連鎖現金0x502f72,本店日/月收入=被偵查店+0x14/+0x18,店面總數=該連鎖店數0x503088;改前dfm90填玩家自己*/
+          safe(function(){
+            var tg=window._v165DetectTarget;if(!tg)return;
+            var root=document.querySelector('[data-dfm89-form="TShowStaticForm"]');if(!root)return;
+            var money=function(v){return (Math.trunc(+v)||0)+"元";};
+            var set=function(n,v){var el=root.querySelector('[data-dfm89="'+n+'"]');if(el)el.textContent=v;};
+            set("TotalMoneyText",money(tg.cash));
+            set("DayInComeText",money(tg.dayIncome));
+            set("MonthInComeText",money(tg.monthIncome));
+            var cnt=(typeof rivalOwnedStoreCount==="function")?rivalOwnedStoreCount(tg):(tg.stores||0);
+            set("StoreCountText",cnt+"間");
+          });},
         onCancel:onCancel});
     }
     return _origConfirm.apply(this,arguments);
   };
 }
 
+/*v165 D19 記錄偵查目標供TShowStaticForm填對手數據(Main+0x1755c店指標0x407b6c)*/
+if(typeof showDetectPro==="function"){
+  var _origDetect=showDetectPro;
+  showDetectPro=function(target){window._v165DetectTarget=target||null;return _origDetect.apply(this,arguments);};
+}
 /* ---------- A5/A6/E1/E2/B3 人事窗接線(攔截既有按鈕) ---------- */
 function missingStaff(s){
   if(!s||!s.staff)return true;
@@ -280,7 +297,9 @@ function executePendingAttack(rival){
   /* 沿用既有攻擊結算(btnAttackGo閉包,公式v146已計):同步選目標後確認,不經塗裝重寫公式 */
   safe(function(){tab="branch";G._atkRole=p.role||G._atkRole;renderTab();});
   var sel=$v("#atkTarget"),radio=document.querySelector('input[name="atkSel"][value="'+p.atkIdx+'"]');
-  if(sel)sel.value=String(safe(function(){return G.competitors.indexOf(rival);}));
+  var _rIdx=safe(function(){return G.competitors.indexOf(rival);});
+  if(_rIdx==null||_rIdx<0||!sel){safe(function(){msg("攻擊目標已變更，請重新選擇。");renderAll();});return false;}/*v170 D目標不在名單不得以-1誤打預設*/
+  sel.value=String(_rIdx);
   if(radio)radio.checked=true;
   safe(function(){_atkSelIdx=p.atkIdx;});
   var go=$v("#btnAttackGo");
@@ -402,7 +421,8 @@ if(typeof city49FrameSVG==="function"){
     if(_attackTargetMode||(typeof G!=="undefined"&&G&&G._specialSelect)){
       var tid=safe(function(){return city49StrictInt(anchor.typeId);});
       var own=typeof anchor.owner==="string"?anchor.owner.trim():"";
-      color=(tid==null||tid>4||own==="player")?"#f00f00":"#00ff00";mode="attack";
+      var _atkOk=tid!=null&&tid>=0&&tid<=4&&own&&own!=="player"&&(typeof _uniqRivals==="function"?_uniqRivals(G.competitors):(Array.isArray(G.competitors)?G.competitors:[])).some(function(c){return c&&typeof c.name==="string"&&c.name.trim()===own&&c.alive!==false&&!c.bankrupt;});
+      color=_atkOk?"#00ff00":"#f00f00";mode="attack";/*v170 D綠框僅存活對手店,同city49 _canAtk;改前無主/倒閉對手亦綠*/
     }else if(setupFlowActive()){
       color=safe(function(){return city49Rebuildable(anchor);})?"#00ff00":"#f00f00";mode="setup";
     }else{color="#00ff00";mode="general";}
@@ -525,7 +545,7 @@ if(typeof openMoneyControl88==="function"){
       return ((curMonth-1-back)%12+12)%12+1;
     });
     var chart=moneyChartSVG(vals,labels);
-    var wallIdx=64+Math.floor(Math.random()*5);
+    var wallIdx=64+(typeof csRand==="function"?csRand():Math.floor(Math.random()*32768))%5/*v154 B21 壁紙64+rand()%5殘留入口*/;
     var wall=(typeof origSrc==="function")?origSrc("btn",wallIdx):null;
     var h="";
     h+=d88bevel(9,10,102,122)+d88expert(10,11,100,120,"exp-account");
@@ -613,12 +633,25 @@ document.addEventListener("click",function(e){
   var b=e.target&&e.target.closest?e.target.closest("#sellSuggest"):null;
   if(!b)return;
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-  var best=safe(function(){return typeof monthBest==="function"?monthBest():null;});
-  var line=safe(function(){
-    return csdText(7,best?"以我專業的素養來說，多進點兒"+best.name+"吧！":"什麼東西賣得好，就多擺一點貨架，多進一點貨呀！這種道理也不懂啊！",
-      null,best?best.name:null);
-  });
-  showExpertSpeechV148("market",[line||"",""],{mode:0,nested:true,force:true});
+  /*v165 D10 Image2Click 0x4bc578:所選店本月第一名,有則rand%3+676三段,無則678;鍵盤啟動同路徑,不經observer二次rand*/
+  var lines=safe(function(){
+    var sel=document.querySelector("#sellStoreBox");
+    var idx=sel?Math.trunc(+sel.value)||0:0;
+    var st=(typeof G!=="undefined"&&G&&Array.isArray(G.stores))?G.stores[Math.max(0,Math.min(idx,G.stores.length-1))]:null;
+    var top=null;
+    if(st&&window._v153City&&typeof window._v153City.rankOrig==="function")
+      top=window._v153City.rankOrig(st._v153SellThis||{})[0];
+    var SEG=[["以我專業的素養來說，多進點兒%s","吧！",""],
+             ["好消息！%s榮登銷售排行榜第一名","！",""],
+             ["什麼東西賣得好，就多擺一點貨架","，多進一點貨呀！這種道理也不懂","啊！"]];
+    if(!top)return SEG[2].slice();
+    var nm=String((typeof P!=="undefined"&&P[top[0]])?P[top[0]].name:top[0]);
+    return SEG[(typeof csRand==="function"?csRand():Math.floor(Math.random()*32768))%3]
+      .map(function(x){return x.split("%s").join(nm);});
+  })||["什麼東西賣得好，就多擺一點貨架","，多進一點貨呀！這種道理也不懂","啊！"];
+  showExpertSpeechV148("market",lines,{mode:0,nested:true,force:true});
+  safe(function(){var bx=document.querySelector('[data-v148-expert="market"]');
+    if(bx)bx.setAttribute("data-v153-suggest","1");});
 },true);
 
 /* ---------- H3 事件專家窗本體:各表單幾何/肖像/泡泡+mode1倒數 ---------- */
@@ -631,11 +664,10 @@ if(typeof expertTrigger==="function"){
     var lines={market:["已經過了一週了喲!","您新開的店還沒有營業喔!",""],
       hr:["有人來應徵了喔,","可以去面試了,","要在一週內決定喔!"],
       account:["起碼要要有70萬的資金喔!","",""],
-      media:["要進行特價宣傳?","一個月要6000元,","先付本週的1500元,嘿嘿~貪財啦"],
+      media:(()=>{var _o=(CHAINS[Math.max(0,Math.min(G.chain||0,CHAINS.length-1))]||{}).orig,_d=_o===3||_o===4,_m=Math.trunc((ADS[0]?ADS[0].cost:6000)*(_d?0.8:1));return ["要進行特價宣傳?","一個月要"+_m+"元,"+(_d?"打八打給你":""),"先付本週的"+Math.trunc(_m/4)+"元,嘿嘿~貪財啦"];})(),/*v166 E11 wrapper同步sim:實際成本+八折(file off0x24ee2e),舊寫死6000/1500*/
       training:["人員訓練專家說...","",""]}[kind];
     safe(function(){
-      if(!G.expertSeen||typeof G.expertSeen!=="object")G.expertSeen={};
-      G.expertSeen[kind]=absDay();
+      delete G.expertSeen;/*v166 E10 wrapper同步:expertSeen欄位移除(讀檔本即刪除),不再寫入*/
       logMsg("💡 "+expertTip(kind)+"："+lines.filter(Boolean).join("\n"));
     });
     showExpertSpeechV148(map[kind],lines,{mode:1,nonModal:true,force:true});
@@ -693,8 +725,8 @@ function syncSizeButtons(){
   if(b==null)b=0;
   $$v("#layoutBar [data-size-idx]").forEach(function(btn){
     var si=+btn.getAttribute("data-size-idx");
-    var show=b===2||(b===1&&si!==1); /* type2三鈕全顯示;type1只大/小;其餘不顯示(0x46cb28) */
-    btn.style.display=show?"":"none";
+    var show=b===2||(b===1&&si!==1); /* v174B:DFM Big/Middle/Small Visible=True Enabled=False,原版截圖影印機(type0)大中小灰字可見;type byte只控Enabled(0x46cb28),舊版誤藏 */
+    btn.style.display="";btn.disabled=!show;
     btn.setAttribute("data-v148-size-visible",show?"1":"0");
   });
   /* TSEdit dfm窗 Big/Middle/Small 同規則 */
@@ -704,7 +736,7 @@ function syncSizeButtons(){
   if(b2!=null){
     [["Big",2],["Middle",1],["Small",0]].forEach(function(pair){
       var el=document.querySelector('[data-dfm89="'+pair[0]+'"]');
-      if(el)el.style.display=(b2===2||(b2===1&&pair[1]!==1))?"":"none";
+      if(el){el.style.display="";el.disabled=!(b2===2||(b2===1&&pair[1]!==1));}/*v174B同上:Visible恆真,Enabled依type*/
     });
   }
 }
@@ -782,6 +814,8 @@ document.addEventListener("click",function(e){
   var changed=JSON.stringify(s.grid)!==JSON.stringify(layoutSnap.grid)
     ||JSON.stringify(s.gridKind||[])!==JSON.stringify(layoutSnap.gridKind||[])
     ||JSON.stringify(s.gridDir||[])!==JSON.stringify(layoutSnap.gridDir||[])
+    ||JSON.stringify(s.gridVariant||[])!==JSON.stringify(layoutSnap.gridVariant||[])
+    ||JSON.stringify(s.gridAnchor||[])!==JSON.stringify(layoutSnap.gridAnchor||[])/*v170 D變體/錨點變更亦屬配置更動*/
     ||(s.floorStyle||0)!==(layoutSnap.floorStyle||0)
     ||!!(layoutSnap.cashDelta);
   if(!changed)return; /* 無更動走原路徑 */
@@ -790,11 +824,13 @@ document.addEventListener("click",function(e){
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
   _pendingLayout={store:s,grid:s.grid.slice(),gridDir:(s.gridDir||[]).slice(),
     gridKind:(s.gridKind||[]).slice(),gridSprite:(s.gridSprite||[]).slice(),
+    gridVariant:(s.gridVariant||[]).slice(),gridAnchor:(s.gridAnchor||[]).map(function(a){return Array.isArray(a)?a.slice():a;}),
     layoutCost:layoutCostOf(s),floorStyle:s.floorStyle||0,name:s.name,
     cashDelta:layoutSnap.cashDelta||0,fillLevel:_fillLevel};
   /* 當日不立即套用:還原快照 */
   s.grid=layoutSnap.grid.slice();s.gridDir=(layoutSnap.gridDir||[]).slice();
   s.gridKind=(layoutSnap.gridKind||[]).slice();s.gridSprite=(layoutSnap.gridSprite||[]).slice();
+  s.gridVariant=(layoutSnap.gridVariant||[]).slice();s.gridAnchor=(layoutSnap.gridAnchor||[]).map(function(a){return Array.isArray(a)?a.slice():a;});
   s.layoutCost=layoutSnap.layoutCost;s.floorStyle=layoutSnap.floorStyle;
   if(typeof layoutSnap.name==="string"&&layoutSnap.name)s.name=layoutSnap.name;
   safe(function(){layoutUndo=[];layoutSnap=null;layoutMode=false;layoutDeleteMode=false;hoverCell=null;});
@@ -812,6 +848,7 @@ if(typeof endDay==="function"){
       var s=p.store;
       if(s&&safe(function(){return G.stores.includes(s);})){
         s.grid=p.grid;s.gridDir=p.gridDir;s.gridKind=p.gridKind;s.gridSprite=p.gridSprite;
+        if(p.gridVariant)s.gridVariant=p.gridVariant;if(p.gridAnchor)s.gridAnchor=p.gridAnchor;
         s.layoutCost=p.layoutCost;s.floorStyle=p.floorStyle;s.name=p.name;
         if(p.cashDelta)safe(function(){layoutCashApply(s,p.cashDelta);});
         safe(function(){restockAll(s);logMsg("配置更動已於今日營業結束後執行。");renderAll();});

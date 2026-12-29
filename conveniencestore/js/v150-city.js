@@ -31,7 +31,7 @@ function fixHrSingleBox(box){
 function scanHrSingle(){
  document.querySelectorAll('[data-v148-expert="hr"]').forEach(fixHrSingleBox);
  var ad=document.querySelector("#btnRecruitAd");
- if(ad&&typeof G!=="undefined"&&G&&G._recruitAt)ad.style.display="none"; /* 0x4c2820-0x4c2835 登廣告後廣告鈕 Visible=0 */
+ if(ad&&typeof G!=="undefined"&&G){if(G._recruitAt)ad.style.display="none";else if(ad.style.display==="none")ad.style.display="";} /* 0x4c2820-0x4c2835 Visible=倒數byte==0;v169 D清除後還原 */
 }
 safe(function(){new MutationObserver(scanHrSingle).observe(document.body,{childList:true,subtree:true});});
 setInterval(scanHrSingle,700);
