@@ -461,16 +461,22 @@ function checkOver(){
 function nextTurn(){
   const b=battle;if(!b||checkOver())return;
   // delay：本回合耗時 elapsed(cs)+道具罰時累積，取累積最小者（耗時/罰時證實；伺服器累積排序推定明標）
+  // 第十七輪公平修正（單機追加明標）：舊版 AI 模擬耗時僅250-450cs(2.5-4.5秒)、玩家真實耗時常1500cs以上，
+  // 累積最小者先行使 AI 連續多回合多發（真機「AI連續發射四發」重現：玩家射後AI連3回合共4發）。
+  // 修法：AI模擬耗時比照真人1100-1600cs、玩家耗時封頂1400cs(想再久不更吃虧)、同一艘不連續輪兩次。
+  let prevTurn=null;
   if(b.current&&b.turnStart){
-    const prev=b.current;
+    const prev=b.current;prevTurn=prev;
     const real=Math.round((performance.now()-b.turnStart)/10);
-    const elapsed=(prev.ai?Math.max(real,prev.simElapsed||0):real)+(prev.turnExtra||0);
+    const elapsed=(prev.ai?Math.max(real,prev.simElapsed||0):Math.min(real,1400))+(prev.turnExtra||0);
     prev.delay+=elapsed;prev.lastElapsed=elapsed;prev.turnExtra=0;prev.simElapsed=0;
   }
   b.closePairs=new Set(); // 第八輪 B28 同回合同對只觸發一次（全對記錄，防第三人繞過）
   const cand=b.players.filter(p=>p.alive).sort((a,c)=>a.delay-c.delay||a.slot-c.slot);
   if(!cand.length)return; // 第十二輪空候選守衛
-  const p=cand[0];b.current=p;b.turnCount++;b.turnStart=performance.now();p.turnExtra=0;
+  // 第十七輪：同一艘不連續輪兩次（還有其他存活者時跳過上一位，單機公平調整明標）
+  const p=(prevTurn&&cand.length>1&&cand[0]===prevTurn)?cand[1]:cand[0];
+  b.current=p;b.turnCount++;b.turnStart=performance.now();p.turnExtra=0;p.turnShots=0;
   p.moveMax=SUBS[p.type].move;
   p.moveLeft=(p.noMove>0)?0:p.moveMax;
   p.closeDmg=p.closeBase; // CLOSE FIGHTING +50 持續一回合（證實重置）
@@ -490,7 +496,7 @@ function nextTurn(){
   if(typeof aimLatch!=='undefined')aimLatch.length=0;
   if(typeof touchAim!=='undefined')for(const k in touchAim)touchAim[k]=false;
   keys._hold=0;sfxLoop(0,false); // 第九輪
-  b.msg=p.ai?p.name+'回合':'你的回合'; // 第九輪名已含（AI）不重複
+  b.msg='第'+b.turnCount+'回合・'+(p.ai?p.name+'回合':'你的回合'); // 第十七輪：回合數提示，一眼看懂輪了幾次（名已含（AI））
   centerCam(p);
   if(p.ai)b.waitT=0.83; // B20 AI 等待改秒計，不隨幀率
 }
@@ -538,7 +544,9 @@ function fire(p,power){
     pts=[];for(let i=0;i<600;i++)pts.push([p.x,p.y+vertical*i*1.4]); // C23垂直彈參數未解模擬明標
   }else pts=firePoints(p,aim);
   b.autoEndT=0;const rawMax=SUBS[p.type].aimCount-1;b.torp={p,pts,step:10,endStep:vertical?Math.floor(2*(power/100*rawMax)):Math.floor(6*(power/100*rawMax)),dx:0,dy:0,power,noBoomWait:(vertical>0||p.teleport)}; // 第十六輪台版證實：地雷0x4887e4/傳送0x4a2fa6射後回狀態0，不經爆炸等待 // 第十二輪力道證實模型；水雷終點2*rawPower（VA 0x49bb57）
-  b.phase='firing';b.shots++;sfx(SUB_SFX.launch[p.type]);sfxLoop(36,false);sfxLoop(vertical?(vertical>0?69:70):SUB_SFX.flight[p.type],true); // 第十二輪水雷69/深水炸彈70飛行迴圈音（證實）
+  b.phase='firing';b.shots++;p.turnShots=(p.turnShots||0)+1;
+  b.msg='第'+b.turnCount+'回合・'+p.name+' 發射！（本回合第'+p.turnShots+'發'+(p.shots>0?'，還可再射一發':'')+'）'; // 第十七輪：一眼看懂誰的回合第幾發，DOUBLE才有第2發
+  sfx(SUB_SFX.launch[p.type]);sfxLoop(36,false);sfxLoop(vertical?(vertical>0?69:70):SUB_SFX.flight[p.type],true); // 第十二輪水雷69/深水炸彈70飛行迴圈音（證實）
 }
 function explode(b,x,y,step,hitTarget,hitKind){
   const p=b.torp.p,s=SUBS[p.type];
@@ -679,7 +687,7 @@ const AI_DIFF=[
 const gauss=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5; // [-1,1] 鐘形分佈，多數小偏差、偶爾大偏差（像真人手感）
 function aiThink(p){
   const b=battle;if(!p.alive)return null; // A06 close後死亡不再發射
-  p.simElapsed=(p.simElapsed||0)+irnd(250,450); // AI 回合耗時模擬（追加）；B41 雙發累加
+  if(!p.simElapsed)p.simElapsed=irnd(1100,1600); // 第十七輪：AI回合耗時比照真人11-16秒（舊2.5-4.5秒造成AI連續多回合）；DOUBLE第二發同回合不重複累加
   const lv=clamp(aiLevel|0,0,2),D=AI_DIFF[lv]; // aiLevel 由大廳房間決定（第十四輪）
   const st=b.aiStats=b.aiStats||{thinks:0,blunders:0,wrongTargets:0,hesitates:0};st.thinks++;
   const enemies=b.players.filter(q=>q.alive&&q.team!==p.team);
@@ -866,8 +874,10 @@ function drawBattle(){
   // 第十三輪頂欄音效圖示 r16（VA 0x43c5f0）：左喇叭右耳朵，綠=啟用灰=停用；依 audioOn 狀態
   sheet('hud_sound',audioOn?1:3,24,18,41,4,24,18,false);
   sheet('hud_sound',audioOn?0:2,24,18,72,4,24,18,false);
-  // 訊息改原版聊天歷史位置/樣式（VA 0x43c94c：x=10,y=30、12px 白字黑影）；內容為單機追加揭露
-  if(b.msg)text(b.msg,10,36,12,'#ffffff','left',false);
+  // 訊息在原版聊天歷史位置（VA 0x43c94c：x=10,y=30）；第十七輪放大14px粗體+底框，手機一眼看懂回合/發射數（追加提示樣式）
+  if(b.msg){ctx.font='bold 14px "Microsoft JhengHei","Noto Sans TC",sans-serif';
+    const mw=Math.min(620,ctx.measureText(b.msg).width+16);
+    box(6,26,mw,20,'rgba(0,20,40,.72)');text(b.msg,14,36,14,'#ffffff','left',true);}
   drawHud();
 }
 function drawHud(){
@@ -977,7 +987,7 @@ function updateBattle(dt){
       if(checkOver())return;
       const p=b.current;
       if(p&&!p.alive){endTurn(true);} // 第十六輪B-10：當前艇已沉直接交棒，不閃一幀死者aim
-      else if(p&&p.shots>0&&b.timer>0){b.phase='aim';b.msg=p.name+' 連續發射！（或按結束回合）'; // B21逾時不連射；第十六輪B-01排隊保留至最後一發後、M-05提示
+      else if(p&&p.shots>0&&b.timer>0){b.phase='aim';b.msg='第'+b.turnCount+'回合・'+p.name+' 連續發射第'+((p.turnShots||1)+1)+'發！（DOUBLE）'; // B21逾時不連射；第十七輪明標同回合第2發來源
         if(p.ai)aiAct(p);
       }else if(p&&!p.ai&&b.skipQueued){b.skipQueued=false;endTurn(true);} // 第十輪排隊交棒（第十六輪改在連續發射之後）
       else if(p&&p.ai)endTurn(true); // 第九輪：boom 交棒須 force，否則被守衛擋下永遠卡住
@@ -1530,7 +1540,7 @@ function loop(now){
   if(showHelp){
     img('help',0,0,640,480,true);
     box(120,285,340,34,'rgba(0,30,60,.92)','#9fe3ff'); // UI-C20避數字鍵圖
-    text('單機版無伺服器：對手皆AI；原版射後仍可移動，停手4秒自動交棒為單機追加',290,302,12,'#ffe95e','center',true); // 第九輪揭露；第十六輪D-01追加明標
+    text('單機版無伺服器：對手皆AI；原版射後仍可移動，停手4秒自動交棒、AI耗時比照真人且不連續輪兩次為單機追加',290,302,11,'#ffe95e','center',true); // 第九輪揭露；第十七輪公平調整明標
     if(screen==='battle')btn(250,340,140,34,'離開戰鬥回大廳',false,13); // 第八輪追加出口
   }
 }
