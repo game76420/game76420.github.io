@@ -3,7 +3,11 @@
 // Z右側/X左側發射、Left初始2、一擊死、分數顯示x10、計分表、道具7種、Hoot掉道具、
 // 清除雷達全部敵人過關。第二輪（2026-12-29）依反編譯證據修正：敵配置表0x43fae8、
 // 道具套用0x40aab0、雷達0x4093d0/0x4097a0、EMERGENCY轉場0x412956、Boss弱點30命中0x404bfa。
-// 仍推定：幀率60、敵速/射頻、Boss2/3周耐久、kind5精靈對應。
+// 第五輪（2026-12-30）使用者實測「水下潛艇往後跑、速度太快」查證修正：
+// 原版邏輯幀率33ms/幀（0x421327 push 33、0x424ab0 deadline+=33），非推定60；
+// Deep繪製switch 0x4075b7/出生switch 0x405fee、Sky繪製0x40e796：選圖方向與
+// 精靈對應修正（pair=[左向,右向]），敵速改原版整數px/幀範圍，出生x=-320/896
+// 越界消失重生（不反彈）。仍推定：射頻、Boss2/3周耐久、Sky傾斜選幀、Space精靈對應。
 window.SuperDepthGame = (function () {
   var W = 640, H = 480;
   var PF = { x: 32, y: 32, w: 576, h: 320 }; // 主畫面區
@@ -36,14 +40,20 @@ window.SuperDepthGame = (function () {
     2: ['Eyewash', 'Spooky', 'Fratricide', 'Scourge'],
     3: ['Mean', 'Chirstie', 'Poppy', 'Rob']
   };
-  // 敵精靈（左右向）：依提取圖對照，個別對應為推定（見帳本）
-  var ENEMY_SPRITE = { // kind5 精靈對應為推定
-    1: [['swd_6432#24', 'swd_6432#25'], ['swd_6432#16', 'swd_6432#17'],
-        ['swd_6432#8', 'swd_6432#9'], ['swd_6432#5', 'swd_6432#5'], ['swd_6432#2', 'swd_6432#3']],
-    2: [['swd_6432#32', 'swd_6432#33'], ['swd_6432#40', 'swd_6432#41'],
-        ['swd_6432#4', 'swd_6432#4'], ['swd_6432#30', 'swd_6432#31'], ['swd_6432#2', 'swd_6432#3']],
-    3: [['swd_6432#34', 'swd_6432#35'], ['swd_6432#36', 'swd_6432#36'],
-        ['swd_6432#30', 'swd_6432#31'], ['swd_6432#38', 'swd_6432#39'], ['swd_6432#2', 'swd_6432#3']]
+  // 敵精靈 pair=[左向圖,右向圖]，draw 以 vx<0 選 [0]（第五輪依繪製 switch
+  // 0x4075b7/0x40e796 與精靈實測朝向修正：成對圖偶數朝右、奇數朝左）
+  var ENEMY_SPRITE = {
+    // Deep：k1 變體#16/17或#24/25（spawn時定）、k2金潛艇#8/9、k3 Coypu 32x32#4/5、
+    // k4 Wigwam對稱#5、k5#6/7；Hoot 32x32 swd_3232#0/1（draw特例）
+    1: [['swd_6432#17', 'swd_6432#16'], ['swd_6432#9', 'swd_6432#8'],
+        ['swd_3232#4', 'swd_3232#5'], ['swd_6432#5', 'swd_6432#5'], ['swd_6432#7', 'swd_6432#6']],
+    // Sky：k1 Eyewash直升機傾斜組（選幀推定）、k2 Spooky飛機#32/33、k3 Fratricide正面#28、
+    // k4 Scourge（精靈對應推定，方向已正）、k5 goldheri傾斜組（選幀推定）
+    2: [['swd_3232#27', 'swd_3232#26'], ['swd_6432#33', 'swd_6432#32'],
+        ['swd_6432#28', 'swd_6432#28'], ['swd_6432#31', 'swd_6432#30'], ['goldheri#1', 'goldheri#8']],
+    // Space：逐種pattern未追完（推定），至少方向與精靈朝向一致
+    3: [['swd_6432#35', 'swd_6432#34'], ['swd_6432#36', 'swd_6432#36'],
+        ['swd_6432#31', 'swd_6432#30'], ['swd_6432#39', 'swd_6432#38'], ['swd_6432#3', 'swd_6432#2']]
   };
   // 道具訊息原文與字色（exe 0x40a630，fntcyan/red/green/yellow/mag/white）
   var ITEMS = [
@@ -158,21 +168,37 @@ window.SuperDepthGame = (function () {
     while (enemies.length < 10 && spawnQueue.length) spawnEnemy(t, spawnQueue.shift(), false);
   }
 
+  // 敵速原版整數 px/幀（Deep出生switch 0x405fee、Sky 0x40cf39、Space腳本消費者0x4100d0；
+  // 33ms/幀換算 px/秒 = 值x30.3）。kind1 Deep原版 rand&3 可為0（靜止畫面外），
+  // 此處下限1防卡關（明標偏離，auto-balance加速段未實作）
+  function enemySpeed(t, kind) {
+    if (kind === 9) return t === 2 ? 3 + rand(3) : 1 + (rand(4)); // Hoot Deep/Space 1-4、Sky 3-5
+    if (t === 1) return [0, Math.max(1, rand(4)), 1 + rand(3), 2 + rand(4), 3 + rand(4), 2 + rand(2)][kind];
+    if (t === 2) return [0, 1 + rand(3), 2 + rand(4), rand(4), 5, rand(3)][kind];
+    return 2 + rand(3); // Space vx -2..-4（腳本另有-6，逐種對應推定）
+  }
   function spawnEnemy(t, kind, isHoot) {
-    var fromLeft = Math.random() < 0.5;
     isHoot = kind === 9;
+    // Space多由右側向左（0x4100d0），其餘左右隨機；出生x=-320/896（0x405fee）
+    var fromLeft = t === 3 ? Math.random() < 0.15 : Math.random() < 0.5;
+    var small = isHoot || (t === 1 && kind === 3); // Hoot/Coypu 32x32
     var e = {
-      kind: kind, hoot: isHoot, w: 64, h: 32, anim: rand(60),
-      x: fromLeft ? PF.x - 70 - rand(160) : PF.x + PF.w + 10 + rand(160),
-      vx: (fromLeft ? 1 : -1) * (1.3 + Math.random() * 1.1 + kind * 0.12),
-      vy: 0, shotTimer: 120 + rand(240), hp: kind === 4 ? 3 : 1, dead: false
+      kind: kind, hoot: isHoot, w: small ? 32 : 64, h: 32, anim: rand(60),
+      x: fromLeft ? -320 : 896,
+      vx: (fromLeft ? 1 : -1) * enemySpeed(t, kind),
+      vy: 0, shotTimer: 120 + rand(240), hp: kind === 4 ? 3 : 1, dead: false,
+      variant: rand(2)
     };
     if (t === 1) e.y = kind === 4 ? 300 : 120 + rand(170);
-    else if (t === 2) e.y = 52 + rand(150);
-    else { e.y = 52 + rand(260); e.vy = (Math.random() - 0.5) * 0.8; }
-    if (isHoot) { e.y = t === 1 ? 150 + rand(120) : 80 + rand(160); e.vx *= 1.3; }
+    else if (t === 2) {
+      e.y = 52 + rand(150);
+      if (kind === 1 || kind === 5) e.vy = 2 + rand(4); // Eyewash/goldheri vy 2-5 向下
+      if (kind === 3) { e.y = PF.y - 40; e.vy = 3 + rand(5); e.x = 160 + rand(320); e.vx = (e.x < 320 ? 1 : -1) * rand(4); }
+    } else { e.y = 52 + rand(260); e.vy = (Math.random() - 0.5) * 0.8; }
+    if (isHoot) e.y = t === 1 ? 150 + rand(120) : 80 + rand(160);
     e.baseY = e.y;
     enemies.push(e);
+    return e;
   }
 
   function fire(side) {
@@ -253,6 +279,7 @@ window.SuperDepthGame = (function () {
     if (state === 'title' || state === 'rank' || state === 'name') return;
     if (state === 'ready') {
       stateTimer++;
+      updateEnemies(true); // Ready期間敵人已入場移動（出生x=-320/896，150幀後進畫面），不射擊
       if (stateTimer >= 150) { state = 'play'; stateTimer = 0; } // Ready計時150（0x40a8c0）
       return;
     }
@@ -388,7 +415,7 @@ window.SuperDepthGame = (function () {
     enemies = enemies.filter(function (e) { return !e.dead; });
   }
 
-  function updateEnemies() {
+  function updateEnemies(moveOnly) {
     var t = stageType(stage);
     enemies.forEach(function (e) {
       e.anim++;
@@ -397,12 +424,12 @@ window.SuperDepthGame = (function () {
       if (t === 3) {
         if (e.y < PF.y + 8 || e.y > PF.y + PF.h - 44) e.vy *= -1;
       }
-      // 邊界反彈（敵人在雷達範圍內活動，須全清）
-      if (e.x < PF.x - 180) e.vx = Math.abs(e.vx);
-      if (e.x > PF.x + PF.w + 116) e.vx = -Math.abs(e.vx);
+      // 越界消失重生（原版 x<-64或>=896 消失，0x4074e2；不反彈）
+      if ((e.vx < 0 && e.x < -64) || (e.vx > 0 && e.x >= 896) ||
+          (e.vy > 0 && e.y > PF.y + PF.h + 32)) { e.exited = true; return; }
       // 射擊
-      e.shotTimer--;
-      if (e.shotTimer <= 0 && e.x > PF.x && e.x < PF.x + PF.w - 64) {
+      if (!moveOnly) e.shotTimer--;
+      if (!moveOnly && e.shotTimer <= 0 && e.x > PF.x && e.x < PF.x + PF.w - 64) {
         e.shotTimer = Math.max(60, 170 + rand(220) - loopOf(stage) * 25 - (power.shotPower && power.special ? 40 : 0)); // auto-balance推定（0x462180）
         var bx = e.x + 28, by = e.y + (t === 1 ? 0 : 28);
         var vx = 0, vy = 0;
@@ -417,13 +444,15 @@ window.SuperDepthGame = (function () {
         GameAudio.sfx('eneshot', 0.3);
       }
       // 接觸（宇宙/魔王面含接觸死亡；海空面敵人不在玩家高度）
-      if ((t === 3) && player.alive &&
+      if (!moveOnly && (t === 3) && player.alive &&
           Engine.overlap(e, { x: player.x + 8, y: player.y + 4, w: 48, h: 24 })) {
         killEnemy(e);
         hitPlayer();
       }
     });
-    enemies = enemies.filter(function (e) { return !e.dead; });
+    var exited = enemies.filter(function (e) { return e.exited && !e.dead; });
+    enemies = enemies.filter(function (e) { return !e.dead && !e.exited; });
+    exited.forEach(function (e) { spawnEnemy(t, e.kind, e.hoot); });
   }
 
   function updateBullets() {
@@ -616,10 +645,12 @@ window.SuperDepthGame = (function () {
     ctx.beginPath(); ctx.rect(PF.x, PF.y, PF.w, PF.h); ctx.clip();
     enemies.forEach(function (e) {
       var name;
-      if (e.hoot) name = e.vx < 0 ? 'swd_6432#6' : 'swd_6432#7';
-      else {
+      if (e.hoot) name = e.vx < 0 ? 'swd_3232#1' : 'swd_3232#0'; // Hoot 32x32（0x407648）
+      else if (stageType(stage) === 1 && e.kind === 1 && e.variant) {
+        name = e.vx < 0 ? 'swd_6432#25' : 'swd_6432#24'; // Tiddler灰色變體（0x4075c7）
+      } else {
         var pair = ENEMY_SPRITE[stageType(stage)][e.kind - 1];
-        name = pair[e.vx < 0 ? 0 : 1];
+        name = pair[e.vx < 0 ? 0 : 1]; // pair=[左向,右向]
       }
       Engine.drawSprite(name, e.x, e.y); // Hoot 閃爍只在雷達白點（0x4099d3），精靈無外框
     });
@@ -712,8 +743,8 @@ window.SuperDepthGame = (function () {
   function update(dt, actions) {
     acc += dt;
     var first = true;
-    while (acc >= 1 / 60) { // 推定 60fps 邏輯（原版目標幀率未解）
-      acc -= 1 / 60;
+    while (acc >= 0.033) { // 原版邏輯幀率33ms/幀（0x421327 push 33、0x424ab0 deadline+=33）
+      acc -= 0.033;
       step(first ? actions : []);
       first = false;
       if (acc > 0.25) acc = 0;
@@ -734,7 +765,7 @@ window.SuperDepthGame = (function () {
     gotoStage: function (n) { stage = n; setupStage(); state = 'ready'; stateTimer = 0; }, // 測試用跳關（無 UI 入口）
     debug: function () {
       return { state: state, stage: stage, score: score * 10, left: left,
-               enemies: enemies.length, playerX: player.x, playerY: player.y, stageType: stageType(stage), enemyXs: enemies.map(function(e){return e.x;}), bossX: boss ? boss.x : null, shots: shots.length, bossHp: boss ? boss.hp : null };
+               enemies: enemies.length, playerX: player.x, playerY: player.y, stageType: stageType(stage), enemyXs: enemies.map(function(e){return e.x;}), enemyList: enemies.map(function(e){return {kind:e.kind,hoot:e.hoot,x:Math.round(e.x),y:Math.round(e.y),vx:e.vx,vy:e.vy};}), bossX: boss ? boss.x : null, shots: shots.length, bossHp: boss ? boss.hp : null };
     }
   };
 })();
