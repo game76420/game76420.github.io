@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>歡樂潛水艇 Battle Marine 單機版</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="cv" width="1280" height="960"></canvas>
+    <input id="loginId" class="loginInput" autocomplete="off" placeholder="">
+    <input id="loginPw" class="loginInput" type="password" autocomplete="off" placeholder="">
+    <button id="loginOkBtn" aria-label="登入 OK"></button>
+    <button id="pauseBtn" title="暫停/說明">❚❚</button>
+  </div>
+  <!-- 手機大按鈕（追加設計，比照爆爆王掌機排列：只要排列、無遊戲機外殼） -->
+  <div id="touch">
+    <div class="tcluster" id="tLeft">
+      <button data-k="up" class="d-up" aria-label="上移">▲</button>
+      <button data-k="left" class="d-left" aria-label="左移">◀</button>
+      <button data-k="down" class="d-down" aria-label="下移">▼</button>
+      <button data-k="right" class="d-right" aria-label="右移">▶</button>
+    </div>
+    <div class="tcluster" id="tAim">
+      <button data-k="p1u" class="a-p1u">近▲</button>
+      <button data-k="p2u" class="a-p2u">中▲</button>
+      <button data-k="p3u" class="a-p3u">遠▲</button>
+      <button data-k="p1d" class="a-p1d">近▼</button>
+      <button data-k="p2d" class="a-p2d">中▼</button>
+      <button data-k="p3d" class="a-p3d">遠▼</button>
+    </div>
+    <div class="tcluster" id="tAct">
+      <button data-k="item">道具</button>
+      <button data-k="skip">結束回合</button>
+    </div>
+    <button id="touchPause">暫停/說明</button>
+    <div class="tcluster" id="tRight">
+      <button id="fireBtn">發射<br><small>按住蓄力</small></button>
+    </div>
+  </div>
+  <div id="hint">方向鍵移動｜Insert/Delete、Home/End、PageUp/PageDown 調整彈道｜空白鍵按住蓄力放開發射｜1-4 道具｜F3 結束回合｜F1 說明</div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#02121f;color:#dff4ff;font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;overflow:hidden}
+#wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100dvh}
+#stage{position:relative;width:min(100vw,calc(100dvh*4/3));aspect-ratio:4/3;background:#000;touch-action:none;user-select:none;-webkit-user-select:none;flex:none}
+#cv{width:100%;height:100%;display:block;image-rendering:auto}
+/* 登入欄位座標依 login.png 量測：彈窗(129,150)382x167，欄位 x157-335、ID y44-63、PW y74-93、OK y98-112
+   換算 stage 百分比：left 286/640、width 178/640、ID top 194/480、PW top 224/480、height 19/480 */
+.loginInput{position:absolute;display:none;background:rgba(215,248,248,.45);border:none;color:#023;font-size:clamp(10px,2.2vw,15px);padding:0 6px;outline:none}
+.loginInput:focus{background:rgba(235,255,255,.75);outline:1px solid #39c}
+#loginId{left:44.7%;top:40.4%;width:27.8%;height:4.0%}
+#loginPw{left:44.7%;top:46.7%;width:27.8%;height:4.0%}
+/* 暫停/說明：畫面上方中央，離拇指區最遠、最不容易誤觸 */
+#pauseBtn{position:absolute;top:4px;left:50%;transform:translateX(-50%);width:34px;height:22px;font-size:10px;background:rgba(0,40,70,.55);color:#bfe9ff;border:1px solid rgba(140,220,255,.6);border-radius:4px;cursor:pointer;z-index:5}
+#hint{font-size:12px;color:#8fc7e8;padding:4px 8px;text-align:center}
+
+/* ---------- 手機大按鈕（第三輪，比照爆爆王掌機排列：只要排列、無外殼） ---------- */
+#touch{display:none}
+#touch button{background:rgba(0,70,115,.82);color:#e8f8ff;border:2px solid rgba(150,225,255,.85);font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;padding:0}
+#touch button.on,#touch button:active{background:rgba(0,150,215,.92);transform:scale(.94);filter:brightness(1.25)}
+#tLeft{display:grid;grid-template-areas:". up ." "left down right"}
+#tLeft .d-up{grid-area:up}#tLeft .d-left{grid-area:left}
+#tLeft .d-down{grid-area:down}#tLeft .d-right{grid-area:right}
+#tAim{display:grid}
+#tAim .a-p1u{grid-area:p1u}#tAim .a-p2u{grid-area:p2u}#tAim .a-p3u{grid-area:p3u}
+#tAim .a-p1d{grid-area:p1d}#tAim .a-p2d{grid-area:p2d}#tAim .a-p3d{grid-area:p3d}
+#tAct{display:grid;grid-template-columns:1fr 1fr}
+#fireBtn{background:rgba(190,45,20,.88)!important;border-color:#ffb59a!important;border-radius:50%}
+#fireBtn.on,#fireBtn:active{background:rgba(235,80,35,.95)!important}
+#fireBtn small{font-weight:normal}
+
+/* 豎版：主畫面滿寬貼頂，下方拇指區大按鈕填滿（左十字、右發射、下彈道微調＋道具/結束） */
+@media (orientation:portrait){
+  #wrap{justify-content:center} /* 非戰鬥畫面置中好按；戰鬥貼頂＋下方大按鈕 */
+  body.battle #wrap{justify-content:flex-start}
+  #stage{width:100vw}
+  #hint{display:none}
+  body.battle #touch{
+    display:grid;flex:1;width:100vw;min-height:0;
+    grid-template-areas:"left right" "aim aim" "act act" "pause pause";
+    grid-template-columns:auto 1fr;grid-template-rows:auto auto auto auto;
+    align-content:space-evenly;justify-items:center;align-items:center;
+    gap:12px 8px;
+    padding:10px calc(12px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+    background:linear-gradient(#06324f,#02121f);
+  }
+  #tLeft{grid-area:left;gap:10px}
+  #tLeft button{width:clamp(62px,17.5vw,80px);height:clamp(62px,17.5vw,80px);border-radius:50%;font-size:24px}
+  #tRight{grid-area:right}
+  #fireBtn{width:clamp(118px,33vw,142px);height:clamp(118px,33vw,142px);font-size:22px}
+  #fireBtn small{font-size:13px}
+  #tAim{grid-area:aim;width:100%;gap:10px;grid-template-areas:"p1u p2u p3u" "p1d p2d p3d";grid-template-columns:1fr 1fr 1fr}
+  #tAim button{height:clamp(60px,9.5dvh,78px);border-radius:16px;font-size:19px}
+  #tAct{grid-area:act;width:100%;gap:10px}
+  #tAct button{height:clamp(54px,8dvh,66px);border-radius:16px;font-size:18px}
+  #touchPause{grid-area:pause;width:min(30vw,124px);min-width:96px;height:40px;border-radius:12px;font-size:14px;opacity:.85}
+}
+
+/* 橫版手機：GBA 式兩側排列，半透明大按鈕疊兩側下角/側邊，不遮中央戰鬥與 HUD 軌跡面板 */
+@media (orientation:landscape) and (pointer:coarse){
+  #hint{display:none}
+  #stage{width:min(100vw,calc(100dvh*4/3))}
+  body.battle #touch{
+    display:grid;position:fixed;inset:0;z-index:4;pointer-events:none;
+    grid-template-areas:"pause . ." "left . right" "act . aim";
+    grid-template-columns:auto 1fr auto;grid-template-rows:auto 1fr auto;
+    align-items:end;gap:8px;
+    padding:8px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+  }
+  #touch .tcluster{pointer-events:auto}
+  #touch button{background:rgba(0,70,115,.52)}
+  #fireBtn{background:rgba(190,45,20,.58)!important}
+  #tLeft{grid-area:left;gap:8px}
+  #tLeft button{width:clamp(46px,13dvh,56px);height:clamp(46px,13dvh,56px);border-radius:50%;font-size:19px}
+  #tRight{grid-area:right;align-self:center}
+  #fireBtn{width:clamp(94px,26dvh,114px);height:clamp(94px,26dvh,114px);font-size:19px}
+  #fireBtn small{font-size:11px}
+  #tAim{grid-area:aim;gap:8px;grid-template-areas:"p1u p1d" "p2u p2d" "p3u p3d"}
+  #tAim button{width:clamp(68px,19dvh,82px);height:clamp(42px,12dvh,50px);border-radius:14px;font-size:16px}
+  #tAct{grid-area:act;gap:8px}
+  #tAct button{width:clamp(74px,20dvh,86px);height:clamp(44px,12.5dvh,52px);border-radius:14px;font-size:15px}
+  #touchPause{grid-area:pause;pointer-events:auto;width:min(18vw,120px);min-width:84px;height:38px;border-radius:12px;font-size:13px;opacity:.85}
+}
+
+/* 觸控裝置：暫停鈕與登入欄位放大好按（位置不變，仍在上方中央/原座標中心） */
+@media (pointer:coarse){
+  #pauseBtn{width:52px;height:34px;font-size:12px;top:6px;opacity:.75}
+  body.battle #pauseBtn{display:none} /* 戰鬥中暫停改放拇指區外：豎版最底中央/橫版左上（比照爆爆王） */
+  .loginInput{font-size:16px}
+  #loginId{top:39.7%;height:5.4%}
+  #loginPw{top:46.0%;height:5.4%} /* 底緣 51.4% 不壓 OK 熱區頂 246/480=51.25% */
+}
+@media (pointer:fine){ #touch{display:none!important} }
+
+/* 登入 OK 透明按鈕覆蓋原版 OK 座標：手機瀏覽器擴大輸入框觸控區會吃掉 canvas 上的 OK 點擊 */
+#loginOkBtn{position:absolute;display:none;left:44.7%;top:50.6%;width:27.8%;height:6.2%;background:transparent;border:none;cursor:pointer;z-index:3;touch-action:none}
