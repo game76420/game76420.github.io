@@ -1867,27 +1867,54 @@ function drawGame(showUi=true) {
   });
   // 組內掃描序 apy↑、apx↑（RenderObject 0x1004fac0），同格維持 data 原序（推定）
   objList.sort((a, b) => a.apy - b.apy || a.apx - b.apx || a.idx - b.idx);
+  // 第十二輪查證（work/r12/audit12.md）：容器 MAG 皆 2 幀，f12(SetSpeed)=0
+  // 使 GetCurFrame 恆 0，繪製幀=controller status（RenderObject 0x1004fd44
+  // 起）；開箱 SwitchController(1) 即切 frame1 開啟圖（禮物箱掀蓋、靈柩
+  // 開蓋、書櫃/攤車開啟狀態），無中間動畫幀、瞬間切換。frame1 圖集
+  // image/map/<code>_open.png、def.rect1/ax1/ay1。
+  const openAtlas = img('image/map/' + state.mapCode + '_open.png');
+  const usedBoxObjs = new Set(state.boxes.filter(b => b.used).map(b => b.objIdx));
+  // RenderMask 真身（第十二輪證實）：遮罩面 SetOpacity(50,白,0) 在
+  // Sys2D 0x10028630 把 (x+y) 奇格填白、SetColorKey(白) 使白格透明，
+  // 疊到精靈暫存面後以黑為色鍵貼回——即棋盤網點穿孔，不是灰色 alpha。
+  // 第十一輪 globalAlpha 0.6 灰色半透明為誤近似，已移除；奇偶相位推定。
+  const coverCanvas = document.createElement('canvas');
+  const coverCtx = coverCanvas.getContext('2d');
+  const checker = document.createElement('canvas');
+  checker.width = checker.height = 2;
+  const chkCtx = checker.getContext('2d');
+  chkCtx.fillStyle = '#000';
+  chkCtx.fillRect(0, 0, 1, 1); chkCtx.fillRect(1, 1, 1, 1);
+  const checkerPat = coverCtx.createPattern(checker, 'repeat');
   const drawObj = (d, clipRect) => {
     const def = m.defs[d.o[0]];
     if (!def || !def.rect || !atlas.complete || !atlas.naturalWidth) return;
     const sx = d.px - state.cam.x, sy = d.py - state.cam.y;
-    if (clipRect) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(clipRect[0], clipRect[1], clipRect[2], clipRect[3]);
-      ctx.clip();
-      // RenderMask（Sys2D 0x1001e9d0）確切 alpha/圖案未解，半透明近似（推定），
-      // 讓被牆遮住的角色仍可辨識；遮擋範圍由 cover 窗+半平面決定（證實）。
-      ctx.globalAlpha = 0.6;
+    const opened = usedBoxObjs.has(d.idx) && def.rect1 &&
+                   openAtlas.complete && openAtlas.naturalWidth;
+    const src = opened ? openAtlas : atlas;
+    const r = opened ? def.rect1 : def.rect;
+    const ax = opened ? def.ax1 : def.ax, ay = opened ? def.ay1 : def.ay;
+    if (!clipRect) {
+      ctx.drawImage(src, r[0], r[1], r[2], r[3], sx - ax, sy - ay, r[2], r[3]);
+      return;
     }
-    // 第十一輪追加：已開箱半透明標示（原版無開箱幀證據，推定追加，
-    // 治「開了像沒開」；cover 重畫時不套用以免疊淡）
-    const usedBox = !clipRect && state.boxes.some(b => b.used && b.objIdx === d.idx);
-    if (usedBox) { ctx.save(); ctx.globalAlpha = 0.45; }
-    ctx.drawImage(atlas, def.rect[0], def.rect[1], def.rect[2], def.rect[3],
-                  sx - def.ax, sy - def.ay, def.rect[2], def.rect[3]);
-    if (usedBox) ctx.restore();
-    if (clipRect) ctx.restore();
+    // cover：裁切在動態 rect 內重畫，棋盤穿孔露出底下角色（原版網點）
+    const cx0 = Math.floor(clipRect[0]), cy0 = Math.floor(clipRect[1]);
+    const cw = Math.ceil(clipRect[0] + clipRect[2]) - cx0;
+    const ch = Math.ceil(clipRect[1] + clipRect[3]) - cy0;
+    if (cw <= 0 || ch <= 0) return;
+    coverCanvas.width = cw; coverCanvas.height = ch;
+    coverCtx.drawImage(src, r[0], r[1], r[2], r[3],
+                       sx - ax - cx0, sy - ay - cy0, r[2], r[3]);
+    coverCtx.globalCompositeOperation = 'destination-out';
+    coverCtx.fillStyle = checkerPat;
+    coverCtx.save();
+    coverCtx.translate(-(cx0 & 1), -(cy0 & 1));
+    coverCtx.fillRect(0, 0, cw + 1, ch + 1);
+    coverCtx.restore();
+    coverCtx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(coverCanvas, cx0, cy0);
   };
   // 靜態層：objects 全畫在動態之下
   objList.forEach(d => {
@@ -1915,9 +1942,12 @@ function drawGame(showUi=true) {
         cell.forEach(d => {
           const def = m.defs[d.o[0]];
           if (!def || !def.rect) return;
-          const ox = d.px - state.cam.x - def.ax, oy = d.py - state.cam.y - def.ay;
-          if (ox + def.rect[2] < rect[0] || ox > rect[0] + rect[2] ||
-              oy + def.rect[3] < rect[1] || oy > rect[1] + rect[3]) return;
+          const opened = usedBoxObjs.has(d.idx) && def.rect1;
+          const rr = opened ? def.rect1 : def.rect;
+          const ox = d.px - state.cam.x - (opened ? def.ax1 : def.ax);
+          const oy = d.py - state.cam.y - (opened ? def.ay1 : def.ay);
+          if (ox + rr[2] < rect[0] || ox > rect[0] + rect[2] ||
+              oy + rr[3] < rect[1] || oy > rect[1] + rect[3]) return;
           drawObj(d, rect);
         });
       }
