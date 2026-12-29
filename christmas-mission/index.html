@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101018">
+<meta name="description" content="《聖誕任務》HTML 重製版">
+<title>聖誕任務</title>
+<link rel="icon" type="image/png" href="image/ui/menu-santa0000.png">
+<link rel="stylesheet" href="css/style.css">
+<link rel="preload" as="image" href="image/ui/loading-back.jpg">
+<link rel="preload" as="image" href="image/ui/menu-back.jpg">
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game" width="640" height="480"></canvas>
+    <!-- 載入提示：原版 loading 圖（loading-back + wait），載入完成後移除 -->
+    <div id="loading" aria-hidden="true"><img src="image/ui/wait.png" alt=""></div>
+  </div>
+  <!-- 手機純排列（使用者追加）：豎版 GB 式（左圓形虛擬搖桿、右 A/B 斜排、
+       下方中央小鈕）、橫版 GBA 式（左側圓形虛擬搖桿垂直置中、右側 A/B
+       斜排垂直置中、上方中央小鈕）。無外殼造型。搖桿角度映射等角八方向（game.js），
+       推幅只決定方向、速度照原版。按鈕 id 與 game.js 綁定一致，勿改名。 -->
+  <div id="touch">
+    <div id="stick" aria-label="圓形虛擬搖桿，拖曳移動，八方向">
+      <div id="stickKnob"></div>
+    </div>
+    <div id="actions">
+      <button type="button" id="btnA" class="abtn">A 確定／攻擊</button>
+      <button type="button" id="btnB" class="abtn">B 取消／返回</button>
+      <button type="button" id="btnTiptoe" class="abtn">躡手躡腳</button>
+    </div>
+    <div id="centerBar">
+      <button type="button" id="btnHelp" class="abtn smallbtn">說明 H</button>
+      <button type="button" id="pauseBtn" class="smallbtn" aria-label="暫停選單">☰ 暫停</button>
+      <div id="slots" aria-label="道具格 1 到 6"></div>
+    </div>
+  </div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+<script>
+// 載入提示移除 + 觸控裝置偵測（載入後才接上觸控/旋轉亦生效，audit C154）
+(function () {
+  var loading = document.getElementById('loading');
+  function hideLoading() { if (loading) loading.classList.add('done'); }
+  if (document.readyState === 'complete') hideLoading();
+  else addEventListener('load', hideLoading);
+  setTimeout(hideLoading, 8000); // 保底：資源異常時不遮住遊戲
+  var mq = matchMedia('(pointer:coarse)');
+  function markTouch() {
+    if (mq.matches || 'ontouchstart' in window) document.body.classList.add('touch');
+  }
+  markTouch();
+  if (mq.addEventListener) mq.addEventListener('change', markTouch);
+  addEventListener('touchstart', function () {
+    document.body.classList.add('touch');
+  }, { once: true, passive: true });
+})();
+</script>
+</body>
+</html>

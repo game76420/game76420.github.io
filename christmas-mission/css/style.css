@@ -1,0 +1,127 @@
+/* 《聖誕任務》版面：桌機維持原樣；手機為使用者追加的純排列
+   （豎版 GB 式、橫版 GBA 式，只要排列、不要遊戲機外殼造型）。 */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#101018;color:#fff;
+  font-family:"Microsoft JhengHei","PingFang TC",sans-serif;overflow:hidden;height:100%;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#wrap{display:flex;flex-direction:column;height:100vh;height:100dvh}
+#stage{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:0;background:#000}
+#game{image-rendering:pixelated;background:#000;aspect-ratio:4/3;height:auto;
+  width:min(100%,calc(100vh * 4 / 3));width:min(100%,calc(100dvh * 4 / 3));
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+/* 載入提示：原版 loading-back + wait 圖，載入完成淡出（index.html inline script） */
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:#000 url(../image/ui/loading-back.jpg) center/cover no-repeat;
+  transition:opacity .3s ease;z-index:6;pointer-events:none}
+#loading img{width:min(210px,45%);height:auto}
+#loading.done{opacity:0;visibility:hidden}
+#touch{display:none}
+body.touch #touch{display:flex}
+
+/* ---- 共用按鈕 ---- */
+.abtn,.slotbtn,.smallbtn{border:2px solid #ffffff55;background:#2a2a3d;color:#fff;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  font-family:inherit;cursor:pointer}
+.abtn:active,.slotbtn:active,.smallbtn:active,.abtn.on{background:#b03030}
+button:focus-visible{outline:2px solid #ffd75e;outline-offset:1px}
+/* 圓形虛擬搖桿（使用者追加）：圓形底盤＋圓形搖桿頭，拖曳跟隨、放開回中。
+   搖桿頭直徑為底盤 44%，最大行程 = 底盤半徑 56%（game.js 同步此值）。 */
+#stick{position:relative;border-radius:50%;border:2px solid #ffffff55;
+  background:radial-gradient(circle at 50% 50%,#363650 0 57%,#232336 58% 100%);
+  box-shadow:inset 0 2px 10px rgba(0,0,0,.55);
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stick::before{content:"";position:absolute;inset:17%;border-radius:50%;
+  border:1px dashed rgba(255,255,255,.20);pointer-events:none}
+#stickKnob{position:absolute;left:50%;top:50%;width:44%;aspect-ratio:1;border-radius:50%;
+  border:2px solid #ffffff88;pointer-events:none;
+  background:radial-gradient(circle at 35% 30%,#62627f,#2e2e44 72%);
+  box-shadow:0 4px 10px rgba(0,0,0,.5);
+  transform:translate(calc(-50% + var(--kx,0px)),calc(-50% + var(--ky,0px)))}
+#stick:not(.on) #stickKnob{transition:transform .12s ease-out}
+#stick.on #stickKnob{background:radial-gradient(circle at 35% 30%,#d06060,#8c2424 72%)}
+/* A/B 斜排：A 右上、B 左下（GB/GBA 排列），躡腳次之在右下小鈕 */
+#actions{position:relative}
+#btnA,#btnB{position:absolute;border-radius:50%;padding:4px;line-height:1.15;
+  font-size:clamp(12px,3.6vw,15px)}
+#btnA{width:44%;aspect-ratio:1;right:0;top:0}
+#btnB{width:40%;aspect-ratio:1;left:2%;top:36%}
+#btnTiptoe{position:absolute;width:48%;min-height:40px;right:4%;bottom:0;
+  border-radius:999px;padding:6px 4px;font-size:clamp(12px,3.4vw,14px)}
+#centerBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+#centerBar>*{flex:none}
+.smallbtn{border-radius:999px;min-height:40px;padding:6px 14px;font-size:14px;white-space:nowrap}
+#slots{display:flex;gap:4px}
+.slotbtn{width:40px;height:40px;border-radius:10px;font-size:16px;padding:0}
+
+/* ---- 豎版（GB 式）：主畫面貼頂等比最大，下方左圓形搖桿、右 A/B 斜排、
+        最下方中央小按鈕列（說明/暫停/道具1-6），與方向區分列防誤觸 ---- */
+@media (orientation:portrait){
+  #stage{flex:none;width:100%;aspect-ratio:4/3;align-items:flex-start}
+  #game{width:100%;height:100%}
+  body.touch #touch{flex:1;min-height:0;background:#181824;
+    display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;
+    grid-template-areas:"stick actions" "center center";
+    column-gap:10px;row-gap:8px;
+    padding:10px max(12px,env(safe-area-inset-right))
+            max(10px,env(safe-area-inset-bottom))
+            max(12px,env(safe-area-inset-left))}
+  body.touch #stick{grid-area:stick;align-self:center;justify-self:start;
+    width:min(44vw,240px);aspect-ratio:1;max-height:100%}
+  body.touch #actions{grid-area:actions;align-self:center;justify-self:end;
+    width:min(44vw,240px);aspect-ratio:1/1.08;max-height:100%}
+  body.touch #centerBar{grid-area:center;padding-top:2px}
+  body.touch .slotbtn{width:clamp(32px,9.5vw,44px);height:clamp(36px,9.5vw,44px)}
+}
+
+/* ---- 橫版（GBA 式）：主畫面置中最大、左側圓形搖桿垂直置中、
+        右側 A/B 斜排垂直置中（兩側中間高度，第七輪使用者回報）、
+        說明/暫停/道具小鈕在上方中央（拇指不易誤按處） ---- */
+@media (orientation:landscape){
+  #wrap{flex-direction:row}
+  body.touch #wrap{position:relative}
+  body.touch #stick{width:min(154px,40vh);width:min(154px,40dvh);aspect-ratio:1}
+  body.touch #actions{width:min(154px,40vh);width:min(154px,40dvh);aspect-ratio:1/1.08}
+  /* A/B 組在 actions 容器內下移，使 A/B 外框中心與容器中心對齊
+     （躡腳鈕在容器底部右側，與 B 不重疊）；僅橫版，豎版不改 */
+  body.touch #btnA{top:13.5%}
+  body.touch #btnB{top:49.5%}
+  body.touch #centerBar{position:absolute;z-index:5;left:50%;transform:translateX(-50%);
+    top:max(6px,env(safe-area-inset-top));flex-wrap:nowrap;
+    background:rgba(0,0,0,.45);border-radius:999px;padding:4px 8px}
+  body.touch #centerBar .smallbtn{min-height:34px;padding:4px 10px;font-size:13px}
+  body.touch #centerBar .slotbtn{width:34px;height:34px;font-size:14px}
+}
+/* 寬橫版（如 844x390）：方向/動作分置畫面左右欄，不遮畫面 */
+@media (orientation:landscape) and (min-aspect-ratio:2/1){
+  body.touch #wrap{display:grid;grid-template-columns:1fr auto 1fr;
+    grid-template-rows:minmax(0,1fr)}
+  body.touch #stage{grid-column:2;grid-row:1;align-self:center;flex:none;
+    width:min(calc(100vh * 4 / 3),calc(100vw - 300px));
+    width:min(calc(100dvh * 4 / 3),calc(100vw - 300px));
+    height:min(100vh,calc((100vw - 300px) * 3 / 4));
+    height:min(100dvh,calc((100vw - 300px) * 3 / 4))}
+  body.touch #game{width:100%;height:100%}
+  body.touch #touch{display:contents}
+  body.touch #stick{grid-column:1;grid-row:1;align-self:center;justify-self:center;
+    margin:0 0 0 max(8px,env(safe-area-inset-left))}
+  body.touch #actions{grid-column:3;grid-row:1;align-self:center;justify-self:center;
+    margin:0 max(8px,env(safe-area-inset-right)) 0 0}
+}
+/* 窄橫版（如 640x360）：畫面全高置中，半透明搖桿/按鈕疊左右兩側垂直置中，
+   不溢出不裁切 */
+@media (orientation:landscape) and (max-aspect-ratio:199/100){
+  body.touch #stage{position:absolute;inset:0}
+  body.touch #game{width:min(100vw,calc(100vh * 4 / 3));
+    width:min(100vw,calc(100dvh * 4 / 3));height:auto}
+  body.touch #touch{position:absolute;inset:0;display:block;pointer-events:none}
+  body.touch #stick,body.touch #actions,body.touch #centerBar{pointer-events:auto}
+  body.touch #stick{position:absolute;
+    left:max(8px,env(safe-area-inset-left));
+    top:50%;transform:translateY(-50%)}
+  body.touch #actions{position:absolute;
+    right:max(8px,env(safe-area-inset-right));
+    top:50%;transform:translateY(-50%)}
+  body.touch #stick{background:radial-gradient(circle at 50% 50%,rgba(54,54,80,.72) 0 57%,rgba(35,35,54,.72) 58% 100%)}
+  body.touch .abtn{background:rgba(42,42,61,.72)}
+  body.touch .abtn:active,body.touch .abtn.on{background:rgba(176,48,48,.85)}
+}

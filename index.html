@@ -797,6 +797,14 @@
                 歡迎來到我的遊戲世界！這裡有各種有趣的遊戲，讓您在忙碌之餘放鬆心情。
             </p>
             <div class="games-grid">
+                <div class="game-card" onclick="openChristmasMission()">
+                    <img src="icon/christmas-mission.png" alt="聖誕任務" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
+                    <h3>聖誕任務</h3>
+                    <p>經典繁體中文聖誕冒險遊戲 HTML5 反編譯重製，玩具小鎮接任務、九大任務區放禮物進襪子，手機圓形搖桿橫豎版都能玩！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
                 <div class="game-card" onclick="openSuperDepthWinDepth()">
                     <img src="icon/superdepth-windepth.png" alt="Super Depth＋WinDepth" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
                     <h3>Super Depth＋WinDepth</h3>
@@ -1424,6 +1432,9 @@
             window.open("shake2-html/index.html", "_blank");
         }
         // 痞四與大頭蛋之狂吐口水大作戰遊戲
+        function openChristmasMission() {
+            window.open("christmas-mission/index.html", "_blank");
+        }
         function openSuperDepthWinDepth() {
             window.open("superdepth-windepth/index.html", "_blank");
         }

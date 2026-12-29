@@ -1,0 +1,1971 @@
+'use strict';
+/* 《聖誕任務》HTML 重製第五輪（audit A/B/C error 修復；基底第四輪 SFG 全圖層+AP/WP）
+   第五輪證據要點：named 道具名與 _good 箱逐圖等量（箱內容指定、money 走寶物池）、
+   named keyN 為鑰匙門點、_doorXX&target 拉把與門點逐圖全對應、&long 含 &l=type2
+   （非長感知，r2 §3.1）、MRF 座標表（選單/設定/讀檔/說明/Quest/結算/面板）。
+   證據：原版資源靜態逆向 + xmas.exe 反組譯（見 README 證據台帳）。
+   已證實常數：HP100、怪物傷害=Monster.txt 第6欄、感知半徑=第11欄格數、
+   面板格位、偽裝秒數、商店 money>price、拉霸10元/3000ms、danger/super 狀態音、
+   音效 ID 對應（General.txt）、任務 happen/have_object/arrive/continue。
+   第三輪證實：玩家160GP/s=5格/s、躡腳84GP/s(0.525x)、怪物巡邏/追擊ASG速度、
+   音效3腳步4躡腳7推箱12開關16放襪17誘餌落地19死亡20電擊23受傷42睡眠45拉霸
+   (6=近戰攻擊非放襪、43缺表無聲、14無呼叫點未解)、商店doca=Feint/docb=Supply
+   area篩選、拉霸獎品類別池、good箱quest池、武器v2=持續秒數v3未用、睡眠ASG時長、
+   結算門檻公式、LINK卸貨原價退款、鑰匙門看後綴key(地圖無此門)。
+   推定明標：怪物音效組物種對應、死亡回鎮恢復量、panel格心、碰撞形狀。 */
+const D = window.GAME_DATA;
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const W = 640, H = 480, PANEL_H = 129, VIEW_H = H - PANEL_H;
+// WP 像素座標（第四輪證據：APtoWP(x,y)=(64x+32(y&1),16y)，GameUtl_Ad.dll
+// APtoGP 0x10066050 + GPtoWP 0x10065c70）。CELL=32px 為距離換算基準（推定）。
+const CELL = 32;
+
+const imgCache = {};
+function img(src) {
+  if (!imgCache[src]) { const i = new Image(); i.src = src; imgCache[src] = i; }
+  return imgCache[src];
+}
+function ui(name) {
+  const key = 'ui:' + name;
+  if (!imgCache[key]) {
+    const i = new Image();
+    const JPG_UI = ['menu-back', 'finish-back', 'loading-back', 'option-back'];
+    i.src = 'image/ui/' + name + (JPG_UI.includes(name) ? '.jpg' : '.png');
+    imgCache[key] = i;
+  }
+  return imgCache[key];
+}
+// 結算圖預載，避免首次進入缺圖閃爍（C059）
+['finish-back','result-back','rgood0001','rgood0002','rsoso0001','rsoso0002','rbad0001','rbad0002',
+ 'enter-0000','enter-0001','santa-0000'].forEach(n=>ui(n));
+for(let i=1;i<=7;i++)for(let f=0;f<6;f++)ui('sock'+i+'-000'+f);
+for(let f=0;f<8;f++)ui('happy-000'+f);
+for(let f=0;f<5;f++){ui('unhappy-000'+f);}
+['baby01','baby02','baby03'].forEach(b=>{for(let f=0;f<7;f++)ui(b+'-000'+f);});
+function drawImg(im, x, y, w, h) {
+  if (im.complete && im.naturalWidth) ctx.drawImage(im, x, y, w || im.naturalWidth, h || im.naturalHeight);
+}
+
+// ---------- 音效：ID 查 General.txt（已證實）；未定位 ID 不自創對應 ----------
+const SOUND_FILES = { 90: 'danger1.mp3', 91: 'super1.mp3', 92: 'danger2.mp3',
+                      93: 'super2.mp3', 94: 'danger3.mp3', 95: 'super3.mp3' };
+const audioCache = {};
+let soundOn = true;
+// 設定音量 0-10（Option.mrf 三滑桿：音樂/環境音效/動作音效）；預設值推定
+const volumes = { music: 7, env: 7, action: 7 };
+let displayOpt = false;
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } }
+function saveSettings(){ lsSet('xmas_settings', JSON.stringify({volumes,displayOpt,soundOn})); }
+(function loadSettings(){
+  try{ const d=JSON.parse(lsGet('xmas_settings')||'null');
+    if(d){ ['music','env','action'].forEach(k=>{ if(isFinite(d.volumes&&d.volumes[k]))
+      volumes[k]=Math.max(0,Math.min(10,d.volumes[k])); });
+      displayOpt=!!d.displayOpt; if(typeof d.soundOn==='boolean') soundOn=d.soundOn; }
+  }catch(e){}
+})();
+function sfxId(id) {
+  if (!soundOn || !id || volumes.action<=0) return;
+  const name = SOUND_FILES[id] || (id + '.mp3');
+  try {
+    if (!audioCache[name]) audioCache[name] = new Audio('sound/' + name);
+    const a = audioCache[name].cloneNode();
+    a.volume = volumes.action/10; a.play().catch(() => {});
+  } catch (e) {}
+}
+let stateMusic = null; // {name, kind:'danger'|'super'}
+let musicOffT = 0;
+function setStateMusic(kind) {
+  const area = (state.mapCode || '0000').slice(0, 2);
+  const base = area === '02' ? 92 : area === '03' ? 94 : 90;
+  const id = kind === 'danger' ? base : base + 1;
+  const name = SOUND_FILES[id];
+  if (stateMusic && stateMusic.name === name) { musicOffT = 0; return; }
+  stopStateMusic();
+  if (!soundOn || volumes.music<=0) return;
+  const a = new Audio('sound/' + name);
+  a.loop = true; a.volume = volumes.music/10;
+  a.play().catch(() => {});
+  stateMusic = { name, kind, audio: a };
+  musicOffT = 0;
+}
+function stopStateMusic() {
+  if (stateMusic) { stateMusic.audio.pause(); stateMusic = null; }
+}
+
+// ---------- 輸入（80ms 輪詢閘門已證實；短按佇列保留） ----------
+const keys = {};
+const pressedQueue = [];
+const repeatAt = {};
+let dirBuffer = null; // 短按方向佇列（C106）
+const DIR_CODES = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0],
+  Home:[-1,-1], PageUp:[1,-1], End:[-1,1], PageDown:[1,1] };
+addEventListener('keydown', e => {
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab','Home','PageUp',
+       'PageDown','End','AltLeft','AltRight'].includes(e.code)) e.preventDefault();
+  if (!keys[e.code]) pressedQueue.push(e.code);
+  else if (e.repeat && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Space'].includes(e.code)) {
+    // 選單/對話長按連發（C005/C108）；遊戲移動不靠 repeat
+    const now = performance.now();
+    if ((state.screen !== 'game' || state.dialog) && now - (repeatAt[e.code]||0) >= 110) {
+      repeatAt[e.code] = now; pressedQueue.push(e.code);
+    }
+  }
+  keys[e.code] = true;
+});
+addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (DIR_CODES[e.code]) dirBuffer = { vec: DIR_CODES[e.code], t: performance.now() };
+});
+function clearKeys(){ for(const k in keys) keys[k]=false;
+  for(const k in touchDir) touchDir[k]=false;
+  if (typeof resetJoystick === 'function') resetJoystick(false); }
+addEventListener('blur', clearKeys);
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) clearKeys(); });
+function pressed(code) {
+  const i = pressedQueue.indexOf(code);
+  if (i >= 0) { pressedQueue.splice(i, 1); return true; }
+  return false;
+}
+const touchDir = {};
+let touchTiptoe = false;
+if (matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window) document.body.classList.add('touch');
+const DBTN_ARROW = { n:'ArrowUp', s:'ArrowDown', w:'ArrowLeft', e:'ArrowRight' };
+// 圓形虛擬搖桿（使用者追加，第六輪）：圓形底盤＋圓形搖桿頭，拇指拖曳跟隨、
+// 放開回中；死區 = max(10px, 底盤半徑 18%)；角度每 45° 量化為等角八方向
+// （含斜向，與鍵盤方向鍵/Home/PageUp/End/PageDown 判定一致）；推幅只決定
+// 方向，移動速度照原版（不做類比速度）。主方向同步方向鍵供選單導覽，
+// 與第五輪方向鈕行為一致。pointer capture 追蹤，拖出底盤不丟失；
+// 與 A/B 各自 pointer，多點觸控可邊走邊攻擊/互動。
+const STICK_DIRS = ['e','se','s','sw','w','nw','n','ne'];
+const STICK_VEC = { e:[1,0], se:[1,1], s:[0,1], sw:[-1,1],
+                    w:[-1,0], nw:[-1,-1], n:[0,-1], ne:[1,-1] };
+const stickEl = document.getElementById('stick');
+let stickPointer = null, stickDir = null;
+function setStickDir(dir) {
+  if (dir === stickDir) return;
+  const prevCode = DBTN_ARROW[stickDir];
+  if (prevCode) keys[prevCode] = false;
+  stickDir = dir;
+  for (const d of STICK_DIRS) touchDir[d] = (d === dir);
+  const code = DBTN_ARROW[dir];
+  if (code) { if (!keys[code]) pressedQueue.push(code); keys[code] = true; }
+}
+function stickMove(e) {
+  const r = stickEl.getBoundingClientRect();
+  const dx = e.clientX - (r.left + r.width / 2);
+  const dy = e.clientY - (r.top + r.height / 2);
+  const radius = r.width / 2, travel = radius * 0.56; // 搖桿頭直徑 44%（css）
+  const dist = Math.hypot(dx, dy);
+  let kx = dx, ky = dy;
+  if (dist > travel) { kx = dx / dist * travel; ky = dy / dist * travel; }
+  stickEl.style.setProperty('--kx', kx.toFixed(1) + 'px');
+  stickEl.style.setProperty('--ky', ky.toFixed(1) + 'px');
+  if (dist < Math.max(10, radius * 0.18)) setStickDir(null); // 死區
+  else {
+    const sector = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+    setStickDir(STICK_DIRS[((sector % 8) + 8) % 8]);
+  }
+}
+function resetJoystick(keepBuffer) {
+  if (keepBuffer && stickDir)
+    dirBuffer = { vec: STICK_VEC[stickDir], t: performance.now() }; // 短推補走一步（同 C106）
+  stickPointer = null;
+  setStickDir(null);
+  stickEl.classList.remove('on');
+  stickEl.style.setProperty('--kx', '0px');
+  stickEl.style.setProperty('--ky', '0px');
+}
+stickEl.addEventListener('pointerdown', e => {
+  if (stickPointer !== null) return; // 已有手指在搖桿上，忽略第二指
+  e.preventDefault();
+  stickPointer = e.pointerId;
+  try { stickEl.setPointerCapture(e.pointerId); } catch (err) {}
+  stickEl.classList.add('on');
+  stickMove(e);
+});
+stickEl.addEventListener('pointermove', e => {
+  if (e.pointerId !== stickPointer) return;
+  e.preventDefault();
+  stickMove(e);
+});
+const stickEnd = e => {
+  if (e.pointerId !== stickPointer) return;
+  e.preventDefault();
+  resetJoystick(true);
+};
+stickEl.addEventListener('pointerup', stickEnd);
+stickEl.addEventListener('pointercancel', stickEnd);
+function bindBtn(id, code) {
+  const b = document.getElementById(id);
+  b.addEventListener('pointerdown', e => { e.preventDefault();
+    try { b.setPointerCapture(e.pointerId); } catch (err) {}
+    pressedQueue.push(code); keys[code] = true; });
+  const off = e => { e.preventDefault(); keys[code] = false; };
+  b.addEventListener('pointerup', off);
+  b.addEventListener('pointercancel', off);
+}
+bindBtn('btnA', 'Space'); bindBtn('btnHelp', 'KeyH');
+const btnBEl = document.getElementById('btnB');
+btnBEl.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  try { btnBEl.setPointerCapture(e.pointerId); } catch (err) {}
+  // B 鈕映射 Esc 全畫面可用（C142）；遊戲中偽裝時先脫偽裝（按鈕標籤）
+  if (state.screen === 'game' && state.disguise && !state.dialog) pressedQueue.push('Tab');
+  else pressedQueue.push('Escape');
+  keys.Escape = true;
+});
+const btnBOff = e => { e.preventDefault(); keys.Escape = false; };
+btnBEl.addEventListener('pointerup', btnBOff);
+btnBEl.addEventListener('pointercancel', btnBOff);
+document.getElementById('btnTiptoe').addEventListener('pointerdown', e => {
+  e.preventDefault(); touchTiptoe = !touchTiptoe; e.target.classList.toggle('on', touchTiptoe);
+});
+document.getElementById('pauseBtn').addEventListener('click', () => {
+  if (state.screen === 'game' && !state.dialog) openGameMenu();
+  else pressedQueue.push('Escape'); // 商店/拉霸/設定/存讀檔觸控離開（C055/C057/C142）
+});
+const slotsEl = document.getElementById('slots');
+for (let i = 1; i <= 6; i++) {
+  const b = document.createElement('button');
+  b.className = 'slotbtn'; b.textContent = i;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); pressedQueue.push('Digit' + i); });
+  slotsEl.appendChild(b);
+}
+cv.addEventListener('pointerdown', e => {
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+  state.click = { x, y, t: performance.now() };
+});
+let hoverPos = null;
+cv.addEventListener('pointermove', e => {
+  const r = cv.getBoundingClientRect();
+  hoverPos = { x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height };
+});
+
+// ---------- 資料整理 ----------
+const ITEM_INFO = {};
+function loadTable(table, kind) {
+  (D.tables[table] || []).forEach(row => {
+    if (row.length < 6) return;
+    const prev = ITEM_INFO[row[0]];
+    const areas = new Set(prev ? prev.areas : []);
+    if (row[6]) areas.add(row[6]);
+    ((D.itemAreas && D.itemAreas[row[0]]) || []).forEach(a=>areas.add(a));
+    ITEM_INFO[row[0]] = { id: row[0], icon: row[1], name: row[4], price: +row[5] || 0,
+                          area: row[6] || '', areas: [...areas],
+                          v1: +row[7] || 0, v2: +row[8] || 0,
+                          v3: +row[9] || 0, kind };
+  });
+}
+loadTable('Weapon', 'melee'); loadTable('WEAPON2', 'ranged'); loadTable('Supply', 'supply');
+loadTable('Feint', 'feint'); loadTable('lure', 'lure'); loadTable('Treasure', 'treasure');
+loadTable('Upgrade', 'upgrade'); loadTable('quest', 'quest');
+// Monster.txt：[1]地圖 [2]物種 [5]傷害 [10]感知格 [25]AI輪詢ms（0-based，欄號-1）
+const MONSTER_STATS = {};
+(D.tables.Monster || []).forEach(r => {
+  MONSTER_STATS[r[1].slice(0, 4) + ':' + r[2]] =
+    { atk: +r[5] || 0, sightCells: +r[10] || 6, pollMs: +r[25] || 200,
+      atkLo: +r[22] || 1000, atkHi: +r[23] || 2000,
+      atkType: +r[6] || 0, bandLo: +r[12] || 0, bandHi: +r[13] || 0,
+      longLo: +r[16] || 8000, longHi: +r[17] || 10000 };
+});
+const MAP_NAMES = { '0000': '玩具小鎮', '0001': '魯道夫的訓練教室',
+  '0101': '死神鬼屋第一區', '0102': '死神鬼屋第二區', '0103': '死神鬼屋第三區',
+  '0201': '海底城第一區', '0202': '海底城第二區', '0203': '海底城第三區',
+  '0301': '食人族第一區', '0302': '食人族第二區', '0303': '食人族第三區' };
+const PROGRESS_ORDER = ['0000', '0101', '0102', '0103', '0109',
+                        '0201', '0202', '0203', '0209', '0301', '0302', '0303', '0309'];
+const SCENE_ITEM = { // 每場景裝備（Char area 已證實）
+  '01': { supply: 'candy1', lure: 'dbone', melee: 'base', ranged: 'ice', feint: ['stree', 'snow'], doll: 'skull' },
+  '02': { supply: 'candy2', lure: 'fbone', melee: 'elec', ranged: 'oxyg', feint: ['wbox', 'paint'], doll: 'croco' },
+  '03': { supply: 'turkey', lure: 'meat', melee: 'wolf', ranged: 'sleep', feint: ['scare', 'dino'], doll: 'bear' },
+};
+
+// area 篩選池（已證實：area 前兩碼=場景區碼或 99）
+function areaCode() { const c=(state.mapCode||'0000').slice(0,2); return c==='00'?'01':c; }
+function areaPool(kind) {
+  const a=areaCode();
+  return Object.values(ITEM_INFO).filter(it=>it.kind===kind &&
+    (it.areas||[it.area]).some(ar=>ar.slice(0,2)===a || ar.slice(0,2)==='99'));
+}
+function randomFrom(pool) { return pool.length?pool[Math.floor(Math.random()*pool.length)]:null; }
+const MON_SPEED={deat:[40,160],ddog:[65,156],babd:[18,18],shar:[50,160],swel:[60,128],
+  babs:[18,18],abor:[33.3,160],pigg:[33.3,128],abob:[18,18],
+  girl:[50,50],rdhh:[52.5,52.5],doca:[38,38],docb:[31.7,31.7],gamb:[44.1,44.1],
+  grea:[75,75],greb:[18,18],grec:[68.8,68.8],gred:[18,18],gree:[50,50],
+  gref:[43.8,43.8],deer:[50.4,50.4],baby:[18,18]};
+const MON_SOUND={deat:[36,37,38,37],ddog:[24,25,26,25],babd:[24,25,26,25],
+  shar:[30,31,32,42],swel:[33,34,35,42],babs:[33,34,35,42],
+  abor:[27,28,29,28],pigg:[39,40,41,40],abob:[39,40,41,40]}; // 物種對應推定
+const SLEEP_SEC={deat:5,ddog:5,babd:5,shar:4.8,swel:5.333,babs:5.333,abor:5,pigg:5,abob:5};
+// WP->GP：u=(dx+2dy)/2（SE軸）, v=(dx-2dy)/2（NE軸）；GP距離=sqrt(dx²/2+2dy²)（A213）
+function gpVec(dx,dy){ return [(dx+2*dy)/2,(dx-2*dy)/2]; }
+function gpDist(a,b){ const dx=b.x-a.x,dy=b.y-a.y; return Math.sqrt(dx*dx/2+2*dy*dy); }
+function gpCheb(a,b){ const [u,v]=gpVec(b.x-a.x,b.y-a.y); return Math.max(Math.abs(u),Math.abs(v)); }
+function angleCos(fromDir,a,b){ // fromDir 0-3 iso；回傳與目標方向夾角 cos（GP 空間）
+  const [fx,fy]=DIR_VEC[fromDir]; const [fu,fv]=gpVec(fx,fy);
+  const [tu,tv]=gpVec(b.x-a.x,b.y-a.y);
+  const fl=Math.hypot(fu,fv)||1, tl=Math.hypot(tu,tv)||1;
+  return (fu*tu+fv*tv)/(fl*tl);
+}
+// 道具圖示黑底透明化快取（C077）；stripW>0 時只取第一幀（_key 240x48 五幀）
+const iconCache={};
+// image/object 中僅有底線檔名的圖示（其餘去底線版存在）
+const UNDERSCORE_ICONS=new Set(['bad01','bad02','bad03','dion','good01','good02','good03','key','money','moneyl','moneym','moneys','sock']);
+function iconPath(icon){const n=String(icon).replace(/^_/,'');return 'image/object/'+(UNDERSCORE_ICONS.has(n)?'_':'')+n+'.png';}
+function iconImg(src,stripW){
+  const key=src+'|'+(stripW||0);
+  if(iconCache[key]) return iconCache[key];
+  const im=img(src);
+  if(!im.complete||!im.naturalWidth) return null;
+  const w=stripW||im.naturalWidth,h=im.naturalHeight;
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const g=c.getContext('2d'); g.drawImage(im,0,0,w,h,0,0,w,h);
+  try{ const d=g.getImageData(0,0,w,h);
+    for(let i=0;i<d.data.length;i+=4)
+      if(d.data[i]<24&&d.data[i+1]<24&&d.data[i+2]<24) d.data[i+3]=0;
+    g.putImageData(d,0,0);
+  }catch(e){}
+  iconCache[key]=c; return c;
+}
+function drawIconFit(src,cx,cy,box,stripW){
+  const c=iconImg(src,stripW); if(!c) return;
+  const sc=Math.min(box/c.width,box/c.height);
+  const w=c.width*sc,h=c.height*sc;
+  ctx.drawImage(c,cx-w/2,cy-h/2,w,h);
+}
+function textStroke(t,x,y,fill){
+  ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.75)';
+  ctx.strokeText(t,x,y); ctx.fillStyle=fill||'#fff'; ctx.fillText(t,x,y);
+}
+// GP 速度換 WP：moveEntToward 依方向換算（東 1.414x、北 0.707x）
+
+// ---------- 狀態 ----------
+const state = {
+  screen: 'menu', menuSel: 0, helpSel: 0, helpPage: null, helpSub: 0, helpReturn: 'menu',
+  map: null, mapCode: null, player: null, ents: [], items: [], named: [], objects: [],
+  socks: [], boxes: [], doors: [], pool: [], cam: { x: 0, y: 0 }, time: 0,
+  dialog: null, message: '', messageT: 0,
+  hp: 100, money: 0, presents: 0, socksDone: 0, socksTotal: 0, keyCount: 0,
+  slots: [null, null, null, null, null, null], equipped: null,
+  disguise: null, disguiseT: 0, click: null, result: null,
+  optionSel: 0, loadSel: 0, saveMode: false,
+  progress: '0000', questState: {}, inventory: {}, introSeen: {}, visited: {},
+  barDisabled: false, freeSlots: 0, shop: null, slot: null, loadDest: null, loadT: 0,
+  inputGateT: 0, lastDirKey: null, stepT: 0, equipT: 0, finished: false,
+  optionReturn: 'menu', loadReturn: 'menu', questSel: 0, teamScroll: 0, teamT: 0,
+  overwrite: null, mapState: {}, backpack: [], lures: [], levers: [],
+  attackCdT: 0, pushSfxT: 0, linkExit: null, exitSel: 0,
+};
+function newPlayer(x, y) {
+  return { x, y, dir: 1, frame: 0, animT: 0, moving: false, tiptoe: false,
+           attackT: 0, hurtT: 0, dead: false };
+}
+function placeToPixel(x, y) { return [x, y]; } // 座標已是 WP 像素
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+function showMessage(t) { state.message = t; state.messageT = 3; }
+
+// ---------- 角色動畫 ----------
+function charAction(charName, actionKey) {
+  const c = D.chars[charName];
+  if (!c) return null;
+  if (c[actionKey]) return c[actionKey];
+  const suffix = actionKey.slice(4);
+  for (const k in c) if (k.slice(4, 8) === suffix) return c[k];
+  return null;
+}
+function drawChar(charName, actionKey, dir, frame, px, py) {
+  const act = charAction(charName, actionKey);
+  if (!act) return;
+  const im = img('image/char/' + act.file.replace('.png', '.webp'));
+  if (!im.complete || !im.naturalWidth) return;
+  const fpd = Math.max(1, Math.floor(act.frames / 4));
+  const f = (dir % 4) * fpd + (frame % fpd);
+  ctx.drawImage(im, f * act.w, 0, act.w, act.h, px - act.ax, py - act.ay, act.w, act.h);
+}
+function dirFromDelta(dx, dy) {
+  // dir 0-3 = NE/SE/SW/NW（與 DIR_VEC 一致）；以 GP 兩軸主導者判定（A213）
+  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return 1;
+  const [u, v] = gpVec(dx, dy); // u=SE軸, v=NE軸
+  if (Math.abs(v) >= Math.abs(u)) return v >= 0 ? 0 : 2;
+  return u >= 0 ? 1 : 3;
+}
+const DIR_VEC = [[1, -0.5], [1, 0.5], [-1, 0.5], [-1, -0.5]]; // NE SE SW NW (WP)
+
+// ---------- 地圖載入 ----------
+function snapshotMapState(){
+  if(!state.mapCode||!state.map) return;
+  state.mapState[state.mapCode]={
+    socks: state.socks.map(x=>x.done), boxes: state.boxes.map(x=>x.used),
+    items: state.items.map(x=>x.taken), doors: state.doors.map(x=>x.opened),
+    socksDone: state.socksDone };
+}
+function loadMap(code, spawn) {
+  if(state.mapCode && state.mapCode!==code) snapshotMapState();
+  const m = D.maps[code];
+  state.map = m; state.mapCode = code;
+  state.visited[code] = true;
+  state.objects = m.objects.map(o => [...o]);
+  let sp = spawn;
+  if (!sp) sp = m.spawns.BIRTH || m.spawns.LINK || [320, 240];
+  state.player = newPlayer(sp[0], sp[1]);
+  state.player.dir = Math.floor(Math.random() * 4);
+  if (blocked(sp[0], sp[1])) {
+    outer: for (let r = 16; r < 480; r += 16)
+      for (let a = 0; a < 16; a++) {
+        const nx = sp[0] + Math.cos(a / 16 * Math.PI * 2) * r;
+        const ny = sp[1] + Math.sin(a / 16 * Math.PI * 2) * r;
+        if (!blocked(nx, ny)) { state.player.x = nx; state.player.y = ny; break outer; }
+      }
+  }
+  state.ents = m.ents.map(e => {
+    const base = e.name.split('&')[0].replace(/\d+$/, '');
+    const variant = e.name.includes('&') ? e.name.split('&').slice(1).join('&') : '';
+    const isMonster = ['deat', 'ddog', 'babd', 'shar', 'swel', 'babs', 'abor', 'pigg', 'abob'].includes(base);
+    const st = MONSTER_STATS[code + ':' + base] || { atk: 10, sightCells: 6, pollMs: 200, atkLo: 1000, atkHi: 2000 };
+    return { name: e.name, base, variant, path: e.path, ranges: e.ranges,
+             x: e.path[0][0], y: e.path[0][1], dir: 1, frame: 0, animT: 0,
+             pathIdx: 0, isMonster, atk: st.atk,
+             // &f=感知512GP；&l（含 &long）=type2 中距型，非長感知（r2 §3.1，A212/A219）
+             sight: /(^|&)f\d*$/.test(e.name) || variant==='f' ? 16 * CELL : st.sightCells * CELL,
+             type2: /&l/.test(e.name), bandLo: st.bandLo||0, bandHi: st.bandHi||0,
+             longLo: st.longLo||8000, longHi: st.longHi||10000,
+             pollMs: st.pollMs, atkLo: st.atkLo, atkHi: st.atkHi,
+             state: variant.includes('sleep') ? 'sleep' :
+                    (variant.includes('dance') || variant.includes('worship')) ? 'ritual' : 'patrol',
+             waitT: 0, chaseT: 0, atkCdT: 0, stunT: 0, lureT: 0, lurePos: null, pollT: Math.random() * 0.2 };
+  });
+  state.items = m.items.map(it => ({ ...it, x: it.pos[0], y: it.pos[1], taken: false }));
+  state.named = m.named.map(n => ({ ...n, taken: false }));
+  // 襪子物件（_sock def 放置）
+  state.socks = [];
+  state.objects.forEach((o, idx) => {
+    const d = m.defs[o[0]];
+    if (d && d.name.startsWith('_sock')) state.socks.push({ x: o[1], y: o[2], done: false, objIdx: idx });
+  });
+  state.socksTotal = state.socks.length;
+  state.socksDone = 0;
+  // 禮物箱：named 道具名與 _good 箱逐圖等量且同座標，箱內容為指定道具
+  // （money 依 r3 §3.5 改走 Treasure area 池）；不另生地面拾取物（A238/B176）
+  const namedAt = {};
+  state.named.forEach(n=>{ namedAt[n.x+','+n.y]=n; });
+  state.boxes = [];
+  state.objects.forEach(o => {
+    const d = m.defs[o[0]];
+    if (d && (d.name.startsWith('_good') || d.name.startsWith('_bad'))) {
+      const nm = namedAt[o[1]+','+o[2]];
+      state.boxes.push({ kind: d.name.startsWith('_good') ? 'good' : 'bad',
+                         x: o[1], y: o[2], used: false,
+                         content: nm && ITEM_INFO[nm.name] ? nm.name : null });
+    }
+  });
+  // 門點=named 且 def 為 _doorXX（含 Dxxx/m001/11/keyN 等）；拉把=named
+  // _doorXX&target 且 def 為 _OP，逐段解析複合名（B108/B150）。
+  // keyN 門點即鑰匙門（全名 _doorXX&keyN 含 key，r3 §4.2）；其餘門點
+  // 逐圖全數被拉把對應、key 門全數未被對應（第五輪逐圖核對）。
+  state.doors = []; state.levers = [];
+  const doorByKey = {};
+  state.named.forEach(n => {
+    const d = m.defs[n.defi];
+    if (!d || !d.name.startsWith('_door')) return;
+    const door = { x:n.x, y:n.y, name:n.name, type:d.name,
+                   keyDoor:/^key\d/.test(n.name), leverDoor:false, opened:false };
+    state.doors.push(door);
+    doorByKey[d.name+'&'+n.name]=door;
+  });
+  state.named.forEach(n => {
+    const d = m.defs[n.defi];
+    if (!d || !d.name.startsWith('_OP')) return;
+    const targets=[];
+    n.name.split(',').forEach(part=>{
+      const mm=part.match(/^(_door\d+)&(.+)$/);
+      if(!mm) return;
+      mm[2].split('&').forEach(t=>{
+        const door=doorByKey[mm[1]+'&'+t];
+        if(door){ door.leverDoor=true; targets.push(door); }
+      });
+    });
+    if(targets.length) state.levers.push({x:n.x,y:n.y,name:n.name,targets});
+  });
+  state.pool = [];
+  state.lures = []; state.linkExit = null;
+  // 每圖狀態保存：重進不重生襪/箱/道具/門（A252/C120）
+  const ms = state.mapState[code];
+  if (ms) {
+    state.socks.forEach((x,i)=>{ if(ms.socks&&ms.socks[i]) x.done=true; });
+    state.boxes.forEach((x,i)=>{ if(ms.boxes&&ms.boxes[i]) x.used=true; });
+    state.items.forEach((x,i)=>{ if(ms.items&&ms.items[i]) x.taken=true; });
+    state.doors.forEach((x,i)=>{ if(ms.doors&&ms.doors[i]) x.opened=true; });
+    state.socksDone = state.socks.filter(x=>x.done).length;
+  }
+  state.dialog = null; state.finished = false;
+  showMessage(MAP_NAMES[code] || code);
+}
+
+// ---------- 碰撞（格子佔據近似；footprint 精確形狀未解，推定） ----------
+function blocked(x, y, ignore) {
+  const m = state.map;
+  for (const o of state.objects) {
+    if (o===ignore) continue;
+    const d = m.defs[o[0]];
+    if (!d || !d.mask) continue;
+    if (d.name.startsWith('_sock') || d.name.startsWith('_good') || d.name.startsWith('_bad')) continue;
+    if (d.w < 220 && Math.abs(o[1] - x) < 28 && Math.abs(o[2] - y) < 20) {
+      if (state.doors.some(dr => dr.opened && Math.abs(dr.x-o[1])<8 && Math.abs(dr.y-o[2])<8)) continue;
+      return true;
+    }
+  }
+  return false;
+}
+function lineFree(a, b) {
+  const steps = Math.max(2, Math.floor(dist(a, b) / 16));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    if (blocked(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) return false;
+  }
+  return true;
+}
+function pushObjectAt(x,y){
+  for (const o of state.objects) {
+    const d = state.map.defs[o[0]];
+    if (d && /^(_push|_move|_mix-)/.test(d.name) &&
+        Math.abs(o[1]-x)<28 && Math.abs(o[2]-y)<20) return o;
+  }
+  return null;
+}
+function tryMove(p, dx, dy, isPlayer) {
+  // 推箱連續位移：箱與玩家同速（玩家推箱速度上限在 updateGame 降至 18GP/s，
+  // r3 §1.4）；推箱音約 0.5 秒一次（A210）
+  if (isPlayer && (dx || dy)) {
+    const o = pushObjectAt(p.x+dx, p.y+dy);
+    if (o) {
+      if (!blocked(o[1]+dx, o[2]+dy, o)) {
+        o[1]+=dx; o[2]+=dy;
+        if (state.pushSfxT<=0){ sfxId(7); state.pushSfxT=0.5; }
+        if (!blocked(p.x+dx, p.y+dy, o)) { p.x+=dx; p.y+=dy; }
+      }
+      return;
+    }
+  }
+  if (!blocked(p.x + dx, p.y)) p.x += dx;
+  if (!blocked(p.x, p.y + dy)) p.y += dy;
+}
+
+// ---------- 選單 ----------
+// MainMenu/GameMenu.mrf 座標（C001）：x271, y133/179/227/275/321, 200x46/48/48/46/45
+const MENU_RECTS = [[271,133,200,46],[271,179,200,48],[271,227,200,48],
+                    [271,275,200,46],[271,321,200,45]];
+const MENU_ITEMS = [
+  { label: '冒險開始', btn: 'button01', bg: 'b10000', action: () => { state.screen = 'mail'; } },
+  { label: '讀取進度', btn: 'button02', bg: 'b20000',
+    action: () => { state.saveMode=false; state.loadReturn='menu'; state.screen='loading'; } },
+  { label: '遊戲設定', btn: 'button03', bg: 'b30000',
+    action: () => { state.optionReturn='menu'; state.optionSel=0; state.screen='option'; } },
+  { label: '製作小組', btn: 'button04', bg: 'b40000',
+    action: () => { state.teamScroll=0; state.screen='team'; } },
+  { label: '離開遊戲', btn: 'button05', bg: 'b50000', action: () => { state.screen='exit'; } },
+];
+function menuUpdate(items, selKey, backScreen) {
+  if (pressed('ArrowUp')) { state[selKey] = (state[selKey] + items.length - 1) % items.length; sfxId(1); }
+  if (pressed('ArrowDown')) { state[selKey] = (state[selKey] + 1) % items.length; sfxId(1); }
+  if (pressed('Enter') || pressed('Space')) { sfxId(2); items[state[selKey]].action(); }
+  if (state.click) {
+    items.forEach((it, i) => {
+      const [x,y,w,h]=MENU_RECTS[i];
+      if (state.click.x>=x && state.click.x<=x+w && state.click.y>=y && state.click.y<=y+h) {
+        state[selKey] = i; it.action();
+      }
+    });
+    state.click = null;
+  }
+  if (backScreen && pressed('Escape')) state.screen = backScreen;
+}
+function drawMenu(back, items, sel) {
+  drawImg(ui(back), 0, 0, W, H);
+  items.forEach((it, i) => {
+    const [x,y]=MENU_RECTS[i];
+    // 選取顆畫 bX0000-0003 動畫取代 button（C002，不再被不透明圖蓋住）
+    if (i === sel) drawImg(ui(it.bg.slice(0,2)+'000'+(Math.floor(state.time*4)%4)), x, y);
+    else drawImg(ui(it.btn), x, y);
+  });
+  // Menu/test.mrf: menu-santa 39,176 129x129, 0000-0003（C003）
+  drawImg(ui('menu-santa000' + (Math.floor(state.time*4)%4)), 39, 176, 129, 129);
+}
+
+// ---------- 說明 ----------
+const HELP_PAGES = [['p1'], ['p2'], ['p3'], ['p4', 'p5'], ['p6'], ['p7', 'p8']];
+const HELP_RECTS = [121,168,215,261,308,354].map(y=>[305,y,166,38]);
+function drawHelp() {
+  if (state.helpPage !== null) {
+    const pages = HELP_PAGES[state.helpPage];
+    drawImg(ui(pages[Math.min(state.helpSub || 0, pages.length - 1)]), 0, 0, W, H);
+    return;
+  }
+  drawImg(ui('Help'), 0, 0, W, H);
+  // HelpMain.mrf: 305,121/168/215/261/308/354 166x38（C028）
+  HELP_RECTS.forEach((r,i)=>
+    drawImg(ui('H_Btn' + (i + 1) + (i === state.helpSel ? '_E' : '_D')), r[0], r[1]));
+}
+function helpUpdate() {
+  if (state.helpPage !== null) {
+    const pages = HELP_PAGES[state.helpPage];
+    // Enter 只在有第二頁時翻頁（C039，原圖 footer）；Space 不翻頁
+    if (pressed('Enter') && (state.helpSub||0) < pages.length-1) state.helpSub++;
+    else pressed('Space');
+    // 子頁 Esc 回同主題第一頁，第一頁 Esc 才回說明主選單（C038）
+    if (pressed('Escape')) {
+      if ((state.helpSub||0) > 0) state.helpSub = 0;
+      else { state.helpPage = null; state.helpSub = 0; }
+    }
+    if (pressed('KeyH')) { state.helpPage=null; state.helpSub=0;
+      state.screen = state.helpReturn || 'menu'; } // H 全說明畫面可關（C149）
+    if (state.click) { state.click = null;
+      if ((state.helpSub||0) < pages.length-1) state.helpSub++;
+      else if ((state.helpSub||0) > 0) state.helpSub = 0;
+      else { state.helpPage=null; state.helpSub=0; } }
+    return;
+  }
+  if (pressed('ArrowUp')) state.helpSel = (state.helpSel + 5) % 6;
+  if (pressed('ArrowDown')) state.helpSel = (state.helpSel + 1) % 6;
+  if (pressed('Enter') || pressed('Space')) { state.helpPage = state.helpSel; state.helpSub = 0; }
+  if (pressed('Escape') || pressed('KeyH')) state.screen = state.helpReturn || 'menu';
+  if (state.click) {
+    HELP_RECTS.forEach((r,i)=>{
+      if (state.click.x>=r[0] && state.click.x<=r[0]+r[2] &&
+          state.click.y>=r[1] && state.click.y<=r[1]+r[3]) {
+        state.helpSel=i; state.helpPage=i; state.helpSub=0;
+      }
+    });
+    state.click = null;
+  }
+}
+
+// ---------- 任務系統（mission 腳本已證實結構） ----------
+const QUEST_BY_ID = {};
+D.quests.forEach(q => { QUEST_BY_ID[q.id] = q; });
+function progressIdx(code) { return PROGRESS_ORDER.indexOf(code); }
+function termSatisfied(terms) {
+  return terms.every(t => {
+    if (!t || t.trim().startsWith(';')) return true; // mission 註解列（B-2，A102）
+    const p = t.split(/\s+/);
+    if (p[0] === 'happen') {
+      const cur = progressIdx(state.progress);
+      return cur >= progressIdx(p[1]) && cur <= progressIdx(p[2]);
+    }
+    if (p[0] === 'quest_process') return state.questState[p[1]] === 'active';
+    if (p[0] === 'have_object') return (state.inventory[p[1]] || 0) >= (+p[2] || 1);
+    if (p[0] === 'arrive') return !!state.visited[p[1]];
+    if (p[0] === 'forever' || p[0] === '<item>' || p[0] === '</item>') return true;
+    return false;
+  });
+}
+function applyRewards(rewards) {
+  rewards.forEach(r => {
+    const p = r.split(/\s+/);
+    if (p[0] === 'give_object') {
+      const n = +p[2] || 1;
+      if (ITEM_INFO[p[1]] && ITEM_INFO[p[1]].kind === 'quest' &&
+          ['skull', 'croco', 'bear'].includes(p[1])) state.presents += n;
+      else state.inventory[p[1]] = (state.inventory[p[1]] || 0) + n;
+      showMessage('拿到' + (ITEM_INFO[p[1]] ? ITEM_INFO[p[1]].name : p[1]));
+      sfxId(21);
+    } else if (p[0] === 'disable_object' && p[1] === 'bar') state.barDisabled = true;
+    else if (p[0] === 'enable_object' && p[1] === 'bar') {
+      state.barDisabled = false; state.freeSlots = 3; // 對話證實免費三次
+    }
+  });
+}
+function activeMainQuest() {
+  return D.quests.find(q => q.id.startsWith('A-') && state.questState[q.id] === 'active');
+}
+function startDialog(lines, onDone, choice, speaker) {
+  const flat = [];
+  lines.forEach(it => {
+    if (it.q) flat.push({ text: it.q, who: speaker || 'npc' });
+    if (it.a) flat.push({ text: it.a, who: 'santa' });
+  });
+  if (!flat.length) flat.push({ text:'……', who: speaker || 'npc' });
+  state.dialog = { lines: flat, idx: 0, onDone: onDone || null,
+                   choice: choice || null, speaker: speaker || '' };
+}
+function talkTo(ent) {
+  sfxId(11);
+  const provider = ent.name;
+  const SD = (lines,onDone,choice)=>startDialog(lines,onDone,choice,ent.base);
+  const mine = D.quests.filter(q => q.provider === provider);
+  // 1) 可結案（active 且 finish 條件滿足）
+  const ready = mine.find(q => state.questState[q.id] === 'active' &&
+    q.term_finish.length && !q.term_finish.includes('forever') && termSatisfied(q.term_finish));
+  if (ready) {
+    SD(ready.talk_finish.length ? ready.talk_finish : [{ q: '任務已經完成' }], () => {
+      ready.term_finish.forEach(t => {
+        const p = t.split(/\s+/);
+        if (p[0] === 'have_object')
+          state.inventory[p[1]] = Math.max(0, (state.inventory[p[1]] || 0) - (+p[2] || 1));
+      });
+      state.questState[ready.id] = 'done';
+      if (!ready.reward_finish.length) {
+        // reward_finish 空：rand%3 lure/近戰/遠程 area 池一件（r3 §3.5，A227）
+        const kind=['lure','melee','ranged'][Math.floor(Math.random()*3)];
+        const it=randomFrom(areaPool(kind));
+        if (it) giveItem(it.id);
+      } else applyRewards(ready.reward_finish);
+      sfxId(16); // 任務完成（已證實）
+      if (ready.id.startsWith('A-')) {
+        const target = ready.id.slice(2);
+        let next = PROGRESS_ORDER[progressIdx(target) + 1];
+        if (next && /09$/.test(next)) next = PROGRESS_ORDER[progressIdx(next) + 1] || next;
+        if (next) state.progress = next;
+        showMessage('主線推進：' + (MAP_NAMES[PROGRESS_ORDER[progressIdx(state.progress)]] || state.progress));
+      } else showMessage('完成任務：' + ready.title);
+    });
+    return;
+  }
+  // 2) continue 給物者
+  const giver = mine.find(q => q.present === 'continue' &&
+    state.questState[q.id] !== 'done' && termSatisfied(q.term_enable));
+  if (giver) {
+    if (state.questState[giver.id] === 'given') {
+      SD(giver.talk_process.length ? giver.talk_process : giver.talk_begin);
+    } else {
+      SD(giver.talk_begin, () => {
+        state.questState[giver.id] = 'given';
+        applyRewards(giver.reward_finish);
+      });
+    }
+    return;
+  }
+  // 商店 / 拉霸 / 傳送特殊 NPC（exe 字串證實選項文字）
+  if (provider === 'doca1' || provider === 'docb1') {
+    if (provider === 'docb1') state.hp = 100; // 醫生回滿（已證實）
+    SD([{ q: provider === 'doca1' ? '嗨！小公公你好，任務執行得如何？需要幫忙嗎？'
+                                           : '啊！小公公，真高興見到你！近來可好？需要幫忙嗎？' }],
+      null, { options: ['1.我要買道具', '2.我要聊天'],
+              actions: [() => openShop(provider), () => talkQuestOrChat(ent, mine)] });
+    return;
+  }
+  if (provider === 'gamb1' && state.mapCode === '0000') {
+    const c1 = state.questState['C-1'];
+    if (state.barDisabled) {
+      SD([{ q: '拉把機壞掉了，幫我修好它吧！' }]);
+      return;
+    }
+    if (c1 !== 'active' && c1 !== 'done' && termSatisfied(QUEST_BY_ID['C-1'].term_enable)) {
+      talkQuestOrChat(ent, mine); return;
+    }
+    SD([{ q: '拉一次只要十塊錢，要試試運氣嗎？' }], null,
+      { options: ['1.拉把（10元）', '2.聊天'],
+        actions: [() => openSlot(), () => talkQuestOrChat(ent, mine)] });
+    return;
+  }
+  if (provider === 'rdhh1' && state.mapCode === '0000') {
+    const main = activeMainQuest();
+    if (main) {
+      const target = main.id.slice(2);
+      SD([{ q: '你的裝備都整理好了嗎？若是都準備完畢，我們就可以出發了。' }], null,
+        { options: ['1.好，我們啟程吧！', '2.再等會兒，我還沒準備好哪！'],
+          actions: [() => {
+            state.screen = 'loadscreen'; state.loadDest = target; state.loadT = 1.2;
+          }, () => {}] });
+      return;
+    }
+  }
+  talkQuestOrChat(ent, mine);
+}
+function talkQuestOrChat(ent, mine) {
+  const SD = (lines,onDone,choice)=>startDialog(lines,onDone,choice,ent.base);
+  // 主線可接優先於支線催促（修 B-3 擋 A-0301）
+  const mainAvail = mine.find(q => q.id.startsWith('A-') && !state.questState[q.id] &&
+    termSatisfied(q.term_enable));
+  if (mainAvail) {
+    SD(mainAvail.talk_begin.length ? mainAvail.talk_begin : [{ q: mainAvail.present }], () => {
+      state.questState[mainAvail.id] = 'active';
+      applyRewards(mainAvail.reward_enable);
+      showMessage('接到任務：' + mainAvail.title); sfxId(21);
+    });
+    return;
+  }
+  // 3) active 母任務催促
+  const active = mine.find(q => state.questState[q.id] === 'active');
+  if (active) {
+    SD(active.talk_process.length ? active.talk_process :
+      [{ q: active.present || active.title }]);
+    return;
+  }
+  // 4) 可接任務（happen 窗口內）
+  const avail = mine.find(q => q.file === 'mission.txt' && q.present !== 'continue' &&
+    !state.questState[q.id] && termSatisfied(q.term_enable));
+  if (avail) {
+    SD(avail.talk_begin.length ? avail.talk_begin : [{ q: avail.present }], () => {
+      state.questState[avail.id] = 'active';
+      applyRewards(avail.reward_enable);
+      showMessage('接到任務：' + avail.title); sfxId(21);
+    });
+    return;
+  }
+  // 5) intro 自我介紹（首次）
+  const intro = mine.find(q => q.file === 'intro.txt');
+  if (intro && !state.introSeen[intro.id]) {
+    state.introSeen[intro.id] = true;
+    SD(intro.talk_begin);
+    return;
+  }
+  // 6) talk 閒聊
+  const chat = mine.find(q => q.file === 'talk.txt');
+  if (chat) { SD(chat.talk_process.length ? chat.talk_process : chat.talk_begin); return; }
+  SD([{ q: '（' + ent.name + '）' }]);
+}
+function drawDialog() {
+  // 原版 npc_talk_01/santa_talk_0 圖未在 game/image 內（本輪只能改 game.js），
+  // 對話框樣式仍為近似（C049 部分）；說話者區分、移除非原版提示（C050）、
+  // 選項改可點列（C051 部分）。
+  const d = state.dialog;
+  if (!d) return;
+  const line = d.lines[d.idx] || { text:'', who:'npc' };
+  ctx.fillStyle = 'rgba(0,0,40,0.85)';
+  ctx.fillRect(40, VIEW_H - 110, W - 80, 100);
+  ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3;
+  ctx.strokeRect(40, VIEW_H - 110, W - 80, 100);
+  if (line.who === 'santa') drawImg(ui('panel-santa'), 52, VIEW_H - 100);
+  ctx.fillStyle = '#fff'; ctx.font = '18px "Microsoft JhengHei",sans-serif';
+  wrapText(line.text || '', 120, VIEW_H - 78, W - 190, 24);
+  const last = d.idx >= d.lines.length - 1;
+  if (last && d.choice) {
+    ctx.font = 'bold 17px "Microsoft JhengHei",sans-serif';
+    d.choice.options.forEach((t, i) => {
+      const y = VIEW_H - 52 + i * 26;
+      ctx.fillStyle = 'rgba(255,215,106,0.18)';
+      ctx.fillRect(112, y - 19, W - 224, 24);
+      ctx.fillStyle = '#ffd76a'; ctx.fillText(t, 120, y);
+    });
+  }
+}
+function wrapText(text, x, y, maxW, lh) {
+  let line = '', yy = y;
+  for (const ch of text.replace(/\n/g, '')) {
+    if (ctx.measureText(line + ch).width > maxW) { ctx.fillText(line, x, yy); line = ch; yy += lh; }
+    else line += ch;
+  }
+  if (line) ctx.fillText(line, x, yy);
+}
+
+// ---------- 道具（面板格位已證實） ----------
+function giveItem(id) {
+  const info = ITEM_INFO[id];
+  if (!info) return;
+  if (info.kind === 'treasure') {
+    if (id === 'sock') { showMessage('襪子'); }
+    else { state.money += info.price; showMessage('金幣 +' + info.price); sfxId(10); }
+    return;
+  }
+  if (info.kind === 'upgrade') { state.keyCount++; showMessage('拿到金鑰匙'); sfxId(21); return; }
+  if (info.kind === 'quest') {
+    if (['skull', 'croco', 'bear'].includes(id)) {
+      state.presents++; showMessage('拿到禮物：' + info.name + '（禮物 ' + state.presents + '）');
+    } else {
+      state.inventory[id] = (state.inventory[id] || 0) + 1;
+      showMessage('拿到' + info.name);
+    }
+    sfxId(21); return;
+  }
+  const slotIdx = slotIndexOf(info);
+  // 面板格被佔時舊道具進背包暫存，不遺失（A230 部分：900格背包 UI 未做）
+  if (state.slots[slotIdx] && state.slots[slotIdx] !== id)
+    state.backpack.push(state.slots[slotIdx]);
+  state.slots[slotIdx] = id;
+  showMessage('拿到' + info.name + '（面板 ' + (slotIdx + 1) + '）');
+  sfxId(21);
+}
+function slotIndexOf(info){
+  return info.kind==='supply'?0:info.kind==='lure'?1:
+    info.kind==='feint'?(info.v1%2===1?2:3):info.kind==='melee'?4:5;
+}
+function refillSlot(i){
+  if (state.slots[i]) return;
+  const j=state.backpack.findIndex(id=>ITEM_INFO[id]&&slotIndexOf(ITEM_INFO[id])===i);
+  if (j>=0) state.slots[i]=state.backpack.splice(j,1)[0];
+}
+function useSlot(i) {
+  const id = state.slots[i];
+  if (!id) return;
+  const info = ITEM_INFO[id];
+  if (!info) return;
+  if (info.kind === 'supply') {
+    state.hp = Math.min(100, state.hp + info.v1);
+    state.slots[i] = null; refillSlot(i);
+    showMessage(info.name + '：生命回復 ' + info.v1); sfxId(22);
+  } else if (info.kind === 'feint') {
+    // 偽裝與武器同一狀態欄互斥（A234）
+    state.equipped = null; state.equipT = 0;
+    state.disguise = id;
+    state.disguiseT = info.v2;
+    state.slots[i] = null; refillSlot(i);
+    showMessage('偽裝成' + info.name); sfxId(5);
+  } else if (info.kind === 'melee' || info.kind === 'ranged') {
+    state.disguise = null; state.disguiseT = 0; // 互斥（A234）
+    state.equipped = id; state.equipT = info.v2; // v2=持續秒數（已證實）
+    state.slots[i] = null; refillSlot(i); // 使用後消耗（A233）
+    showMessage('裝備' + info.name + '（' + info.v2 + '秒），按空白鍵攻擊');
+  } else if (info.kind === 'lure') {
+    state.slots[i] = null; refillSlot(i);
+    // 誘餌物件落地（A221）：落點為前方約2格（飛行/落點證據不足，推定明標）；
+    // 怪物以自身感知半徑偵測誘餌，sfx17 為落地音
+    const [fx,fy]=DIR_VEC[state.player.dir];
+    const fl=Math.hypot(fx,fy)||1;
+    const lx=state.player.x+fx/fl*64, ly=state.player.y+fy/fl*32;
+    state.lures.push({ x:lx, y:ly, t:info.v2, id });
+    showMessage('丟出' + info.name + '引誘怪物'); sfxId(17);
+  }
+}
+
+// ---------- 商店（doca=Feint/docb=Supply area池，已證實） ----------
+function shopGoods(provider) {
+  // doca1=Feint、docb1=Supply，area 篩選清單（已證實）
+  return areaPool(provider === 'doca1' ? 'feint' : 'supply');
+}
+function openShop(provider) {
+  state.shop = { provider, sel: 0, goods: shopGoods(provider) };
+  state.screen = 'shop';
+}
+function shopUpdate() {
+  const s = state.shop;
+  if (pressed('ArrowUp')) s.sel = (s.sel + s.goods.length - 1) % s.goods.length;
+  if (pressed('ArrowDown')) s.sel = (s.sel + 1) % s.goods.length;
+  if (pressed('Enter') || pressed('Space')) {
+    const it = s.goods[s.sel];
+    if (it && state.money > it.price) { // 嚴格大於（已證實）
+      state.money -= it.price;
+      giveItem(it.id);
+      sfxId(44);
+    } else showMessage('金幣不夠（需要大於價格）');
+  }
+  if (state.click) {
+    const c=state.click; state.click=null;
+    if (c.x<90||c.x>W-90||c.y<60||c.y>440) { state.shop=null; state.screen='game'; return; }
+    const i = Math.floor((c.y - 150 + 17) / 34);
+    if (i >= 0 && i < s.goods.length) { s.sel = i; pressedQueue.push('Enter'); }
+  }
+  if (pressed('Escape')) { state.shop = null; state.screen = 'game'; }
+}
+function drawShop() {
+  drawGame(false); // 不透出 HUD/對話（C091）；商店版面仍近似（C053 部分）
+  ctx.fillStyle = 'rgba(0,0,40,0.92)'; ctx.fillRect(90, 60, W - 180, 380);
+  ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3; ctx.strokeRect(90, 60, W - 180, 380);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 22px "Microsoft JhengHei",sans-serif';
+  ctx.fillText('你需要買甚麼東西呢？', 120, 105);
+  ctx.font = '18px "Microsoft JhengHei",sans-serif';
+  ctx.fillText('金幣 ' + state.money, 460, 105);
+  state.shop.goods.forEach((it, i) => {
+    const y = 150 + i * 34;
+    if (y > 410) return;
+    drawIconFit(iconPath(it.icon), 128, y-6, 30);
+    const held = state.slots.includes(it.id) || state.backpack.includes(it.id);
+    ctx.fillStyle = i === state.shop.sel ? '#ffd76a' : '#fff';
+    ctx.fillText((i === state.shop.sel ? '▶' : '　') + (i + 1) + '.' + it.name +
+                 (held ? '（已持有）' : ''), 150, y);
+    ctx.fillText(it.price + ' 元', 440, y);
+  });
+  ctx.fillStyle = '#ffd76a'; ctx.font = '15px sans-serif';
+  ctx.fillText('Enter 購買（金幣須大於價格）　Esc／B 離開', 140, 430);
+}
+
+// ---------- 拉霸（10元/3000ms/三輪0-3/保證2-3/獎品類別池 已證實） ----------
+function openSlot() {
+  state.slot = { reels: [0, 0, 0], spinning: false, t: 0, msg: '拉一次只要十塊錢' };
+  state.screen = 'slot';
+}
+function slotUpdate(dt) {
+  const s = state.slot;
+  if (pressed('Escape')) { state.slot = null; state.screen = 'game'; return; }
+  if (s.spinning) {
+    pressed('Enter'); pressed('Space'); state.click = null; // 轉動中丟棄輸入（C114）
+    s.t -= dt;
+    s.reels = s.reels.map(() => Math.floor(Math.random() * 4));
+    if (s.t <= 0) {
+      s.spinning = false;
+      s.reels = [0, 1, 2].map(() => Math.floor(Math.random() * 4));
+      if (s.free) {
+        if (Math.random() < 2 / 3) { s.reels[0] = s.reels[1]; s.reels[2] = s.reels[1]; }
+      }
+      if (s.reels[0] === s.reels[1] && s.reels[1] === s.reels[2]) {
+        // 三同 0/1/2/3 -> WEAPON2/Treasure/Feint/lure area池（已證實）
+        const kinds = ['ranged', 'treasure', 'feint', 'lure'];
+        const it = randomFrom(areaPool(kinds[s.reels[0]]));
+        if (it) { s.msg = '三同！得到' + it.name; giveItem(it.id); }
+      } else s.msg = '沒中，再試一次？';
+    }
+    return;
+  }
+  let pull = pressed('Enter') || pressed('Space');
+  if (state.click) {
+    const c=state.click; state.click=null;
+    // 專用拉霸區（輪盤框）；點框外離開（C057/C145）
+    if (c.x>=180 && c.x<=480 && c.y>=190 && c.y<=300) pull=true;
+    else if (c.x<110||c.x>W-110||c.y<80||c.y>400) { state.slot=null; state.screen='game'; return; }
+  }
+  if (pull) {
+    if (state.freeSlots > 0 || state.money >= 10) {
+      s.free = state.freeSlots > 0;
+      if (s.free) state.freeSlots--; else state.money -= 10;
+      s.spinning = true; s.t = 3; s.msg = '轉動中…';
+      sfxId(45); sfxId(12); // 拉霸轉動+開關音（已證實）
+    } else s.msg = '金幣不夠';
+  }
+}
+function drawSlot() {
+  drawGame(false); // 拉霸版面仍近似（C056 部分）
+  ctx.fillStyle = 'rgba(0,0,40,0.92)'; ctx.fillRect(110, 80, W - 220, 320);
+  ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3; ctx.strokeRect(110, 80, W - 220, 320);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 24px "Microsoft JhengHei",sans-serif';
+  ctx.fillText('拉把機', 280, 130);
+  ctx.font = '18px sans-serif';
+  ctx.fillText('金幣 ' + state.money + (state.freeSlots > 0 ? '　免費次數 ' + state.freeSlots : ''), 230, 165);
+  const sym = ['★', '●', '▲', '◆'];
+  state.slot.reels.forEach((r, i) => {
+    ctx.strokeStyle = '#fff'; ctx.strokeRect(190 + i * 100, 200, 80, 90);
+    ctx.fillStyle = '#ffd76a'; ctx.font = '52px sans-serif';
+    ctx.fillText(sym[r], 212 + i * 100, 262);
+  });
+  ctx.fillStyle = '#fff'; ctx.font = '18px "Microsoft JhengHei",sans-serif';
+  ctx.fillText(state.slot.msg, 190, 335);
+  ctx.fillStyle = '#ffd76a'; ctx.font = '15px sans-serif';
+  ctx.fillText('Enter／點輪盤拉把（10元）　Esc／B 離開', 180, 375);
+}
+
+// ---------- 遊戲更新 ----------
+function inputVector() {
+  let sx = 0, sy = 0;
+  if (keys.ArrowLeft || touchDir.w) sx -= 1;
+  if (keys.ArrowRight || touchDir.e) sx += 1;
+  if (keys.ArrowUp || touchDir.n) sy -= 1;
+  if (keys.ArrowDown || touchDir.s) sy += 1;
+  if (keys.Home || touchDir.nw) { sx -= 1; sy -= 1; }
+  if (keys.PageUp || touchDir.ne) { sx += 1; sy -= 1; }
+  if (keys.End || touchDir.sw) { sx -= 1; sy += 1; }
+  if (keys.PageDown || touchDir.se) { sx += 1; sy += 1; }
+  const len = Math.hypot(sx, sy);
+  if (!len) return null;
+  sx /= len; sy /= len;
+  const speed = 160; // 玩家 160 GP/s（ASG 已證實）；GP->WP 依方向換算
+  const k = speed / Math.sqrt(sx * sx / 2 + 2 * sy * sy);
+  const dx = sx * k, dy = sy * k;
+  return { dx, dy, sx, sy, key: sx.toFixed(2) + ',' + sy.toFixed(2) };
+}
+function updateGame(dt) {
+  const p = state.player;
+  if (state.pushSfxT>0) state.pushSfxT-=dt;
+  if (state.attackCdT>0) state.attackCdT-=dt;
+  // LINK 逐件卸貨退款，每件 200ms（A248）
+  if (state.linkExit) {
+    state.linkExit.t -= dt;
+    if (state.linkExit.t <= 0) {
+      const id = state.linkExit.queue.shift();
+      if (id && ITEM_INFO[id]) { state.money += ITEM_INFO[id].price; sfxId(10);
+        showMessage('卸下'+ITEM_INFO[id].name+'退款 +'+ITEM_INFO[id].price); }
+      state.linkExit.t = 0.2;
+      if (!state.linkExit.queue.length) {
+        const ok=state.linkExit.success; state.linkExit=null; finishMap(ok);
+      }
+    }
+    updateEnts(dt); return;
+  }
+  if (state.dialog) {
+    pressed('Escape'); pressed('KeyH'); // 對話中擋 Esc/H（C047/C048）
+    const d = state.dialog;
+    const last = d.idx >= d.lines.length - 1;
+    if (last && d.choice) {
+      let pick = -1;
+      if (pressed('Digit1') || pressed('Numpad1')) pick = 0;
+      else if (pressed('Digit2') || pressed('Numpad2')) pick = 1;
+      else if (state.click) { // 點選項列（C051）
+        const c=state.click; state.click=null;
+        d.choice.options.forEach((t,i)=>{
+          const y=VIEW_H-52+i*26;
+          if(c.x>=112&&c.x<=W-112&&c.y>=y-19&&c.y<=y+5) pick=i;
+        });
+      }
+      if (pick >= 0) {
+        const act = d.choice.actions[pick];
+        state.dialog = null;
+        if (act) act();
+      }
+      return;
+    }
+    if (pressed('Enter') || pressed('Space') || state.click) {
+      state.click = null;
+      d.idx++;
+      if (d.idx >= d.lines.length) {
+        const done = d.onDone;
+        state.dialog = null;
+        if (done) done();
+      }
+    }
+    return;
+  }
+  if (pressed('KeyH')) { state.helpReturn='game'; state.screen='help';
+    state.helpPage=null; state.helpSub=0; return; }
+  if (pressed('Escape')) { openGameMenu(); return; }
+  if (pressed('KeyQ')) { state.screen='quest'; return; } // 面板 q 追加快捷鍵
+  if (state.click) { // 面板 q 按鈕 133,VIEW_H+71 46x47（C070）
+    const c=state.click; state.click=null;
+    if (c.x>=133&&c.x<=179&&c.y>=VIEW_H+71&&c.y<=VIEW_H+118) {
+      state.screen='quest'; return;
+    }
+  }
+  for (let i = 1; i <= 6; i++)
+    if (pressed('Digit'+i) || pressed('Numpad'+i)) useSlot(i-1); // C100
+  if (pressed('Tab') && state.disguise) {
+    state.disguise = null; state.disguiseT = 0; showMessage('解除偽裝'); sfxId(5);
+  }
+  if (state.equipT > 0) {
+    state.equipT -= dt;
+    if (state.equipT <= 0 && state.equipped) { state.equipped = null; showMessage('武器效果結束'); }
+  }
+  if (state.disguiseT > 0) {
+    state.disguiseT -= dt;
+    if (state.disguiseT <= 0) { state.disguise = null; showMessage('偽裝效果結束'); sfxId(5); }
+  }
+  p.tiptoe = !!(keys.ShiftLeft || keys.ShiftRight || keys.AltLeft || keys.AltRight || touchTiptoe);
+  // 80ms 輸入輪詢閘門 + 轉向消耗一次輪詢（已證實）
+  state.inputGateT -= dt;
+  let v = inputVector();
+  if (!v && dirBuffer && performance.now()-dirBuffer.t < 350 && state.inputGateT<=0) {
+    // 短按方向補走一步（C106）
+    const [sx0,sy0]=dirBuffer.vec; dirBuffer=null;
+    const len=Math.hypot(sx0,sy0), sx=sx0/len, sy=sy0/len;
+    const k=160/Math.sqrt(sx*sx/2+2*sy*sy);
+    v={dx:sx*k,dy:sy*k,sx,sy,key:sx.toFixed(2)+','+sy.toFixed(2)};
+  }
+  p.moving = false;
+  if (v && !p.dead && state.inputGateT <= 0) {
+    state.inputGateT = 0.08;
+    const nd = dirFromDelta(v.dx, v.dy);
+    if (nd !== p.dir && state.lastDirKey !== v.key) {
+      p.dir = nd; // 只轉向不移動
+    } else {
+      p.dir = nd;
+      let scale = p.tiptoe ? 0.525 : 1; // 躡腳 84/160（已證實）
+      if (state.disguise) scale = ({stree:.2,snow:.2,wbox:.167,paint:.225,scare:.167,dino:.231})[state.disguise] || .2;
+      // 推箱時玩家降至 18GP/s（A210）
+      if (pushObjectAt(p.x+v.dx*scale*0.08, p.y+v.dy*scale*0.08))
+        scale = Math.min(scale, 18/160);
+      tryMove(p, v.dx * scale * 0.08, v.dy * scale * 0.08, true);
+      p.moving = true;
+      state.stepT -= 0.08;
+      if (state.stepT <= 0) { state.stepT = p.tiptoe ? 0.42 : 0.4; sfxId(p.tiptoe ? 4 : 3); }
+      p.animT += 0.08 * (p.tiptoe ? 6 : 10);
+      p.frame = Math.floor(p.animT);
+    }
+    state.lastDirKey = v.key;
+  } else if (!v) state.lastDirKey = null;
+  if (p.attackT > 0) p.attackT -= dt;
+  if (p.hurtT > 0) p.hurtT -= dt;
+  // 空白鍵：對話（3格）/ 開門 / 攻擊
+  if (pressed('Space') || pressed('Enter')) {
+    const npc = state.ents.find(e => !e.isMonster && dist(e, p) <= 3 * CELL);
+    if (npc) { talkTo(npc); return; }
+    // 拉把：開啟其連結的對應門（複合名多門，A251/B108/B150）
+    const lever = state.levers.filter(l=>gpDist(l,p)<=3*CELL)
+      .sort((a,b)=>gpDist(a,p)-gpDist(b,p))[0];
+    if (lever) {
+      let opened=0;
+      lever.targets.forEach(dr=>{ if(!dr.opened){dr.opened=true;opened++;} });
+      showMessage(opened ? '拉動拉把，門開了' : '拉動拉把');
+      sfxId(12); return;
+    }
+    const door = state.doors.filter(dr => !dr.opened && gpDist(dr,p) <= 3*CELL)
+      .sort((a,b)=>gpDist(a,p)-gpDist(b,p))[0];
+    if (door) {
+      if (door.keyDoor) {
+        if (state.keyCount > 0) {
+          state.keyCount--; door.opened = true;
+          showMessage('用金鑰匙打開了門'); sfxId(13);
+        } else showMessage('這是鑰匙門，需要金鑰匙');
+      } else if (door.leverDoor) {
+        showMessage('這道門要由拉把開啟'); sfxId(12); // bar 提示（r3 §4.2）
+      } else {
+        door.opened = true; showMessage('打開了門'); sfxId(11);
+      }
+      return;
+    }
+    if (state.equipped && state.attackCdT<=0) {
+      // 攻擊冷卻 situation3 近似 0.4s（A235，精確值未解）
+      state.attackCdT = 0.4; p.attackT = 0.4;
+      const info = ITEM_INFO[state.equipped];
+      const ranged = info.kind === 'ranged';
+      const range = (ranged ? 8 : 3) * CELL; // 已證實
+      if (ranged) sfxId(15);
+      else { if (info.v1 === 3) sfxId(20); sfxId(6); }
+      // 單體扇形：GP 半徑 + 角度≤80°；遠程前方2格外（r3 §3.3，A235）
+      const target = state.ents.filter(e=>e.isMonster && e.state!=='dead' &&
+          gpDist(e,p)<=range && (!ranged || gpDist(e,p)>2*CELL) &&
+          angleCos(p.dir,p,e) >= Math.cos(80*Math.PI/180))
+        .sort((a,b)=>gpDist(a,p)-gpDist(b,p))[0];
+      if (target) {
+        target.stunT = Math.max(target.stunT, SLEEP_SEC[target.base] || 5);
+        const ms = MON_SOUND[target.base]; if (ms) sfxId(ms[3]);
+        target.state = 'stun';
+        showMessage(ranged ? '怪物睡著了' : '怪物被打暈了');
+      }
+    }
+  }
+  // 拾取 MCF 物品（容許約 1 格）
+  const scene = SCENE_ITEM[state.mapCode.slice(0, 2)] || SCENE_ITEM['01'];
+  state.items.forEach((it, idx) => {
+    if (it.taken || dist(it, p) > 40) return;
+    const mm = it.name.match(/^(fein|supp|trea|lure|we01|we02|upgr|qu01|ure)/);
+    if (!mm) return;
+    const cat = mm[1];
+    it.taken = true;
+    // 無 & 後綴從 area 池隨機（已證實，非交替/固定）
+    const kindOf = { supp:'supply', lure:'lure', ure:'lure', we01:'melee',
+                     we02:'ranged', fein:'feint', trea:'treasure' };
+    if (cat === 'upgr') giveItem('key');
+    else if (cat === 'qu01') {
+      const id = (it.name.split('&')[1] || '').replace(/\d+$/, '');
+      if (id && ITEM_INFO[id]) giveItem(id);
+    } else {
+      const it2 = randomFrom(areaPool(kindOf[cat]));
+      if (it2) giveItem(it2.id);
+    }
+  });
+  // 禮物箱（碰觸；good 指定內容/money 寶物池、bad 扣10元）
+  state.boxes.forEach(b => {
+    if (b.used || Math.hypot(b.x - p.x, b.y - p.y) > 56) return;
+    b.used = true;
+    if (b.kind === 'bad') {
+      state.money = Math.max(0, state.money - 10);
+      showMessage('倒楣！金幣 -10'); sfxId(8);
+    } else {
+      sfxId(9);
+      if (b.content && b.content !== 'money') giveItem(b.content);
+      else if (b.content === 'money') {
+        const it2=randomFrom(areaPool('treasure')); // money 改寶物池（r3 §3.5）
+        if (it2) giveItem(it2.id); else { state.money+=10; showMessage('金幣 +10'); }
+      } else {
+        const it2 = randomFrom(areaPool('quest'));
+        if (it2) giveItem(it2.id);
+        else { state.money += 10; showMessage('金幣 +10'); }
+      }
+    }
+  });
+  // 襪子放禮物（+100元、音效6，已證實）
+  state.socks.forEach(s => {
+    if (!s.done && state.presents > 0 && Math.hypot(s.x - p.x, s.y - p.y) <= 64) {
+      s.done = true; state.presents--; state.socksDone++; state.money += 100;
+      showMessage('把禮物放進襪子（' + state.socksDone + '/' + state.socksTotal + '）金幣+100');
+      sfxId(16); // 放襪子（已證實，6是攻擊音）
+      if (state.socksDone >= state.socksTotal && state.socksTotal > 0) { finishMap(true); return; }
+    }
+  });
+  // LINK 出口：GP 距離判定（區域矩形資料不足，A248 部分）；逐件卸貨退款、
+  // 偽裝清除；0001 訓練教室不建結算（finishMap 處理）
+  const m = state.map;
+  if (state.mapCode !== '0000' && !state.finished && m.spawns.LINK) {
+    const link={x:m.spawns.LINK[0],y:m.spawns.LINK[1]};
+    const birth=m.spawns.BIRTH;
+    if ((!birth || link.x!==birth[0] || link.y!==birth[1]) && gpDist(p,link)<=64) {
+      const queue=state.slots.filter(Boolean);
+      state.slots=[null,null,null,null,null,null];
+      state.equipped=null; state.equipT=0;
+      state.disguise=null; state.disguiseT=0;
+      if (queue.length) { state.linkExit={queue,t:0,success:state.socksDone>0}; return; }
+      finishMap(state.socksDone > 0);
+      return;
+    }
+  }
+  // 誘餌到期移除（A221）
+  state.lures = state.lures.filter(l=>{ l.t-=dt; return l.t>0; });
+  updateEnts(dt);
+  updateStateMusic(dt);
+  if (state.hp <= 0 && !p.dead) { p.dead = true; sfxId(19); finishMap(false); }
+}
+function canDetect(e) {
+  const p = state.player;
+  if (gpDist(e,p) > e.sight) return false; // GP 度量（A213）
+  if (state.disguise) {
+    if (!p.moving) return false; // 站立偽裝不被偵測（已證實）
+    const info = ITEM_INFO[state.disguise];
+    if (info && info.v1 % 2 === 0) return false; // 偽裝2移動不暴露（已證實）
+  }
+  if (e.state === 'sleep' && (p.tiptoe || !p.moving)) return false; // 躡腳不吵醒
+  // 視角 90°（已證實；situation13 的 45° 條件語意未解，A213 部分）
+  if (angleCos(e.dir,e,p) < Math.cos(Math.PI/4)) return false;
+  return lineFree(e, p);
+}
+function updateEnts(dt) {
+  const p = state.player;
+  state.ents.forEach(e => {
+    if (e.state === 'dead') return;
+    e.animT += dt * 8;
+    e.frame = Math.floor(e.animT);
+    if (e.atkCdT > 0) e.atkCdT -= dt;
+    if (!e.isMonster) {
+      if (e.path.length > 1) {
+        const target = e.path[e.pathIdx % e.path.length];
+        if (Math.hypot(target[0] - e.x, target[1] - e.y) < 8) e.pathIdx++;
+        else moveEntToward(e, { x: target[0], y: target[1] }, (MON_SPEED[e.base]||[40,40])[0]*dt);
+      }
+      return;
+    }
+    if (e.stunT > 0) {
+      e.stunT -= dt;
+      if (e.stunT <= 0) e.state = 'patrol';
+      return;
+    }
+    const d = gpDist(e,p);
+    if (e.state === 'lured') {
+      e.lureT -= dt;
+      if (e.lurePos && gpCheb(e,e.lurePos) > CELL)
+        moveEntToward(e, e.lurePos, (MON_SPEED[e.base]||[40,160])[1]*dt);
+      if (e.lureT <= 0 || !state.lures.length) e.state = 'patrol';
+      return;
+    }
+    // AI 輪詢間隔 = Monster.txt 第26欄 ms（已證實欄位）
+    e.pollT -= dt;
+    if (e.pollT <= 0) {
+      e.pollT = e.pollMs / 1000;
+      // 誘餌偵測：感知半徑內 + 視線（A221，r2 §3.3）
+      const lure = state.lures.find(l=>gpDist(e,l)<=e.sight && lineFree(e,l));
+      if (lure && e.state !== 'sleep' && e.state !== 'ritual') {
+        e.state='lured'; e.lureT=lure.t; e.lurePos={x:lure.x,y:lure.y};
+      } else if (canDetect(e)) {
+        if (e.state === 'sleep') { showMessage('怪物醒了！'); }
+        if (e.state !== 'chase') { const ms = MON_SOUND[e.base]; if (ms) sfxId(ms[2]); }
+        e.state = 'chase';
+      } else if (e.state === 'chase' && d > e.sight) e.state = 'patrol';
+      // 活動範圍 ranges：玩家離開擴張範圍失去目標（A216 部分）
+      if (e.state==='chase' && e.ranges && e.ranges.length) {
+        let mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;
+        e.ranges.flat().forEach(pt=>{ mnx=Math.min(mnx,pt[0]);mxx=Math.max(mxx,pt[0]);
+          mny=Math.min(mny,pt[1]);mxy=Math.max(mxy,pt[1]); });
+        if (p.x<mnx-256||p.x>mxx+256||p.y<mny-256||p.y>mxy+256) e.state='patrol';
+      }
+    }
+    if (e.state === 'sleep' || e.state === 'ritual') return;
+    if (e.state === 'chase') {
+      e.chaseT = (e.chaseT||0) + dt;
+      // type2 中距帶（第13/14欄，A219 部分：特效/投射語意未解，
+      // 以站位+同傷害/冷卻近似）；帶外追擊、帶內停步攻擊
+      const inBand = e.type2 && e.bandHi>0 &&
+        d > e.bandLo*CELL && d <= e.bandHi*CELL && d > 3*CELL;
+      if (!inBand) moveEntToward(e, p, (MON_SPEED[e.base]||[40,160])[1]*dt);
+      else e.dir = dirFromDelta(p.x-e.x, p.y-e.y);
+      // 近戰觸發 GP Chebyshev ≤1格、命中 GP半徑3格角度≤80°（A218）
+      const meleeTrig = gpCheb(e,p) <= CELL;
+      if ((meleeTrig || inBand) && e.atkCdT <= 0 && e.atk > 0) {
+        e.atkCdT = (e.atkLo + Math.random() * (e.atkHi - e.atkLo)) / 1000;
+        const hit = inBand ? lineFree(e,p)
+          : (d <= 3*CELL && angleCos(e.dir,e,p) >= Math.cos(80*Math.PI/180));
+        if (hit) {
+          state.hp -= e.atk;
+          p.hurtT = 0.6;
+          showMessage('被怪物攻擊！生命 -' + e.atk);
+          const ms = MON_SOUND[e.base]; if (ms) sfxId(ms[0]);
+          sfxId(23); // 玩家受傷（已證實）
+        }
+      }
+      return;
+    }
+    e.chaseT = 0;
+    if (e.path.length > 1) {
+      const target = e.path[e.pathIdx % e.path.length];
+      if (Math.hypot(target[0] - e.x, target[1] - e.y) < 8) e.pathIdx++;
+      else moveEntToward(e, { x: target[0], y: target[1] }, (MON_SPEED[e.base]||[40,160])[0]*dt);
+    }
+  });
+}
+function moveEntToward(e, target, gpStep) {
+  const dx = target.x - e.x, dy = target.y - e.y;
+  const len = Math.hypot(dx, dy);
+  if (!len) return;
+  e.dir = dirFromDelta(dx, dy);
+  const sx = dx / len, sy = dy / len;
+  const step = gpStep / Math.sqrt(sx * sx / 2 + 2 * sy * sy); // GP->WP
+  tryMove(e, sx * step, sy * step, false);
+}
+function updateStateMusic(dt) {
+  const danger = state.ents.some(e => e.isMonster && e.state === 'chase');
+  const want = danger ? 'danger' : (state.equipped ? 'super' : null);
+  if (want) setStateMusic(want);
+  else if (stateMusic) {
+    musicOffT += dt;
+    if (musicOffT > 2.5) stopStateMusic(); // 解除約2.5秒停止（已證實）
+  }
+}
+function finishMap(success) {
+  if (state.finished) return;
+  state.finished = true;
+  snapshotMapState();
+  // 0000/0001 不建結算畫面（r3 §3.6，A248/C011）：訓練教室後回小鎮
+  if (state.mapCode==='0001' || state.mapCode==='0000') {
+    if (state.hp<=0) state.hp=100;
+    loadMap('0000'); state.screen='game';
+    const rdhh=state.ents.find(e=>e.name==='rdhh1');
+    if (rdhh) talkTo(rdhh);
+    return;
+  }
+  const total = state.socksTotal, done = state.socksDone;
+  // 結算門檻公式（已證實）：good done>floor(5total/6)；soso done>floor((total-(5total%6))/2)
+  let grade = 2;
+  if (total > 0 && done > Math.floor(total * 5 / 6)) grade = 0;
+  else if (total > 0 && done > Math.floor((total - (total * 5 % 6)) / 2)) grade = 1;
+  if (!success) grade = 2; // 死亡/失敗顯示失敗等級（A247）
+  state.result = { success: success && grade < 2, grade, socks: done, total,
+                   money: state.money, hp: Math.max(0, state.hp),
+                   mapCode: state.mapCode };
+  state.screen = 'results';
+  stopStateMusic();
+}
+function openGameMenu() {
+  if (state.dialog || state.screen==='shop' || state.screen==='slot') return; // C131
+  state.screen = 'gamemenu'; state.menuSel = 0;
+}
+
+// ---------- 繪製遊戲 ----------
+function drawGame(showUi=true) {
+  const m = state.map, p = state.player;
+  const [ppx, ppy] = placeToPixel(p.x, p.y);
+  state.cam.x = ppx - W / 2;
+  state.cam.y = ppy - VIEW_H / 2;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, VIEW_H);
+  const atlas = img('image/map/' + state.mapCode + '.png');
+  if (atlas.complete && atlas.naturalWidth && m.layers) {
+    // SFG 組0-3 全圖層（第四輪）；AP->WP=(64x+32(y&1),16y)
+    m.layers.forEach(rows => {
+      rows.forEach(row => {
+        const ay = row[0];
+        if (ay === -1) { // GP 直接座標單筆
+          const def = m.defs[row[2][0]];
+          if (def && def.rect)
+            ctx.drawImage(atlas, def.rect[0], def.rect[1], def.rect[2], def.rect[3],
+                          row[1] - state.cam.x - def.ax, row[3] - state.cam.y - def.ay,
+                          def.rect[2], def.rect[3]);
+          return;
+        }
+        const py = 16 * ay;
+        if (py < state.cam.y - 64 || py > state.cam.y + VIEW_H + 64) return;
+        const x0 = row[1], cells = row[2], off = (ay & 1) * 32;
+        const c0 = Math.max(0, Math.floor((state.cam.x - 80 - off) / 64) - x0);
+        const c1 = Math.min(cells.length, Math.ceil((state.cam.x + W + 80 - off) / 64) - x0 + 1);
+        for (let c = c0; c < c1; c++) {
+          const px = 64 * (x0 + c) + off;
+          const def = m.defs[cells[c]];
+          if (!def || !def.rect) continue;
+          ctx.drawImage(atlas, def.rect[0], def.rect[1], def.rect[2], def.rect[3],
+                        px - state.cam.x - def.ax, py - state.cam.y - def.ay,
+                        def.rect[2], def.rect[3]);
+        }
+      });
+    });
+  }
+  const doneSockObjs = new Set(state.socks.filter(s => s.done).map(s => s.objIdx));
+  const drawList = [];
+  state.objects.forEach((o, idx) => {
+    if (doneSockObjs.has(idx)) return;
+    const [px, py] = placeToPixel(o[1], o[2]);
+    if (px < state.cam.x - 300 || px > state.cam.x + W + 300 ||
+        py < state.cam.y - 300 || py > state.cam.y + VIEW_H + 300) return;
+    drawList.push({ depth: py, kind: 'obj', o, px, py });
+  });
+  state.ents.forEach(e => {
+    const [px, py] = placeToPixel(e.x, e.y);
+    drawList.push({ depth: py, kind: 'ent', e, px, py });
+  });
+  state.items.forEach(it => {
+    if (it.taken) return;
+    const [px, py] = placeToPixel(it.x, it.y);
+    drawList.push({ depth: py, kind: 'item', it, px, py });
+  });
+  state.lures.forEach(l=>drawList.push({depth:l.y,kind:'lure',l,px:l.x,py:l.y}));
+  drawList.push({ depth: ppy, kind: 'player', px: ppx, py: ppy });
+  drawList.sort((a, b) => a.depth - b.depth);
+  drawList.forEach(d => {
+    const sx = d.px - state.cam.x, sy = d.py - state.cam.y;
+    if (d.kind === 'obj') {
+      const def = m.defs[d.o[0]];
+      if (def && def.rect && atlas.complete && atlas.naturalWidth)
+        ctx.drawImage(atlas, def.rect[0], def.rect[1], def.rect[2], def.rect[3],
+                      sx - def.ax, sy - def.ay, def.rect[2], def.rect[3]);
+    } else if (d.kind === 'ent') {
+      const e = d.e;
+      let action = e.base + 'stop0000';
+      if (e.isMonster) {
+        if (e.state === 'sleep' || e.state === 'stun') action = e.base + 'slee0000';
+        else if (e.state === 'chase' || e.state === 'lured') action = e.base + 'chas0000';
+        else action = e.base + 'walk0000';
+      } else if (e.path.length > 1) action = e.base + 'walk0000';
+      drawChar(e.base, action, e.dir, e.frame, sx, sy);
+      // 睡眠靠原版動畫幀，不加 Zz 自創標記（C087）
+    } else if (d.kind === 'lure') {
+      const info=ITEM_INFO[d.l.id];
+      if(info) drawIconFit(iconPath(info.icon),sx,sy-14,34);
+    } else if (d.kind === 'item') {
+      // 地面道具畫道具圖示本身（C086）；類別代表圖示依場景裝備表
+      const scene=SCENE_ITEM[state.mapCode.slice(0,2)]||SCENE_ITEM['01'];
+      const cat=(d.it.name.match(/^(fein|supp|trea|lure|we01|we02|upgr|qu01|ure)/)||[])[1];
+      const repId={supp:scene.supply,lure:scene.lure,ure:scene.lure,we01:scene.melee,
+        we02:scene.ranged,fein:scene.feint[0],trea:'moneys',upgr:'key',
+        qu01:(d.it.name.split('&')[1]||'').replace(/\d+$/,'')}[cat];
+      const info=ITEM_INFO[repId];
+      if(info) drawIconFit(iconPath(info.icon),sx,sy-14,34,
+                           repId==='key'?48:0);
+    } else if (d.kind === 'player') {
+      let action = 'SANTstaa0000';
+      if (state.disguise) {
+        action = state.disguise === 'dino' ? 'dinowalk0000' :
+                 state.disguise === 'scare' ? 'scarwalk0000' : 'santbast0000';
+        drawChar('SANT', action, p.dir, p.moving ? p.frame : 0, sx, sy);
+      } else {
+        if (p.attackT > 0) action = 'SANTstab0000';
+        else if (p.moving) action = 'SANTwalk0000';
+        drawChar('SANT', action, p.dir, p.moving || p.attackT > 0 ? p.frame : 0, sx, sy);
+      }
+      // 受傷不加自創紅閃（C088）
+    }
+  });
+  if (!showUi) return; // 商店/拉霸底層不透 HUD/對話/toast（C091）
+  drawHud();
+  drawPanel();
+  drawDialog();
+  if (state.messageT > 0 && !state.dialog) {
+    // toast 為追加提示（C085 部分）：縮小並只在遊戲畫面（C068）
+    ctx.font = '16px "Microsoft JhengHei",sans-serif';
+    const tw=ctx.measureText(state.message).width+28;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect((W-tw)/2, VIEW_H-40, tw, 30);
+    ctx.textAlign='center';
+    textStroke(state.message, W/2, VIEW_H-19, '#ffe9a8');
+    ctx.textAlign='left';
+  }
+}
+function drawHud() {
+  ctx.font = 'bold 18px "Microsoft JhengHei",sans-serif';
+  textStroke('禮物 ' + state.presents, 14, 26);
+  const sockText = '襪子 ' + state.socksDone + '/' + state.socksTotal;
+  textStroke(sockText, W - 14 - ctx.measureText(sockText).width, 26);
+  if (state.keyCount > 0) {
+    // 單幀鑰匙圖原比例（C082）：panel-key + 數量描邊字（C089）
+    drawImg(ui('panel-key'), 10, VIEW_H - 52, 28, 42);
+    textStroke('×' + state.keyCount, 42, VIEW_H - 24);
+  }
+  ctx.textAlign = 'center';
+  if (state.disguise)
+    textStroke(Math.ceil(state.disguiseT) + ' 秒', W/2, 26, '#aee2ff');
+  else if (state.equipped)
+    textStroke(Math.ceil(state.equipT) + ' 秒', W/2, 26, '#ffd76a');
+  ctx.textAlign = 'left';
+  // 躡腳不加非原版文字（C084）
+}
+function drawPanel() {
+  drawImg(ui('panel-back'), 0, VIEW_H, W, PANEL_H);
+  // 生命條：起點(174,33) 213x32，水平位移裁切（已證實）
+  const blood = ui('panel-blood');
+  if (blood.complete && blood.naturalWidth) {
+    const off = 213 * (1 - Math.max(0, Math.min(100, state.hp)) / 100);
+    if (off < 213) ctx.drawImage(blood, off, 0, 213 - off, 32, 174 + off, VIEW_H + 33, 213 - off, 32);
+  }
+  // 不疊生命/金幣非原版文字壓血條（C075）
+  // 六格格心（panel-back 量測，推定落點）
+  const slotPos = [[240, 84], [286, 74], [332, 84], [379, 73], [424, 60], [465, 85]];
+  for (let i = 0; i < 6; i++) {
+    const [x, y] = [slotPos[i][0], VIEW_H + slotPos[i][1]];
+    // 裝備中不加自創黃圈（C078）；圖示去黑底等比置中（C077）
+    const id = state.slots[i];
+    if (id && ITEM_INFO[id])
+      drawIconFit(iconPath(ITEM_INFO[id].icon),
+                  x+18, y+18, 38);
+  }
+  // MainPanel.mrf：q 133,71 46x47（hover Q0002）、鑰匙 36,62、七指示燈暗態
+  const qHover = hoverPos && hoverPos.x>=133&&hoverPos.x<=179&&
+                 hoverPos.y>=VIEW_H+71&&hoverPos.y<=VIEW_H+118;
+  drawImg(ui(qHover?'panel-Q0002':'panel-Q0001'), 133, VIEW_H+71, 46, 47);
+  drawImg(ui(state.keyCount>0?'panel-key':'panel-keyb'), 36, VIEW_H+62, 28, 42);
+  [[14,77],[18,63],[30,51],[44,47],[60,52],[71,63],[75,78]].forEach((pt,i)=>
+    drawImg(ui('panel-0'+(i+1)), pt[0], VIEW_H+pt[1])); // 亮燈條件未解（C072 部分）
+  // 小地圖 mapbox + mini 圖 + 玩家點（C079，落點依面板右圓量測推定）
+  const mini=img('image/map/'+state.mapCode+'_mini.jpg');
+  ctx.save();
+  ctx.beginPath(); ctx.arc(586,VIEW_H+71,42,0,Math.PI*2); ctx.clip();
+  if (mini.complete&&mini.naturalWidth)
+    ctx.drawImage(mini,544,VIEW_H+29,85,86);
+  const b=state.map.bounds;
+  if (b) {
+    const mx=544+85*(state.player.x-b[0])/Math.max(1,b[2]-b[0]);
+    const my=VIEW_H+29+86*(state.player.y-b[1])/Math.max(1,b[3]-b[1]);
+    ctx.fillStyle='#ff3b30'; ctx.beginPath();
+    ctx.arc(Math.max(548,Math.min(624,mx)),Math.max(VIEW_H+33,Math.min(VIEW_H+109,my)),4,0,Math.PI*2);
+    ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+  }
+  ctx.restore();
+  drawImg(ui('mapbox'), 544, VIEW_H+28, 85, 86);
+}
+
+// ---------- 結算 / 存檔 ----------
+function drawResults() {
+  // Finish01/02/03.mrf 座標（C059-C063）：等級圖13,9、7襪178+i*63,9 63x197、
+  // 寶寶列、聖誕老人0,99 188x300、enter 15,376 148x42；不疊自創文字
+  drawImg(ui('finish-back'), 0, 0, W, H);
+  const r = state.result || { success:true, grade:0, socks:0, total:0, mapCode:'0101' };
+  const grade = r.grade ?? (r.success?0:2);
+  drawImg(ui('result-back'), 13, 9);
+  drawImg(ui(['rgood','rsoso','rbad'][grade]+'000'+(1+Math.floor(state.time*2)%2)), 13, 9);
+  const total=Math.min(7,r.total||0), done=Math.min(total,r.socks||0);
+  for (let i=0;i<total;i++) {
+    const sf=Math.floor(state.time*6+i)%6;
+    ctx.save(); if(i>=done) ctx.globalAlpha=0.35;
+    drawImg(ui('sock'+(i+1)+'-000'+sf), 178+i*63, 9, 63, 197);
+    ctx.restore();
+  }
+  // 寶寶列依 Finish 區分（01:baby01 163,290 73x102；02:baby03 147,294 105x118；
+  // 03:baby02 161,288 89x114），x 間隔依 MRF
+  const area=(r.mapCode||'0101').slice(0,2);
+  const baby = area==='02' ? ['baby03',147,294,65] :
+               area==='03' ? ['baby02',161,288,64] : ['baby01',163,290,64];
+  for (let i=0;i<total;i++) {
+    ctx.save(); if(i>=done) ctx.globalAlpha=0.35;
+    drawImg(ui(baby[0]+'-000'+(Math.floor(state.time*6+i)%7)), baby[1]+i*baby[3], baby[2]);
+    ctx.restore();
+  }
+  if (grade===0) drawImg(ui('happy-000'+(Math.floor(state.time*6)%8)), 22, 135, 143, 227);
+  else if (grade===1) drawImg(ui('santa-0000'), 22, 135, 143, 227);
+  else drawImg(ui('unhappy-000'+(Math.floor(state.time*6)%5)), 22, 135, 143, 227);
+  drawImg(ui('enter-000'+(Math.floor(state.time*2)%2)), 15, 376, 148, 42);
+}
+function saveGame(slot) {
+  snapshotMapState();
+  const data = { mapCode: state.mapCode, hp: state.hp, money: state.money,
+                 presents: state.presents, slots: state.slots, equipped: state.equipped,
+                 equipT: state.equipT, disguise: state.disguise, disguiseT: state.disguiseT,
+                 backpack: state.backpack, mapState: state.mapState,
+                 keyCount: state.keyCount, progress: state.progress,
+                 questState: state.questState, inventory: state.inventory,
+                 introSeen: state.introSeen, visited: state.visited,
+                 barDisabled: state.barDisabled, freeSlots: state.freeSlots,
+                 volumes, displayOpt, soundOn,
+                 x: state.player.x, y: state.player.y };
+  if (lsSet('xmas_save_'+slot, JSON.stringify(data)))
+    showMessage('已存檔到欄位 ' + (slot + 1));
+  else showMessage('存檔失敗：瀏覽器儲存不可用');
+  saveSettings();
+}
+function loadGame(slot) {
+  const raw = lsGet('xmas_save_' + slot);
+  if (!raw) { showMessage('這個欄位沒有存檔'); return false; }
+  let d;
+  try { d = JSON.parse(raw); } catch(e) {
+    showMessage('存檔損壞，無法讀取'); return false; // C127
+  }
+  // schema 驗證 + 預設值（C128）
+  if (!d || typeof d!=='object' || !D.maps[d.mapCode]) {
+    showMessage('存檔損壞，無法讀取'); return false;
+  }
+  const num=(v,def)=>isFinite(+v)?+v:def;
+  state.hp=Math.max(0,Math.min(100,num(d.hp,100)));
+  state.money=Math.max(0,num(d.money,0));
+  state.presents=Math.max(0,num(d.presents,0));
+  state.slots=Array.isArray(d.slots)
+    ? [0,1,2,3,4,5].map(i=>ITEM_INFO[d.slots[i]]?d.slots[i]:null)
+    : [null,null,null,null,null,null];
+  state.equipped=ITEM_INFO[d.equipped]?d.equipped:null;
+  state.equipT=state.equipped?Math.max(0,num(d.equipT,0)):0; // C119
+  if (state.equipped && state.equipT<=0) state.equipped=null;
+  state.disguise=ITEM_INFO[d.disguise]?d.disguise:null; // C118
+  state.disguiseT=state.disguise?Math.max(0,num(d.disguiseT,0)):0;
+  if (state.disguise && state.disguiseT<=0) state.disguise=null;
+  state.backpack=Array.isArray(d.backpack)?d.backpack.filter(id=>ITEM_INFO[id]):[];
+  state.mapState=(d.mapState&&typeof d.mapState==='object')?d.mapState:{};
+  state.keyCount=Math.max(0,num(d.keyCount,d.hasKey?1:0));
+  state.progress=PROGRESS_ORDER.includes(d.progress)?d.progress:'0000';
+  state.questState=(d.questState&&typeof d.questState==='object')?d.questState:{};
+  state.inventory=(d.inventory&&typeof d.inventory==='object')?d.inventory:{};
+  state.introSeen=(d.introSeen&&typeof d.introSeen==='object')?d.introSeen:{};
+  state.visited=(d.visited&&typeof d.visited==='object')?d.visited:{};
+  state.barDisabled=!!d.barDisabled; state.freeSlots=Math.max(0,num(d.freeSlots,0));
+  if (d.volumes) ['music','env','action'].forEach(k=>{
+    if(isFinite(d.volumes[k])) volumes[k]=Math.max(0,Math.min(10,d.volumes[k])); });
+  displayOpt=!!d.displayOpt;
+  if (typeof d.soundOn==='boolean') soundOn=d.soundOn;
+  const spawn=(isFinite(d.x)&&isFinite(d.y))?[+d.x,+d.y]:undefined;
+  state.mapCode=null; // 避免 snapshot 蓋掉讀入的 mapState
+  loadMap(d.mapCode, spawn);
+  state.screen = 'game';
+  return true;
+}
+function newGame() {
+  state.hp = 100; state.money = 0; state.presents = 0;
+  state.slots = [null, null, null, null, null, null]; state.equipped = null;
+  state.equipT=0; state.backpack=[]; state.mapState={}; state.lures=[];
+  state.keyCount = 0; state.disguise = null; state.disguiseT = 0;
+  state.progress = '0000'; state.questState = {}; state.inventory = {};
+  state.introSeen = {}; state.visited = {}; state.barDisabled = false; state.freeSlots = 0;
+  // 信件後先進 0001 訓練教室（Mail.mrf target=PLAY00010001，C011），
+  // 完成/LINK 後回小鎮播 rdhh 對話（finishMap）
+  state.mapCode=null;
+  loadMap('0001');
+  state.screen = 'game';
+}
+
+// ---------- 主迴圈 ----------
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.max(0, Math.min(0.05, (now - lastT) / 1000));
+  lastT = now;
+  state.time += dt;
+  if (state.messageT > 0) state.messageT -= dt;
+  ctx.clearRect(0, 0, W, H);
+  switch (state.screen) {
+    case 'menu':
+      drawMenu('menu-back', MENU_ITEMS, state.menuSel);
+      menuUpdate(MENU_ITEMS, 'menuSel', null);
+      break;
+    case 'mail':
+      drawImg(ui('mail'), 0, 0, W, H); // Mail.mrf 只有 mail 全屏（C009）
+      if (pressed('Enter') || pressed('Space') || state.click) {
+        state.click = null;
+        newGame();
+      }
+      if (pressed('Escape')) state.screen = 'menu';
+      break;
+    case 'team': {
+      ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+      drawImg(ui('team-back'), 0, 0, W, H);
+      drawImg(ui('team-mark'), 83, 42); // Team.mrf 83,42 200x176（C024）
+      // Credit.txt 全文捲動（C025）
+      const CREDIT=["- 製作與發行 -", "數位玩具", "", "", "- 產品經理及執行製作 -", "溫韻華", "", "", "- 程式 -", "遊戲主程式︰朱鄭盟", "程式支援︰劉堯民", "工具軟體︰劉堯民、高華興", "安裝程式︰周大鈞、高華興", "", "", "- 美術 -", "美術總監︰陳厚璋", "首席動作指導︰周瑞珩", "人物角色造形設計︰", "    陳厚璋、陳厚逸", "    柯良典", "角色3D模型製作及動作執行︰", "    周瑞珩、吳銀富", "裝備物件設計與製作︰", "    吳銀富、柯良典", "場景設計與3D模型製作︰", "    陳厚璋、陳厚逸", "    溫韻華", "選單與介面設計︰陳厚逸", "選單與介面製作︰吳銀富", "安裝畫面製作︰李東峻", "特效︰陳厚璋", "產品廣告製作︰", "    陳厚璋、王志忠", "雙包裝封盒設計︰王志忠", "海報設計︰王志忠", "", "", "- 遊戲動畫 -", "分鏡腳本︰", "    高偉傑、陳厚璋", "    陳厚逸", "片頭動畫製作︰", "    周瑞珩、高世傑", "片尾動畫製作︰吳傳浩", "片頭動畫剪輯︰柯良典", "動畫壓縮技術︰", "    周大鈞、周瑞珩", "", "", "- 遊戲企劃 -", "故事原創︰陳厚璋", "企劃︰陳厚逸", "劇本與任務撰寫︰高偉傑", "關卡設計︰", "    陳厚逸、溫韻華", "    鄭振男", "宣傳文案︰陳厚逸、高偉傑", "", "", "- 聖誕任務網站 -", "網站設計與美術︰李東峻", "網站程式︰林銘潔", "", "", "- 委外製作 -", "食人族場景3D模型製作︰", "    Louis、Ning", "音樂︰", "    2W音樂多媒體工作室-", "    魏維成、陳婉鈺", "音效︰", "    2W音樂多媒體工作室-", "    魏維成、陳婉鈺", "動畫與預告片剪輯︰", "    總編輯影像工作室", "動畫與預告片音樂音效︰", "    頌國際音樂有限公司", "", "", "- 使用手冊 -", "手冊文字編輯︰", "    陳厚逸、高偉傑", "手冊美術編輯︰王志忠", "", "", "- 遊戲測試 -", "周大鈞、高華興、邱廷英", "鄭振男、高偉傑、王克偉", "方　寧、吳文霞、高世傑", "吳銀富、郭憶茹、張瑜俐", "陳靜怡", "", "", "- 台灣總經銷 -", "第三波股份有限公司", "", "", "- 特別感謝 -", "陳素靜", "魏婉麗", "楊淑芬", "張耀文", "吳傳浩", "參與測試與提供意見", "之所有玩家", "", "", "", "本遊戲獻給", "所有熱情的夢幻玩家….."];
+      state.teamScroll += dt*28;
+      const totalH=CREDIT.length*24;
+      if (state.teamScroll>totalH+200) state.teamScroll=0;
+      ctx.font='17px "Microsoft JhengHei",sans-serif'; ctx.textAlign='center';
+      CREDIT.forEach((t,i)=>{
+        const y=470-state.teamScroll+i*24;
+        if(y>20&&y<470&&t.trim()) textStroke(t,400,y,'#333');
+      });
+      ctx.textAlign='left';
+      if (pressed('ArrowDown')) state.teamScroll+=120;
+      if (pressed('ArrowUp')) state.teamScroll=Math.max(0,state.teamScroll-120);
+      if (state.click) { state.click=null; state.teamScroll+=200; }
+      if (pressed('Escape') || pressed('Enter')) state.screen = 'menu';
+      break;
+    }
+    case 'option': {
+      // Option.mrf/Option2.mrf：依來源切背景（C023），五顆原圖+movebar 滑桿
+      drawImg(ui(state.optionReturn==='gamemenu'?'option-back2':'option-back'),0,0,W,H);
+      const OPT_RECTS=[[201,140,99,51],[201,191,99,52],[201,243,99,51],
+                       [201,294,99,53],[300,319,178,48]];
+      const OPT_KEYS=['music','env','action'];
+      const TRACK_Y=[177,229,279];
+      OPT_RECTS.forEach((r,i)=>
+        drawImg(ui('option-0'+(i+1)+(i===state.optionSel?'light':'')),r[0],r[1]));
+      OPT_KEYS.forEach((k,i)=>{
+        const x=322+volumes[k]/10*173;
+        drawImg(ui(volumes[k]<=0?'movebar-black':
+                   i===state.optionSel?'movebar-light':'movebar'),x-8,TRACK_Y[i]-17);
+      });
+      if (pressed('ArrowUp')) state.optionSel=(state.optionSel+4)%5;
+      if (pressed('ArrowDown')) state.optionSel=(state.optionSel+1)%5;
+      const adjust=d=>{
+        const k=OPT_KEYS[state.optionSel];
+        if(!k) return;
+        volumes[k]=Math.max(0,Math.min(10,volumes[k]+d));
+        if(volumes.music<=0) stopStateMusic();
+        else if(stateMusic) stateMusic.audio.volume=volumes.music/10;
+        saveSettings(); sfxId(1);
+      };
+      if (pressed('ArrowLeft')) adjust(-1);
+      if (pressed('ArrowRight')) adjust(1);
+      if (pressed('Enter') || pressed('Space')) {
+        if (state.optionSel<3) adjust(1);
+        else if (state.optionSel===3) { // 預設值
+          volumes.music=7; volumes.env=7; volumes.action=7; saveSettings();
+        } else { displayOpt=!displayOpt; saveSettings(); } // 顯示速率最佳化（無效果明標）
+      }
+      if (state.click) {
+        const c=state.click; state.click=null;
+        let hit=false;
+        OPT_RECTS.forEach((r,i)=>{
+          if(c.x>=r[0]&&c.x<=r[0]+r[2]&&c.y>=r[1]&&c.y<=r[1]+r[3]){
+            state.optionSel=i; hit=true;
+            if(i===3){volumes.music=7;volumes.env=7;volumes.action=7;saveSettings();}
+            if(i===4){displayOpt=!displayOpt;saveSettings();}
+          }
+        });
+        TRACK_Y.forEach((y,i)=>{
+          if(c.x>=314&&c.x<=510&&Math.abs(c.y-y)<=20){
+            state.optionSel=i; hit=true;
+            volumes[OPT_KEYS[i]]=Math.round((c.x-322)/173*10);
+            volumes[OPT_KEYS[i]]=Math.max(0,Math.min(10,volumes[OPT_KEYS[i]]));
+            saveSettings();
+          }
+        });
+        // 離開綠鈕（背景圖左下）
+        if(!hit && Math.hypot(c.x-95,c.y-425)<=48)
+          state.screen=state.optionReturn||'menu';
+      }
+      if (pressed('Escape')) state.screen=state.optionReturn||'menu'; // C022
+      break;
+    }
+    case 'loading': {
+      // Loading/Loading2/Save.mrf（C013/C014/C017）：槽 210,145/217/288
+      const back=state.saveMode?'save-back':
+        (state.loadReturn==='gamemenu'?'loading-back2':'loading-back');
+      drawImg(ui(back),0,0,W,H);
+      const SLOT_RECTS=[[210,145,317,72],[210,217,317,71],[210,288,317,75]];
+      SLOT_RECTS.forEach((r,i)=>
+        drawImg(ui('load0'+(i+1)+(i===state.loadSel?'-light':'')),r[0],r[1]));
+      if (pressed('ArrowUp')) state.loadSel=(state.loadSel+2)%3;
+      if (pressed('ArrowDown')) state.loadSel=(state.loadSel+1)%3;
+      const choose=()=>{
+        if (state.saveMode) {
+          if (lsGet('xmas_save_'+state.loadSel)) {
+            state.overwrite={slot:state.loadSel,sel:1}; state.screen='overwrite';
+          } else { saveGame(state.loadSel); state.screen='game'; }
+        } else loadGame(state.loadSel);
+      };
+      if (pressed('Enter') || pressed('Space')) choose();
+      if (state.click) {
+        const c=state.click; state.click=null;
+        SLOT_RECTS.forEach((r,i)=>{
+          if(c.x>=r[0]&&c.x<=r[0]+r[2]&&c.y>=r[1]&&c.y<=r[1]+r[3]){
+            state.loadSel=i; choose();
+          }
+        });
+      }
+      if (pressed('Escape'))
+        state.screen=state.saveMode?'gamemenu':(state.loadReturn||'menu');
+      break;
+    }
+    case 'overwrite': {
+      // Overwrite.mrf 210x127，ok 96,56 / cancel 96,84（C012/C124 部分：
+      // 觸發條件推定為存檔覆蓋）
+      drawImg(ui('save-back'),0,0,W,H);
+      const ox=215,oy=176;
+      drawImg(ui('overwrite-back'),ox,oy,210,127);
+      const ow=state.overwrite||{slot:0,sel:1};
+      drawImg(ui(ow.sel===0?'ok-light':'ok'),ox+96,oy+56);
+      drawImg(ui(ow.sel===1?'cancel-light':'cancel'),ox+96,oy+84);
+      if (pressed('ArrowUp')||pressed('ArrowDown')) ow.sel=1-ow.sel;
+      const decide=ok=>{
+        state.overwrite=null;
+        if(ok){ saveGame(ow.slot); state.screen='game'; }
+        else state.screen='loading';
+      };
+      if (pressed('Enter')||pressed('Space')) decide(ow.sel===0);
+      if (pressed('Escape')) decide(false);
+      if (state.click) {
+        const c=state.click; state.click=null;
+        if(c.x>=ox+96&&c.x<=ox+177&&c.y>=oy+56&&c.y<=oy+82) decide(true);
+        else if(c.x>=ox+96&&c.x<=ox+177&&c.y>=oy+84&&c.y<=oy+110) decide(false);
+      }
+      break;
+    }
+    case 'help':
+      drawHelp(); helpUpdate();
+      break;
+    case 'loadscreen':
+      drawImg(img('image/ui/loading_' + state.loadDest + '.jpg'), 0, 0, W, H);
+      state.loadT -= dt;
+      if (state.loadT <= 0) {
+        loadMap(state.loadDest);
+        state.screen = 'game';
+      }
+      break;
+    case 'game':
+      updateGame(dt);
+      if (state.screen === 'game' || state.screen === 'shop' || state.screen === 'slot') drawGame(state.screen==='game');
+      break;
+    case 'shop':
+      drawShop(); shopUpdate();
+      break;
+    case 'slot':
+      drawSlot(); slotUpdate(dt);
+      break;
+    case 'gamemenu': {
+      ctx.fillStyle='#000'; ctx.fillRect(0,0,W,H); // 不透底層遊戲/HUD（C044）
+      const items = [
+        { label: '存檔', btn: 'gbutton01', action: () => { state.saveMode=true; state.loadReturn='gamemenu'; state.screen='loading'; } },
+        { label: '讀檔', btn: 'gbutton02', action: () => { state.saveMode=false; state.loadReturn='gamemenu'; state.screen='loading'; } },
+        { label: '設定', btn: 'gbutton03', action: () => { state.optionReturn='gamemenu'; state.optionSel=0; state.screen='option'; } },
+        { label: '回遊戲', btn: 'gbutton04', action: () => { state.screen = 'game'; } },
+        { label: '回主選單', btn: 'gbutton05', action: () => { stopStateMusic(); state.screen = 'menu'; } },
+      ];
+      drawImg(ui('gmenu-back'), 0, 0, W, H);
+      items.forEach((it, i) => {
+        const [x,y]=MENU_RECTS[i];
+        // 選取顆畫 gX0000 高亮圖取代 gbutton（C043）
+        drawImg(ui(i===state.menuSel?'g'+(i+1)+'0000':it.btn), x, y);
+      });
+      menuUpdate(items, 'menuSel', 'game');
+      break;
+    }
+    case 'quest': {
+      // Quest.mrf：quest-back + 7 顆 quest-bu（C066 部分：7鈕語意未解，
+      // 以進行中/已完成任務清單呈現）
+      ctx.fillStyle='#000'; ctx.fillRect(0,0,W,H);
+      drawImg(ui('quest-back'),0,0,W,H);
+      const Q_RECTS=[[215,140,38,35],[212,175,38,30],[211,205,38,31],
+                     [211,236,38,31],[215,268,36,30],[219,298,34,31],[223,329,36,32]];
+      const list=D.quests.filter(q=>state.questState[q.id]==='active'||
+                                     state.questState[q.id]==='done');
+      state.questSel=Math.max(0,Math.min(state.questSel,Math.max(0,list.length-1)));
+      Q_RECTS.forEach((r,i)=>{
+        const has=i<list.length;
+        drawImg(ui('quest-bu0'+(i+1)+((has&&i===state.questSel)?'light':'get')),r[0],r[1]);
+      });
+      ctx.font='bold 19px "Microsoft JhengHei",sans-serif';
+      if (!list.length) textStroke('目前沒有進行中的任務',300,200);
+      else {
+        const q=list[state.questSel];
+        textStroke((state.questState[q.id]==='done'?'【完成】':'【進行中】')+
+                   (q.title||q.id),285,190,'#ffe9a8');
+        ctx.font='17px "Microsoft JhengHei",sans-serif';
+        wrapText(q.present||'',285,225,300,26);
+      }
+      if (pressed('ArrowUp')) state.questSel=Math.max(0,state.questSel-1);
+      if (pressed('ArrowDown')) state.questSel=Math.min(Math.max(0,list.length-1),state.questSel+1);
+      if (state.click) {
+        const c=state.click; state.click=null;
+        Q_RECTS.forEach((r,i)=>{
+          if(i<list.length&&c.x>=r[0]&&c.x<=r[0]+r[2]&&c.y>=r[1]&&c.y<=r[1]+r[3])
+            state.questSel=i;
+        });
+        if (Math.hypot(c.x-95,c.y-425)<=48) state.screen='game';
+      }
+      if (pressed('Escape')||pressed('KeyQ')||pressed('KeyH')) state.screen='game';
+      break;
+    }
+    case 'exit': {
+      // 離開遊戲結束畫面（C027；瀏覽器無法關閉分頁，明示平台限制）
+      drawImg(ui('menu-back'),0,0,W,H);
+      ctx.font='bold 28px "Microsoft JhengHei",sans-serif'; ctx.textAlign='center';
+      textStroke('感謝遊玩《聖誕任務》',W/2,210,'#ffe9a8');
+      ctx.font='17px "Microsoft JhengHei",sans-serif';
+      textStroke('瀏覽器版無法自動關閉分頁，請直接關閉此分頁。',W/2,250);
+      textStroke('按 Enter／Esc 回主選單',W/2,290);
+      ctx.textAlign='left';
+      if (pressed('Enter')||pressed('Space')||pressed('Escape')||state.click) {
+        state.click=null; state.screen='menu';
+      }
+      break;
+    }
+    case 'results':
+      drawResults();
+      if (pressed('Enter') || pressed('Space') || state.click) {
+        state.click = null;
+        if (state.hp <= 0) state.hp = 100; // 死亡回鎮恢復量未解，暫全回復（推定明標）
+        loadMap('0000');
+        state.screen = 'game';
+      }
+      break;
+  }
+  // toast 只在遊戲畫面（C068）；click 每幀末清除防殘留誤觸（C112/C113）
+  state.click = null;
+  pressedQueue.length = 0;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+// 測試用掛鉤（不影響遊玩）
+window.__xmas = { state, loadMap, giveItem, useSlot, talkTo, newGame, finishMap };
