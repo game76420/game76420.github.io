@@ -189,7 +189,7 @@ let loginDone=false,serverName='菜鳥練習場';
 let roomMsg='',screenMsg='',roomName='單機房（AI）';
 const slots=[];
 for(let i=0;i<8;i++)slots.push({on:i<4,team:i<2?0:1,type:(i*3)%12,ai:i!==0,name:i===0?'玩家':'電腦'+i+'（AI）'}); // 原版可選12型+隨機，type12/13隱藏艇不可選（證實）
-let selSlot=0,mapSel=1,itemMode=true; // mapSel 0=隨機
+let selSlot=0,mapSel=1,itemMode=true,startingBattle=false; // mapSel 0=隨機；第十六輪B-13開戰鎖
 let battle=null,result=null;
 let frame=0,mouseX=-99,mouseY=-99; // 第十三輪：RESET/SKIP/EXIT 標籤懸停高亮（原版兩態精靈）
 const keys={};
@@ -479,7 +479,8 @@ function nextTurn(){
   if(p.noMove>0)p.noMove--;
   if(p.noAim>0)p.noAim--; if(p.flipAim>0)p.flipAim--; if(p.quick>0)p.quick--;
   // C19：回合開始清待發旗標（台版證實 id8/10/11/14/15/16/18），不跨回合囤積
-  p.powerUp=false;p.ultra=false;p.obstacle=false;p.teleport=false;p.vert=0;p.pending={};p.shots=1;
+  p.powerUp=false;p.ultra=false;p.obstacle=false;p.teleport=false;p.vert=0;p.pending={};p.itemUsed=false; // 第十六輪台版證實：道具一回合一個（0x4cd1a0，回合開始清0）
+  p.shots=Math.max(1,p.shots||0); // 第十六輪台版證實：發射次數下限保證1（0x48945a），DOUBLE未用完保留到下回合
   b.timer=25; // 台版計數25證實（韓版24不可套）；QUICK TIME計數不變、間隔1000->500ms
   const cur=currentFromR(irnd(0,87)); // 每回合重抽（證實分佈）
   b.currentInfo=cur;b.currentVec=cur.vec;
@@ -536,7 +537,7 @@ function fire(p,power){
   if(vertical){
     pts=[];for(let i=0;i<600;i++)pts.push([p.x,p.y+vertical*i*1.4]); // C23垂直彈參數未解模擬明標
   }else pts=firePoints(p,aim);
-  b.autoEndT=0;const rawMax=SUBS[p.type].aimCount-1;b.torp={p,pts,step:10,endStep:vertical?Math.floor(2*(power/100*rawMax)):Math.floor(6*(power/100*rawMax)),dx:0,dy:0,power}; // 第十二輪力道證實模型；水雷終點2*rawPower（VA 0x49bb57）
+  b.autoEndT=0;const rawMax=SUBS[p.type].aimCount-1;b.torp={p,pts,step:10,endStep:vertical?Math.floor(2*(power/100*rawMax)):Math.floor(6*(power/100*rawMax)),dx:0,dy:0,power,noBoomWait:(vertical>0||p.teleport)}; // 第十六輪台版證實：地雷0x4887e4/傳送0x4a2fa6射後回狀態0，不經爆炸等待 // 第十二輪力道證實模型；水雷終點2*rawPower（VA 0x49bb57）
   b.phase='firing';b.shots++;sfx(SUB_SFX.launch[p.type]);sfxLoop(36,false);sfxLoop(vertical?(vertical>0?69:70):SUB_SFX.flight[p.type],true); // 第十二輪水雷69/深水炸彈70飛行迴圈音（證實）
 }
 function explode(b,x,y,step,hitTarget,hitKind){
@@ -558,10 +559,10 @@ function explode(b,x,y,step,hitTarget,hitKind){
     if(dmg>0){
       if(q!==p&&q.facing!==p.facing)dmg-=dmg>>3;
       if(p.powerUp&&q.team!==p.team)dmg*=2; // 台版文字：威力加倍（不加倍自己/隊友）
-      if(q.shield&&q!==p){dmg=0;q.shield=false;sfx(17);b.msg=q.name+' 護盾完全抵擋！';} // 第十二輪台版證實：護盾全擋1次傷害事件+播17（VA 0x49b091），非減半；立即消耗為簡化明標
+      if(q.shield&&q!==p){dmg=0;q.shield=false;sfx(17);b.msg=q.name+' 護盾完全抵擋！';b.msgHold=2.5;} // 第十六輪M-04 // 第十二輪台版證實：護盾全擋1次傷害事件+播17（VA 0x49b091），非減半；立即消耗為簡化明標
       q.hp-=dmg;if(q!==p&&q.team!==p.team)p.damageDealt+=dmg; // 第十二輪友傷不計結算傷害
       if(q!==p)anyHit=true;
-      if(q.hp<=0){q.hp=0;q.alive=false;b.msg=q.name+' 被擊沉！';sfx(61);}
+      if(q.hp<=0){q.hp=0;q.alive=false;b.msg=q.name+' 被擊沉！';b.msgHold=2.5;sfx(61);} // 第十六輪M-04
       // 妨礙道具命中效果（C15四個獨立待發旗標可並存；C16命中計數設5，韓版證據，單位回合推定）
       if(q.team!==p.team&&p.pending){
         if(p.pending[8])q.noMove=5;
@@ -575,13 +576,17 @@ function explode(b,x,y,step,hitTarget,hitKind){
   if(p.teleport){const tx=clamp(x,40,WORLD.w-40);let ty=clamp(y,30,WORLD.h-30);while(terrainAt(b,tx,ty)&&ty>30)ty-=4; // B27 先 clamp 再查地形
     if(!terrainAt(b,tx,ty)){p.x=tx;p.y=ty;checkCloseFight(p);}} // C24落點修正未解模擬明標，落地查close
   p.pending={};p.powerUp=false;p.ultra=false;p.obstacle=false;p.teleport=false;p.vert=0; // B07 待發旗標第一發後全清（雙發共用與否未解，模擬明標）
-  b.torp=null;if(!b.over){b.phase='boom';b.waitT=0.6;} // 第十二輪：teleport近身殺最後敵人後不覆寫over回aim再射
+  const noWait=b.torp&&b.torp.noBoomWait;b.torp=null;
+  if(!b.over){b.phase='boom';b.waitT=noWait?0:0.6;} // 第十二輪不覆寫over；第十六輪地雷/傳送waitT=0立即回操作（倒數恢復）
 }
 function useItem(p,idx){
   const b=battle;if(!b||b.over||!itemMode||!p.alive||b.current!==p||b.phase!=='aim'||idx<0||idx>=p.items.length)return false; // 第十二輪useItem本體守衛 phase/over
   const peekId=p.items[idx];if(!Number.isInteger(peekId)||peekId<1||peekId>18)return false; // 無效id不消耗不擲錯
-  if(p.shots<=0&&[1,6,8,9,10,11,14,15,16,18].includes(peekId)){b.msg='已發射，待發類道具本回合無效，未消耗';return false;} // 第十二輪射後倒數用待發道具不浪費
-  const id=p.items.splice(idx,1)[0];sfx(2);sfx(21); // 第九輪道具效果生效音（證實）
+  if(p.itemUsed){b.msg='本回合已用過道具（原版一回合一個）';b.msgHold=2.5;return false;} // 第十六輪台版證實0x4cd1a0
+  if(p.shots<=0&&[1,6,8,9,10,11,14,15,16,18].includes(peekId)){b.msg='已發射，待發類道具本回合無效，未消耗';b.msgHold=2.5;return false;} // 第十二輪不浪費；第十六輪M-04訊息保留
+  if(peekId===5&&(p.shots>=2||p.vert||p.teleport)){b.msg='連續發射已達上限或與垂直/傳送衝突，未消耗';b.msgHold=2.5;return false;} // 第十六輪B-12浪費組合擋下
+  if([6,9,18].includes(peekId)&&(p.vert||p.teleport)){b.msg='已設定垂直/傳送發射，未消耗';b.msgHold=2.5;return false;} // 第十六輪B-12重複設定擋下
+  const id=p.items.splice(idx,1)[0];p.itemUsed=true;sfx(2);sfx(21); // 第九輪道具音；第十六輪一回合一個
   if(!p.ai&&!b.auto){const ci=carry.indexOf(id);if(ci>=0){carry.splice(ci,1);saveMeta();}} // 第八輪：玩家道具用掉即消耗（單機模擬明標）
   const spec=SUBS[p.type];
   switch(id){
@@ -601,7 +606,7 @@ function useItem(p,idx){
     case 17:p.closeDmg+=50;break; // CLOSE FIGHTING inst+0x1f8+=50（韓/日證實）
     case 18:p.teleport=true;p.shots=Math.min(p.shots||0,1);break; // TELEPORT發射次數封頂1（證實）
   }
-  if(!p.ai)b.autoEndT=0; // 第十輪：射後用道具視為仍在操作，取消自動交棒
+  if(!p.ai&&p.shots<=0)b.autoEndT=4; // 第十六輪B-02：射後用道具視為操作，閒置重計4秒（非永久取消）
   b.msg=p.name+' 使用 '+ITEMS[id-1].name;
   p.turnExtra=(p.turnExtra||0)+ITEM_DELAY_TW[id-1]; // 台版罰時 cs（證實）
   return true;
@@ -642,7 +647,8 @@ function endTurn(force){
   // AI 單發後 phase 永遠停在 boom、waitT 一路負下去（真機「AI 卡住不動」）。
   // 內部交棒（boom 完成/AI 例外/看門狗）傳 force；玩家 SKIP/F3 仍受守衛。
   if(!force&&(b.phase==='firing'||b.phase==='boom'))return;
-  b.charging=false;b.power=0;sfxLoop(36,false);if(force){b.torp=null;b.boom=null;} // 第十二輪force交棒清殘留魚雷/爆炸
+  b.charging=false;b.power=0;sfxLoop(36,false);
+  if(force){b.torp=null;b.boom=null;for(const id of new Set([...SUB_SFX.flight,69,70]))sfxLoop(id,false);} // 第十二輪清殘留；第十六輪B-09停飛行迴圈音
   b.phase='idle';b.aiAnim=null;b.skipQueued=false;b.autoEndT=0;
   nextTurn();
 }
@@ -653,7 +659,10 @@ function endTurn(force){
    期間移動/調瞄準/用道具取消自動交棒，保留原版射後移動（網路參照）。 */
 function requestEndTurn(){
   const b=battle;if(!b||b.over||!b.current||b.current.ai)return;
-  if(b.phase==='firing'||b.phase==='boom'){b.skipQueued=true;b.msg='爆炸後結束回合，交給 AI';return;}
+  if(b.phase==='firing'||b.phase==='boom'){ // 第十六輪B-01：排隊可再按一次取消，不吃DOUBLE第二發
+    b.skipQueued=!b.skipQueued;
+    b.msg=b.skipQueued?(b.current.shots>0?'已排隊：連續發射完後結束回合（再按一次取消）':'爆炸後結束回合，交給 AI（再按一次取消）'):'已取消排隊結束回合';
+    return;}
   endTurn();
 }
 /* ---------- AI（追加設計） ----------
@@ -717,7 +726,9 @@ function aiThink(p){
     return moved;
   };
   if(want!==0)moveToward(want*p.facing,60); // 保留移動量下限60
-  if(!p.alive||!target.alive){p._aiPath=aiPath;p.moveLeft=budget;return null;} // 移動中近身死亡/目標死亡不再發射
+  if(!p.alive){p._aiPath=aiPath;p.moveLeft=budget;return null;} // 自己近身死亡不再發射
+  if(!target.alive){const alt=enemies.find(q=>q.alive); // 第十六輪B-08：目標被撞沉改選其他敵人，不整回合放棄
+    if(!alt){p._aiPath=aiPath;p.moveLeft=budget;return null;} target=alt;p.facing=target.x>=p.x?1:-1;}
   // 搜尋彈道：只用估計值（目標位置/洋流皆帶誤差，不全知）；網格粗細與評估噪聲依難度
   const s=SUBS[p.type],lim=s.aimYlim;
   const trueVec=b.currentVec,cf=1+gauss()*D.curErr;
@@ -761,7 +772,8 @@ function aiThink(p){
   }
   aiPath.push([p.x,p.y]);p._aiPath=aiPath;
   p.moveLeft=budget;
-  if(!p.alive||!target.alive)return null;
+  if(!p.alive)return null;
+  if(!target.alive){const alt=enemies.find(q=>q.alive);if(!alt)return null;target=alt;best=doSearch(target);if(!best)return null;} // 第十六輪B-08換位時目標死亡同法改選重搜
   p.facing=target.x>=p.x?1:-1;
   if(best){
     const distF=clamp(0.65+dist/1100,0.65,1.6); // 距離越遠偏差越大（像真人）
@@ -964,13 +976,14 @@ function updateBattle(dt){
     if(b.waitT<=0){
       if(checkOver())return;
       const p=b.current;
-      if(p&&!p.ai&&b.skipQueued){b.skipQueued=false;endTurn(true);} // 第十輪：飛行/爆炸中按的結束回合，爆炸後交棒
-      else if(p&&p.shots>0&&p.alive&&b.timer>0){b.phase='aim';b.msg=p.name+' 連續發射！'; // B21 逾時不連射
+      if(p&&!p.alive){endTurn(true);} // 第十六輪B-10：當前艇已沉直接交棒，不閃一幀死者aim
+      else if(p&&p.shots>0&&b.timer>0){b.phase='aim';b.msg=p.name+' 連續發射！（或按結束回合）'; // B21逾時不連射；第十六輪B-01排隊保留至最後一發後、M-05提示
         if(p.ai)aiAct(p);
-      }else if(p&&p.ai)endTurn(true); // 第九輪：boom 交棒須 force，否則被守衛擋下永遠卡住
+      }else if(p&&!p.ai&&b.skipQueued){b.skipQueued=false;endTurn(true);} // 第十輪排隊交棒（第十六輪改在連續發射之後）
+      else if(p&&p.ai)endTurn(true); // 第九輪：boom 交棒須 force，否則被守衛擋下永遠卡住
       else if(b.timer<=0)endTurn(true); // C21計時牆鐘，飛行期間逾時射完即結束
-      else{b.phase='aim';if(p)centerCam(p); // 玩家射完仍可移動（網路參照）；第十輪：無操作4秒自動交給 AI，移動可取消
-        if(p&&p.shots<=0){b.autoEndT=4;b.msg='已發射：綠色倒數繼續，可移動躲避';}} // 第十五輪提示分清：綠色25秒為原版回合倒數（射後恢復、正常），4秒自動交棒為單機追加
+      else{b.phase='aim';if(p)centerCam(p); // 玩家射完仍可移動（原版證實）；無操作4秒自動交給 AI（單機追加）
+        if(p&&p.shots<=0){b.autoEndT=4;if(!(b.msgHold>0))b.msg='已發射，仍是你的回合：可移動躲避；停手4秒自動交給 AI';}} // 第十六輪M-02第一幀即併入4秒說明、M-04事件訊息不覆寫
     }
     return;
   }
@@ -998,14 +1011,18 @@ function updateBattle(dt){
     aiAct(p);
     return;
   }
-  if(b.autoEndT>0){ // 第十輪：射完無操作自動交棒倒數
+  if(b.msgHold>0)b.msgHold-=dt; // 第十六輪M-04：事件訊息保留顯示，不被倒數逐幀覆寫
+  if(b.autoEndT>0){ // 射完自動交棒（單機追加）：第十六輪B-02改閒置重計，操作重設4秒、停手4秒交棒
     const acting=b.charging||keys.ArrowLeft||keys.ArrowRight||keys.ArrowUp||keys.ArrowDown
       ||keys.Insert||keys.Delete||keys.Home||keys.End||keys.PageUp||keys.PageDown
       ||moveLatch.x||moveLatch.y||aimLatch.length||Object.values(touchAim).some(Boolean);
-    if(acting){b.autoEndT=0;b.msg='你的回合：綠色倒數到0或按結束回合交給 AI';}
+    if(acting){b.autoEndT=4;if(!(b.msgHold>0))b.msg='仍是你的回合（可移動）；停手4秒自動交給 AI，或按結束回合';}
     else{b.autoEndT-=dt;
       if(b.autoEndT<=0){b.msg='交給 AI';endTurn(true);return;}
-      b.msg='綠色倒數繼續（可移動）；'+Math.ceil(b.autoEndT)+' 秒後自動交給 AI';}
+      const timerReal=b.timer/(p.quickEff?2:1); // 第十六輪M-01/B-07：顯示兩倒數較小者，QUICK TIME綠色2倍速
+      if(!(b.msgHold>0))b.msg=timerReal<b.autoEndT
+        ?'仍是你的回合（可移動）；綠色倒數 '+Math.ceil(timerReal)+' 秒後歸零交給 AI'
+        :'仍是你的回合（可移動）；停手 '+Math.ceil(b.autoEndT)+' 秒後自動交給 AI';}
   }
   // 玩家移動（每步扣2，證實；C02固定邏輯tick 32/s韓版證據、台版tick率推定明標，不隨幀率變速）
   let mx=0,my=0;
@@ -1018,7 +1035,7 @@ function updateBattle(dt){
   moveLatch.x=0;moveLatch.y=0;
   if(mx)p.facing=mx; // B29 貼牆按方向鍵也轉向
   for(let ti=0;ti<ticks;ti++){
-    if(!p.alive)break;
+    if(!p.alive||b.over)break; // 第十六輪B-11判勝後同幀不再移動/調瞄準
     if((mx||my)&&p.moveLeft>=2){
       const step=(mx&&my)?1:2;
       const nx=p.x+mx*step,ny=p.y+my*step;
@@ -1149,15 +1166,15 @@ function onClick(x,y){
       const on=slots.filter(s=>s.on);
       if(on.length<2){roomMsg='至少需要 2 艘潛艇';return;}
       if(new Set(on.map(s=>s.team)).size<2){roomMsg='至少需要兩個隊伍';return;}
-      if(roomMsg==='載入戰鬥素材中…')return; // 防連點重複開戰
+      if(startingBattle)return; // 第十六輪B-13獨立開戰鎖，不借roomMsg
       // 背景續載未完時，先等本場必需圖（地圖＋出賽潛艇＋HUD）再開戰，不卡首屏
       const mapId=mapSel===0?irnd(1,9):mapSel;
       const need=['hud','hud_top','map'+mapId+'_bg','map'+mapId+'_terrain'];
       carry.forEach(id=>need.push('item'+String(id-1).padStart(2,'0')+'_icon'));
       if(on.some(sl=>sl.type<0))for(let t=0;t<14;t++){const p='sub'+String(t).padStart(2,'0');need.push(p+'_idle',p+'_torp',p+'_boom',p+'_face',p+'_gray');} // 第八輪：隨機艇全型確保
       on.forEach(sl=>{if(sl.type<0)return;const p='sub'+String(sl.type).padStart(2,'0');need.push(p+'_idle',p+'_torp',p+'_boom',p+'_face',p+'_gray');}); // 隨機艇開戰才抽，圖走背景載入
-      roomMsg='載入戰鬥素材中…';
-      ensureImages(need).then(()=>{roomMsg='';const on2=slots.filter(s=>s.on);
+      roomMsg='載入戰鬥素材中…';startingBattle=true;
+      ensureImages(need).then(()=>{startingBattle=false;roomMsg='';const on2=slots.filter(s=>s.on);
         if(screen!=='room')return;
         if(on2.length<2||new Set(on2.map(s=>s.team)).size<2){roomMsg='隊伍設定已變更，無法開戰';return;}
         startBattle(false,mapId);}); // 第八輪：等待期間離開/改設定不強制開戰
@@ -1203,8 +1220,8 @@ function onClick(x,y){
       if(b.current&&!b.current.ai&&b.phase==='aim')useItem(b.current,i);
       return;
     }
-    if(b.current&&!b.current.ai&&hit(x,y,220,WORLD.viewH,62,20,4,6)){b.current.aim=[0,0,0];return;} // UI-C08 RESET
-    if(b.current&&!b.current.ai&&hit(x,y,423,WORLD.viewH,53,20,4,6)){requestEndTurn();return;} // SKIP（第十輪排隊）
+    if(b.current&&!b.current.ai&&b.phase==='aim'&&hit(x,y,220,WORLD.viewH+4,62,16,4,4)){b.current.aim=[0,0,0];if(b.current.shots<=0)b.autoEndT=4;return;} // RESET第十六輪M-09限aim、B-04重計、M-08熱區對齊標籤
+    if(b.current&&!b.current.ai&&hit(x,y,423,WORLD.viewH+4,53,16,4,4)){requestEndTurn();return;} // SKIP第十六輪M-08熱區不侵軌跡面板
     if(hit(x,y,584,WORLD.viewH+107,37,19,4,6)){go('lobby');return;} // 第十三輪 EXIT 標籤 (588,460)（VA 0x45073a 離開；單機回大廳）
     // 點畫面置中/捲動
     if(y<WORLD.viewH){b.camX=clamp(b.camX+x-320,0,WORLD.w-640);b.camY=clamp(b.camY+y-160,0,WORLD.h-WORLD.viewH);}
@@ -1237,7 +1254,7 @@ document.addEventListener('keydown',e=>{
   if(e.repeat&&['Digit1','Digit2','Digit3','Digit4','F3','Backspace','Space'].includes(e.code))return; // 第九輪：按住不連續用道具/跳回合
   if(e.code==='F1'){e.preventDefault();showHelp=!showHelp;if(showHelp&&battle){battle.charging=false;battle.power=0;}return;}
   if(e.code==='Escape'){e.preventDefault();
-    if(showHelp){showHelp=false;return;}
+    if(showHelp){keys[e.code]=false;return;} // 第十六輪M-10：說明下除F1/Esc/點擊外按鍵不關說明、不殘留
     if(screen==='battle'){go('lobby');return;} // 第八輪：戰鬥可離開（追加）
     if(screen==='result')go('lobby');else if(screen==='room'||screen==='shop')go(screen==='shop'?shopFrom:'lobby'); // 第十二輪結算Esc可退
     else if(screen==='lobby')go('server');else if(screen==='server')go('title');
@@ -1248,7 +1265,7 @@ document.addEventListener('keydown',e=>{
   if(screen==='battle'&&battle){
     const b=battle,p=b.current;
     if(e.code==='F3'){e.preventDefault();if(p&&!p.ai)requestEndTurn();return;}
-    if(e.code==='Backspace'&&p&&!p.ai&&b.phase==='aim'){p.aim=[0,0,0];return;} // 第十二輪飛行中不重置瞄準
+    if(e.code==='Backspace'&&p&&!p.ai&&b.phase==='aim'){p.aim=[0,0,0];if(p.shots<=0)b.autoEndT=4;return;} // 第十二輪限aim；第十六輪B-04重計
     if(p&&!p.ai&&b.phase==='aim'){
       if(e.code==='Space'&&!b.charging&&p.shots>0){b.charging=true;b.power=0;} // 第十一輪：shots=0 不得再蓄力
       if(['Digit1','Digit2','Digit3','Digit4'].includes(e.code))useItem(p,+e.code.slice(-1)-1);
@@ -1274,7 +1291,7 @@ document.querySelectorAll('#touch button[data-k]').forEach(btn=>{
       btn.classList.add('on');buzz(12);
       if(k.startsWith('item')){const b=battle;if(b&&b.current&&!b.current.ai&&b.phase==='aim')useItem(b.current,+k.slice(4));} // 第八輪：道具1-4各自可用
       else if(k==='skip'){requestEndTurn();} // 第十輪：飛行/爆炸中排隊交棒
-      else{touchAim[k]=true;aimLatch.push(k);}
+      else{const b=battle;if(b&&b.current&&!b.current.ai&&b.phase==='aim'){touchAim[k]=true;aimLatch.push(k);}} // 第十六輪B-05瞄準鈕phase守衛，不跨phase殘留
     }
     active.add(e.pointerId);
   };
@@ -1335,7 +1352,7 @@ let joyResetFn=null;
   };
   joyResetFn=()=>{activeId=null;originX=0;originY=0;joyState.active=false;knob.style.transform='';apply(0,0);};
   joy.addEventListener('pointerdown',e=>{
-    e.preventDefault();/*第九輪:戰鬥控制不吃換頁幽靈鎖*/unlockAudio();
+    e.preventDefault();if(showHelp)return;/*第九輪幽靈鎖；第十六輪B-06說明下搖桿不可操作*/unlockAudio();
     if(activeId!==null)return; // 第二指不劫持
     activeId=e.pointerId;joyState.active=true;
     const r=joy.getBoundingClientRect();
@@ -1355,8 +1372,9 @@ let joyResetFn=null;
 const fireBtn=$('fireBtn'),fireActive=new Set();
 fireBtn.addEventListener('pointerdown',e=>{e.preventDefault();if(showHelp)return;unlockAudio(); // 第十二輪說明下發射鈕不可蓄力
   try{fireBtn.setPointerCapture(e.pointerId);}catch(err){}
-  if(fireActive.size===0){fireBtn.classList.add('on');buzz(15);
-    const b=battle;if(b&&b.current&&!b.current.ai&&b.phase==='aim'&&b.current.shots>0){b.charging=true;b.power=0;}} // 第十一輪：倒數內發射鈕鎖定
+  if(fireActive.size===0){const b=battle;
+    if(b&&b.current&&!b.current.ai&&b.phase==='aim'&&b.current.shots>0){fireBtn.classList.add('on');buzz(15);b.charging=true;b.power=0;} // 第十一輪鎖定防多射
+    else if(b&&b.current&&!b.current.ai&&b.phase==='aim'&&b.current.shots<=0){b.msg='本回合已發射完：可移動，停手4秒自動交給 AI，或按結束回合';b.msgHold=2.5;buzz(8);}} // 第十六輪M-06鎖定給提示不亮燈
   fireActive.add(e.pointerId);});
 const fireUp=e=>{e.preventDefault();fireActive.delete(e.pointerId);
   if(fireActive.size>0)return;
@@ -1499,8 +1517,12 @@ function loop(now){
   else if(screen==='battle'){updateBattle(dt);drawBattle();}
   else if(screen==='result')drawResult();
   syncTouchPages(false);
-  {const sb=document.querySelector('#touch button[data-k="skip"]'); // 第十輪：玩家射完時結束回合鈕高亮提示交棒
-   if(sb)sb.classList.toggle('urgent',!!(screen==='battle'&&battle&&battle.current&&!battle.current.ai&&battle.phase==='aim'&&(battle.current.shots||0)<=0));}
+  {const sb=document.querySelector('#touch button[data-k="skip"]'); // 第十輪高亮；第十六輪M-07飛行/爆炸可排隊亦高亮、已排隊另標
+   const myTurn=screen==='battle'&&battle&&battle.current&&!battle.current.ai;
+   if(sb){sb.classList.toggle('urgent',!!(myTurn&&((battle.phase==='aim'&&(battle.current.shots||0)<=0)||battle.phase==='firing'||battle.phase==='boom')));
+     sb.classList.toggle('queued',!!(myTurn&&battle.skipQueued));}
+   const fb=document.getElementById('fireBtn'); // 第十六輪M-06發射鈕鎖定視覺
+   if(fb)fb.classList.toggle('locked',!(myTurn&&battle.phase==='aim'&&(battle.current.shots||0)>0));}
   if(battle&&screen==='battle'){ // 第八輪 B40：說明期間不計 delay
     if(showHelp&&!battle._helpSince)battle._helpSince=now;
     if(!showHelp&&battle._helpSince){if(battle.turnStart)battle.turnStart+=now-battle._helpSince;battle._helpSince=0;}
@@ -1508,7 +1530,7 @@ function loop(now){
   if(showHelp){
     img('help',0,0,640,480,true);
     box(120,285,340,34,'rgba(0,30,60,.92)','#9fe3ff'); // UI-C20避數字鍵圖
-    text('單機版無伺服器：所有房間對手皆 AI 機器人；點畫面關閉',290,302,13,'#ffe95e','center',true); // 第九輪揭露
+    text('單機版無伺服器：對手皆AI；原版射後仍可移動，停手4秒自動交棒為單機追加',290,302,12,'#ffe95e','center',true); // 第九輪揭露；第十六輪D-01追加明標
     if(screen==='battle')btn(250,340,140,34,'離開戰鬥回大廳',false,13); // 第八輪追加出口
   }
 }
@@ -1522,6 +1544,7 @@ window.__BM={
   go,startBattle,ensureImages,useItem,ITEMS,SUBS,audioState,stopAllAudio,syncTouchPages,pageDefs,joyState,keys,
   ROOMS,AI_DIFF,get roomName(){return roomName;},get slots(){return slots;},
   aiThink,simulateShot,explode,currentFromR,firePoints, // 第十四輪：命中率量化採樣用測試掛鉤
+  updateBattle,endTurn,requestEndTurn,nextTurn,checkOver,fire, // 第十六輪：回合交棒500+項步進檢查用測試掛鉤（不影響玩法）
   setMap(m){mapSel=m;},setAiLevel(n){aiLevel=n;},get aiLevel(){return aiLevel;},setSlots(cfg){cfg.forEach((c,i)=>Object.assign(slots[i],c));},
   login(){loginDone=true;$('loginPw').value='';$('loginId').style.display=$('loginPw').style.display=$('loginOkBtn').style.display='none';},
   click:onClick,

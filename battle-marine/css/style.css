@@ -18,6 +18,8 @@ html,body{margin:0;padding:0;background:#02121f;color:#dff4ff;font-family:"Micro
 #touch button{background:rgba(0,70,115,.82);color:#e8f8ff;border:2px solid rgba(150,225,255,.85);font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;padding:0}
 #touch button.on,#touch button:active{background:rgba(0,150,215,.92);transform:scale(.94);filter:brightness(1.25)}
 #touch button.urgent{background:rgba(200,60,40,.94);border-color:#ffe95e;color:#fff} /* 第十輪：射完提示按結束回合交給 AI */
+#touch button.queued{outline:3px dashed #ffe95e;outline-offset:-6px} /* 第十六輪M-07：已排隊結束回合狀態 */
+#fireBtn.locked{filter:grayscale(.85) brightness(.62);opacity:.72} /* 第十六輪M-06：已發射完發射鈕鎖定視覺 */
 /* 圓形虛擬搖桿（第六輪追加，比照 PC原人：圓形底座＋搖桿頭跟手、放開回中） */
 #joy{position:relative;flex:none;border-radius:50%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   background:radial-gradient(circle,rgba(0,70,115,.55) 0 58%,rgba(0,45,80,.85) 60% 100%);
