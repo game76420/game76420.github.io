@@ -163,7 +163,7 @@ function tick(){
     syncDefaultGeom();syncStretch();
   }catch(e){if(window.console)console.warn("[v174-a]",e);}
 }
-setInterval(tick,200);
+setInterval(function(){if(window.__v177Gate('tick174',450,200))tick();},200);/*v177效能節流*/
 if(document.readyState!=="loading")tick();
 else document.addEventListener("DOMContentLoaded",tick);
 window.__v174a={captionFor:captionFor,CROP:CROP};

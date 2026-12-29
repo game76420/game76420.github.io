@@ -34,7 +34,7 @@ function scanHrSingle(){
  if(ad&&typeof G!=="undefined"&&G){if(G._recruitAt)ad.style.display="none";else if(ad.style.display==="none")ad.style.display="";} /* 0x4c2820-0x4c2835 Visible=倒數byte==0;v169 D清除後還原 */
 }
 safe(function(){new MutationObserver(scanHrSingle).observe(document.body,{childList:true,subtree:true});});
-setInterval(scanHrSingle,700);
+setInterval(function(){if(window.__v177Gate('scan150',1400,700))scanHrSingle();},700);/*v177效能節流*/
 
 /* 1-4,6 人事通知型單鈕共用機制；逐觸發點證據見登錄。 */
 if(typeof showExpertSpeech==="function"){

@@ -1,3 +1,7 @@
+/* v177 效能適配(HTML適配,非原版規則):粗指標判定快取+非關鍵輪詢節流閘門+計數;不改規則/畫面/數值 */
+window.__perf177={morphCalls:0,morphNodes:0,chromeFast:0,chromeFull:0,htmlSync:0,htmlSyncSkip:0,mirrorSync:0,liveSkip:0,syncAllSkip:0,drawMsEma:0,drawCalls:0};
+window.__v177Coarse=(function(){try{var mq=matchMedia("(pointer:coarse)");return function(){return mq.matches;};}catch(e){return function(){return false;};}})();
+window.__v177Gate=(function(){var last={};return function(key,coarseMs,fineMs){try{if(document.visibilityState==="hidden")return false;}catch(e){}var now=Date.now(),ms=window.__v177Coarse()?coarseMs:fineMs;if(last[key]&&now-last[key]<ms)return false;last[key]=now;return true;};})();
 function _repairField(o,k,fb){if(!o||typeof o!=="object")return fb;try{return o[k];}catch(e){try{Object.defineProperty(o,k,{value:fb,enumerable:true,writable:true,configurable:true});}catch(_){}return fb;}}
 function _safeRead(o,k,fb){try{return o?o[k]:fb;}catch(e){return fb;}}
 function _cashNorm(v){v=numStrict(v)==null?v:Math.trunc(numStrict(v));if(v===Infinity)return 1e12;if(v===-Infinity)return-1e12;const n=numStrict(v);return n==null?0:clamp(n,-1e12,1e12);}

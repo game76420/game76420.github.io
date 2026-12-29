@@ -498,6 +498,6 @@ function scan153(){
 safe(function(){
  new MutationObserver(scan153).observe(document.body,{childList:true,subtree:true});
 });
-setInterval(scan153,700);
+setInterval(function(){if(window.__v177Gate('scan153',1400,700))scan153();},700);/*v177效能節流*/
 window._v153City={rankOrig:rankOrig,fixSellCheck:fixSellCheck,scan:scan153};
 })();

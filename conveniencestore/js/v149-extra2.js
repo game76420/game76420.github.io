@@ -207,5 +207,5 @@ try{
   new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
 }catch(e){}
 queue();
-setInterval(queue,700);
+setInterval(function(){if(window.__v177Gate('q149',1400,700))queue();},700);/*v177效能節流*/
 })();

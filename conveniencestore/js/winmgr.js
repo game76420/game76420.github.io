@@ -1025,7 +1025,7 @@ document.addEventListener("click",function(e){
       clampFrame();syncMirror();_winDockLayout();/*v166 最小化停靠依新視口重排*/
     });
     syncChrome();syncMirror();
-    setInterval(function(){syncChrome();},400);
+    setInterval(function(){if(window.__v177Gate('winChrome',900,400))syncChrome();},400);/*v177效能節流*/
     /* draw 後同步標題/鏡像層歸屬（不改場景渲染本身） */
     if(typeof draw==="function"&&!draw._v154Mdi){
       var _d0=draw;

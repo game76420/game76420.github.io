@@ -117,7 +117,7 @@ if(typeof MutationObserver!=="undefined"){
   var _mo155=new MutationObserver(function(){safe(syncWindowMenu155);});
   safe(function(){_mo155.observe(document.body,{childList:true,subtree:true});});
 }
-setInterval(function(){safe(syncWindowMenu155);},400);
+setInterval(function(){if(window.__v177Gate('winMenu155',900,400))safe(syncWindowMenu155);},400);/*v177效能節流*/
 document.addEventListener("click",function(){setTimeout(function(){safe(syncWindowMenu155);},0);},true);
 
 /* E14 Cascade 0x4104f4 / E15 Tile 0x4104fc / E13 MinimizeAll 0x410504：

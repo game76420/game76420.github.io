@@ -587,6 +587,6 @@ if(typeof MutationObserver!=="undefined"){
  var _mo=new MutationObserver(function(){safe(tick154);});
  safe(function(){_mo.observe(document.body,{childList:true,subtree:true});});
 }
-setInterval(tick154,600);
+setInterval(function(){if(window.__v177Gate('tick154',1200,600))tick154();},600);/*v177效能節流*/
 safe(tick154);
 })();
