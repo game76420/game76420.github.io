@@ -15,13 +15,13 @@
   <label class="bm-check"><input type="checkbox" id="cheatInvincible"> 無敵不受傷<span>碰怪物不扣血不擊退；即死地形／掉出畫面照常死亡</span></label>
   <label class="bm-check"><input type="checkbox" id="cheatInfLives"> 無限命<span>LIVES 不減，死亡重生照常</span></label>
   <label class="bm-check"><input type="checkbox" id="cheatMultiJump"> 連續跳躍<span>空中再按跳可再跳，不限次數；翅膀飛行時不作用</span></label>
-  <div class="bm-note">原版操作：山洞洞口／傳送門要站在洞口按↓蹲下（或蹲走穿過）才會傳送，走過去不會觸發；有翅膀時不能傳送。ENERGY 剩 0 顆心仍存活，再受傷一次才死亡。出口紅綠燈：紅燈走過去沒反應，要先拿本關的工具（第二關在關卡上方高處）出口才變綠燈、走過去過關；每關都要重新拿。原版規則：碰到尖刺／即死地形直接死亡（不扣血、無敵時間與翅膀都擋不住）；熊等大多數怪物血量低於武器傷害，本來就一打就死，蹲下蓄力攻擊傷害×4。</div>
+  <div class="bm-note">原版操作：山洞洞口／傳送門要站在洞口按↓蹲下（或蹲走穿過）才會傳送，走過去不會觸發；有翅膀時不能傳送。ENERGY 剩 0 顆心仍存活，再受傷一次才死亡。出口紅綠燈：紅燈走過去沒反應，要先拿本關的工具（第二關在關卡上方高處）出口才變綠燈、走過去過關；每關都要重新拿。原版規則：碰到尖刺／即死地形直接死亡（不扣血、無敵時間與翅膀都擋不住）；熊等大多數怪物血量低於武器傷害，本來就一打就死，蹲下蓄力攻擊傷害×4。原版 bug 照抄：畫面同時有 16 個分數浮字時，站在靜態食物上會每幀重複拾取刷分、刷食物，直到有浮字消失食物才被吃掉；掉落的動態食物不會重複。浮字槽被擊殺浮字扣到壽命歸零以下時會永久佔槽，刷分可能變成無限刷。</div>
   <div class="bm-sec">物理參數（預設＝原版值，不記住）</div>
   <div id="physList"></div>
   <button id="physResetAll" type="button" class="bm-wide">全部回復原版</button>
   <div class="bm-sec">跳關（保留分數／命數／武器）</div>
   <div id="levelGrid"></div>
-  <div class="bm-note">作弊與物理參數跨關保留；重新整理／重開遊戲全部回復原版預設，不存檔。聲音:AdLib為原版硬體路徑（無音樂、取樣音色以XLAT表近似，待真機聽感確認）；蹲走/跳躍上限為獨立參數（原版各為獨立常數32/48）。</div>
+  <div class="bm-note">作弊與物理參數跨關保留；重新整理／重開遊戲全部回復原版預設，不存檔。聲音:AdLib為原版硬體路徑（無音樂、取樣經OPL total level的XLAT表調變成40階振幅；整體音量為校準值，原版真機可能小聲且隨CPU速度變，待真機聽感確認）；蹲走/跳躍上限為獨立參數（原版各為獨立常數32/48）。</div>
 </div>
 <div id="wrap">
   <div id="topbar">
@@ -47,6 +47,7 @@
 <script src="js/levels.js"></script>
 <script src="js/music_data.js"></script>
 <script src="js/modplayer.js"></script>
+<script src="js/present_data.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

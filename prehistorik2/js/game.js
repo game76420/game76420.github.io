@@ -21,7 +21,9 @@
    'theend', 'gameover', 'map', 'LEVELHI_photo', 'statusbar', 'hud_glyphs',
    // 第十五輪資產：MAP標記sprite457(D119)、mode/password大字型(D078)、
    // 完成率小數字(D104)、MOTIF正確盤B114(D078)
-   'map_marker', 'font_mode', 'font_completion', 'motif_b114']
+   'map_marker', 'font_mode', 'font_completion', 'motif_b114',
+   // 第十六輪資產（研究B）：完成率數字4變體、MENU2尾盤精靈圖集
+   'font_digits', 'sprites_menu2']
     .forEach(function (n) { loadImg(n, 'image/' + n + '.png'); });
   var levelImages = [];
   window.LEVELS.forEach(function (lv, i) {
@@ -48,27 +50,38 @@
   // 9 特定受傷、10 武器2/3。跳躍/落地/傳送/檢查點無音效。
   var audioCtx = null, modPlayer = null, soundOn = true, currentMusic = null;
   var sfxBuffers = {}, currentSfx = null, lastSfx = -1, duckTimer = null;
-  // E017 真AdLib模式（第十五輪）：原版AdLib無MOD音樂，取樣經OPL total
-  // level XLAT表(DS:0xF03)調變、有效取樣率8337.7Hz。JS以WaveShaper
-  // 逐取樣振幅映射近似（OPL包絡/DC保持未模擬，明標近似待真機聽感裁決）。
+  // E017 AdLib模式（第十六輪研究D方案A）：原版只用ch0一顆operator，
+  // 包絡凍結峰值、相位凍結、無FM，輸出解析等於單極查表
+  // y=C*10^(-0.75*TL/20)，TL=XLAT[(sample^0x80)>>1]（DS:0xF03全128項，
+  // 第十五輪表缺尾3項[8,7,7]且10處差1已更正）。JS以WaveShaper做
+  // AC分量(amp(TL)-amp_mid)*SCALE；C採設計意圖≈1校準音量（原版poll
+  // 疑似寫反、真機可能小聲15-25dB且隨CPU變，明標校準值非證實音量）。
+  // 殘餘近似：瀏覽器重取樣平滑零階保持、每128 IRQ雙倍保持缺口未重現、
+  // DC以減中點近似無音效間保持衰減尾。有效取樣率8337.04Hz。
   var ADLIB_XLAT = [63,55,50,47,44,42,40,39,38,36,35,34,33,33,32,31,
     30,30,29,28,28,27,27,26,26,25,25,25,24,24,23,23,
     23,22,22,22,21,21,21,21,20,20,20,20,19,19,19,19,
     18,18,18,18,17,17,17,17,17,16,16,16,16,16,15,15,
-    15,15,15,14,14,14,14,14,14,13,13,13,13,13,13,13,
-    12,12,12,12,12,12,12,12,11,11,11,11,11,11,11,11,
-    10,10,10,10,10,10,10,10,10,9,9,9,9,9,9,9,
-    9,8,8,8,8,8,8,8,8,8,8,7,7];
+    15,15,15,15,14,14,14,14,14,14,13,13,13,13,13,13,
+    13,12,12,12,12,12,12,12,12,11,11,11,11,11,11,11,
+    11,10,10,10,10,10,10,10,10,10,9,9,9,9,9,9,9,
+    9,9,9,8,8,8,8,8,8,8,8,8,8,8,7,7];
+  // SCALE：AC峰值0.2725*SCALE，經a.volume0.25+gain node0.25雙重衰減
+  // （第十六輪Chromium實測MediaElementSource受element volume影響，
+  // RMS比0.250，雙重生效證實）後與SB峰值0.25同級
+  // -> SCALE=0.25/(0.2725*0.0625)≈14.7
+  var ADLIB_SCALE = 14.7;
   var adlibNodes = {}; // idx -> {src, shaper, gain}
   function adlibCurve() {
+    // 研究D方案A：單極amp減中點amp(15)=0.27384得AC分量（第十五輪
+    // sign(x)*amp為自創映射：零交越跳變0.493、負峰值抹除，已更正）
     var curve = new Float32Array(256);
+    var mid = Math.pow(10, -0.75 * 15 / 20);
     for (var i = 0; i < 256; i++) {
       var x = i / 127.5 - 1; // -1..1
       var byte = Math.max(-128, Math.min(127, Math.round(x * 127)));
-      var tl = ADLIB_XLAT[((byte ^ 0x80) >> 1) & 0x7F];
-      var amp = Math.pow(10, -0.75 * tl / 20); // TL每階0.75dB
-      // 原版為DC振幅；JS取有號近似（保留符號）避免直流偏移，明標
-      curve[i] = (x < 0 ? -1 : 1) * amp * 0.9;
+      var tl = ADLIB_XLAT[((byte & 0xFF) ^ 0x80) >> 1];
+      curve[i] = (Math.pow(10, -0.75 * tl / 20) - mid) * ADLIB_SCALE;
     }
     return curve;
   }
@@ -122,7 +135,7 @@
       var a = sfxBuffers[idx];
       a.currentTime = 0;
       if (adlibSpeed) ensureAdlibNode(idx); // E017 XLAT路徑（近似明標）
-      a.playbackRate = adlibSpeed ? 8337.7 / 8403 : 1; // E017有效取樣率
+      a.playbackRate = adlibSpeed ? 8337.04 / 8402.69 : 1; // E017有效取樣率（研究D更正）
       a.volume = 0.25; // 與音樂單聲道 vol64 振幅 0.245 同級（E015）
       currentSfx = a;
       var pr = a.play();
@@ -447,13 +460,24 @@
   var paused = false;
   var mode = 'beginner', modeSel = 0; // 0 beginner / 1 expert（原版 DS:0xB193）
   var score = 0, lives = 2, energy = 3, subEnergy = 5, bonusMask = 0;
-  var toolMask = 0, toolTimer = 0, bonusFlash = 0, next1Up = 250000;
+  var toolMask = 0, toolTimer = 0, bonusFlash = 0, next1UpCount = 0;
   var foodInv = new Array(110).fill(0); // 食物庫存 DS:0x6C0E，過關結算
   var foodCollected = 0, secretsFound = 0;
   // 完成率計數（0x2A70/72/74/76，D105）
   var compSecretTotal = 0, compSecretFound = 0;
   var compFoodTotal = 0, compFoodFound = 0, clearFoodCount = 0;
   var menuIdle = 0; // MENU閒置：27EC>=270單位≈360邏輯幀進demo（D077/R7）
+  // MOTIF捲動（研究B §4a）：每vblank視窗左移4px=背景右移；垂直正弦積分
+  var motifH = 0, motifY = 0, motifPhase = 2, motifAcc = 0;
+  function resetMotif() { motifH = 0; motifY = 0; motifPhase = 2; motifAcc = 0; }
+  function stepMotif() { // mode/password每邏輯幀推進vblank累積器（70Hz模式常數）
+    motifAcc += 70 * (adlibSpeed ? STEP_ADLIB : STEP_MS) / 1000;
+    while (motifAcc >= 1) {
+      motifAcc--; motifH -= 4;
+      motifPhase = (motifPhase + 1) & 0xFF;
+      motifY = (motifY + (SIN_TABLE[motifPhase] >> 4)) % 200; // sar積分、週期漂移-127
+    }
+  }
   // 27EC計數模型（R10）：timer tick約18.21Hz（SB）/16.41Hz（AdLib），
   // 邏輯幀24.275/21.882Hz，兩模式每邏輯幀皆約+0.75單位
   var tick27EC = 0;
@@ -543,6 +567,8 @@
   }
   function setState(s) {
     state = s; stateTime = 0;
+    if (s === 'mode' || s === 'password') resetMotif(); // 每畫面重置（0x99AF）
+    if (s === 'present') initPresent();
     document.body.dataset.state = s;
     pressed = {}; // 只清邊緣；按住狀態跨狀態保留（原版鍵盤陣列不清除）
     renderMenuTouch();
@@ -630,7 +656,7 @@
   function startModeSelect() { setState('mode'); } // 保留上次 modeSel（D079，B193 殘值）
   function startGame(m, startLevel) {
     mode = m;
-    // 開局不清 score/foodInv/next1Up（D083，0x334；僅 lives/bonus/tool/weapon）
+    // 開局不清 score/foodInv/next1UpCount(DS:0x6C08)（D083，0x334；僅 lives/bonus/tool/weapon）
     lives = 2; energy = 3; subEnergy = 0;
     bonusMask = 0; toolMask = 0; toolTimer = 0; bonusFlash = 0;
     modeSel = m === 'expert' ? 1 : 0;
@@ -796,6 +822,8 @@
 
   // ---------------- 關卡狀態 ----------------
   var lv = null, camX = 0, camY = 0, frame = 0, hScroll = 0;
+  var frameSuppressInc = false; // update內loadLevel當幀不遞增（新關首幀讀0）
+  var updating = false;
   // 第九輪相機狀態（0x5844-0x59B8）：behavior 可變（gate 清除）、
   // gate byte6 凍結、垂直/水平鎖存與錨點
   var behState = 0, scrollFreeze = 0, vLatch = 0, vAnchor = 0, hLatch = 0;
@@ -806,7 +834,7 @@
   var hasLighter = false, darkness = 0, darknessTarget = 0, shake = 0;
   var secretState = {}, secretCooldown = 0, gateWindow = 0;
   var shiftingState = [], type10Rot = 0, type0Alt = 1;
-  var clearDest = null, clearQueue = [], clearFoods = [], clearFoodTimer = 0, clearDone = false;
+  var clearDest = null, clearQueue = [], clearFoods = [], clearDone = false;
   var clearScan = 110; // 結算round-robin掃描（D037）
   var clearSecret = false, clearAnim = null;
   var windForce = 0, windStage = 0; // LEVEL G風力（A019，僅idx15指標非終止）
@@ -859,15 +887,20 @@
     }
     checkpoint = preserve && checkpoint ? checkpoint : null;
     levelTimer = 0; windForce = 0; windStage = 0; secretTileCell = null;
-    // 載入清除（0x5425清6BC0..6C07 + 0x3E8-0x402）：frame(B016)、
-    // type0Alt/type10Rot(B020)、RNG2重播種+風粒子填表512抽(R3/C109；
-    // 原版填表在種子重置前、取前關累積狀態，JS先填表後重播種等效序列)
-    frame = 0; type0Alt = 1; type10Rot = 0;
+    // 載入清除（0x5425清6BC0..6C07 + 0x3E8-0x402）：frame載入清零、
+    // 首幀更新讀0繪製後1（研究C §5.1相位靜態可定）；type0Alt重置。
+    // RNG2路徑分流（研究C §5.3）：正常進關填表512抽後重播種、
+    // type10Rot=0；死亡還原（preserve.death）只填表不重播種、
+    // type10Rot保留（還原後RNG2自填表後狀態續行）。
+    frame = 0; frameSuppressInc = updating; type0Alt = 1;
+    if (!(preserve && preserve.death)) type10Rot = 0;
     for (var wi = 0; wi < 256; wi++)
       windSlots[wi] = (rng2() << 8) | rng2();
-    rng2State = [0x05, 0x22, 0x86, 0x8D, 0xE5];
+    if (!(preserve && preserve.death))
+      rng2State = [0x05, 0x22, 0x86, 0x8D, 0xE5];
     windPixels = []; chainDots = []; trailDots = [];
-    popups = []; projectiles = []; particles = [];
+    popups = []; lastPopup = null; // A33A模型適配：清槽同步清參照（研究A §3.1）
+    projectiles = []; particles = [];
     secretState = (preserve && preserve.secretState) || {};
     secretCooldown = 0; gateWindow = 0;
     energy = 3; subEnergy = 0; // 每關 energy=3、subEnergy 清 0（0x5425/0x5496）
@@ -1041,9 +1074,10 @@
     camX -= 16; return true;
   }
   // C071負距離步長表DS:0x7862..0x78C1（表前96位元組，索引dist+96）；
-  // 僅強制上捲分支可達dist[-96,-1]，尾端0/70/121照原版（次像素byte
-  // 溢位畫面錯亂不重現、淨位移等效，明標）。R2：前景副表/2DF0在
-  // 386+與主表同表，舊vStepAlt/viewHasForeground死碼已刪。
+  // 僅強制上捲分支可達dist[-96,-1]，尾端0/70/121照原版。維持淨位移
+  // 不照抄次像素byte溢位（研究C §4裁決建議A案：溢位屬未定義行為、
+  // 畫面依賴VGA頁面殘留不可驗證；B案夾一步sub+16待張書維裁決明標）。
+  // R2：前景副表/2DF0在386+與主表同表，舊死碼已刪。
   var VSTEP_PRE = [
     28,16,16,49,16,59,16,48,28,34,32,27,32,50,40,33,
     32,40,20,21,16,32,16,31,16,30,24,28,40,32,20,30,
@@ -1215,17 +1249,23 @@
     }
     return false;
   }
-  function addScore(v) {
-    score += v;
-    while (score >= next1Up) {
-      next1Up += 250000;
-      lives = Math.min(99, lives + 1);
-      if (player) addPopupSprite(227, player.x, player.y); // A119
-    }
+  // D032（第十六輪，張書維裁決滿槽刷分bug照原版複製）：分數32-bit
+  // 內部值回繞（顯示x10，mod 42949672960）；1UP不在加分當下即時給，
+  // 延後幀尾HUD點check1Up（0x47A3）一次檢查、單一popup227嘗試，
+  // 在食物/擊殺popup之後搶槽（研究A §5.3）。
+  function addScore(v) { score = (score + v) % 42949672960; }
+  function check1Up() { // play步進幀尾呼叫一次（0x454->0x47A3）
+    var q = Math.floor(score / 250000); // div25000內部值=顯示門檻250000
+    if (q <= next1UpCount) return;
+    // 原版div商>0xFFFF會#DE當機（顯示分>約16.38億，極端刷取才可達）；
+    // JS不複製當機、命封頂99，明標分歧（研究A §6）
+    lives = Math.min(99, lives + (q - next1UpCount));
+    next1UpCount = q;
+    if (player) addPopupSprite(227, player.x, player.y); // 單一嘗試
   }
   function dynSlotCount() { // 動態32槽DS:0x50A4（D032：popup16槽
-    // DS:0x544C與動態完全分開、不計入；滿槽刷分bug不照抄、裁決待定，
-    // 比照第十四輪明標——食物先taken、滿槽僅少浮字不重複加分）
+    // DS:0x544C與動態完全分開、不計入；滿槽刷分bug照原版複製，
+    // 靜態食物清除取決於popup分配成功（0x8A9F/0x87E0），動態只拾一次）
     var n = particles.length;
     items.forEach(function (it) {
       if (!it.taken && (it.bossItem || it.bossDrop || it.falling || it.idx >= 900)) n++;
@@ -1233,10 +1273,18 @@
     return n;
   }
   function dynSlotFree() { return dynSlotCount() < 32; }
-  function addPopupSprite(sprite, x, y, life) {
-    if (popups.length >= 16) return false; // popup16槽獨立（D032）
-    popups.push({ x: x, y: y, sprite: sprite, t: 0, life: life || 44 });
-    return true;
+  var lastPopup = null; // DS:0xA33A最近成功分配的popup槽（D032）
+  function addPopupSprite(sprite, x, y) {
+    if (popups.length >= 16) return null; // 滿槽不建、不動lastPopup（0x8ACF）
+    var pp = { x: x, y: y, sprite: sprite, t: 0, remain: 44 }; // 壽命word
+    popups.push(pp); lastPopup = pp; return pp;
+  }
+  function agePopups() { // 0x62EF：老化在拾取/擊殺之前（主迴圈0x41C）
+    popups = popups.filter(function (pp) {
+      pp.t++; // 上升1px/幀（繪製y-pp.t）
+      pp.remain = (pp.remain - 1) & 0xFFFF; // word遞減，恰減到0才釋放；
+      return pp.remain !== 0; // 被stale扣成負值=實質永久佔槽（照抄）
+    });
   }
   var PARTICLE_VEL = [[48,-128],[-48,-128],[32,-144],[-32,-144],[16,-160],[-16,-160]];
   function spawnParticles(x, y, count, sprite) {
@@ -1291,8 +1339,8 @@
   }
   function respawn() {
     if (demoMode || player._forceGameOver || lives < 0) {
-      // gameover 清 score/next1Up（0x5251，D083/D101 demo 同路徑）
-      score = 0; next1Up = 250000; demoMode = false;
+      // gameover 清 score/next1UpCount（0x5251，D083/D101 demo 同路徑）
+      score = 0; next1UpCount = 0; demoMode = false;
       setState('gameover');
       playMusic('BOULA');
       return;
@@ -1312,7 +1360,7 @@
       lv.tm[secretTileCell.y * 256 + secretTileCell.x]--;
       secretTileCell = null;
     }
-    loadLevel(levelIndex, { itemsTaken: itemsTaken, itemsState: itemsState, enemiesDead: enemiesDead,
+    loadLevel(levelIndex, { death: true, itemsTaken: itemsTaken, itemsState: itemsState, enemiesDead: enemiesDead,
                             checkpoint: keepCheckpoint,
                             secretState: secretState,
                             shiftingState: shiftingState,
@@ -1808,16 +1856,8 @@
         }
       }
       if (checkSecretsHit(hx, we.y)) return true; // 秘密先於Kong（C095 y基準）
-      if (kong && !kong.dead) {
-        var kr = kongWeaponHit(we, dmg);
-        if (kr !== null) return kr; // Boss不彈跳（B141）；致命不消耗（B122）
-      }
-      if (boss && boss.active && !boss.dead && boss.kind === 'level6') {
-        var part = boss.parts[boss.stage === 0 ? 0 : boss.stage === 1 ? 2 : 4];
-        if (part && part.sprite >= 0 && aabbHit(we, part, true).hit) {
-          damageBoss(dmg); return true; // 不彈跳（B141）
-        }
-      }
+      // Kong/Boss武器判定移至updateKong/updateBoss部件重建後同幀
+      // （kongBossWeaponCheck，研究C §3.3）；此處只判敵人/秘密
     } else {
       checkSecretsHit(hx, we.y);
     }
@@ -1843,10 +1883,15 @@
     var count = POPUP_COUNT[(e.misc >> 3) & 7];
     if (!count) count = 1; // count=0 原版跑256次屬潛在bug，不照抄（U04）
     for (var i = 0; i < count; i++) {
-      addScore(v);
-      // 首顆敵座標、後續每顆 +9/+7（D031，0x8E9C）
-      addPopupSprite(74 + clamp(e.scoreIdx, 0, 16),
-                     e.x + i * 9, e.y + i * 7, 44);
+      addScore(v); // 每輪照加，滿槽也加（0x8A9F先加分後找槽）
+      // 首顆敵座標、後續每顆 +9/+7不論成敗（D031，0x8E9C）
+      var pp = addPopupSprite(74 + clamp(e.scoreIdx, 0, 16),
+                              e.x + i * 9, e.y + i * 7);
+      // 壽命梯度44-4*剩餘數（0x8EC8）；滿槽失敗扣stale A33A舊槽，
+      // 累計可扣至負值永久漏槽、進而無限刷（D032照抄，研究A §4）。
+      // lastPopup為null不可達（滿槽必先有成功分配），guard不複製寫DS:0xC
+      var target = pp || lastPopup;
+      if (target) target.remain = (target.remain - 4 * (count - i)) & 0xFFFF;
     }
     setEnemyPhase(e, 'death');
     if (e.b4 & 0x01) {
@@ -2265,8 +2310,7 @@
     enemiesBySlot().forEach(function (e) { // 槽序更新（B001）
       if (!e.spawned) return;
       e.t++;
-      if (e.flashWhite > 0) e.flashWhite--;
-      if (e.blink > 0) e.blink--;
+      // flashWhite/blink不在此遞減：命中幀須顯示bright，邏輯幀首清除（研究B）
       var ex = e.extra;
       // 位移（0x6A73）：vy 先、vx 後，vx=-1 朝向指示不位移；
       // type4 軌道、type6 1/8px 在 handler 定位（vx/vy 為 0/±1 等價）
@@ -2615,9 +2659,33 @@
         }
       }
       checkSecretsHit(pr.x, pr.y); // 秘密先於Kong/Boss（B141/D118）
+      return true; // Kong/Boss判定在部件重建後（kongBossWeaponCheck）
+    });
+  }
+
+  function kongBossWeaponCheck() {
+    // Kong/Boss更新尾段部件重建後立即武器判定（0x830F/0x71EC）：
+    // 部件本幀新位置、武器上一幀玩家位置（研究C §3.3）。近戰先、
+    // 投射物後；Boss不彈跳（B141）、冷卻/致命不消耗（B122）。
+    if (player.attackState && !player.attackHitDone && player.weaponEnt &&
+        !player.wing) {
+      var we = player.weaponEnt, hit = false;
+      if (kong && !kong.dead) {
+        var kr = kongWeaponHit(we, curDmg);
+        if (kr) hit = true;
+      }
+      if (!hit && boss && boss.active && !boss.dead && boss.kind === 'level6') {
+        var part = boss.parts[boss.stage === 0 ? 0 : boss.stage === 1 ? 2 : 4];
+        if (part && part.sprite >= 0 && aabbHit(we, part, true).hit) {
+          damageBoss(curDmg); hit = true;
+        }
+      }
+      if (hit) { player.attackHitDone = true; player.weaponEnt = null; }
+    }
+    projectiles = projectiles.filter(function (pr) {
       if (kong && !kong.dead) {
         var kr2 = kongWeaponHit(pr, curDmg);
-        if (kr2 !== null) return !kr2; // 冷卻/致命不消耗
+        if (kr2 !== null) return !kr2;
       }
       if (boss && boss.active && !boss.dead && boss.kind === 'level6') {
         var part6 = boss.parts[boss.stage === 0 ? 0 : boss.stage === 1 ? 2 : 4];
@@ -2629,7 +2697,6 @@
       return true;
     });
   }
-
   function updateProjectiles() {
     projectiles = projectiles.filter(function (pr) {
       // 未繪製在移動前刪除（A077，邊界近似drawn定義明標）
@@ -3285,6 +3352,22 @@
     });
     advanceItemBob(); // 判定後重建/bob（0x428 在 0x425 之後）
   }
+  function collectFood(it, s) { // 0x87E0食物入庫（D032滿槽刷分照抄）
+    // 靜態記錄背書食物：popup分配成功才清記錄；滿槽計數/分數/音效
+    // 每幀重演、實體閃一幀，記錄留存待槽釋放（研究A §3.2）。
+    // 動態食物（掉落/秘密/BONUS）實體在分派前已清、無條件taken只拾一次。
+    var isStatic = !(it.bossItem || it.bossDrop || it.falling || it.idx >= 900);
+    foodInv[s - 110] = (foodInv[s - 110] + 1) & 0xFF; // 庫存byte回繞
+    foodCollected = (foodCollected + 1) & 0xFFFF; // 總數word回繞（6C9A）
+    clearFoodCount = (clearFoodCount + 1) & 0xFFFF;
+    if (it.staticFood) compFoodFound++; // 完成率分子僅靜態（低byte公式端處理）
+    var fv = FOOD_SCORE[s - 110] || 100;
+    addScore(fv); // 先加分（拾取即加、結算再加，原版雙重）
+    var fidx = SCORE_VALUES.indexOf(fv);
+    var pp = addPopupSprite(74 + (fidx >= 0 ? fidx : 0), it.x, it.y);
+    if (pp || !isStatic) it.taken = true;
+    else it.flashFrame = frame; // 滿槽：記錄留存、實體閃一幀，次幀重演
+  }
   function collectItem(it) {
     var s = it.sprite;
     // 分派順序照原版 0x8608：排除 -> 精確值 -> 範圍 -> fallthrough 保留
@@ -3364,16 +3447,10 @@
         playSfx(4);
         return;
       }
-      it.taken = true;
-      if (s >= 110) {
-        foodInv[s - 110] = (foodInv[s - 110] + 1) & 0xFF; foodCollected++; clearFoodCount++; if (it.staticFood) compFoodFound++; // D014/D105
-        var fv = FOOD_SCORE[s - 110] || 100;
-        addScore(fv); // 拾取即加分、結算再加（原版雙重）
-        var fidx = SCORE_VALUES.indexOf(fv);
-        addPopupSprite(74 + (fidx >= 0 ? fidx : 0), it.x, it.y); // D031
+      if (s < 110) { // 104-109資料面不可達（16關靜態0筆、動態域不含），
+        it.taken = true; playSfx(4); return; // 不複製負索引污染（研究A §1.3）
       }
-      playSfx(4);
-      return;
+      collectFood(it, s); playSfx(4); return; // 110-117音效4（0x87AC）
     }
     if (s >= 118 && s <= 127) {
       playSfx(8);
@@ -3388,14 +3465,7 @@
     if (s === 198) // D120：全20項mode=7（背離玩家約112幀），再走食物拾取
       trailDots.forEach(function (d) { d.mode = 7; });
     if (s >= 128 && s <= 219) {
-      it.taken = true;
-      foodInv[s - 110] = (foodInv[s - 110] + 1) & 0xFF; foodCollected++; clearFoodCount++; if (it.staticFood) compFoodFound++; // D014/D105
-      var v2 = FOOD_SCORE[s - 110] || 100;
-      addScore(v2);
-      var idx2 = SCORE_VALUES.indexOf(v2);
-      addPopupSprite(74 + (idx2 >= 0 ? idx2 : 0), it.x, it.y); // D031
-      playSfx(8);
-      return;
+      collectFood(it, s); playSfx(8); return; // 128-219音效8（0x87DA）
     }
     if (s === 220 || s === 221) {
       it.taken = true;
@@ -3407,21 +3477,21 @@
       addPopupSprite(228, it.x, it.y); // D031
       return;
     }
-    if (s === 222) {
+    if (s === 222) { // 0x88E1：先逐隻擊殺（各加分+多popup）、清記錄、後popup230
       it.taken = true;
-      playSfx(0); shake = 9;
-      addPopupSprite(230, it.x, it.y); // D031
+      playSfx(0);
       enemiesBySlot().forEach(function (e) { // 槽序（B001）
         // 不排除deadState，死亡飛出可重擊（B107/D056）
         if (e.spawned && !(e.b4 & 0x10) && enemyDrawn(e))
           killEnemy(e, curDmg, -1, true); // B108：222飛出恆向左（sprite word先換FFFF）
       });
+      shake = 9;
+      addPopupSprite(230, it.x, it.y); // D031改序（研究A §3.4，幾乎必被擊殺popup擠掉）
       return;
     }
-    if (s === 223) {
+    if (s === 223) { // 0x8934：先逐隻抑制+掉4食物、清記錄、後popup231
       it.taken = true;
       playSfx(0); // 無 shake（0x8934）
-      addPopupSprite(231, it.x, it.y); // D031
       enemiesBySlot().forEach(function (e) {
         if (e.spawned && !(e.b4 & 0x10) && enemyDrawn(e)) {
           e.deadState = true; e.state = 0xFF; e.curSprite = -1;
@@ -3430,6 +3500,7 @@
           finishEnemyDeath(e);
         }
       });
+      addPopupSprite(231, it.x, it.y); // D031改序（研究A §3.4）
       return;
     }
     if (s === 234) {
@@ -3467,7 +3538,7 @@
     clearSecret = secret;
     clearDest = secret ? secretDest(levelIndex) : normalDest(levelIndex);
     clearQueue = [];
-    clearFoods = []; clearFoodTimer = 7; // 首幀生第一件，之後每8幀（A124）
+    clearFoods = []; // 食物段生成點frame&7==0（研究C §1.5）
     // 進獎勵關不結算；獎勵關返回走正常演出+食物結算（0x4E72）
     // dest為E/G(idx13/15)只淡出不結算演出（D087）
     var toEG = !secret && (clearDest === 13 || clearDest === 15);
@@ -3478,10 +3549,14 @@
         for (var j = 0; j < foodInv[i]; j++) clearQueue.push(i + 110);
       }
     }
-    // 過關演出（0x4F17）：跑入 (60,175)→燈滑入→skid/呼吸結算→跑出
-    // 實際螢幕座標不夾x（A121）；三燈（A122）
+    // 過關演出逐段（研究C §1，0x4F17起）：0跑入(60,175)公式幀數->
+    // 1三燈滑入69幀->2skid17幀(x+31)->3食物vblank節奏(8N+32-p)->
+    // 4等2vblank+跑出103幀(玩家+233)；無食物跳2/3段。各段先畫後移，
+    // drawX/drawY為本幀繪製快照。實際螢幕座標不夾x（A121）
     clearAnim = { x: player.x - camX, y: player.y - camY, phase: 0,
+                  drawX: player.x - camX, drawY: player.y - camY,
                   seqIdx: 0, sprite: 0, vx: 64, lightX: 360,
+                  foodAcc: 0, waitV: 0,
                   lights: [{ x: 360, y: 175, spr: 100 },
                            { x: 360, y: 148, spr: 98 },
                            { x: 360, y: 155, spr: 104 }] };
@@ -3495,71 +3570,105 @@
     ca.seqIdx++;
     if (ca.seqIdx >= seq.length) ca.seqIdx = loop;
   }
+  function clearLightAnim(ca) { // 第三燈104-109，繪製前frame&3推進（0x53DE）
+    if (frame % 4 === 0)
+      ca.lights[2].spr = 104 + (ca.lights[2].spr - 104 + 1) % 6;
+  }
   function updateLevelClear() {
     updateDarkness();
     var ca = clearAnim;
-    if (ca) {
-      if (ca.phase === 0) {
-        clearSeqAdvance(RUN_SEQ, 0);
-        ca.x += ca.x < 60 ? Math.min(2, 60 - ca.x) : -Math.min(2, ca.x - 60);
-        ca.y += ca.y < 175 ? Math.min(2, 175 - ca.y) : -Math.min(2, ca.y - 175);
-        ca.lights.forEach(function (L) { if (L.x > 155) L.x = Math.max(155, L.x - 3); });
-        ca.lightX = ca.lights[0].x;
-        if (ca.x === 60 && ca.y === 175 && ca.lightX === 155) {
-          if (!clearQueue.length && clearFoodCount === 0) {
-            ca.phase = 2; ca.seqIdx = 0; clearDone = true; // 無食物跳phase1（D038）
-          } else {
-            ca.phase = 1; ca.seqIdx = 0;
-            if (!clearQueue.length) ca.vx = 0;
+    if (!ca) return;
+    ca.drawX = ca.x; ca.drawY = ca.y; // 先畫後移快照
+    ca.lights.forEach(function (L) { L.drawX = L.x; });
+    ca.lightX = ca.lights[0].x;
+    if (ca.phase === 0) { // 跑入（0x4F17）：各軸朝(60,175)移2px、無號判定怪癖
+      clearSeqAdvance(RUN_SEQ, 0);
+      var moved = false;
+      [['x', 60], ['y', 175]].forEach(function (ax) {
+        var d = ca[ax[0]] - ax[1];
+        if (((d & 0xFFFF) >= 2)) { ca[ax[0]] -= d >= 0 ? 2 : -2; moved = true; }
+        else ca[ax[0]] = ax[1]; // snap（v=target-1時先跳target+1次幀snap）
+      });
+      if (!moved) ca.phase = 1; // 段幀數=max(fx,fy)，公式見研究C §1.1
+      return;
+    }
+    if (ca.phase === 1) { // 三燈滑入69幀：畫360..156、離開x=153（0x4F7C）
+      clearSeqAdvance(RUN_SEQ, 0); // 玩家原地跑步續播不重置
+      clearLightAnim(ca);
+      ca.lights.forEach(function (L) { L.x -= 3; });
+      ca.lightX = ca.lights[0].x;
+      if (ca.lightX <= 153) {
+        if (clearDone || clearFoodCount === 0) {
+          // 無食物（6C9A==0）skid/食物整段跳過（0x4FD9）；EG/秘密亦跳
+          clearDone = true; ca.phase = 4; ca.seqIdx = 0; ca.waitV = 0;
+        } else { ca.phase = 2; ca.seqIdx = 0; ca.vx = 64; }
+      }
+      return;
+    }
+    if (ca.phase === 2) { // skid17幀（0x4FE3）：vx64摩擦3/幀、x+31至91
+      clearSeqAdvance(PLAYER_SEQ[18].s, PLAYER_SEQ[18].loop);
+      clearLightAnim(ca);
+      ca.vx -= 3; // 摩擦|vx|-=12>>2（0x653A）
+      ca.x += ca.vx >> 4;
+      if ((ca.vx >> 4) === 0) { ca.phase = 3; ca.seqIdx = 0; ca.foodAcc = 0; }
+      return;
+    }
+    if (ca.phase === 3) { // 食物段vblank節奏70Hz（0x5020，非邏輯幀）
+      // 每邏輯幀推進70*step/1000個vblank迭代；總迭代8N+32-p
+      // （p=入段frame mod8），frame逐vblank迭代遞增（研究C §1.5/5.2）
+      ca.foodAcc += 70 * (adlibSpeed ? STEP_ADLIB : STEP_MS) / 1000;
+      while (ca.foodAcc >= 1 && ca.phase === 3) {
+        ca.foodAcc--;
+        clearSeqAdvance(PLAYER_SEQ[17].s, 0); // 呼吸序列16格
+        clearLightAnim(ca);
+        ca.drawX = ca.x; ca.drawY = ca.y;
+        ca.lights.forEach(function (L) { L.drawX = L.x; });
+        frame = (frame + 1) & 0xFFFF; // 繪製遞增（生成判定讀遞增後值）
+        var bp = clearFoods.length; // 落地前計數
+        clearFoods = clearFoods.filter(function (cf) {
+          if (cf.vy < 128) cf.vy += 8;
+          cf.y += cf.vy >> 4;
+          if (cf.y >= 145) { // 落地加分+音效8（0x5041，27次更新落地）
+            addScore(FOOD_SCORE[cf.sprite - 110] || 100);
+            foodInv[cf.sprite - 110]--;
+            playSfx(8);
+            return false;
+          }
+          return true;
+        });
+        if (frame % 8 === 0) { // 生成點：每8vblank生一件（同時最多4件）
+          var pick = -1;
+          if (clearQueue.length && clearFoods.length < 20) {
+            for (var scan = 0; scan < 110; scan++) {
+              var cand = 110 + ((clearScan - 110 + scan) % 110);
+              var qi = clearQueue.indexOf(cand);
+              if (qi >= 0) {
+                pick = qi; clearScan = cand + 1 > 219 ? 110 : cand + 1; break;
+              }
+            }
+            if (pick < 0) pick = 0;
+            clearFoods.push({ sprite: clearQueue.splice(pick, 1)[0],
+                              x: 155, y: 0, vy: 0 });
+          } else if (!clearQueue.length && bp === 0) {
+            clearDone = true; clearFoodCount = 0;
+            foodInv = new Array(110).fill(0);
+            ca.phase = 4; ca.seqIdx = 0; ca.waitV = 0;
           }
         }
-        return;
       }
-      if (ca.phase === 2 || clearDone) {
-        ca.phase = 2;
-        clearSeqAdvance(RUN_SEQ, 0);
-        ca.lights.forEach(function (L) { L.x -= 2; }); // 燈-2（A125）
-        ca.lightX = ca.lights[0].x;
-        ca.x += ca.lightX < 0 ? 3 : 2; // A125
-        if (ca.lightX <= -52) nextLevel();
-        return;
-      }
-      if (frame % 4 === 0) // 第三燈104-109循環（A122）
-        ca.lights[2].spr = 104 + (ca.lights[2].spr - 104 + 1) % 6;
-      if (ca.vx > 0) { // skid摩擦3/幀至0（A123）
-        clearSeqAdvance(PLAYER_SEQ[18].s, PLAYER_SEQ[18].loop);
-        ca.x += ca.vx >> 4; ca.vx = Math.max(0, ca.vx - 3);
-      } else clearSeqAdvance(PLAYER_SEQ[17].s, 0);
+      return;
     }
-    if (clearDone) return;
-    clearFoodTimer++; // 最多20並行、每8幀生一件（A124）
-    if (clearFoodTimer >= 8 && clearQueue.length && clearFoods.length < 20) {
-      clearFoodTimer = 0;
-      // di round-robin掃110格（D037）：由clearScan起找下一個有庫存者
-      var pick = -1;
-      for (var scan = 0; scan < 110; scan++) {
-        var cand = 110 + ((clearScan - 110 + scan) % 110);
-        var qi = clearQueue.indexOf(cand);
-        if (qi >= 0) { pick = qi; clearScan = cand + 1 > 219 ? 110 : cand + 1; break; }
-      }
-      if (pick < 0) pick = 0;
-      clearFoods.push({ sprite: clearQueue.splice(pick, 1)[0], x: 155, y: 0, vy: 0 });
+    // phase4：先等2vblank（不繪製不換頁）再跑出103幀（0x50FC）
+    if (ca.waitV < 2) {
+      ca.waitV += 70 * (adlibSpeed ? STEP_ADLIB : STEP_MS) / 1000;
+      if (ca.waitV < 2) return;
     }
-    clearFoods = clearFoods.filter(function (cf) {
-      cf.vy = Math.min(128, cf.vy + 8);
-      cf.y += cf.vy >> 4;
-      if (cf.y >= 145) {
-        addScore(FOOD_SCORE[cf.sprite - 110] || 100);
-        foodInv[cf.sprite - 110]--;
-        playSfx(8);
-        return false;
-      }
-      return true;
-    });
-    if (!clearQueue.length && !clearFoods.length) {
-      clearDone = true; clearFoodCount = 0;
-      foodInv = new Array(110).fill(0);
-    }
+    clearSeqAdvance(RUN_SEQ, 0);
+    clearLightAnim(ca);
+    ca.lights.forEach(function (L) { L.x -= 2; });
+    ca.lightX = ca.lights[0].x;
+    ca.x += ca.lightX >= 0 ? 2 : 3; // 燈遞減後判定，總位移+233
+    if (ca.lightX <= -53) nextLevel(); // 畫至-51共103幀、離開-53
   }
   function settleAllFood() {
     clearQueue.forEach(function (s) { addScore(FOOD_SCORE[s - 110] || 100); });
@@ -3571,10 +3680,13 @@
   }
   function nextLevel() {
     if (demoMode) { // demo結束走gameover路徑（D101）
-      demoMode = false; score = 0; next1Up = 250000;
+      demoMode = false; score = 0; next1UpCount = 0;
       setState('gameover'); playMusic('BOULA'); return;
     }
     if (!clearDone) { settleAllFood(); return; }
+    // 結算尾載入準備填風粒子表512抽（0x5153，研究C §5.3）：下一關
+    // 進關再填一次才重播種，跨關粒子表為第二次填表結果（補抽）
+    for (var wi = 0; wi < 256; wi++) { rng2(); rng2(); }
     if (clearDest === null || clearDest === undefined) {
       setState('theend'); return;
     }
@@ -3596,6 +3708,26 @@
       if (spr >= TOOL_REMAP[i][0] && spr <= TOOL_REMAP[i][1]) return TOOL_REMAP[i][2];
     return spr;
   }
+  // 剪影plane語意已證實（研究B §2，四繪製路徑逐指令核完）：
+  // 模式0（blink）=idx0黑、模式0x10（bit14）=idx15當關盤、blink優先。
+  // tint快取取代ctx.filter（色偏+Safari支援風險）；source-in只留alpha
+  // 形狀（二值alpha與mask平面全等），不用getImageData無taint問題。
+  var silCache = {};
+  function silhouetteSprite(idx, sheet, mode) { // mode:'black'|'bright'
+    var key = sheet.src + '|' + idx + '|' + mode + '|' +
+              (lv ? lv.palette : -1);
+    if (silCache[key]) return silCache[key];
+    var r = window.SPRITE_META.rects[idx], sz = window.SPRITE_META.sizes[idx];
+    var c = document.createElement('canvas');
+    c.width = sz[0]; c.height = sz[1];
+    var g = c.getContext('2d');
+    g.drawImage(sheet, r[0], r[1], sz[0], sz[1], 0, 0, sz[0], sz[1]);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = mode === 'bright'
+      ? ((lv && PALETTES[lv.palette]) ? palColor(15) : '#fff') : '#000';
+    g.fillRect(0, 0, sz[0], sz[1]);
+    silCache[key] = c; return c;
+  }
   function drawSprite(idx, x, y, flip, sheet, white) {
     var meta = window.SPRITE_META;
     if (idx < 0 || idx >= meta.sizes.length) return;
@@ -3603,23 +3735,21 @@
     if (an[0] > 127) an[0] -= 256; // anchorX signed byte（255=-1）
     var dx = Math.round(x - an[0]);
     var dy = Math.round(y - an[1]);
-    // R9剪影精確調色盤：bit14=當關idx15、遮罩=idx0(黑)；以filter近似
-    // 色值（idx15逐關近白、idx0恆黑），plane語意高度一致推論明標
-    if (white === 'bright') {
-      var c15 = (lv && PALETTES[lv.palette]) ? PALETTES[lv.palette][15] : [63,63,63];
-      ctx.filter = 'brightness(0) invert(1) sepia(1) saturate(0.2) ' +
-        'brightness(' + (0.85 + c15[0] / 400) + ')';
-    } else if (white) ctx.filter = 'brightness(0)'; // idx0純黑
+    var src = sheet, sx = r[0], sy = r[1];
+    if (white && sheet.complete && sheet.naturalWidth > 0) {
+      // 圖集未載入時不建tint快取（避免快取空白圖），該幀畫原圖
+      src = silhouetteSprite(idx, sheet, white === 'bright' ? 'bright' : 'black');
+      sx = 0; sy = 0;
+    }
     if (flip) {
       ctx.save();
       ctx.translate(Math.round(x + an[0]), 0);
       ctx.scale(-1, 1);
-      ctx.drawImage(sheet, r[0], r[1], sz[0], sz[1], 0, dy, sz[0], sz[1]);
+      ctx.drawImage(src, sx, sy, sz[0], sz[1], 0, dy, sz[0], sz[1]);
       ctx.restore();
     } else {
-      ctx.drawImage(sheet, r[0], r[1], sz[0], sz[1], dx, dy, sz[0], sz[1]);
+      ctx.drawImage(src, sx, sy, sz[0], sz[1], dx, dy, sz[0], sz[1]);
     }
-    if (white) ctx.filter = 'none';
   }
   function playerSprite() { return player.curSprite; }
   function itemBob(it) {
@@ -3713,7 +3843,8 @@
     windSlots[idx] = (rng2() << 8) | rng2(); // 每幀重擲一槽
   }
   function updateWind() { // A019幀尾成長0x3B03（玩家更新+繪製後原版序，
-    // JS在update play分支末尾；成長判斷用++後levelTimer，相位差0-3幀明標）
+    // JS在update play分支末尾；frame/levelTimer載入清零、首幀讀0，
+    // 成長在第4,8,12...幀，相位靜態可定（研究C §5.1撤銷不可考）
     if (levelIndex !== 15) return;
     if ((levelTimer & 3) !== 0) { stepWindParticles(); return; }
     var seg = WIND_SEG[windStage];
@@ -3725,20 +3856,19 @@
     windForce = Math.max(0, Math.min(seg[2], windForce)); // 夾舊段cap
     stepWindParticles();
   }
-  function drawWindParticles() { // C109：索引XOR 0xF以RGB difference近似明標
+  function drawWindParticles() { // C109更正（研究B）：GC3=0x10是OR非XOR，
+    // 四平面全開OR 1 -> palette idx15純色像素，fillRect即精確（舊difference
+    // 反色錯誤：深底應近白、重疊應冪等不二次反相）
     if (!windPixels.length) return;
-    ctx.save();
-    ctx.globalCompositeOperation = 'difference';
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = palColor(15);
     windPixels.forEach(function (pt) {
       ctx.fillRect(pt.x, pt.y, 1, 1);
       if (pt.wide && pt.y + 1 < 176) ctx.fillRect(pt.x, pt.y + 1, 2, 1);
     });
-    ctx.restore();
   }
   function drawPlay() {
-    // B016：frame於sprite繪製遞增（0x28A8）；JS置drawPlay尾段，使
-    // flashFrame等同幀比較成立，繪製相位差1幀屬不可考原點明標
+    // frame已於邏輯幀尾遞增，繪製讀者讀遞增後值（研究C §5）；
+    // render重複繪製不遞增、不改狀態
     var imgs = levelImages[levelIndex];
     // 震動垂直約 shake px 隔幀遞減（0x4E24），HUD 不跟震
     var shakeY = (shake > 0 && frame % 2 === 0) ? shake : 0;
@@ -3798,7 +3928,7 @@
         drawSprite(part.sprite, sx, sy, part.flip, imgs.sprites,
                    kong.flash > 0 ? 'bright' : false);
       });
-      if (kong.flash > 0) kong.flash = 0; // 渲染後清除，恰一幀
+      // kong.flash邏輯幀首清除，恰顯示一幀（render不改狀態）
       var hearts = (kong.state !== 6 && kong.parts[0] && kong.parts[0].drawn)
         ? Math.min(8, Math.max(0, kong.health) >> 3) : 0; // B127 閘門
       for (var hi = 0; hi < hearts; hi++)
@@ -3809,7 +3939,7 @@
         if (boss.active) {
           // 畫序 A0→A1→B0→B1→C（槽遞減 0x289A）；flash 目標部件
           // 一幀近白剪影，索引3 圖正常顏色（0x7232）
-          var flashIdx = boss.flashFrame === frame
+          var flashIdx = boss.flashFrame === ((frame - 1) & 0xFFFF)
             ? (boss.flashStage === 0 ? [0]
                : boss.flashStage === 1 ? [2, 1] : [4, 3]) : [];
           [4, 3, 2, 1, 0].forEach(function (pi) {
@@ -3841,7 +3971,7 @@
                  false, imgs.sprites);
     });
     items.forEach(function (it) {
-      if (it.taken || it.flashFrame === frame) return;
+      if (it.taken || it.flashFrame === ((frame - 1) & 0xFFFF)) return; // 閃一幀
       var bob = it.falling ? 0 : itemBob(it);
       drawSprite(it.sprite, it.x - rcamX, it.y - rviewY + bob,
                  it.flip, imgs.sprites);
@@ -3852,9 +3982,12 @@
       e._drawnSet = true;
       var ep = ip('e' + e.idx, e.x, e.y);
       // 翻轉 = vx<0；閃爍白閃 1/4 幀不消失（0x28E2）
+      // bit14受擊=bright idx15（舊版畫黑錯誤）；blink模式0黑且優先，
+      // 計數在繪製常式遞減、=1遞減後歸0故命中幀顯示bright（研究B §2）
+      var sil = (e.blink > 1 && frame % 4 !== 3) ? true
+              : e.flashWhite > 0 ? 'bright' : false;
       drawSprite(toolRemapSprite(e.curSprite), ep[0] - rcamX, ep[1] - rviewY,
-                 e.vx < 0, imgs.sprites,
-                 e.flashWhite > 0 || (e.blink > 0 && frame % 4 !== 3));
+                 e.vx < 0, imgs.sprites, sil);
     });
     projectiles.forEach(function (pr) {
       var jp = ip('j' + pr.id, pr.x, pr.y);
@@ -3901,7 +4034,6 @@
       ctx.font = '13px "Microsoft JhengHei", sans-serif';
       ctx.fillText('Esc 或「暫停」鈕繼續', 160, 116);
     }
-    frame = (frame + 1) & 0xFFFF; // B016繪製遞增（見drawPlay頭註解）
   }
   function drawHUD() {
     ctx.drawImage(images.statusbar, 0, GAME_H);
@@ -3922,17 +4054,20 @@
       }
     }
   }
-  // D072/D078/D080/D104字型全套（第十五輪）：完成率字母A-Z=sprite241-266、
-  // %=sprite267（當關圖集）、數字=ALLFONTS+0x1C70小數字（font_completion
-  // 圖集pal8固定，idx6/7逐盤微差肉眼幾乎無差、明標）；mode/password=
+  // D072/D078/D080/D104字型全套：完成率字母A-Z=sprite241-266、%=267
+  // （當關圖集）、數字=ALLFONTS+0x1C70（font_digits 4變體列，依當關盤
+  // 查列，第十六輪研究B §3；字格全不透明含idx0黑描邊）；mode/password=
   // ALLFONTS+0x1FE0大字型37字（font_mode，字序0-9A-Z_，B114盤）
+  var DIGIT_VARIANT = {4:0,6:0,7:0,8:0, 1:1,2:1,10:1,11:1,12:1, 3:2, 5:3};
   function drawCompletionText(text, x, y) { // 16px前進（0x49B4/0x4974）
     var sheet = levelImages[levelIndex].sprites;
+    var dv = DIGIT_VARIANT[lv.palette] || 0;
     for (var i = 0; i < text.length; i++) {
       var ch = text[i], gx = x + i * 16;
       if (ch === ' ') continue;
+      ctx.fillStyle = '#000'; ctx.fillRect(gx, y, 16, 11); // 字格黑底（原版不透明）
       if (ch >= '0' && ch <= '9')
-        ctx.drawImage(images.font_completion, (ch.charCodeAt(0) - 48) * 16, 0,
+        ctx.drawImage(images.font_digits, (ch.charCodeAt(0) - 48) * 16, dv * 11,
                       16, 11, gx, y, 16, 11);
       else if (ch === '%')
         drawSprite(267, gx + 8, y + 11, false, sheet);
@@ -3949,15 +4084,15 @@
                       x + i * advance, y, 16, 12);
     }
   }
-  function drawMotif() { // MOTIF正確盤B114 + 捲動（-3px/幀、垂直正弦浮動近似明標）
-    var off = ((stateTime * 3) % 320 + 320) % 320;
-    var vy = Math.round(SIN_TABLE[(stateTime * 2) & 0xFF] / 16);
-    ctx.drawImage(images.motif_b114, -off, vy);
-    ctx.drawImage(images.motif_b114, 320 - off, vy);
-    if (vy > 0) { ctx.drawImage(images.motif_b114, -off, vy - 200);
-                  ctx.drawImage(images.motif_b114, 320 - off, vy - 200); }
-    if (vy < 0) { ctx.drawImage(images.motif_b114, -off, vy + 200);
-                  ctx.drawImage(images.motif_b114, 320 - off, vy + 200); }
+  function drawMotif() { // MOTIF B114盤；背景向右捲4px/vblank+垂直正弦
+    // 積分捲動（研究B §4a，舊-3px/幀方向速率皆錯已更正；386+行為，
+    // 8086/286原版無垂直捲動明標；70Hz為planar模式常數假設）
+    var ox = ((-motifH) % 320 + 320) % 320;
+    var oy = ((-motifY) % 200 + 200) % 200;
+    ctx.drawImage(images.motif_b114, ox - 320, oy - 200);
+    ctx.drawImage(images.motif_b114, ox, oy - 200);
+    ctx.drawImage(images.motif_b114, ox - 320, oy);
+    ctx.drawImage(images.motif_b114, ox, oy);
   }
   function completionPercent() {
     var denom = compSecretTotal + compFoodTotal;
@@ -3973,6 +4108,88 @@
     ctx.fillStyle = color || '#fff';
     ctx.fillText(text, 160, y);
   }
+  // present漸變（研究B §4b，indexed逐vblank分塊）：淡入32趟x8vblank
+  // （每vblank處理32色、每分量+2上限61）->標題瞬時覆蓋頂部93列->
+  // 漸變朝目標盤DS:0xACE3（每vblank82分量、+-2、|差|<2 snap計bp，
+  // 整趟bp=0提前結束為原版bug照抄）總計約490vblank≈170邏輯幀(SB)。
+  // bl分塊相位初值不可考（影響<1vblank分組錯位，明標）；70Hz模式常數。
+  var presentAnim = null;
+  function b64bytes(b64) {
+    var bin = atob(b64), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function initPresent() {
+    if (!window.PRESENT_DATA) { presentAnim = null; return; }
+    presentAnim = {
+      phase: 'fade', group: 0, passInc: 0, comp: 0, bp: 0, acc: 0,
+      cur: new Uint8Array(768),
+      pal: b64bytes(window.PRESENT_DATA.pal),
+      target: b64bytes(window.PRESENT_DATA.target),
+      pix: b64bytes(window.PRESENT_DATA.pix),
+      title: b64bytes(window.PRESENT_DATA.title), done: false
+    };
+  }
+  function stepPresentVblank(a) {
+    var i, c;
+    if (a.phase === 'fade') {
+      for (i = a.group * 32; i < a.group * 32 + 32 && i < 255; i++)
+        for (c = 0; c < 3; c++) {
+          var k = i * 3 + c;
+          if (a.cur[k] < a.pal[k] && a.cur[k] <= 61) { a.cur[k] += 2; a.passInc++; }
+        }
+      a.group++;
+      if (a.group >= 8) {
+        a.group = 0;
+        if (!a.passInc) { // 淡入完：標題瞬時覆蓋（無等待）
+          a.pix.set(a.title.subarray(0, 29760), 0);
+          a.phase = 'grad'; a.comp = 0; a.bp = 0;
+        }
+        a.passInc = 0;
+      }
+    } else if (a.phase === 'grad') {
+      for (i = 0; i < 82; i++) {
+        var idx = a.comp, diff = a.target[idx] - a.cur[idx];
+        if (diff) {
+          if (Math.abs(diff) < 2) { a.cur[idx] = a.target[idx]; a.bp++; }
+          else a.cur[idx] += diff > 0 ? 2 : -2;
+        }
+        a.comp++;
+        if (a.comp >= 768) {
+          a.comp = 0;
+          if (!a.bp) { a.done = true; return; } // bp=0提前結束（原版bug）
+          a.bp = 0;
+        }
+      }
+    }
+  }
+  function stepPresent() {
+    if (!presentAnim) initPresent();
+    if (!presentAnim) return stateTime >= 170; // 資料缺失fallback時序
+    var a = presentAnim;
+    a.acc += 70 * (adlibSpeed ? STEP_ADLIB : STEP_MS) / 1000;
+    while (a.acc >= 1 && !a.done) { a.acc--; stepPresentVblank(a); }
+    return a.done;
+  }
+  function drawPresent() {
+    if (!presentAnim) initPresent();
+    if (!presentAnim) { // fallback：舊RGB圖+標題覆蓋（時序170幀）
+      ctx.drawImage(images.present, 0, 0);
+      ctx.drawImage(images.present_title, 0, 0);
+      return;
+    }
+    var a = presentAnim;
+    var img = ctx.createImageData(W, H), px = img.data;
+    var lut = new Uint8Array(256 * 3);
+    for (var i = 0; i < 256; i++)
+      for (var c = 0; c < 3; c++) lut[i * 3 + c] = dac8(a.cur[i * 3 + c]);
+    for (var n = 0; n < W * H; n++) {
+      var ci = a.pix[n] * 3, o = n * 4;
+      px[o] = lut[ci]; px[o + 1] = lut[ci + 1]; px[o + 2] = lut[ci + 2];
+      px[o + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
   function draw() {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
@@ -3985,25 +4202,34 @@
       if (tAlpha > 0) { ctx.fillStyle = 'rgba(0,0,0,' + tAlpha + ')';
                         ctx.fillRect(0, 0, W, H); }
     } else if (state === 'present') {
-      // D103：present全圖+present_title上方93列覆蓋，調色盤漸變近似
-      // 淡入，不等鍵（任意鍵跳過為追加保留）
-      ctx.drawImage(images.present, 0, 0);
-      if (stateTime >= 16) ctx.drawImage(images.present_title, 0, 0);
-      if (stateTime < 32) {
-        ctx.fillStyle = 'rgba(0,0,0,' + (1 - stateTime / 32) + ')';
-        ctx.fillRect(0, 0, W, H);
-      }
+      drawPresent(); // indexed淡入+標題瞬時覆蓋+漸變（研究B §4b）
     } else if (state === 'menu2') {
-      ctx.drawImage(images.menu2, 0, 0); // attract標題（D109）
-      // R7 MENU2動畫23邏輯幀：玩家x每幀+5共13幀、三clone每幀-7共10幀
-      // （序列圖以跑步序列近似、座標照規格，明標）
-      var m2sheet = levelImages[0].sprites;
-      if (stateTime < 13) {
-        drawSprite(RUN_SEQ[stateTime % 12], stateTime * 5, 175, false, m2sheet);
-      } else {
-        for (var ci2 = 0; ci2 < 3; ci2++)
-          drawSprite(RUN_SEQ[stateTime % 12],
-                     280 - (stateTime - 13) * 7 - ci2 * 40, 175, true, m2sheet);
+      // MENU2（研究B §4c）：尾盤藍天棕字（舊pal0紅底錯誤已重染）、
+      // 精靈用尾盤圖集；淡入32vblank≈11邏輯幀（黑罩alpha近似明標，
+      // 原版逐色+2）+動畫119邏輯幀（舊23幀錯誤）
+      ctx.drawImage(images.menu2, 0, 0);
+      var m2sheet = images.sprites_menu2;
+      var APE_SEQ = [1,1,1,2,2,2,3,3,3,2,2,2]; // 猿猴圖號312+值（0xAB47）
+      var f = stateTime - 11 + 1; // 動畫幀1..119（首幀玩家x=0）
+      if (f >= 1 && f <= 69) { // 第一段：玩家+猿猴向右跑出
+        drawSprite(RUN_SEQ[(f - 1) % 12], 5 * (f - 1), 169, false, m2sheet);
+        drawSprite(312 + APE_SEQ[(f - 1) % 12],
+                   48 + 5 * (f - 1) - Math.floor((f - 1) / 4), 169, false, m2sheet);
+      } else if (f > 69 && f <= 119) { // 第二段：三clone翻轉彈跳入場
+        var cf = f - 69; // 1..50
+        for (var ci2 = 0; ci2 < 3; ci2++) {
+          var cy = 166 - 3 * ci2, cvy = 0;
+          for (var k = 0; k < cf; k++) { // 重力遞推（0x923F，逐隻獨立vy）
+            if (cy > 169) cvy = -cvy;
+            cvy += 8; cy += cvy >> 4;
+          }
+          drawSprite(312 + APE_SEQ[(8 + cf) % 12],
+                     375 + 30 * ci2 - 5 * cf, cy, true, m2sheet);
+        }
+      }
+      if (stateTime < 11) {
+        ctx.fillStyle = 'rgba(0,0,0,' + (1 - stateTime / 11) + ')';
+        ctx.fillRect(0, 0, W, H);
       }
     } else if (state === 'menu') {
       ctx.drawImage(images.menu, 0, 0);
@@ -4028,11 +4254,14 @@
     } else if (state === 'levelclear') {
       drawPlay();
       if (clearAnim) {
-        clearAnim.lights.forEach(function (L) { // 三燈（A122）
-          drawSprite(L.spr, L.x, L.y, false, levelImages[levelIndex].sprites);
+        clearAnim.lights.forEach(function (L) { // 三燈（A122，先畫後移快照）
+          drawSprite(L.spr, L.drawX !== undefined ? L.drawX : L.x, L.y,
+                     false, levelImages[levelIndex].sprites);
         });
-        drawSprite(clearAnim.sprite, clearAnim.x, clearAnim.y, false,
-                   levelImages[levelIndex].sprites);
+        drawSprite(clearAnim.sprite,
+                   clearAnim.drawX !== undefined ? clearAnim.drawX : clearAnim.x,
+                   clearAnim.drawY !== undefined ? clearAnim.drawY : clearAnim.y,
+                   false, levelImages[levelIndex].sprites);
       }
       clearFoods.forEach(function (cf) {
         drawSprite(cf.sprite, cf.x, cf.y, false,
@@ -4086,11 +4315,14 @@
            (keys.attack ? 16 : 0) | (keys.look ? 32 : 0);
   }
   function recordDemoFrame() {
-    if (!recRuns || demoMode) return;
+    // 錄製發生點=輸入常式呼叫（研究C §2）：死亡演出60幀不呼叫不錄、
+    // 結算/選單不錄、跨關/死亡續錄游標不重置；暫停原版忙碌輪詢污染
+    // 機器相依不可重現，JS維持不錄明標。筆數上限1022（游標>=0x7FC停）
+    if (!recRuns || demoMode || (player && player.dead)) return;
     var bits = demoKeyBits();
     var last = recRuns[recRuns.length - 1];
     if (last && last[0] === bits && last[1] < 256) last[1]++;
-    else if (recRuns.length < 1024) recRuns.push([bits, 1]); // 上限0x7FC筆
+    else if (recRuns.length < 1022) recRuns.push([bits, 1]);
     if (demoData) demoData.runs = recRuns;
   }
   function startDemo() {
@@ -4101,7 +4333,7 @@
     loadLevel(demoData.level);
   }
   function endDemoToGameover() {
-    demoMode = false; score = 0; next1Up = 250000;
+    demoMode = false; score = 0; next1UpCount = 0;
     setState('gameover'); playMusic('BOULA');
   }
   function applyDemoFrame() {
@@ -4123,7 +4355,16 @@
     return true;
   }
   function update() {
-    // B016：frame不在update遞增，改drawPlay繪製遞增、loadLevel重置
+    updating = true;
+    try { updateInner(); } finally {
+      updating = false;
+      // 非play/levelclear分支的loadLevel（demo/map等）在此消費suppress，
+      // 下一play幀正常遞增；play/levelclear分支已自行消費
+      if (state !== 'play' && state !== 'levelclear') frameSuppressInc = false;
+    }
+  }
+  function updateInner() {
+    // frame在邏輯幀邊界遞增（play/levelclear尾，render不遞增）
     stateTime++;
     tick27EC += 0.75; // R10 27EC模型（每邏輯幀約0.75單位，兩聲音路徑同）
     if (pressed.mute) {
@@ -4134,8 +4375,8 @@
       // D074自動：淡入32+停留70+淡出16≈118邏輯幀（vblank近似明標）
       if (anyPressed() || stateTime >= 118) advanceTitle();
     } else if (state === 'present') {
-      // D103自動：淡入+標題覆蓋+漸變約64幀後進選單（近似明標）
-      if (anyPressed() || stateTime >= 64) advanceTitle();
+      // 約490vblank≈170邏輯幀(SB)後進選單；任意鍵跳過為追加保留
+      if (anyPressed() || stepPresent()) advanceTitle();
     } else if (state === 'menu') {
       if (pressed.num1 || pressed.confirm) { menuIdle = 0; startModeSelect(); }
       else if (pressed.num2) {
@@ -4145,10 +4386,11 @@
       } else if (anyPressed()) menuIdle = 0;
       else if (++menuIdle >= 360) { menuIdle = 0; setState('menu2'); } // R7 27EC270單位≈360邏輯幀
     } else if (state === 'menu2') {
-      // R7 MENU2動畫23邏輯幀後進demo（D109）
+      // MENU2淡入約11+動畫119邏輯幀後進demo（研究B §4c）
       if (anyPressed()) toMenu();
-      else if (stateTime >= 23) startDemo();
+      else if (stateTime >= 130) startDemo();
     } else if (state === 'mode') {
+      stepMotif();
       // 任一方向鍵切換模式、Space/Enter 確認（0x9B5D）
       if (pressed.left || pressed.right || pressed.jump || pressed.down) {
         modeSel = modeSel ? 0 : 1;
@@ -4156,6 +4398,7 @@
         startGame(modeSel ? 'expert' : 'beginner');
       } else if (pressed.esc) toMenu();
     } else if (state === 'password') {
+      stepMotif();
       if (passwordError > 0) {
         passwordError--;
         if (passwordError === 0) { passwordInput = ''; toMenu(); }
@@ -4167,6 +4410,13 @@
         if (demoMode) { if (!applyDemoFrame()) { pressed = {}; return; } }
         else recordDemoFrame(); // 本局錄製（D108）
         levelTimer++;
+        agePopups(); // 0x62EF老化在一切建popup更新之前（D032）
+        // 受擊flash恰顯示一幀：邏輯幀首清除（繪製不改狀態，render
+        // 重複繪製不漂移；bit14原版繪製時清除，研究B/C）
+        enemies.forEach(function (e) {
+          e.flashWhite = 0; if (e.blink > 0) e.blink--;
+        });
+        if (kong) kong.flash = 0;
         // 原版主迴圈順序（0x408）：武器命中->敵移動->投射->平台->玩家
         // ->敵碰撞->道具->傳送門
         projectileHitCheck(); // 0x8B01先掃投射物、再近戰
@@ -4176,11 +4426,14 @@
             player.weaponEnt = null;
           }
         }
+        // Kong/Boss在敵人前更新（原版0x7308/0x6F65先於0x6A56，
+        // RNG2消耗序研究C §3.3），部件重建後同幀武器判定
+        updateKong();
+        updateBoss();
+        kongBossWeaponCheck();
         // 怪物速度為追加參數（預設100%=每幀更新一次，與原版相同）
         enemySpeedAcc += PHYS.enemySpeed / 100;
         while (enemySpeedAcc >= 1) { updateEnemies(); enemySpeedAcc -= 1; }
-        updateKong();
-        updateBoss();
         updateProjectiles();
         updatePlatforms();
         updateParticles();
@@ -4200,20 +4453,28 @@
           }
           checkGates();
           updateWind(); // A019幀尾成長+粒子（0x449，HUD繪製前）
-          popups = popups.filter(function (pp) {
-            pp.t++;
-            return pp.t < pp.life; // 浮字壽命 44 幀、上飄 1px/幀
-          });
+          if (state === 'play') check1Up(); // 幀尾HUD點（0x47A3，D032）
         }
+        // frame邏輯幀邊界遞增（研究C §5.2）：邏輯讀者遞增前值、
+        // 繪製讀者遞增後值；render不遞增（插值/暫停不漂移）
+        if (!frameSuppressInc) frame = (frame + 1) & 0xFFFF;
+        frameSuppressInc = false;
       }
     } else if (state === 'levelclear') {
+      agePopups(); // remain語意同play（結算期無食物拾取競爭）
+      var clearPhaseAtStart = clearAnim ? clearAnim.phase : 4;
       updateLevelClear();
-      popups = popups.filter(function (pp) { pp.t++; return pp.t < pp.life; });
-      if (pressed.confirm || pressed.attack) { // Enter跳過為追加設計（D094）
-        if (clearAnim && clearAnim.phase < 2) {
-          settleAllFood(); clearAnim.phase = 2; clearAnim.seqIdx = 0;
+      if (state === 'levelclear' &&
+          (pressed.confirm || pressed.attack)) { // Enter跳過為追加設計（D094）
+        if (clearAnim && clearAnim.phase < 4) {
+          settleAllFood();
+          clearAnim.phase = 4; clearAnim.seqIdx = 0; clearAnim.waitV = 2;
         } else nextLevel();
       }
+      // 食物段frame已逐vblank遞增，不再加邏輯幀；其餘段每邏輯幀+1
+      if (clearPhaseAtStart !== 3 && !frameSuppressInc)
+        frame = (frame + 1) & 0xFFFF;
+      frameSuppressInc = false;
     } else if (state === 'map') {
       var need = 243; // R12：640+70 vblank≈243邏輯幀，攻擊鍵跳過
       if (pressed.confirm || pressed.attack || stateTime > need) confirmAction();
@@ -4292,6 +4553,12 @@
                trailDots: trailDots.length,
                trailModes: trailDots.map(function (d) { return d.mode; }),
                popups: popups.length, dynSlots: dynSlotCount(),
+               popupRemains: popups.map(function (pp) { return pp.remain; }),
+               motif: [motifH, motifY, motifPhase],
+               clearAnim: clearAnim ? { phase: clearAnim.phase, x: clearAnim.x,
+                 y: clearAnim.y, lightX: clearAnim.lightX,
+                 queue: clearQueue.length, foods: clearFoods.length } : null,
+               recRuns: recRuns ? recRuns.length : null,
                attackLatch: player ? player.attackLatch : null,
                tick27EC: tick27EC, stateTime: stateTime,
                rng2State: rng2State.slice(), type0Alt: type0Alt,
