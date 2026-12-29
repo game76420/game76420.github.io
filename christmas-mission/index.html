@@ -57,6 +57,7 @@
   var loading = document.getElementById('loading');
   window.__loadProgress = { done: 0, total: total, failed: 0, finished: false };
   function render() {
+    if (window.__loadError) return; // 第二十一輪 D-10 錯誤訊息不被進度覆寫
     var pct = total ? Math.floor(done * 100 / total) : 100;
     if (fill) fill.style.width = pct + '%';
     if (bar) bar.setAttribute('aria-valuenow', String(pct));
@@ -65,6 +66,7 @@
     window.__loadProgress.failed = failed;
   }
   function finish() {
+    if (window.__loadError) return; // D-10 不淡出露空白 canvas
     if (window.__loadProgress.finished) return;
     window.__loadProgress.finished = true;
     render(); // 第十九輪 D：保留真實 done，不強制 100% 掩蓋失敗/逾時
