@@ -9,6 +9,33 @@ const W=640,H=480;
 const RSCALE=2;
 ctx.setTransform(RSCALE,0,0,RSCALE,0,0);
 ctx.imageSmoothingEnabled=false;
+/* 第二十三輪單機追加（張書維指示「地圖延伸出去，底下控制不動」）：戰鬥且寬螢幕時
+   邏輯視野寬 VW>640，地圖左右延伸填滿可用寬度、看得到更多地圖；底下 HUD 維持原版
+   640x131 尺寸置中（HUDX 偏移），位置/大小/操作不動。原版 640 視野規則、地圖邊界/
+   碰撞/出生/射程不改，只擴視野。豎版與非戰鬥畫面 VW=640 維持原版置中不拉伸。 */
+let VW=640,HUDX=0;
+function layoutStage(){
+  const stage=document.getElementById('stage');
+  const iw=window.innerWidth,ih=window.innerHeight;
+  let vw=640,ext=false;
+  let inBattle=false;try{inBattle=(screen==='battle');}catch(e){}
+  if(inBattle&&iw>ih){
+    const reserve=document.body.classList.contains('touch-ui')?0:24; // 桌機底部提示列
+    const availH=Math.max(200,ih-reserve);
+    const logical=iw/(availH/480);
+    if(logical>648){vw=Math.min(1600,Math.round(logical));ext=true;
+      stage.style.width=iw+'px';stage.style.height=availH+'px';}
+  }
+  if(!ext){stage.style.width='';stage.style.height='';}
+  if(vw!==VW||cv.width!==vw*RSCALE){
+    VW=vw;HUDX=(VW-640)/2;
+    cv.width=VW*RSCALE;cv.height=H*RSCALE;
+    ctx.setTransform(RSCALE,0,0,RSCALE,0,0);ctx.imageSmoothingEnabled=false;
+    try{if(battle&&battle.current)centerCam(battle.current);}catch(e){}
+  }else{HUDX=(VW-640)/2;}
+  document.body.classList.toggle('wide-battle',ext);
+  return VW;
+}
 const $=id=>document.getElementById(id);
 /* 第七輪修真機 bug「Muse 點進去豎版手機沒出現大按鈕」：
    根因：逐頁/橫版大按鈕 CSS 綁 (pointer:coarse)，且 (pointer:fine) 直接 display:none!important；
@@ -24,8 +51,8 @@ function detectTouchUI(){
   return show;
 }
 detectTouchUI();
-window.addEventListener('resize',detectTouchUI);
-window.addEventListener('orientationchange',()=>setTimeout(detectTouchUI,60));
+window.addEventListener('resize',()=>{detectTouchUI();layoutStage();}); // 第二十三輪縮放重算延伸視野
+window.addEventListener('orientationchange',()=>setTimeout(()=>{detectTouchUI();layoutStage();},60));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const irnd=(a,b)=>Math.floor(rnd(a,b+1));
@@ -202,6 +229,7 @@ function go(s){const prev=screen;screen=s;for(const k in keys)keys[k]=false;show
   if(prev==='battle'&&s!=='battle')stopLoopSfx(); // 離開戰鬥：蓄力/移動循環音效立即停，不殘留
   document.body.classList.toggle('battle',s==='battle');
   document.body.classList.toggle('page',s!=='battle'&&s!=='loading');
+  layoutStage(); // 第二十三輪：進/出戰鬥切換地圖延伸視野（非戰鬥回 640 置中）
   if(typeof syncTouchPages==='function')syncTouchPages(true);
   const lv=(s==='server'&&!loginDone)?'block':'none';$('loginId').style.display=$('loginPw').style.display=$('loginOkBtn').style.display=lv;
   if(audioOn){const n=bgmForScreen(s);if(n)playBgm(n);}
@@ -223,7 +251,7 @@ function drawLoading(){
   /* 原版 whole.kwe 面板 300x500 等比縮至高 480（寬 288）置中，不裁切、不拉伸變形；
      面板有兩處透明孔（Now Loading 右側百分比區 x200-224/y304-320、右下 x198-283/y448-491），
      先鋪面板藍底避免黑塊；進度用原版 progressbar.kwe 14 段圖（每段 284x34）。 */
-  ctx.fillStyle='#02121f';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#02121f';ctx.fillRect(0,0,VW,H); // 第二十三輪延伸寬鋪底
   const pw=288,px=(W-pw)/2,sc=pw/300;
   const grad=ctx.createLinearGradient(0,0,0,H);
   grad.addColorStop(0,'#4a90c4');grad.addColorStop(1,'#2a6ea8');
@@ -522,7 +550,7 @@ function nextTurn(){
 }
 function centerCam(p){
   const b=battle;
-  b.camX=clamp(p.x-320,0,WORLD.w-640);
+  b.camX=clamp(p.x-VW/2,0,Math.max(0,WORLD.w-VW)); // 第二十三輪：延伸視野置中/夾限（VW=640 時同原版）
   b.camY=clamp(p.y-160,0,WORLD.h-WORLD.viewH);
 }
 function firePoints(p,aim){
@@ -846,16 +874,24 @@ function drawBattle(){
   const bg=IMG['map'+b.mapId+'_bg'];
   if(bg&&bg.naturalWidth){
     const sx=(b.camX*0.3)%1067;
-    ctx.imageSmoothingEnabled=true;ctx.drawImage(bg,-sx,0,1067,410);ctx.drawImage(bg,1067-sx,0,1067,410);ctx.imageSmoothingEnabled=false;
+    ctx.imageSmoothingEnabled=true;
+    for(let bx=-sx;bx<VW;bx+=1067)ctx.drawImage(bg,bx,0,1067,410); // 第二十三輪：背景視差鋪滿延伸寬度
+    ctx.imageSmoothingEnabled=false;
   }
-  ctx.imageSmoothingEnabled=true;ctx.drawImage(b.terrain.canvas,b.camX,b.camY,640,WORLD.viewH,0,0,640,WORLD.viewH);ctx.imageSmoothingEnabled=false;
+  // 第二十三輪：地形延伸至全寬（來源寬=VW，相機夾限保證不超出地圖右界；VW<=1600<地圖寬2348）
+  ctx.imageSmoothingEnabled=true;ctx.drawImage(b.terrain.canvas,b.camX,b.camY,VW,WORLD.viewH,0,0,VW,WORLD.viewH);ctx.imageSmoothingEnabled=false;
+  if(HUDX>0){ // HUD 兩側底列：深海漸層填補（不露破圖、不改 HUD 本體）
+    const g=ctx.createLinearGradient(0,WORLD.viewH,0,H);
+    g.addColorStop(0,'#0a2e44');g.addColorStop(1,'#02121f');ctx.fillStyle=g;
+    ctx.fillRect(0,WORLD.viewH,HUDX,H-WORLD.viewH);ctx.fillRect(HUDX+640,WORLD.viewH,HUDX,H-WORLD.viewH);
+  }
   // 環境泡泡（第二十輪台版證實 bms06 r25-r28，VA 0x451eef：每6tick生成2顆、上限295、速度1-4、y=510起升、七欄x）
   for(const bb of (b.bubbles||[])){const sz=[16,12,8,5][bb.k];
     sheet('bubble'+(bb.k+1),bb.fr,sz,sz,bb.x-b.camX,bb.y-b.camY,sz,sz,false);}
   // 潛艇
   for(const p of b.players){
     const x=p.x-b.camX,y=p.y-b.camY;
-    if(x<-90||x>730||y<-80||y>430)continue;
+    if(x<-90||x>VW+90||y<-80||y>430)continue; // 第二十三輪：延伸區名牌/皇冠正常顯示
     const pn='sub'+String(p.type).padStart(2,'0');
     if(p.alive)sheet(pn+'_idle',Math.floor(frame/6)+p.slot*3,72,55,x-36,y-28,72,55,p.facing>0);
     else sheet(pn+'_gray',0,72,55,x-36,y-28,72,55,p.facing>0); // 第二十輪：沉沒灰艇依朝向翻轉
@@ -908,13 +944,13 @@ function drawBattle(){
       sheet(pn+'_boom',Math.floor(b.boom.frame/2),fw,im.naturalHeight,b.boom.x-b.camX-fw/2,b.boom.y-b.camY-im.naturalHeight/2,fw,im.naturalHeight,false);
     }
   }
-  img('hud_top',0,0,640,26,true); // UI-C09原版頂欄（bms06 r15，台/韓像素相同）
+  img('hud_top',HUDX,0,640,26,true); // UI-C09原版頂欄（bms06 r15）；第二十三輪延伸時置中、尺寸不動
   // 第十三輪頂欄音效圖示 r16（VA 0x43c5f0）：左喇叭右耳朵，綠=啟用灰=停用；依 audioOn 狀態
-  sheet('hud_sound',audioOn?1:3,24,18,41,4,24,18,false);
-  sheet('hud_sound',audioOn?0:2,24,18,72,4,24,18,false);
+  sheet('hud_sound',audioOn?1:3,24,18,HUDX+41,4,24,18,false);
+  sheet('hud_sound',audioOn?0:2,24,18,HUDX+72,4,24,18,false);
   // 訊息在原版聊天歷史位置（VA 0x43c94c：x=10,y=30）；第十七輪放大14px粗體+底框，手機一眼看懂回合/發射數（追加提示樣式）
   if(b.msg){ctx.font='bold 14px "Microsoft JhengHei","Noto Sans TC",sans-serif';
-    const mw=Math.min(620,ctx.measureText(b.msg).width+16);
+    const mw=Math.min(VW-20,ctx.measureText(b.msg).width+16);
     box(6,26,mw,20,'rgba(0,20,40,.72)');text(b.msg,14,36,14,'#ffffff','left',true);}
   drawHud();
 }
@@ -925,7 +961,7 @@ function drawBattle(){
    原版鍵盤（Insert/Delete、Home/End、PageUp/PageDown）與手機近中遠按鈕保留，雙向同步同一 p.aim。 */
 function aimCtrlPoints(p){
   const s=SUBS[p.type],aim=p.flipEff?p.aim.map(v=>-v):p.aim;
-  const dir=p.facing>0?1:-1,x0=dir>0?220:472; // 與 drawHud 軌跡面板同一座標系（VA 0x44e726/0x44ea19）
+  const dir=p.facing>0?1:-1,x0=HUDX+(dir>0?220:472); // 與 drawHud 軌跡面板同一座標系（VA 0x44e726/0x44ea19）；第二十三輪 HUD 置中偏移
   return [s.p1x,s.p2x,s.aimCount-1].map((xv,i)=>({idx:i,x:x0+dir*xv,y:WORLD.viewH+61+aim[i],
     lim:i<2?s.aimYlim:40,disp:aim[i]}));
 }
@@ -951,6 +987,7 @@ function aimDragApply(y){
 }
 function drawHud(){
   const b=battle,p=b.current;
+  ctx.save();ctx.translate(HUDX,0); // 第二十三輪：HUD 原尺寸置中，內部原版座標不動
   img('hud',0,WORLD.viewH,640,131,true);
   const y0=WORLD.viewH; // 349；以下座標皆台版 Run.exe 程式常數（絕對 y 減 349）
   // 第十三輪倒數數字精靈 bms06 r03 31x51（幀序 f0=9..f9=0，VA 0x44d6a3；十位(30,29)個位(62,27)）
@@ -958,7 +995,7 @@ function drawHud(){
   sheet('hud_digits',9-(+tsec[0]),31,51,30,y0+29,31,51,false);
   sheet('hud_digits',9-(+tsec[1]),31,51,62,y0+27,31,51,false);
   // RESET/SKIP/EXIT 標籤精靈 r39/r40/r14（VA 0x407229/0x40731a/0x40550a；f1=黃高亮，滑鼠懸停切換）
-  const hov=(x,y,w,h)=>mouseX>=x&&mouseX<x+w&&mouseY>=y0+y&&mouseY<y0+y+h?1:0;
+  const hov=(x,y,w,h)=>mouseX-HUDX>=x&&mouseX-HUDX<x+w&&mouseY>=y0+y&&mouseY<y0+y+h?1:0; // 第二十三輪懸停座標扣 HUD 偏移
   sheet('hud_reset',hov(220,9,63,9),63,9,220,y0+9,63,9,false);
   sheet('hud_skip',hov(423,9,54,9),54,9,423,y0+9,54,9,false);
   sheet('hud_exit',hov(588,111,29,11),29,11,588,y0+111,29,11,false); // 右下是 EXIT 不是地圖名（更正舊推定）
@@ -998,7 +1035,7 @@ function drawHud(){
       const mi=clamp(raw,0,pts.length-1);ctx.strokeStyle='rgba(255,210,62,.85)';ctx.beginPath();
       ctx.moveTo(X(mi)+.5,y0+19);ctx.lineTo(X(mi)+.5,y0+101);ctx.stroke();
       ctx.fillStyle='#ffd23e';ctx.fillRect(X(mi)-2,Y(pts[mi][1])-2,5,5);}
-    aimCtrlPoints(p).forEach(pt=>{
+    aimCtrlPoints(p).forEach(pt0=>{const pt=Object.assign({},pt0,{x:pt0.x-HUDX}); // 已 translate(HUDX)，扣回避免雙重偏移
       img('hud_ctrl_v',pt.x-3,y0+21,5,80);
       img('hud_ctrl_m',pt.x-7,pt.y-4,13,9);
       // 第二十二輪追加：拖動中/懸停的控制點黃圈高亮＋近中遠數值標籤（即時對照格線數字）
@@ -1049,6 +1086,7 @@ function drawHud(){
   }
   // 船員臉 (530,25)（VA 0x44d785）
   if(p)sheet('sub'+String(p.type).padStart(2,'0')+'_face',Math.floor(frame/8),84,80,530,y0+25,84,80,false);
+  ctx.restore();
 }
 function updateBattle(dt){
   const b=battle;if(!b||paused||showHelp)return;
@@ -1088,7 +1126,7 @@ function updateBattle(dt){
     }
     [t.dx,t.dy]=driftAt(b,t.p.vert,t.step,inc);
     const i=Math.min(Math.floor(t.step),t.pts.length-1);
-    b.camX=clamp(t.pts[i][0]+t.dx-320,0,WORLD.w-640);
+    b.camX=clamp(t.pts[i][0]+t.dx-VW/2,0,Math.max(0,WORLD.w-VW)); // 第二十三輪魚雷跟隨延伸視野
     b.camY=clamp(t.pts[i][1]+t.dy-160,0,WORLD.h-WORLD.viewH);
     return;
   }
@@ -1200,7 +1238,7 @@ const touchAim={};const aimLatch=[];const moveLatch={x:0,y:0};
 function canvasPos(e){
   const r=cv.getBoundingClientRect();
   const cx=(e.touches?e.touches[0].clientX:e.clientX),cy=(e.touches?e.touches[0].clientY:e.clientY);
-  return [(cx-r.left)/r.width*640,(cy-r.top)/r.height*480];
+  return [(cx-r.left)/r.width*VW,(cy-r.top)/r.height*480]; // 第二十三輪：延伸視野邏輯寬 VW（非戰鬥 640）
 }
 const inRect=(x,y,rx,ry,rw,rh)=>x>=rx&&x<=rx+rw&&y>=ry&&y<=ry+rh;
 /* 手機觸控熱區擴大（第三輪）：不改原版版面座標，只把點選判定往外擴，桌機滑鼠維持原熱區 */
@@ -1220,7 +1258,7 @@ function hitRow(x,y,x0,x1,firstY,rowH,count){
 function onClick(x,y){
   unlockAudio();
   if(showHelp){
-    if(screen==='battle'&&hit(x,y,250,340,140,34,8,8)){showHelp=false;go('lobby');return;} // 第八輪：說明內離開戰鬥（追加）
+    if(screen==='battle'&&hit(x-HUDX,y,250,340,140,34,8,8)){showHelp=false;go('lobby');return;} // 第二十三輪說明鈕隨 HUD 置中偏移 // 第八輪：說明內離開戰鬥（追加）
     showHelp=false;return;}
   if(paused){paused=false;return;}
   sfx(63);
@@ -1335,17 +1373,20 @@ function onClick(x,y){
   }
   if(screen==='battle'){
     const b=battle;if(!b)return;
+    const hx=x-HUDX; // 第二十三輪：HUD 熱區扣置中偏移（HUD 操作不動）
     // 道具格
     const slotXY=[[25,102],[64,100],[103,98],[142,96]];
-    for(let i=0;i<4;i++)if(hit(x,y,slotXY[i][0]-4,WORLD.viewH+slotXY[i][1]-4,33,33,3,10)){
+    for(let i=0;i<4;i++)if(hit(hx,y,slotXY[i][0]-4,WORLD.viewH+slotXY[i][1]-4,33,33,3,10)){
       if(b.current&&!b.current.ai&&b.phase==='aim')useItem(b.current,i);
       return;
     }
-    if(b.current&&!b.current.ai&&b.phase==='aim'&&!b.current.noAimEff&&hit(x,y,220,WORLD.viewH+4,62,16,4,4)) // 第二十輪：noAim鎖彈道時RESET不繞過{b.current.aim=[0,0,0];if(b.current.shots<=0)b.autoEndT=4;return;} // RESET第十六輪M-09限aim、B-04重計、M-08熱區對齊標籤
-    if(b.current&&!b.current.ai&&hit(x,y,423,WORLD.viewH+4,53,16,4,4)){requestEndTurn();return;} // SKIP第十六輪M-08熱區不侵軌跡面板
-    if(hit(x,y,584,WORLD.viewH+107,37,19,4,6)){go('lobby');return;} // 第十三輪 EXIT 標籤 (588,460)（VA 0x45073a 離開；單機回大廳）
+    // RESET（第十六輪M-09限aim、B-04重計、M-08熱區對齊標籤；第二十輪noAim鎖彈道不繞過；
+    // 第二十三輪順修：舊版註解吞掉函式體，RESET 與其後 SKIP 熱區皆失效）
+    if(b.current&&!b.current.ai&&b.phase==='aim'&&!b.current.noAimEff&&hit(hx,y,220,WORLD.viewH+4,62,16,4,4)){b.current.aim=[0,0,0];if(b.current.shots<=0)b.autoEndT=4;return;}
+    if(b.current&&!b.current.ai&&hit(hx,y,423,WORLD.viewH+4,53,16,4,4)){requestEndTurn();return;} // SKIP第十六輪M-08熱區不侵軌跡面板
+    if(hit(hx,y,584,WORLD.viewH+107,37,19,4,6)){go('lobby');return;} // 第十三輪 EXIT 標籤 (588,460)（VA 0x45073a 離開；單機回大廳）
     // 點畫面置中/捲動
-    if(y<WORLD.viewH){b.camX=clamp(b.camX+x-320,0,WORLD.w-640);b.camY=clamp(b.camY+y-160,0,WORLD.h-WORLD.viewH);}
+    if(y<WORLD.viewH){b.camX=clamp(b.camX+x-VW/2,0,Math.max(0,WORLD.w-VW));b.camY=clamp(b.camY+y-160,0,WORLD.h-WORLD.viewH);}
     return;
   }
   if(screen==='result'){
@@ -1372,9 +1413,9 @@ cv.addEventListener('pointermove',e=>{const[mx,my]=canvasPos(e);mouseX=mx;mouseY
   if(aimDrag&&e.pointerId===aimDrag.id){e.preventDefault();aimDragApply(my);return;}
   if(!aimDrag){const apt=aimDragHit(mx,my);aimHover=apt?apt.idx:-1;cv.style.cursor=apt?'grab':'';}
   if(!camDrag||e.pointerId!==camDrag.id||!battle)return;
-  const r=cv.getBoundingClientRect(),dx=(e.clientX-camDrag.sx)/r.width*640,dy=(e.clientY-camDrag.sy)/r.height*480;
+  const r=cv.getBoundingClientRect(),dx=(e.clientX-camDrag.sx)/r.width*VW,dy=(e.clientY-camDrag.sy)/r.height*480; // 第二十三輪拖曳比例隨延伸寬
   if(Math.hypot(e.clientX-camDrag.sx,e.clientY-camDrag.sy)>8)camDrag.moved=true;
-  if(camDrag.moved){battle.camX=clamp(camDrag.camX-dx,0,WORLD.w-640);battle.camY=clamp(camDrag.camY-dy,0,WORLD.h-WORLD.viewH);}});
+  if(camDrag.moved){battle.camX=clamp(camDrag.camX-dx,0,Math.max(0,WORLD.w-VW));battle.camY=clamp(camDrag.camY-dy,0,WORLD.h-WORLD.viewH);}});
 const camDragEnd=e=>{
   if(aimDrag&&e.pointerId===aimDrag.id){aimDrag=null;cv.style.cursor=aimHover>=0?'grab':'';buzz(8);return;} // 放開只結束拖動，不發射/不結束回合
   if(!camDrag||e.pointerId!==camDrag.id)return;const d=camDrag;camDrag=null;
@@ -1667,11 +1708,14 @@ function loop(now){
     if(!showHelp&&battle._helpSince){if(battle.turnStart)battle.turnStart+=now-battle._helpSince;battle._helpSince=0;}
   }
   if(showHelp){
-    img('help',0,0,640,480,true);
-    box(60,272,520,58,'rgba(0,30,60,.92)','#9fe3ff'); // UI-C20避數字鍵圖
-    text('單機版無伺服器：對手皆AI；原版射後仍可移動，停手4秒自動交棒、AI耗時比照真人且不連續輪兩次為單機追加',320,288,11,'#ffe95e','center',true); // 第九輪揭露；第十七輪公平調整明標
-    text('單機追加：滑鼠/手指拖動彈道面板近/中/遠三點上下調整；鍵盤與按鈕調整保留',320,312,11,'#9fe3ff','center',true); // 第二十二輪拖動教學
-    if(screen==='battle')btn(250,340,140,34,'離開戰鬥回大廳',false,13); // 第八輪追加出口
+    const hx0=screen==='battle'?HUDX:0; // 第二十三輪：戰鬥延伸時說明原尺寸置中
+    if(HUDX>0&&screen==='battle'){ctx.fillStyle='rgba(2,18,31,.88)';ctx.fillRect(0,0,VW,H);}
+    img('help',hx0,0,640,480,true);
+    box(hx0+60,272,520,58,'rgba(0,30,60,.92)','#9fe3ff'); // UI-C20避數字鍵圖
+    text('單機版無伺服器：對手皆AI；原版射後仍可移動，停手4秒自動交棒、AI耗時比照真人且不連續輪兩次為單機追加',hx0+320,288,11,'#ffe95e','center',true); // 第九輪揭露；第十七輪公平調整明標
+    text('單機追加：滑鼠/手指拖動彈道面板近/中/遠三點上下調整；鍵盤與按鈕調整保留',hx0+320,312,11,'#9fe3ff','center',true); // 第二十二輪拖動教學
+    text('單機追加：寬螢幕戰鬥地圖左右延伸看更多地圖，底下控制維持原尺寸置中',hx0+320,326,11,'#9fe3ff','center',true); // 第二十三輪延伸教學
+    if(screen==='battle')btn(hx0+250,340,140,34,'離開戰鬥回大廳',false,13); // 第八輪追加出口
   }
 }
 loadImages(()=>{go('title');});
@@ -1686,6 +1730,7 @@ window.__BM={
   aiThink,simulateShot,explode,currentFromR,firePoints, // 第十四輪：命中率量化採樣用測試掛鉤
   updateBattle,endTurn,requestEndTurn,nextTurn,checkOver,fire, // 第十六輪：回合交棒500+項步進檢查用測試掛鉤（不影響玩法）
   aimCtrlPoints,aimDragHit,get aimDrag(){return aimDrag;},get aimHover(){return aimHover;}, // 第二十二輪拖動測試掛鉤
+  layoutStage,get VW(){return VW;},get HUDX(){return HUDX;},centerCam, // 第二十三輪延伸視野測試掛鉤
   setMap(m){mapSel=m;},setAiLevel(n){aiLevel=n;},get aiLevel(){return aiLevel;},setSlots(cfg){cfg.forEach((c,i)=>Object.assign(slots[i],c));},
   login(){loginDone=true;$('loginPw').value='';$('loginId').style.display=$('loginPw').style.display=$('loginOkBtn').style.display='none';},
   click:onClick,
