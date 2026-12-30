@@ -8,11 +8,14 @@ window.__v177Gate=(function(){var last={};return function(key,coarseMs,fineMs){t
    #stage/#htmlImgLayer/鏡像/非作用中窗body的childList與characterData;
    attributes(視窗class/style切換)與場景外變動原樣保留,功能不變。 */
 window.__perf178={canvasDraws:0,canvasItems:0,mirrorDraws:0,frozenSkip:0,moFiltered:0,moKept:0,sync167Skip:0,tickPasses:0};
+window.__perf182={segHit:0,segMorph:0,segParse:0,segOrder:0,shelfCapHit:0,shelfCapMiss:0,tickSteps:0,snapshots:0};
 (function(){try{
  var OrigMO=window.MutationObserver;if(!OrigMO||OrigMO._v178)return;
  function inScene(r){
-  if(r.type==="attributes")return false;
+  /*v182:場景內attributes(x/y/style)亦過濾,舊版每draw morph屬性寫入喚醒全部觀察者全文件掃描;
+    場景外視窗class/style與overlay屬性原樣保留*/
   var el=r.target&&r.target.nodeType===1?r.target:(r.target&&r.target.parentElement);
+  if(el&&el.ownerSVGElement){var _st=document.getElementById("stage");if(_st&&_st.contains(el))return true;}
   var inIna=false;
   for(var a=el;a;a=a.parentElement){
    if(a.id==="stage"||a.id==="htmlImgLayer"||a.id==="htmlImgDyn")return true;
@@ -39,17 +42,30 @@ function _cashNorm(v){v=numStrict(v)==null?v:Math.trunc(numStrict(v));if(v===Inf
 function savedSetup(){try{if(typeof localStorage==="undefined")return{};const _raw=localStorage.getItem("csSetup")||"{}";if(typeof _raw!=="string"||_raw.length>65536)return{};const v=JSON.parse(_raw);return v&&typeof v==="object"&&!Array.isArray(v)?v:{};}catch(e){return{};}}
 function newState(){const _setup={},_mini={};/*v150 S16 設定不跨局:TSetupForm DFM CheckBox1-7 Checked=True,原版無設定檔持久化;舊csSetup mini/dayNight/showMood污染新局*/return{phase:"setup",step:0,difficulty:1,chain:0,cash:1100000,year:1,month:1,day:1,hour:8,minute:0,speed:2,_prevSpeed:2,reputation:60/*v165 E07新局延遲50中等Main+0x6b98/+0x391c=0x32@0x42c111*/,warehouse:{},warehouseCap:CHAINS[0].warehouse,stores:[],active:0,competitors:[],ads:[],log:[],promoPoints:0,promoDecay:0,promo:null,_hiddenUnlocked:false,miniGames:{mole:!(_mini.mole===false||_mini.mole==="false"||_mini.mole===0),dog:!(_mini.dog===false||_mini.dog==="false"||_mini.dog===0),guess:!(_mini.guess===false||_mini.guess==="false"||_mini.guess===0),head:!(_mini.head===false||_mini.head==="false"||_mini.head===0)},deficitStreak:0,goals:{king:false},specialHired:[],autoOrder:0,totalSales:{},monthSales:{},monthSpend:{},monthStartCash:1100000,touchedShown:false,showMood:!(_setup.showMood===false||_setup.showMood==="false"||_setup.showMood===0),dayNight:!(_setup.dayNight===false||_setup.dayNight==="false"||_setup.dayNight===0),cfMap:1,_setupCfOpen:false,_setupSel:-1,_setupTile:null,_setupBranch:false,_setupPrevSpeed:null,_storeSeq:0,_storeIdSeq:0,stats:{customers:0,sold:0,complaints:0},festivalWarned:0,_festShown:0,_specialDayCase:0,_cmType:0,_cmChainName:"",_complainImg:null,_attackSuccess:0,_choiceBgIdx:0,_createdSeq:0,_modalLock:0,_layoutMode:0,_v86HourlyStamp:0,_v86PromoHour:0,_v86BranchHour:0,_v86AutoOrderDay:0,_v86EndMonthStamp:0,attackCooldown:0,closedUntil:0,gameOver:false,_millionFlag:false,/*v166 E07 百萬里程碑旗標Main+0x6a8d;E10 expertSeen移除(讀檔本即刪除)*/cheatsUsed:[],cheatFlags:{},tenure:{},_recruitAt:0,_recruitRetry:false,_candExpireAt:0,_spaceMan:false,_specialSelect:null,_hireSeq:0,_missingExpertShown:0,_initialRecruitDone:false,_adLastId:null,_adMonths:1,_atkRole:null,_attackedDay:0,_attackCtx:null,_endMonthStage:null,lastWageSnapshot:null};}
 function logMsg(m){if(!G||typeof G!=="object"||Array.isArray(G))return;if(!Array.isArray(G.log))G.log=[];(()=>{const _keep=[];for(let _i=0;_i<G.log.length&&_i<20000&&_keep.length<79;_i++){let _x;try{_x=G.log[_i];}catch(e){continue;}if(typeof _x==="string"||(typeof _x==="number"&&Number.isFinite(_x)))_keep.push(_x);}G.log=_keep;})();const _li=(v,d,lo,hi)=>clamp(numStrict(v)==null?d:Math.trunc(numStrict(v)),lo,hi),minute=_li(G.minute,0,0,59),hour=_li(G.hour,8,0,23),month=_li(G.month,1,1,12),week=_li(G.day,1,1,4),_txt=typeof m==="string"?m:(typeof m==="number"&&Number.isFinite(m)?String(m):"");G.log.unshift(`[${month}月第${week}週 ${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}] ${_txt.replace(/[\u0000-\u001f\u007f]/g," ").slice(0,180)}`);G.log=G.log.slice(0,80);try{renderLog();}catch(e){}}
-function renderLog(){let el=null;try{el=$("#log");}catch(e){return;}if(!el)return;try{el.innerHTML=G&&Array.isArray(G.log)?G.log.slice(0,5000).filter(x=>typeof x==="string"||(typeof x==="number"&&Number.isFinite(x))).slice(0,80).map(x=>`<div>${String(x).replace(/[\u0000-\u001f\u007f]/g," ").slice(0,200).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}</div>`).join(""):"";}catch(e){}}
+function renderLog(){let el=null;try{el=$("#log");}catch(e){return;}if(!el)return;try{const _rows=G&&Array.isArray(G.log)?G.log.slice(0,5000).filter(x=>typeof x==="string"||(typeof x==="number"&&Number.isFinite(x))).slice(0,80):[];
+/*v182:增量prepend一列+尾裁80,舊版每訊息innerHTML重建80列並觸發觀察者群;顯示內容/順序不變*/
+const _fmt=x=>String(x).replace(/[\u0000-\u001f\u007f]/g," ").slice(0,200);
+const _prev=el._log182;
+if(Array.isArray(_prev)&&_rows.length&&_prev.length&&_rows.length<=80&&el.childElementCount===_prev.length&&_rows[1]===_prev[0]&&_rows.slice(1).every((x,i)=>x===_prev[i])){
+ const d=document.createElement("div");d.textContent=_fmt(_rows[0]);el.insertBefore(d,el.firstChild);
+ while(el.childElementCount>80)el.removeChild(el.lastChild);
+ el._log182=_rows.slice();return;}
+el.innerHTML=_rows.map(x=>`<div>${_fmt(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}</div>`).join("");
+el._log182=_rows.slice();}catch(e){}}
 let _msgNoLog=false;function notifyInfo(m){try{_msgNoLog=true;msg(m);}catch(e){}finally{_msgNoLog=false;}try{logMsg(typeof m==="string"?m:String(m));}catch(e){}}
 /*v176 灰色提示條貼底(HTML適配,快速測試提示為追加功能):原版無此提示條;定位照原版狀態列邏輯——
   TMainForm StatusBar1 DFM @0x314200 座標0,506 尺寸928x22(TStatusBar預設Align=alBottom,主窗Client 928x528故貼底);
   提示條改fixed貼齊狀態列(#d90MdiStatus)上方2px,不再以stage寬*0.75推算top而懸空;無狀態列時貼視口底8px*/
-function _msgBarDock(el){try{const st=document.querySelector("#d90MdiStatus");let bottom=8;
- if(st&&st.getClientRects&&st.getClientRects().length){const r=st.getBoundingClientRect();
-  if(r.height>0&&r.top>0&&r.top<innerHeight)bottom=Math.max(2,Math.round(innerHeight-r.top)+2);}
- el.style.bottom=bottom+"px";}catch(e){}}
+function _msgBarDock(el){try{/*v182:狀態列幾何快取1s+resize失效,避免每訊息強制layout*/
+ const _now=Date.now();let bottom=_msgBarDock._b182;
+ if(bottom==null||_now-(_msgBarDock._t182||0)>1000||_msgBarDock._ih182!==innerHeight){
+  bottom=8;const st=document.querySelector("#d90MdiStatus");
+  if(st&&st.getClientRects&&st.getClientRects().length){const r=st.getBoundingClientRect();
+   if(r.height>0&&r.top>0&&r.top<innerHeight)bottom=Math.max(2,Math.round(innerHeight-r.top)+2);}
+  _msgBarDock._b182=bottom;_msgBarDock._t182=_now;_msgBarDock._ih182=innerHeight;}
+ const _bv=bottom+"px";if(el.style.bottom!==_bv)el.style.bottom=_bv;}catch(e){}}
 try{addEventListener("resize",()=>{const el=document.querySelector("#msgBar");if(el&&!el.hidden)_msgBarDock(el);});}catch(e){}
-function msg(m){let el=null;try{el=$("#msgBar");}catch(e){return;}const _full=(typeof m==="string"?m:(typeof m==="number"&&Number.isFinite(m)?String(m):"")).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g," ");if(_full.length>60&&!_msgNoLog&&typeof logMsg==="function"){try{logMsg(_full);}catch(e){}}if(el){try{const _txt=_full.length>300?_full.slice(0,300)+"（全文見營運紀錄）":_full.length>110?_full+"（全文見營運紀錄）":_full;el._msgTok=(el._msgTok||0)+1;const _tok=el._msgTok;if(el.textContent===_txt&&_txt){el.textContent="";const _set=()=>{if(el._msgTok===_tok)el.textContent=_txt;};if(typeof requestAnimationFrame==="function")requestAnimationFrame(_set);else setTimeout(_set,30);}else el.textContent=_txt;el.title=_full;clearTimeout(el._hideT);if(_full){el.hidden=false;el.removeAttribute("aria-hidden");_msgBarDock(el);el._hideT=setTimeout(()=>{if(el._msgTok===_tok){el.hidden=true;el.setAttribute("aria-hidden","true");}},Math.min(12000,4200+_full.length*60));}else{el.hidden=true;el.setAttribute("aria-hidden","true");}try{const _t=document.querySelector("#msgToast");if(_t&&_full){const _ov=document.querySelector("#overlay"),_r=el.getBoundingClientRect(),_off=_r.bottom<0||_r.top>innerHeight||_r.right<0||_r.left>innerWidth;if(_off||(_ov&&_ov.style.display==="flex")){_t.textContent=_full.length>160?_full.slice(0,160)+"…":_full;_t.hidden=false;clearTimeout(_t._hideT);_t._hideT=setTimeout(()=>{_t.hidden=true;},_full.length>80?8000:4200);}else _t.hidden=true;}}catch(_){}}catch(e){}}}
+function msg(m){let el=null;try{el=$("#msgBar");}catch(e){return;}const _full=(typeof m==="string"?m:(typeof m==="number"&&Number.isFinite(m)?String(m):"")).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g," ");if(_full.length>60&&!_msgNoLog&&typeof logMsg==="function"){try{logMsg(_full);}catch(e){}}if(el){try{const _txt=_full.length>300?_full.slice(0,300)+"（全文見營運紀錄）":_full.length>110?_full+"（全文見營運紀錄）":_full;el._msgTok=(el._msgTok||0)+1;const _tok=el._msgTok;if(el.textContent===_txt&&_txt){el.textContent="";const _set=()=>{if(el._msgTok===_tok)el.textContent=_txt;};if(typeof requestAnimationFrame==="function")requestAnimationFrame(_set);else setTimeout(_set,30);}else el.textContent=_txt;el.title=_full;clearTimeout(el._hideT);if(_full){el.hidden=false;el.removeAttribute("aria-hidden");_msgBarDock(el);el._hideT=setTimeout(()=>{if(el._msgTok===_tok){el.hidden=true;el.setAttribute("aria-hidden","true");}},Math.min(12000,4200+_full.length*60));}else{el.hidden=true;el.setAttribute("aria-hidden","true");}try{const _t=document.getElementById("msgToast");if(_t&&_full){const _ov=document.getElementById("overlay"),_r=el.getBoundingClientRect(),_off=_r.bottom<0||_r.top>innerHeight||_r.right<0||_r.left>innerWidth;if(_off||(_ov&&_ov.style.display==="flex")){_t.textContent=_full.length>160?_full.slice(0,160)+"…":_full;_t.hidden=false;clearTimeout(_t._hideT);_t._hideT=setTimeout(()=>{_t.hidden=true;},_full.length>80?8000:4200);}else _t.hidden=true;}}catch(_){}}catch(e){}}}
 function csConTypeId(id){if(typeof id==="number")return Number.isInteger(id)&&Math.abs(id)<=999999?id:null;if(typeof id==="string"&&/^-?\d{1,6}$/.test(id.trim()))return parseInt(id.trim(),10);return null;}
 const isRoadId=id=>{const n=csConTypeId(id);return n!=null&&n>=11&&n<=52;};const isSandId=id=>{const n=csConTypeId(id);return n!=null&&n>=5&&n<=10;};const isRebuildId=id=>{const n=csConTypeId(id);return n!=null&&((n>=54&&n<=74)||n===91||n===97||n===98||n===104||n===105);};const isChainId=id=>{const n=csConTypeId(id);return n!=null&&n>=0&&n<=4;};const isTailId=id=>{const n=csConTypeId(id);return n!=null&&n>=92&&n<=105;};const csConSuccessor255=id=>!isRebuildId(id);function csConName(id){const n=csConTypeId(id);if(n==null)return"未知地物";if(isChainId(n))return"連鎖店";if(isRoadId(n))return"道路";if(isSandId(n))return"沙地";if(n===53)return"工地";if(isTailId(n))return(typeof csCon106V89==="function"&&csCon106V89(n))?csCon106V89(n)[1]:"未命名尾段";const b=BUILDINGS.find(z=>z[0]===n);return b?b[1]:"建築#"+n;}
 let _csConBuildingMap=null;function csConBuilding(id){const n=csConTypeId(id);if(n==null)return null;if(!_csConBuildingMap||_csConBuildingMap.src!==BUILDINGS){const m=new Map();for(const z of BUILDINGS)if(Array.isArray(z)&&!m.has(z[0]))m.set(z[0],z);_csConBuildingMap={src:BUILDINGS,map:m};}return _csConBuildingMap.map.get(n)||null;}
@@ -90,20 +106,80 @@ function normalizeIncomeFields(o){if(!o||typeof o!=="object"||Array.isArray(o))r
 function ensureStoreId(store,state){normalizeIncomeFields(store);const _st=state===undefined?(G&&typeof G==="object"&&!Array.isArray(G)?G:null):(state&&typeof state==="object"&&!Array.isArray(state)?state:null);if(!store||typeof store!=="object"||Array.isArray(store))return null;const used=new Set((_st&&Array.isArray(_st.stores)?_st.stores.slice(0,10000):[]).filter(x=>x&&x!==store&&Number.isInteger(x.id)&&x.id>0&&x.id<=1000000000).map(x=>x.id));if(Number.isInteger(store.id)&&store.id>0&&store.id<=1000000000&&!used.has(store.id)){if(_st&&Number.isInteger(_st._storeIdSeq))_st._storeIdSeq=Math.min(1000000000,Math.max(_st._storeIdSeq,store.id));return store.id;}if(Number.isInteger(store.id)&&store.id>0&&store.id<=1000000000&&_st&&Array.isArray(_st.stores)&&_st.stores.includes(store))return store.id;let seq=_st&&Number.isInteger(_st._storeIdSeq)&&_st._storeIdSeq>0&&_st._storeIdSeq<1000000000?_st._storeIdSeq:0;do{seq++;if(seq>1000000000)seq=1;}while(used.has(seq));store.id=seq;if(_st)_st._storeIdSeq=seq;return seq;}
 function storeById(id){return G&&typeof G==="object"&&!Array.isArray(G)&&Array.isArray(G.stores)&&Number.isInteger(id)&&id>0&&id<=1000000000?(()=>{const _all=G.stores.slice(0,10000).filter(x=>x&&typeof x==="object"&&!Array.isArray(x)&&x.id===id);return _all.find(x=>_storeOwnedByPlayer(x)&&_isUniqStore(x))||_all[0]||null;})():null;}
 function makeStore(name,tile,sizeKey){sizeKey=Object.hasOwn(SIZES,sizeKey)?sizeKey:"S";const sz=SIZES[sizeKey];tile=Array.isArray(tile)&&Number.isInteger(tile[0])&&Number.isInteger(tile[1])&&tile[0]>=0&&tile[0]<8&&tile[1]>=0&&tile[1]<6?[tile[0],tile[1]]:[0,0];name=(typeof name==="string"?name:"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,40)||"便利商店";const markup={},priceMoney={};PRODUCTS.forEach(p=>{priceMoney[p.id]=p.fixedMoney?p.fixedMoney:p.cost;markup[p.id]=p.fixedMoney?100:130;priceMoney[p.id]=p.fixedMoney?p.fixedMoney:Math.trunc(p.cost*130/100);});const _seqBase=(typeof G!=="undefined"&&G&&Array.isArray(G.stores))?G.stores.reduce((a,x)=>Math.max(a,Number.isInteger(x&&x._createdSeq)?x._createdSeq:0),0):0;const _createdSeq=_seqBase+1;const _store={id:null,name,tile,size:sizeKey,w:sz.w,h:sz.h,grid:new Array(sz.w*sz.h).fill(null),gridDir:new Array(sz.w*sz.h).fill(2),gridKind:new Array(sz.w*sz.h).fill(-1),gridSprite:new Array(sz.w*sz.h).fill(null),floorStyle:0,shelfStock:{},markup,priceMoney,festCounter:0,cheatType:255,cheatSub:0,cheatDuration:0,cheatSpawned:0,cheatLimit:1,_preset:0,notOpen:true,notOpenCountdown:24,trainCooldown:0,attackHours:0,reputation:40+10*([0,1,2].includes(typeof G!=="undefined"&&G?G.difficulty:1)?G.difficulty:1),/*v145 新店商譽難度40/50/60 0x43bf45*/attackFlags:[0,0,0,0,0,0],staff:{manager:null,early:null,mid:null,late:null},dayIncome:0,monthIncome:0,totalIncome:0,_unhappyCount:0,_happyCount:0,_capCached:null,_capStored:null,_attackedDay:0,_specialCount:0,_generalCount:0,_attackSecondary:[0,0,0,0,0,0],_spawnPhaseAcc:0,_preselect:null,_restockTarget:null,_lostSpots:[],_lostGridSig:"",_cellStock:{},_spMarkA:-1,_spMarkB:0,customersToday:0,layoutCost:0,cf:null,specialCap:null,specialBudget:0,_createdSeq,closedUntil:0};try{ensureStoreId(_store);}catch(e){}try{if(typeof genLostSpots==="function"){_store._lostSpots=genLostSpots(_store);_store._lostGridSig=typeof _lostGridSig==="function"?_lostGridSig(_store):"";}}catch(e){}/*v147 C01 建店生成迷路三座標0x40ca14*/return _store;}
-function shelfCells(store){try{const r=[];if(!store||!Array.isArray(store.grid)||!Number.isInteger(store.w)||store.w<=0||store.w>20)return r;const lim=Number.isInteger(store.h)&&store.h>0&&store.h<=20?Math.min(store.grid.length,store.w*store.h):Math.min(store.grid.length,400);for(let i=0;i<lim;i++){const c=store.grid[i];if(c&&Object.hasOwn(CATS,c)){const d=(Array.isArray(store.gridDir)?store.gridDir:[])[i];const k=(Array.isArray(store.gridKind)?store.gridKind:[])[i],sp=(Array.isArray(store.gridSprite)?store.gridSprite:[])[i];r.push({cat:c,x:i%store.w,y:Math.floor(i/store.w),dir:[0,1,2,3].includes(d)?d:2,kind:(Number.isInteger(k)&&k>=0&&k<SHELVES27.length&&(typeof KIND_CAT==="undefined"||KIND_CAT[k]===c)?k:-1),sprite:(()=>{const n=typeof sp==="number"?sp:numStrict(sp);return Number.isInteger(n)&&n>=0?(n>3000?3000:n):null;})()});}}return r;}catch(e){return[];}}
+const _shelfCellsCache182=new Map();let _shelfCellsClear182=false;
+function shelfCells(store){
+ /*v182:同task快取(microtask失效+grid簽章),回副本防呼叫端排序污染*/
+ try{
+  if(store&&typeof store==="object"){
+   const _sig=_gridSig182(store),_ent=_shelfCellsCache182.get(store);
+   if(_ent&&_ent.sig===_sig)return _ent.cells.slice();
+   const _cells=_shelfCellsRaw182(store);
+   _shelfCellsCache182.set(store,{sig:_sig,cells:_cells});
+   if(!_shelfCellsClear182){_shelfCellsClear182=true;
+    queueMicrotask(()=>{_shelfCellsCache182.clear();_shelfCellsClear182=false;});}
+   return _cells.slice();}
+ }catch(e){}
+ return _shelfCellsRaw182(store);}
+function _shelfCellsRaw182(store){try{const r=[];if(!store||!Array.isArray(store.grid)||!Number.isInteger(store.w)||store.w<=0||store.w>20)return r;const lim=Number.isInteger(store.h)&&store.h>0&&store.h<=20?Math.min(store.grid.length,store.w*store.h):Math.min(store.grid.length,400);for(let i=0;i<lim;i++){const c=store.grid[i];if(c&&Object.hasOwn(CATS,c)){const d=(Array.isArray(store.gridDir)?store.gridDir:[])[i];const k=(Array.isArray(store.gridKind)?store.gridKind:[])[i],sp=(Array.isArray(store.gridSprite)?store.gridSprite:[])[i];r.push({cat:c,x:i%store.w,y:Math.floor(i/store.w),dir:[0,1,2,3].includes(d)?d:2,kind:(Number.isInteger(k)&&k>=0&&k<SHELVES27.length&&(typeof KIND_CAT==="undefined"||KIND_CAT[k]===c)?k:-1),sprite:(()=>{const n=typeof sp==="number"?sp:numStrict(sp);return Number.isInteger(n)&&n>=0?(n>3000?3000:n):null;})()});}}return r;}catch(e){return[];}}
 function validShelfKind(k){return Number.isInteger(k)&&k>=0&&k<SHELVES27.length;}
 function shelfKindForCat(cat,k){return validShelfKind(k)&&(typeof KIND_CAT==="undefined"||KIND_CAT[k]===cat)?k:-1;}
 function shelfKindCost(kind,cat){const v=validShelfKind(kind)&&Array.isArray(SHELVES27[kind])?numStrict(SHELVES27[kind][1]):(Object.hasOwn(CATS,cat)?numStrict(CATS[cat].cost):null);return v==null?0:Math.max(0,v);}
 function layoutCostOf(store,grid,gridKind){try{const g=Array.isArray(grid)?grid:(store&&Array.isArray(store.grid)?store.grid:null),k=Array.isArray(gridKind)?gridKind:(store&&Array.isArray(store.gridKind)?store.gridKind:[]);if(!Array.isArray(g))return 0;const lim=store&&Number.isInteger(store.w)&&store.w>0&&store.w<=20&&Number.isInteger(store.h)&&store.h>0&&store.h<=20?Math.min(g.length,store.w*store.h):Math.min(g.length,400);let t=0;for(let i=0;i<lim;i++)if(g[i]&&Object.hasOwn(CATS,g[i]))t+=shelfKindCost(shelfKindForCat(g[i],k[i]),g[i]);return Number.isFinite(t)?t:0;}catch(e){return 0;}}
 function isSubShelfCell(store,i){const v=(store&&Array.isArray(store.gridSprite)?store.gridSprite:[])[i];return Number.isInteger(numStrict(v))&&numStrict(v)>=3000;}
 function catShelfCount(store,cat){try{if(!store||!Array.isArray(store.grid)||!Object.hasOwn(CATS,cat)||!Number.isInteger(store.w)||store.w<=0||store.w>20)return 0;const lim=Number.isInteger(store.h)&&store.h>0&&store.h<=20?Math.min(store.grid.length,store.w*store.h):Math.min(store.grid.length,400);let n=0;for(let i=0;i<lim;i++)if(store.grid[i]===cat&&!isSubShelfCell(store,i))n++;return n;}catch(e){return 0;}}
-function productShelfKinds(pid){if(typeof pid!=="string"||!/^p\d+$/.test(pid)||!Object.hasOwn(P,pid))return[];const n=+pid.slice(1);return Array.isArray(PRODUCT_SHELVES[n])?[...new Set(PRODUCT_SHELVES[n].filter(validShelfKind))]:[];}
+const _pskCache182=new Map();
+function productShelfKinds(pid){if(typeof pid!=="string"||!/^p\d+$/.test(pid)||!Object.hasOwn(P,pid))return[];
+/*v182:靜態表快取(回傳副本防呼叫端改動污染)*/
+let _k=_pskCache182.get(pid);
+if(!_k){const n=+pid.slice(1);_k=Array.isArray(PRODUCT_SHELVES[n])?[...new Set(PRODUCT_SHELVES[n].filter(validShelfKind))]:[];_pskCache182.set(pid,_k);}
+return _k.slice();}
 function legacyShelfCatMatch(store,i,p,kinds){if(!store||!p||!Array.isArray(kinds))return false;const cat=(Array.isArray(store.grid)?store.grid:[])[i];if(cat===p.cat)return true;const kc=typeof KIND_CAT!=="undefined"?KIND_CAT:null;return!!(kc&&kinds.some(k=>kc[k]===cat));}
-function productShelfCells(store,pid){try{const p=typeof pid==="string"&&Object.hasOwn(P,pid)?P[pid]:null;if(!store||!p)return[];const kinds=productShelfKinds(pid);return shelfCells(store).filter(c=>!(Number.isInteger(c.sprite)&&c.sprite>=3000)&&(validShelfKind(c.kind)?kinds.includes(c.kind):legacyShelfCatMatch(store,c.y*store.w+c.x,p,kinds)));}catch(e){return[];}}
-function shelfCap(store,pid){try{if(!store||typeof pid!=="string"||!Object.hasOwn(P,pid))return 0;const p=P[pid],kinds=productShelfKinds(pid);if(!kinds.length){const _cc=Object.hasOwn(CATS,p.cat)?numStrict(CATS[p.cat].cap):null;/*v166 E31 CATS cap為HTML適配fallback,正常路徑走SHELVES27/Cscs容量*/return _cc==null||_cc<=0?0:catShelfCount(store,p.cat)*_cc;}
+function productShelfCells(store,pid){try{
+ /*v182:per-store簽章快取(回副本),spawn want座標每人重算shelfCells+filter改命中*/
+ if(store&&typeof store==="object"&&typeof pid==="string"&&Object.hasOwn(P,pid)&&typeof _gridSig182==="function"){
+  const _sig=_gridSig182(store);let _ent=_shelfCapCache182.get(store);
+  if(!_ent||_ent.sig!==_sig){_ent={sig:_sig,caps:new Map(),cells:new Map()};_shelfCapCache182.set(store,_ent);}
+  if(_ent.cells.has(pid))return _ent.cells.get(pid).slice();
+  const _r=_productShelfCellsRaw182(store,pid);_ent.cells.set(pid,_r);return _r.slice();}
+ return _productShelfCellsRaw182(store,pid);}catch(e){return[];}}
+function _productShelfCellsRaw182(store,pid){try{const p=typeof pid==="string"&&Object.hasOwn(P,pid)?P[pid]:null;if(!store||!p)return[];const kinds=productShelfKinds(pid);return shelfCells(store).filter(c=>!(Number.isInteger(c.sprite)&&c.sprite>=3000)&&(validShelfKind(c.kind)?kinds.includes(c.kind):legacyShelfCatMatch(store,c.y*store.w+c.x,p,kinds)));}catch(e){return[];}}
+function _shelfCapRaw182(store,pid){try{if(!store||typeof pid!=="string"||!Object.hasOwn(P,pid))return 0;const p=P[pid],kinds=productShelfKinds(pid);if(!kinds.length){const _cc=Object.hasOwn(CATS,p.cat)?numStrict(CATS[p.cat].cap):null;/*v166 E31 CATS cap為HTML適配fallback,正常路徑走SHELVES27/Cscs容量*/return _cc==null||_cc<=0?0:catShelfCount(store,p.cat)*_cc;}
 const lim=Array.isArray(store.grid)?(Number.isInteger(store.w)&&store.w>0&&store.w<=20&&Number.isInteger(store.h)&&store.h>0&&store.h<=20?Math.min(store.grid.length,store.w*store.h):Math.min(store.grid.length,400)):0,counts={};let legacy=0;for(let i=0;i<lim;i++){if(!store.grid[i]||isSubShelfCell(store,i))continue;const k=(Array.isArray(store.gridKind)?store.gridKind:[])[i];if(shelfKindForCat(store.grid[i],k)>=0){if(kinds.includes(k))counts[k]=(counts[k]||0)+1;}
 else if(legacyShelfCatMatch(store,i,p,kinds))legacy++;}
 const share=k=>{const sh=SHELVES27[k];return sh?Math.floor((Number.isFinite(+sh[2])?Math.max(0,+sh[2]):0)/Math.max(1,Array.isArray(sh[3])?sh[3].length:1)):0;};const _cap=kinds.reduce((a,k)=>a+(k===6?(counts[k]||0)*240:(counts[k]||0)*share(k)/*v159 G22 kind6逐格per80x3可見格,與_cellInfo一致*/),0)+legacy*share(kinds[0]);return Number.isFinite(_cap)?Math.max(0,_cap):0;}catch(e){return 0;}}
+/*v182效能:grid簽章(數值雜湊,含grid/gridKind/gridDir/w/h)供shelfCap/productShelfCells/passable快取失效;
+佈置/讀檔/切店改grid即簽章變,不漏更新。簽章只讀不寫,不改規則。*/
+const _gridSigCache182=new Map();let _gridSigClear182=false;
+function _gridSig182(store){
+ try{
+  if(!store||typeof store!=="object")return "x";
+  /*v182:同task內簽章快取(microtask失效),draw/tick一批shelfCap不重複雜湊grid;
+    grid在同task內被改(佈置)最遲下一task反映,營運中grid不變*/
+  const _hit=_gridSigCache182.get(store);if(_hit!=null)return _hit;
+  const g=Array.isArray(store.grid)?store.grid:[],gk=Array.isArray(store.gridKind)?store.gridKind:[],gd=Array.isArray(store.gridDir)?store.gridDir:[];
+  const lim=Math.min(g.length,400);let h=(store.w|0)*131+(store.h|0)*17+lim;
+  for(let i=0;i<lim;i++){const v=g[i];
+   h=(Math.imul(h,31)+(v?(typeof v==="string"?(v.length*7+v.charCodeAt(0)*3+(v.charCodeAt(v.length-1)||0)):(+v||0)):0)+((gk[i]|0)+1)*101+((gd[i]|0)+1)*7)|0;}
+  const _sig=h+":"+lim+":"+(store.w|0)+"x"+(store.h|0);
+  _gridSigCache182.set(store,_sig);
+  if(!_gridSigClear182){_gridSigClear182=true;
+   queueMicrotask(()=>{_gridSigCache182.clear();_gridSigClear182=false;});}
+  return _sig;
+ }catch(e){return "e"+Date.now();}
+}
+const _shelfCapCache182=new WeakMap();
+function shelfCap(store,pid){
+ /*v182:per-store快取,簽章未變直接回;舊版每呼叫全grid掃描+Set建構(draw/spawn每幀數百次)*/
+ try{
+  if(!store||typeof store!=="object"||typeof pid!=="string"||!Object.hasOwn(P,pid))return _shelfCapRaw182(store,pid);
+  const sig=_gridSig182(store);
+  let ent=_shelfCapCache182.get(store);
+  if(!ent||ent.sig!==sig){ent={sig:sig,caps:new Map(),cells:new Map()};_shelfCapCache182.set(store,ent);}
+  if(ent.caps.has(pid)){if(window.__perf182)window.__perf182.shelfCapHit++;return ent.caps.get(pid);}
+  if(window.__perf182)window.__perf182.shelfCapMiss++;
+  const v=_shelfCapRaw182(store,pid);ent.caps.set(pid,v);return v;
+ }catch(e){return _shelfCapRaw182(store,pid);}
+}
 function warehouseUsed(){try{return G&&G.warehouse&&typeof G.warehouse==="object"&&!Array.isArray(G.warehouse)?PRODUCTS.reduce((a,pr)=>a+stockQty(G.warehouse[pr.id]),0):0;}catch(e){return 0;}}
 function isServicePid(pid){return false;}
 function isServiceProduct(p){return false;}

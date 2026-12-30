@@ -65,6 +65,8 @@ if(typeof showBuyStoreReportIfPending==="function"){
  };
  /* C04b 雇滿/流程結束後補跳報告(原版人事後 ShowModal) */
  setInterval(function(){
+  if(document.visibilityState==="hidden")return;/*v182輪詢閘門*/
+  if(window.__v177Gate&&!window.__v177Gate("buyReport182",1000,500))return;
   safe(function(){
    if(typeof G==="undefined"||!G||!Array.isArray(G.stores)||G.phase!=="play")return;
    if(overlayBusy()||window._buyReportActive)return;

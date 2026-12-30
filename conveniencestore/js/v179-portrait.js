@@ -134,16 +134,21 @@ document.body.appendChild(tabs);
 
 var mq=window.matchMedia(MQ);
 var timer=null,logOpenedByUs=false;
+var _tabBtns182=null,_logCard182=null;
 function sync(){
+  if(document.visibilityState==="hidden")return;/*v182輪詢閘門*/
   var play=false,mode=null;
   try{play=!!(typeof G!=="undefined"&&G&&G.phase==="play"&&Array.isArray(G.stores)&&G.stores.length);}catch(e){}
   try{mode=(typeof viewMode!=="undefined")?viewMode:null;}catch(e){}
-  document.body.classList.toggle("v179-play",play);
-  tabs.querySelectorAll("[data-v179-tab]").forEach(function(b){
-    b.setAttribute("aria-pressed",String(b.dataset.v179Tab===mode));
+  if(document.body.classList.contains("v179-play")!==play)document.body.classList.toggle("v179-play",play);
+  if(!_tabBtns182)_tabBtns182=Array.prototype.slice.call(tabs.querySelectorAll("[data-v179-tab]"));
+  _tabBtns182.forEach(function(b){
+    var _v=String(b.dataset.v179Tab===mode);
+    if(b.getAttribute("aria-pressed")!==_v)b.setAttribute("aria-pressed",_v);
   });
   if(play){
-    var log=document.querySelector(".logCard");
+    if(!_logCard182||!_logCard182.isConnected)_logCard182=document.querySelector(".logCard");
+    var log=_logCard182;
     if(log&&!log.open){log.open=true;logOpenedByUs=true;}
   }
 }

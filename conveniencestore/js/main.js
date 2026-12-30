@@ -136,23 +136,35 @@ function _loopGuard(name,fn){try{fn();}catch(e){loop._err=(loop._err||0)+1;if(lo
 function _topSig(){const _g=(k,d)=>_safeRead(G,k,d);let st=null;try{st=Array.isArray(_g('stores',null))&&_g('stores',[]).length?store():null;}catch(e){st=null;}
 const _fin=(k,d)=>{const v=_g(k,d);return typeof v==='number'&&!Number.isFinite(v)?_cashNorm(v):v;};return[_fin('cash',''),_fin('year',''),_fin('month',''),_fin('day',''),_fin('hour',''),_fin('minute',''),_fin('speed',''),_fin('active',''),Array.isArray(_g('stores',null))?_g('stores',[]).length:0,st?_safeRead(st,'name',''):"",st?_safeRead(st,'dayIncome',0):0,st?(()=>{try{return Math.round(storeRep(st));}catch(e){return 0;}})():0,(typeof ORIG!=="undefined"&&ORIG&&Array.isArray(ORIG.btn))?[!!ORIG.btn[120],!!ORIG.btn[173],!!ORIG.btn[235],!!ORIG.btn[240]].join(""):""].join("|");}
 function loop(ts){try{requestAnimationFrame(loop);}catch(e){try{setTimeout(()=>loop(performance.now()),16);}catch(_){}}
-if(!Number.isFinite(ts))return;loop._dtRaw=Math.max(0,(ts-(Number.isFinite(lastTs)?lastTs:ts))/1000||0);const dt=Math.min(0.1,loop._dtRaw);lastTs=ts;if(G&&G.phase==="play"&&[0.5,1,2,5].includes(numStrict(G.speed))&&!layoutMode&&!G._setupBranch)/*v165 E06開分店流程sim暫停0x42d3bc,速度選單改速不推進*/_loopGuard("tick",()=>{const _sp=numStrict(G.speed),_m=dt*7.5*_sp;if(typeof _v146CandDeadline==="function")_v146CandDeadline();/*v178 tick與渲染解耦:幀時超過100ms上限時以相同單次步長補跑(最多3 pass),遊戲時間不因繪製卡頓慢動作;單次tick步長與規則不變*/const _passes=(Number.isFinite(loop._dtRaw)&&loop._dtRaw>0.15)?2:1;/*上限2pass,避免補跑本身加重卡頓*/window.__perf178.tickPasses+=_passes;for(let _pi=0;_pi<_passes;_pi++){tick(_m);if(_sp===5)tick(_m);}/*v146 S1快速延遲20ms每pass跑2次0x471091,75遊戲分/秒*/});if(G&&typeof G==="object"&&!Array.isArray(G)&&Array.isArray(G.stores)&&G.stores.length){if(!Number.isFinite(autosaveTimer)||autosaveTimer<0)autosaveTimer=0;autosaveTimer+=dt;/*v146 S6無自動存檔排程*/}
+if(!Number.isFinite(ts))return;loop._dtRaw=Math.max(0,(ts-(Number.isFinite(lastTs)?lastTs:ts))/1000||0);const dt=Math.min(0.1,loop._dtRaw);lastTs=ts;if(G&&G.phase==="play"&&[0.5,1,2,5].includes(numStrict(G.speed))&&!layoutMode&&!G._setupBranch)/*v165 E06開分店流程sim暫停*/_loopGuard("tick",()=>{
+ /*v182:固定邏輯步長累加器0.75遊戲分/步(=原版iteration;耐心/thought/wait同口徑,受阻計數已隨步長縮放)。
+   舊版每rAF全跑tick(speed2 60/s、speed5 240步/s)且步長隨幀率浮動;新版speed2 20步/s、speed1 10步/s、
+   speed0.5 5步/s、speed5 100步/s,總遊戲時間速率不變(7.5*sp,sp5=75分/秒)。
+   每幀步數上限防補跑螺旋,累加器封頂,極端卡頓時慢動作而非凍結輸入。*/
+ const _sp=numStrict(G.speed),_rate=_sp===5?75:7.5*_sp;
+ if(typeof _v146CandDeadline==="function")_v146CandDeadline();
+ loop._tickAcc182=Math.min((loop._tickAcc182||0)+Math.min(loop._dtRaw||0,0.25)*_rate,_sp===5?12:6);
+ const _maxSteps=_sp===5?8:4;let _steps=0;
+ while(loop._tickAcc182>=0.75&&_steps<_maxSteps){tick(0.75);loop._tickAcc182-=0.75;_steps++;}
+ window.__perf178.tickPasses+=_steps;
+ if(window.__perf182)window.__perf182.tickSteps+=_steps;
+});else loop._tickAcc182=0;if(G&&typeof G==="object"&&!Array.isArray(G)&&Array.isArray(G.stores)&&G.stores.length){if(!Number.isFinite(autosaveTimer)||autosaveTimer<0)autosaveTimer=0;autosaveTimer+=dt;/*v146 S6無自動存檔排程*/}
 {/*v177效能:matchMedia快取;繪製間隔依實測draw耗時EMA自適應(慢裝置不被繪製塞爆,tick/輸入有呼吸,遊戲時間不慢動作);模態開啟時背景繪製降至400ms*/
  if(!loop._mqRM){try{loop._mqRM=matchMedia("(prefers-reduced-motion: reduce)");loop._mqCoarse=matchMedia("(pointer:coarse)");}catch(e){loop._mqRM={matches:false};loop._mqCoarse={matches:false};}}
- let _ovNow=null;try{_ovNow=document.querySelector("#overlay");}catch(e){}
+ let _ovNow=loop._ovEl182;if(!_ovNow||!_ovNow.isConnected){try{_ovNow=document.getElementById("overlay");loop._ovEl182=_ovNow;}catch(e){_ovNow=null;}}/*v182節點快取*/
  const _ovOpenNow=!!(_ovNow&&_ovNow.style&&_ovNow.style.display==="flex");
- const _baseDraw=loop._mqRM.matches?250:(loop._mqCoarse.matches?(numStrict(G&&G.speed)>=2?80:140):(numStrict(G&&G.speed)>=2?33:66));/*v178:手機繪製上限約12.5fps,留tick/輸入呼吸;桌機不變*/
+ const _baseDraw=loop._mqRM.matches?250:(loop._mqCoarse.matches?(numStrict(G&&G.speed)>=2?50:100):(numStrict(G&&G.speed)>=2?33:66));/*v182:draw已分段池化,手機繪製上限80->50ms(20fps場景)跟手;桌機不變*/
  const _ema=(window.__perf177&&window.__perf177.drawMsEma)||0;
- const _drawInt=_ovOpenNow?Math.max(400,_baseDraw):Math.max(_baseDraw,Math.min(250,_ema*0.85));/*v178:慢裝置繪製間隔上限200->250ms,tick/輸入優先*/
+ const _drawInt=_ovOpenNow?Math.max(400,_baseDraw):Math.max(_baseDraw,Math.min(250,_ema*1.1));/*v182:EMA呼吸係數0.85->1.1,慢裝置不被繪製塞爆*/
  if(document.visibilityState!=="hidden"&&ts-(loop._draw||0)>_drawInt){loop._draw=ts;
   const _ds=performance.now();_loopGuard("draw",()=>draw());
   const _dd=performance.now()-_ds;
   if(window.__perf177){window.__perf177.drawCalls++;
    window.__perf177.drawMsEma=window.__perf177.drawMsEma?window.__perf177.drawMsEma*0.8+_dd*0.2:_dd;}}}
-let _ov=null;try{_ov=document.querySelector("#overlay");}catch(e){}const _ovOpen=!!(_ov&&_ov.style&&_ov.style.display==="flex");if(loop._ovOpen&&!_ovOpen){loop._last=-1;loop._tab=-1;loop._topSig=null;}
+let _ov=loop._ovEl182;if(!_ov||!_ov.isConnected){try{_ov=document.getElementById("overlay");loop._ovEl182=_ov;}catch(e){_ov=null;}}const _ovOpen=!!(_ov&&_ov.style&&_ov.style.display==="flex");if(loop._ovOpen&&!_ovOpen){loop._last=-1;loop._tab=-1;loop._topSig=null;}
 if(!_ovOpen&&Math.floor(ts/1000)!==loop._wd){loop._wd=Math.floor(ts/1000);try{const _stuck=["#menubar","#layout"].some(sel=>{const b=document.querySelector(sel);return b&&b.inert;});if(_stuck){["#menubar","#layout",".skip-link","h1.sr-only"].forEach(sel=>{const b=document.querySelector(sel);if(b){b.inert=false;b.removeAttribute("aria-hidden");}});if(document.body&&document.body.style.overflow==="hidden")document.body.style.overflow="";if(document.documentElement&&document.documentElement.style.overflow==="hidden")document.documentElement.style.overflow="";}}catch(e){}}
 loop._ovOpen=_ovOpen;const _topInt=(loop._mqCoarse&&loop._mqCoarse.matches)?1000:500;if(G&&!_ovOpen&&Math.floor(ts/_topInt)!==loop._last){loop._last=Math.floor(ts/_topInt);/*v177效能:手機狀態列簽章檢查500->1000ms*/const _sig=_topSig();if(_sig!==loop._topSig||ts-(loop._topAt||0)>5000){loop._topSig=_sig;loop._topAt=ts;_loopGuard("renderTop",()=>renderTop());}}
-if(G&&!_ovOpen&&G.phase==="play"&&(tab==="ops"||(tab==="staff"&&(numStrict(G._recruitAt)>0||(typeof candidates!=="undefined"&&Array.isArray(candidates)&&candidates.length))))&&Math.floor(ts/((typeof matchMedia==="function"&&matchMedia("(pointer:coarse)").matches)?4000:2000))!==loop._tab){loop._tab=Math.floor(ts/((typeof matchMedia==="function"&&matchMedia("(pointer:coarse)").matches)?4000:2000));let _tb=null;try{_tb=document.querySelector(".v158-body");}catch(e){_tb=null;}let _contains=false;try{_contains=!!(_tb&&typeof _tb.contains==="function"&&_tb.contains(document.activeElement));}catch(e){_contains=false;}const _lb=document.querySelector("#layoutBar");const _lbBusy=!!(_lb&&((_lb.contains(document.activeElement)&&/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName||""))||_lb.querySelector("#furnSel.furn-expanded")||(window._v125PtrDown&&Date.now()-(window._v125PtrDownAt||0)<5000&&_lb.contains(window._v125PtrDown))));/*v156 layoutBar納入週期重繪保護:舊每2-4秒重建致設備列表捲動回彈/展開消失/按下誤選*/if(_tb&&!_contains&&!_lbBusy&&!(window._v125PtrDown&&Date.now()-(window._v125PtrDownAt||0)<5000&&_tb.contains(window._v125PtrDown)))_loopGuard("renderTab",()=>renderTab({refreshOnly:true}));}
+if(G&&!_ovOpen&&G.phase==="play"&&(tab==="ops"||(tab==="staff"&&(numStrict(G._recruitAt)>0||(typeof candidates!=="undefined"&&Array.isArray(candidates)&&candidates.length))))&&Math.floor(ts/((loop._mqCoarse&&loop._mqCoarse.matches)?4000:2000))!==loop._tab){loop._tab=Math.floor(ts/((loop._mqCoarse&&loop._mqCoarse.matches)?4000:2000));let _tb=null;try{_tb=document.querySelector(".v158-body");}catch(e){_tb=null;}let _contains=false;try{_contains=!!(_tb&&typeof _tb.contains==="function"&&_tb.contains(document.activeElement));}catch(e){_contains=false;}const _lb=document.querySelector("#layoutBar");const _lbBusy=!!(_lb&&((_lb.contains(document.activeElement)&&/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName||""))||_lb.querySelector("#furnSel.furn-expanded")||(window._v125PtrDown&&Date.now()-(window._v125PtrDownAt||0)<5000&&_lb.contains(window._v125PtrDown))));/*v156 layoutBar納入週期重繪保護:舊每2-4秒重建致設備列表捲動回彈/展開消失/按下誤選*/if(_tb&&!_contains&&!_lbBusy&&!(window._v125PtrDown&&Date.now()-(window._v125PtrDownAt||0)<5000&&_tb.contains(window._v125PtrDown)))_loopGuard("renderTab",()=>renderTab({refreshOnly:true}));}
 if(G&&!_ovOpen&&G.phase==="play"&&Math.floor(ts/1000)!==loop._staffSigT){loop._staffSigT=Math.floor(ts/1000);try{const _sig=(typeof candidates!=="undefined"&&Array.isArray(candidates)?candidates.length:0)+"|"+(G._recruitAt||0)+"|"+(G._candExpireAt||0)+"|"+G.hour;if(_sig!==loop._staffSig){const _first=loop._staffSig===undefined;loop._staffSig=_sig;if(typeof updateStaffBadge==="function")updateStaffBadge();if(!_first&&tab==="staff"){let _tb=null;try{_tb=document.querySelector(".v158-body");}catch(e){}const _ae=document.activeElement,_typing=_tb&&_ae&&_tb.contains(_ae)&&/^(INPUT|SELECT|TEXTAREA)$/.test(_ae.tagName||"");if(!_typing&&!(window._v125PtrDown&&Date.now()-(window._v125PtrDownAt||0)<5000&&_tb&&_tb.contains(window._v125PtrDown)))_loopGuard("renderTabStaff",()=>renderTab({refreshOnly:true}));}}}catch(e){}}}
 window.CSGame={get G(){return G;},get customers(){return customers;},tick,startNewGame};(function(){var _enter=function(){try{if(typeof v140SeedOrigSlots==="function")v140SeedOrigSlots();}catch(e){}
 try{startNewGame();}catch(e){if(typeof console!=="undefined")console.error("startNewGame",e);try{msg("⚠️ 開局發生錯誤，請重新整理頁面再試。");}catch(_){}}
@@ -552,8 +564,11 @@ if(typeof endMonth==="function"&&!endMonth._v147){
 try{if(typeof G!=="undefined"&&G&&G.phase==="setup"&&(!Array.isArray(G.stores)||!G.stores.length))G.speed=2;}catch(e){}/*C25初始G*/
 /* --- C26 TSEdit 200ms interval對齊 --- */
 setInterval(()=>{try{
-  const cv=document.querySelector('[data-dfm89-form="TSEdit"]');
+  if(document.visibilityState==="hidden")return;/*v182輪詢閘門*/
   const inLayout=(typeof layoutMode!=="undefined"&&layoutMode);
+  let cv=window._tsEditEl182;
+  if(!cv||!cv.isConnected){if(!inLayout&&window.__v177Gate&&!window.__v177Gate("tsEdit182",1000,1000))return;
+   cv=document.querySelector('[data-dfm89-form="TSEdit"]');window._tsEditEl182=cv;}
   if(cv||inLayout){window._v147TsEditSwap=!window._v147TsEditSwap;
     if(cv)cv.dataset.tsEditSwap=window._v147TsEditSwap?"1":"0";}
   /*C26 Timer1Timer0x46cd64標題/狀態重繪;無已證視覺差異,不自創動畫,僅interval與狀態對齊*/
@@ -681,7 +696,7 @@ function labelOf(el){return (el.textContent||"").replace("✓","").trim();}
    G19 工具列隱藏圖示（城市鳥瞰/縮小圖 Visible 切換）退出 Tab 序。 */
 function sync167(){
   try{
-    var bar=q("#menubar");if(!bar)return;
+    var bar=sync167._bar182;if(!bar||!bar.isConnected){bar=q("#menubar");sync167._bar182=bar;}if(!bar)return;/*v182節點快取*/
     /* v178:選單狀態簽章未變且2秒內不全掃重寫屬性(MO已過濾場景變動,此為第二道) */
     var _sig167=[typeof G!=="undefined"&&G?G.phase:"",typeof G!=="undefined"&&G?G.speed:"",
       typeof G!=="undefined"&&G?G.showMood:"",bar.querySelector('.dead-menu[aria-expanded="true"]')?"open":""].join("|");

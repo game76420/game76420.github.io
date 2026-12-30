@@ -98,19 +98,25 @@ if(typeof kindStateSp==="function"){
    0x463938:滑鼠x<=130&&y<=130啟用Timer1否則停用;0x46cd64:+0x1e94在0/27交替;
    0x464465:預覽來源left=kind*54+offset。JS預覽非sprite sheet,以水平位移呈現(適配)。 */
 var _pvHover=false,_pvFrame=0;
+var _lbPv182=null;
 document.addEventListener("pointermove",function(e){
-  var pv=document.querySelector("#lbPreview");
+  /*v182:節點快取+只在配置模式判定,舊版每pointermove全文件querySelector*/
+  if(typeof layoutMode==="undefined"||!layoutMode){_pvHover=false;return;}
+  if(!_lbPv182||!_lbPv182.isConnected)_lbPv182=document.querySelector("#lbPreview");
+  var pv=_lbPv182;
   _pvHover=!!(pv&&e.target&&pv.contains(e.target));
 },true);
 setInterval(function(){
-  var pv=document.querySelector("#lbPreview");
+  if(document.visibilityState==="hidden")return;/*v182輪詢閘門*/
+  if(!_lbPv182||!_lbPv182.isConnected)_lbPv182=document.querySelector("#lbPreview");
+  var pv=_lbPv182;
   if(!pv)return;
-  pv.style.setProperty("outline","none","important"); /*移除v148全程紅框閃爍*/
+  if(pv.style.outline!=="none")pv.style.setProperty("outline","none","important");
   if(_pvHover&&typeof layoutMode!=="undefined"&&layoutMode){
     _pvFrame=_pvFrame?0:27;
     pv.setAttribute("data-v149-blink",String(_pvFrame));
     pv.style.transform=_pvFrame?"translateX(-27px)":"";
-  }else{
+  }else if(_pvFrame||pv.getAttribute("data-v149-blink")!=="0"){
     _pvFrame=0;pv.setAttribute("data-v149-blink","0");pv.style.transform="";
   }
 },200);
@@ -118,8 +124,11 @@ setInterval(function(){
 /* ===== 5. P5 滿/中/空三鈕原版永遠隱藏 =====
    DFM Visible=False(440,76/91/106);TSEdit方法範圍0x463938-0x46e000無[reg+0x2ec/2f0/2f4]參照。 */
 setInterval(function(){
+  /*v182:只在配置模式掃描+同值守衛+隱藏不跑*/
+  if(document.visibilityState==="hidden")return;
+  if(typeof layoutMode==="undefined"||!layoutMode)return;
   document.querySelectorAll('[data-dfm89="SpeedButton1"],[data-dfm89="SpeedButton2"],[data-dfm89="SpeedButton3"]').forEach(function(el){
-    if(el.closest('[data-win="TSEdit"],[data-dfm88="sedit"]'))el.style.display="none";
+    if(el.style.display!=="none"&&el.closest('[data-win="TSEdit"],[data-dfm88="sedit"]'))el.style.display="none";
   });
 },800);
 
