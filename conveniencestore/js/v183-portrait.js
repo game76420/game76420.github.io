@@ -117,8 +117,8 @@ var css=[
 /* 開店步驟窗不整片蓋編輯器（盤點 A6/A7） */
 ".cs-win[data-win='TStep']{top:96px!important;max-height:42dvh!important;overflow:auto!important}",
 /* 倉庫數量欄不被欄位列壓住 */
-"#d88WhQty{height:36px!important;top:32px!important}",
-"#d88WhTrack{top:34px!important;height:32px!important}",
+"#d88WhQty{height:40px!important;top:30px!important;width:74px!important;font-size:20px!important;padding:0 6px!important;box-sizing:border-box!important}",
+"#d88WhTrack{top:32px!important;height:36px!important;left:90px!important;width:86px!important}",
 "}"
 
 ].join("\n");
