@@ -355,8 +355,8 @@
   }
   window.PL_PACK_READY = gunzip(b64ToBytes(window.PL_PACK_B64 || ""))
     .then(function (bytes) { decodePack(bytes, window); })
-    .then(function () { return loadScript("js/audio.js?v=14"); })
-    .then(function () { return loadScript("js/engine.js?v=14"); })
-    .then(function () { return loadScript("js/game.js?v=14"); })
+    .then(function () { return loadScript("js/audio.js?v=15"); })
+    .then(function () { return loadScript("js/engine.js?v=15"); })
+    .then(function () { return loadScript("js/game.js?v=15"); })
     .catch(function (e) { showError(e && e.message ? e.message : String(e)); throw e; });
 })();

@@ -202,9 +202,18 @@
      之後 drawImage；總像素上限 16M（64MB），超過淘汰最久未用者。 */
   var shapeCache = {}, cachePixels = 0, cacheClock = 0;
   var CACHE_MAX_PIXELS = 16 * 1024 * 1024;
+  /* 第十五輪 D15-014/015/020 高解析：形狀光柵倍率依顯示 scale×DPR
+     （game.js syncLayout 以 backing/邏輯寬傳入），clamp 1..4；
+     單支上限 8M px、總快取維持 16M px，key 含倍率。 */
+  var renderScale = 2;
+  function setRenderScale(s) {
+    var v = Math.max(1, Math.min(4, Math.ceil(s || 1)));
+    renderScale = v;
+  }
   var cacheHits = 0, cacheMisses = 0, cacheEvictions = 0;
   function drawGeoCached(ctx, key, ops, xmin, ymin, w, h) {
     if (!(w > 0) || !(h > 0)) return;
+    key = key + "@" + renderScale;
     var entry = shapeCache[key];
     if (entry) {
       cacheHits++;
@@ -213,11 +222,11 @@
       return;
     }
     cacheMisses++;
-    var scale = Math.max(w, h) <= 256 ? 2 : 1;
-    scale = Math.min(scale, 2048 / Math.max(w, h));
+    var scale = renderScale;
+    while (scale > 1 && w * scale * h * scale > 8 * 1024 * 1024) scale--;
     var rw = Math.max(1, Math.ceil(w * scale));
     var rh = Math.max(1, Math.ceil(h * scale));
-    if (rw * rh > CACHE_MAX_PIXELS / 2) {  // 巨型形狀不進快取，直接繪
+    if (rw * rh > 8 * 1024 * 1024) {  // 巨型形狀不進快取，直接繪
       drawOps(ctx, ops);
       return;
     }
@@ -761,6 +770,9 @@
   }
 
   var down = {}, edge = {}, touchDown = {}, touchSources = {}; // 來源分流（D12-098）
+  /* 第十五輪 A15-078：原版選單/公寓固定鍵碼（detectSelectKeys 13/32/
+     37/38/39/40）不隨改鍵；原始鍵碼狀態獨立追蹤，觸控追加另查。 */
+  var fixedDownSet = {}, fixedEdge = {};
   // 第十三輪 A13-021/022：同動作雙鍵逐實體鍵計數（原版 Key.isDown 逐鍵 OR），
   // 放開一鍵、另一鍵仍按住不誤釋放；edge 只在 0→1 時 +1。
   function downCount(k) { return down[k] ? Object.keys(down[k]).length : 0; }
@@ -773,17 +785,21 @@
     if (window.PL_AUDIO) PL_AUDIO.init();
   }
   window.addEventListener("keydown", function (e) {
+    if (!fixedDownSet[e.keyCode]) fixedEdge[e.keyCode] = (fixedEdge[e.keyCode] || 0) + 1;
+    fixedDownSet[e.keyCode] = true;
     var k = actionForEvent(e);
     if (k) { setKey(k, true, e.code || ("kc" + e.keyCode)); e.preventDefault(); }
     if (window.PL_GAME && PL_GAME.onKey) PL_GAME.onKey(e.key, true);
   });
   window.addEventListener("keyup", function (e) {
+    delete fixedDownSet[e.keyCode];
     var k = actionForEvent(e);
     if (k) { setKey(k, false, e.code || ("kc" + e.keyCode)); e.preventDefault(); }
     if (window.PL_GAME && PL_GAME.onKey) PL_GAME.onKey(e.key, false);
   });
   function clearAllKeys() {
     down = {}; edge = {}; touchDown = {}; touchSources = {};
+    fixedDownSet = {}; fixedEdge = {};
     Object.keys(buttonHits).forEach(function (key) {
       buttonHits[key].state = "up";
     });
@@ -796,9 +812,14 @@
 
   window.PL_INPUT = {
     isDown: function (k) { return downCount(k) > 0 || !!touchDown[k]; },
+    isTouchDown: function (k) { return !!touchDown[k]; },
+    fixedDown: function (code) { return !!fixedDownSet[code]; },
+    fixedPressed: function (code) {
+      if (fixedEdge[code] > 0) { fixedEdge[code]--; return true; } return false;
+    },
     pressed: function (k) { if (edge[k] > 0) { edge[k]--; return true; } return false; },
     peekEdge: function (k) { return edge[k] > 0; },
-    clearEdges: function () { edge = {}; },
+    clearEdges: function () { edge = {}; fixedEdge = {}; },
     clearAll: clearAllKeys,
     setTouch: function (k, pressed, source) {
       var src = source || "touch";
@@ -847,6 +868,8 @@
   }
 
   window.PL_ENGINE = {
+    setRenderScale: setRenderScale,
+    getRenderScale: function () { return renderScale; },
     preload: preload,
     drawChar: drawChar,
     drawInDepthOrder: drawInDepthOrder,

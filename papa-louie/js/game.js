@@ -95,7 +95,7 @@
     for (var i = 0; i < 15; i++) s.levelscores.push(clampInt(ls[i], -999999, 999999, 0));
     var kc = Array.isArray(s.kongcoins) ? s.kongcoins : [];
     s.kongcoins = [];
-    for (var j = 0; j < 36; j++) s.kongcoins.push(kc[j] ? 1 : 0);
+    for (var j = 0; j < 36; j++) s.kongcoins.push(Number(kc[j]) === 1 ? 1 : 0); // A15-117 字串"0"不誤判
     s.beatlevel = !!s.beatlevel; s.chardead = !!s.chardead;
     return s;
   }
@@ -167,14 +167,28 @@
      全舞台 550x400。canvas backing 遊玩時 832x576（邏輯 416x288 x2），
      非遊玩 550x400；CSS 以 body.playing 切舞台比例。相機/可見範圍/
      遊戲邏輯不變，只是顯示放大。 */
+  /* 第十五輪 D15-014/019/020/084 高解析（最高優先）：backing=
+     round(CSS顯示寬×min(DPR,2))、上限寬2200，邏輯座標不變，
+     draw/drawGame 以 viewScale setTransform；形狀快取倍率同步
+     engine（clamp(ceil(顯示scale×DPR),1,4) 等效 backing/邏輯寬）。
+     resize/orientation 重算（init 註冊 listener 節流）。 */
+  var viewScale = 1;
   function syncLayout() {
     if (!canvas) return;
     var playing = screen === "game";
     document.body.classList.toggle("playing", playing);
-    var bw = playing ? GW * 2 : W, bh = playing ? GH * 2 : H;
+    var lw = playing ? GW : W, lh = playing ? GH : H;
+    var rect = canvas.getBoundingClientRect();
+    var cssW = rect && rect.width > 0 ? rect.width : lw;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var bw = Math.max(lw, Math.min(2200, Math.round(cssW * dpr)));
+    var bh = Math.round(bw * lh / lw);
     if (canvas.width !== bw || canvas.height !== bh) {
       canvas.width = bw; canvas.height = bh;
     }
+    viewScale = bw / lw;
+    if (window.PL_ENGINE && PL_ENGINE.setRenderScale)
+      PL_ENGINE.setRenderScale(viewScale);
   }
 
   /* 第八輪手機按鈕適配（追加操作方式，與原版鍵盤規則分開揭露）：
@@ -228,10 +242,11 @@
 
   /* ---------- 畫面：標題/選單 ---------- */
   // 原版主選單 3 項（4682 frame51）；關於遊戲靠 credits 點擊（追加保留中文入口於左下）
+  // 第十五輪 D15-004/005：選單盒依原按鈕 bounds（172x34/172x28/118x24）
   var MENU = [
-    { label: "開始遊戲", x: 393, y: 170, act: function () { goto("slots"); } },
-    { label: "玩法說明", x: 393, y: 198, act: function () { goto("howto"); } },
-    { label: "操作設定", x: 424, y: 227, act: function () { goto("controls"); } }
+    { label: "開始遊戲", x: 393, y: 171, w: 172, h: 34, act: function () { goto("slots"); } },
+    { label: "玩法說明", x: 393, y: 199, w: 172, h: 28, act: function () { goto("howto"); } },
+    { label: "操作設定", x: 419, y: 228, w: 118, h: 24, act: function () { goto("controls"); } }
   ];
   function drawBox(x, y, w, h, sel) {
     ctx.save();
@@ -304,10 +319,11 @@
   }
   // 標題 logo 中文化：覆蓋原英文 logo 區、紅字白邊重繪（原版配色）
   function drawLogoZh(cx, cy, scale, bg) {
-    var w = 350 * scale, h = 78 * scale;
+    // D15-003：框依原 logo bounds 312x78（x132-444/y56-134@scale1），字32/15
+    var w = 312 * scale, h = 78 * scale;
     patchRect(cx - w / 2, cy - h / 2, w, h, bg);
-    outlineText("老爹披薩店歷險記", cx, cy - 14 * scale, 38 * scale, "#d62b1f", "#fff");
-    outlineText("披薩來襲！", cx, cy + 22 * scale, 17 * scale, "#333", "#fff");
+    outlineText("老爹披薩店歷險記", cx, cy - 13 * scale, 32 * scale, "#d62b1f", "#fff");
+    outlineText("披薩來襲！", cx, cy + 22 * scale, 15 * scale, "#333", "#fff");
   }
   var SIGN_ZH_TOUCH = {
     23: ["走路", "搖桿左右", "移動"], 34: ["爬梯子", "搖桿上下", "爬梯"],
@@ -347,35 +363,36 @@
       hide: function (n) { return n === "playgame_btn" || n === "howtoplay_btn" || n === "options_btn"; },
       childFrame: function (n, id) { return id === 4682 ? f : null; } });
     { // 素材英文中文化覆蓋（第九輪，標題動畫全程）：logo/製作名單/版權/宣傳/續作徽章
-      drawLogoZh(285, 84, 1, "#ffffff");
-      plaque(40, 318, 362, 28, "#180c04");
-      drawText("© 2006-2010 弗利普萊恩工作室", 221, 332, 12.5, "#fff");
-      plaque(46, 346, 104, 20, "#180c04");
-      drawText("弗利普萊恩", 98, 356, 11, "#fff");
-      plaque(118, 160, 84, 34, "#ffffff");
-      drawText("披薩", 160, 177, 12, "#d62b1f");
-      plaque(188, 340, 176, 40, "#b42814", "#ffd640");
-      drawText("把遊戲放到", 275, 354, 13, "#fff");
-      drawText("你的網站！", 275, 370, 13, "#fff");
-      patchRect(388, 338, 44, 62, "#000000"); // 徽章左下原圖碎片覆蓋（D12-115）
-      ctx.save(); ctx.beginPath(); ctx.arc(478, 326, 72, 0, Math.PI * 2); // 單圓蓋滿原徽章
+      // 第十五輪 D15-003~010：覆蓋框逐項依原 bounds 縮小對位
+      drawLogoZh(288, 95, 1, "#ffffff");
+      plaque(68, 320, 252, 20, "#180c04"); // 版權依 bounds（右緣加寬蓋英文尾字 ghost）
+      drawText("© 2006-2010 弗利普萊恩工作室", 194, 330, 11, "#fff");
+      plaque(66, 345, 59, 26, "#180c04"); // 弗利普萊恩 x66-125/y345-371
+      drawText("弗利普萊恩", 95, 358, 10, "#fff");
+      plaque(138, 164, 64, 26, "#ffffff"); // 披薩盒字縮至盒面（D15-011）
+      drawText("披薩", 170, 177, 11, "#d62b1f");
+      plaque(212, 344, 137, 34, "#b42814", "#ffd640"); // 網站框 x212-349/y344-378
+      drawText("把遊戲放到", 280, 355, 12, "#fff");
+      drawText("你的網站！", 280, 368, 12, "#fff");
+      patchRect(438, 384, 84, 16, "#000000"); // 徽章下緣原圖碎片
+      ctx.save(); ctx.beginPath(); ctx.arc(450, 336, 49, 0, Math.PI * 2); // 徽章原 bounds
       ctx.fillStyle = "#1a4a9a"; ctx.fill();
       ctx.strokeStyle = "#ffd640"; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
-      drawText("試試新遊戲", 478, 300, 11, "#fff");
-      outlineText("老爹披薩店 2", 478, 324, 15, "#ff5040", "#fff");
-      drawText("漢堡來襲！", 478, 348, 11, "#ffe9b0");
-      plaque(402, 252, 112, 28, "#180c04"); // 製作名單後畫不被徽章遮
-      drawText("製作名單", 458, 266, 14, "#ffe9b0");
+      drawText("試試新遊戲", 450, 314, 9, "#fff");
+      outlineText("老爹披薩店 2", 450, 336, 12, "#ff5040", "#fff");
+      drawText("漢堡來襲！", 450, 355, 9, "#ffe9b0");
+      plaque(420, 268, 66, 20, "#180c04"); // 製作名單 x420-486/y268-288
+      drawText("製作名單", 453, 278, 12, "#ffe9b0");
     }
     if (screenT >= 51) { // onmenu 51幀（A12-147）
       MENU.forEach(function (m, i) {
-        drawBox(m.x - 80, m.y - 13, 160, 26, i === G.menuSel);
-        drawText(m.label, m.x, m.y, 16, i === G.menuSel ? "#5a3200" : "#ffe9b0");
+        drawBox(m.x - m.w / 2, m.y - m.h / 2, m.w, m.h, i === G.menuSel);
+        drawText(m.label, m.x, m.y, 15, i === G.menuSel ? "#5a3200" : "#ffe9b0");
       });
-      drawBox(18, 364, 104, 28, false); // 關於入口加大點擊區（第八輪手機適配）
-      drawText("關於遊戲", 70, 378, 13, "#ffe9b0");
+      drawBox(18, 374, 96, 24, false); // 關於入口不與弗利普萊恩框疊壓（D15-009）
+      drawText("關於遊戲", 66, 386, 12, "#ffe9b0");
       drawText(hint("搖桿上下選擇，跳躍確認（或直接點選單）", "方向鍵選擇，空白鍵確認"),
-        275, 391, 11.5, "#fff");
+        340, 389, 11, "#fff");
     }
   }
 
@@ -430,18 +447,18 @@
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     // titleMC 停在 gotoslots（第67幀，frame_67 splashMC.gotoAndStop(3)）
     drawSpriteAt(4815, 3, 275, 200, { childFrame: function (n, id) { return id === 4682 ? 67 : null; }, clipPlay: false });
-    patchRect(90, 36, 370, 64, "#ffffff"); // logo 素材英文覆蓋
+    patchRect(119, 38, 312, 60, "#ffffff"); // logo 覆蓋依原 bounds 寬（D15-021）
     drawText("老爹披薩店歷險記", 275, 70, 21, "#d62b1f"); // 白牌補中文logo（D12-117）
-    plaque(118, 118, 76, 28, "#ffffff"); drawText("披薩", 156, 132, 12, "#d62b1f");
-    plaque(40, 312, 360, 30, "#180c04");
-    drawText("© 2006-2010 弗利普萊恩工作室", 220, 327, 12, "#fff");
+    plaque(140, 120, 60, 22, "#ffffff"); drawText("披薩", 170, 131, 11, "#d62b1f");
+    plaque(68, 314, 234, 24, "#180c04");
+    drawText("© 2006-2010 弗利普萊恩工作室", 185, 326, 11, "#fff");
     patchRect(40, 340, 150, 30, "#000000"); // FLIPLINE STUDIOS 透出覆蓋
     patchRect(180, 340, 200, 40, "#000000"); // GET THIS GAME 透出覆蓋
-    drawBox(195, 14, 160, 40, false);
-    drawText("選擇存檔", 275, 34, 24, "#ffd640");
+    drawBox(205, 16, 140, 36, false);
+    drawText("選擇存檔", 275, 34, 22, "#ffd640");
     for (var i = 0; i < 3; i++) {
       var s = loadSlot(i + 1), y = 110 + i * 74;
-      drawBox(115, y - 30, 320, 60, i === G.slotSel);
+      drawBox(125, y - 28, 300, 56, i === G.slotSel); // D15-021 槽盒縮小
       var col = i === G.slotSel ? "#5a3200" : "#ffe9b0";
       if (s && !(s.openworld === 1 && s.openlevel === 0)) {
         drawText("存檔 " + (i + 1) + "　進度 " + s.openworld + "-" + Math.max(1, s.openlevel) +
@@ -577,18 +594,27 @@
     var wasOnDot = G.aptOnDot;
     G.aptOnDot = !walking && !panning;
     if (walking) G.aptFacing = tx > G.aptCharX ? 4 : 2; // 站立保留走向（A12-112）
-    var hd = PL_INPUT.isDown("right") ? 1 : PL_INPUT.isDown("left") ? -1 : 0; // 右優先（A12-018）
+    // A15-078 公寓固定鍵37/39/13/32/38/40 不隨改鍵；觸控追加保留
+    var hd = (PL_INPUT.fixedDown(39) || PL_INPUT.isTouchDown("right")) ? 1
+      : (PL_INPUT.fixedDown(37) || PL_INPUT.isTouchDown("left")) ? -1 : 0;
     if (!G.aptOnDot) { PL_INPUT.clearEdges(); return; } // 走動中按放確認不佇列（A12-030）
     // 按住連移：到 dot 後方向仍按住立即再移（A12-111），edge 先移
     var arrived = !wasOnDot;
-    if (PL_INPUT.pressed("right") || (arrived && hd > 0)) l = Math.min(w === 5 ? 1 : 4, l + 1);
-    else if (PL_INPUT.pressed("left") || (arrived && hd < 0)) l = Math.max(0, l - 1);
+    var aptDirPressed = false;
+    if (PL_INPUT.fixedPressed(39) || PL_INPUT.pressed("right") && PL_INPUT.isTouchDown("right") || (arrived && hd > 0)) {
+      l = Math.min(w === 5 ? 1 : 4, l + 1); aptDirPressed = true;
+    } else if (PL_INPUT.fixedPressed(37) || PL_INPUT.pressed("left") && PL_INPUT.isTouchDown("left") || (arrived && hd < 0)) {
+      l = Math.max(0, l - 1); aptDirPressed = true;
+    }
     if (l !== G.aptLevel) G.aptFacing = l > G.aptLevel ? 4 : 2;
-    var aptMoved = l !== G.aptLevel; // A14-071 同幀先走完才進房
+    // A15-088 邊界 clamp 未移動但方向按住/按下，同幀不確認（moveSelect 語意）
+    var aptMoved = l !== G.aptLevel || aptDirPressed || hd !== 0;
     G.aptWorld = w; G.aptLevel = l;
-    var jumpPauseDown = PL_INPUT.isDown("jump") || PL_INPUT.isDown("pause");
-    var confirmDown = jumpPauseDown ||
-      PL_INPUT.isDown("up") || PL_INPUT.isDown("down");
+    var jumpPauseDown = PL_INPUT.fixedDown(13) || PL_INPUT.fixedDown(32) ||
+      PL_INPUT.isTouchDown("jump") || PL_INPUT.isTouchDown("pause");
+    var confirmDown = jumpPauseDown || PL_INPUT.fixedDown(38) ||
+      PL_INPUT.fixedDown(40) || PL_INPUT.isTouchDown("up") ||
+      PL_INPUT.isTouchDown("down");
     if (G.aptEnterGate && !jumpPauseDown) G.aptEnterGate = false;
     // 確認 isDown+canEnterLevel：按住↑/↓可連續換樓（A13-131），
     // 按住 jump/pause 進門/換樓後須放開才再觸發（A13-132）
@@ -671,10 +697,10 @@
     // 獎勵牌移到 BONUS 字行整行覆蓋（D12-008/121），金幣 dot 在牌上方
     // 不被遮；5樓無 bonus 不畫獎勵牌（D12-122）；Papa 在牌後繪不被切
     if (G.aptWorld < 5) [185, 365].forEach(function (bx) {
-      plaque(bx - 56, 287, 112, 20, "#180c04");
-      drawText("獎勵", bx, 297, 11, "#ffe9b0");
+      plaque(bx - 40, 314, 80, 18, "#180c04"); // D15-022 縮寬下移不蓋 dot
+      drawText("獎勵", bx, 323, 11, "#ffe9b0");
     });
-    patchRect(0, 344, 550, 56, "#ffffff");
+    patchRect(0, 344, 550, 56, "#f3e9d8"); // D15-022 底部同色系不生硬白條
     var aptFrame = G.save.chardead ? 44
       : G.aptStandT > 0 ? 49 - G.aptStandT // 起身過渡外層45-48（推定等效）
       : (cx < aptDotX(G.aptWorld, G.aptLevel) ? 4 : cx > aptDotX(G.aptWorld, G.aptLevel) ? 2 : (G.aptFacing || 4)); // 站立朝向（A12-112）
@@ -950,7 +976,7 @@
     G.char = {
       x: L.startPoint.x * TILE + 16, y: (L.startPoint.y + 1) * TILE - 14,
       width: 15, height: 14, health: 5, maxhealth: 5, facing: 1, frame: 4,
-      jump: false, jumpspeed: 0, jumpstart: -26, gravity: 2, shortjump: -16,
+      jump: true, jumpspeed: 0, jumpstart: -26, gravity: 2, shortjump: -16, // 出生 fall jump=true（A15-022/025）
       duck: false, climb: false, rope: false, glide: false, cheesed: false, cheesePress: 0,
       swing: false, swinging: false, swingT: 0, toss: false, tossing: false, tossT: 0,
       running: false, runspeed: 6, runTimer: 0, runDir: 0, skidT: 0, skidDir: 0,
@@ -1148,8 +1174,18 @@
     var jumpDown = PL_INPUT.isDown("jump");
     var tx = Math.floor(c.x / TILE), ty = Math.floor(c.y / TILE);
     var tileHere = tileAttr(tileAt(tx, ty)), tileBelow = tileAttr(tileAt(tx, ty + 1));
-    var onLadder = (tileHere && tileHere.ladder) || (tileBelow && tileBelow.ladder);
-    var onRope = (tileHere && tileHere.rope) || (tileBelow && tileBelow.rope);
+    // A15-046 梯繩入口 AS2 三格幾何：checkUp=head(y-42-speed)/feet 格、
+    // checkDown=feet+speed 格（speed=6）
+    function attrAtPx(px, py) { return tileAttr(tileAt(Math.floor(px / TILE), Math.floor(py / TILE))); }
+    var headAttr = attrAtPx(c.x, c.y - 42 - 6);
+    var feetAttr = attrAtPx(c.x, c.y + c.height - 1);
+    var belowAttr = attrAtPx(c.x, c.y + c.height + 6);
+    var checkUpLadder = !!((headAttr && headAttr.ladder) || (feetAttr && feetAttr.ladder));
+    var checkDownLadder = !!(belowAttr && belowAttr.ladder);
+    var checkUpRope = !!((headAttr && headAttr.rope) || (feetAttr && feetAttr.rope));
+    var checkDownRope = !!(belowAttr && belowAttr.rope);
+    var onLadder = checkUpLadder || checkDownLadder;
+    var onRope = checkUpRope || checkDownRope;
 
     if (c.cheesed) {
       // 915 三段動畫：3 次脫困+自動跳（A118 裁決）；短按 edge 佇列保留
@@ -1174,7 +1210,7 @@
         collideMove(c, c.walkSkidDir * 3, 0); c.walkSkidT--;
       }
       conveyorPush(c); // cheesed 亦被推動（A12-054）
-      if (c.rope) { c.x = tx * TILE + 16; c.y += 1; if (!onRope) c.rope = false; }
+      if (c.rope) { c.x = tx * TILE + 16; if (checkDownRope || checkUpRope) c.y += 1; else c.rope = false; } // A15-049
       else applyGravity(c);
       updateCharFrame();
       return;
@@ -1184,7 +1220,7 @@
     if (c.pickupT > 0) {
       c.pickupT--;
       if (c.pickupT === 0) { G.carrying += c.pickupNum; c.pickupNum = 0; updatePizzaCount(); }
-      if (jumpDown && !c.jump && c.onGround) {
+      if (jumpDown && !c.jump) { // A15-022 入口只看 !jump
         c.jump = true; c.jumpspeed = c.jumpstart; c.onGround = false;
         snd("jump" + c.whichJump, 0.25); c.whichJump = c.whichJump === 1 ? 2 : 1;
       }
@@ -1195,7 +1231,7 @@
     // 跳躍先於揮/丟（A12-001/002 detectKeys 順序）；swinging/tossing
     // 期間旗標未清擋跳（A12-006）
     if (jumpDown && !c.jump && !c.duck && !c.swing && !c.toss &&
-        !c.swinging && !c.tossing && (c.onGround || c.climb || c.rope)) {
+        !c.swinging && !c.tossing) { // A15-022 無 onGround 要求（fall 路徑皆設 jump）
       var slopeTy = Math.floor((c.y + c.height + 2) / TILE);
       if (slopeAt(tx, slopeTy)) {
         var gyS = groundYAt(c.x, c.y);
@@ -1207,9 +1243,9 @@
     }
     if (!jumpDown && c.jump && c.jumpspeed < c.shortjump && c.gravity === 2) c.jumpspeed = c.shortjump;
 
-    // 揮鏟 / 丟彈蓄勢與釋放（tossing 中可揮 A12-004）
-    if (PL_INPUT.isDown("swing") && !c.swing && !c.swinging && !c.duck && !c.climb && !c.rope && !c.toss) {
-      c.swing = true; c.swingT = 0; c.tossing = false; snd("paddlepull", 0.15); dropPizzas(); c.glide = false;
+    // 揮鏟 / 丟彈蓄勢與釋放（A15-028 tossing 中不可揮，toss 旗標至 f11 才清）
+    if (PL_INPUT.isDown("swing") && !c.swing && !c.swinging && !c.duck && !c.climb && !c.rope && !c.toss && !c.tossing) {
+      c.swing = true; c.swingT = 0; snd("paddlepull", 0.15); dropPizzas(); c.glide = false;
       c.running = false; c.runTimer = 0; c.skidT = 0; c.walkSkidT = 0;
     }
     if (!PL_INPUT.isDown("swing") && c.swing) {
@@ -1252,32 +1288,34 @@
           Math.floor(pm.y / TILE) === Math.floor(c.y / TILE)) nearPm = pm;
     });
     var nearBoxDown = down && (nearBox || nearPm);
-    if (down && (nearPm || nearBox) && !c.swing && !c.toss && !c.swinging &&
-        !c.tossing && !c.climb && !c.rope) {
+    if (down && (nearPm || nearBox) && !c.duck && !c.swing && !c.toss && !c.swinging &&
+        !c.tossing && !c.climb && !c.rope) { // A15-040 duck 中不撿
       c.pickupNum = 0;
       if (nearPm) { G.pmonsters.splice(G.pmonsters.indexOf(nearPm), 1); c.pickupNum += 1; }
       if (nearBox) { G.boxes.splice(G.boxes.indexOf(nearBox), 1); c.pickupNum += nearBox.number || 1; }
-      c.pickupT = 8; c.duck = false;
+      c.pickupT = 8;
       updateCharFrame(); return;
     }
 
     // 爬梯 / 爬繩：空中可抓（A12-043/044），梯上↑優先（A12-015），
     // 梯/繩上左右改朝向（A12-019），拾道具（A12-072/073）
-    if (onLadder && (up || (down && !nearBoxDown)) && !c.swing && !c.toss &&
-        !c.swinging && !c.tossing && !c.duck && !c.cheesed) { // A14-015
+    if (((up && checkUpLadder) || (down && checkDownLadder && !nearBoxDown)) &&
+        !c.swing && !c.toss &&
+        !c.swinging && !c.tossing && !c.duck && !c.cheesed) { // A14-015/A15-046
       if (!c.climb) { c.jump = false; c.jumpspeed = 0; }
       c.climb = true; c.rope = false;
     }
-    if (onRope && (up || (down && !nearBoxDown)) && !c.swing && !c.toss && !c.climb &&
-        !c.swinging && !c.tossing && !c.duck && !c.cheesed) { // A14-015
-      if (!c.rope) { c.jump = false; c.jumpspeed = 0; dropPizzas(); }
+    if (((up && checkUpRope) || (down && checkDownRope && !nearBoxDown)) &&
+        !c.swing && !c.toss && !c.climb &&
+        !c.swinging && !c.tossing && !c.duck && !c.cheesed) { // A14-015/A15-046
+      if (!c.rope) { c.jump = false; c.jumpspeed = 0; dropPizzas(); c.walkSkidT = 0; }
       c.rope = true; c.climb = false;
     }
     if (c.climb) {
       if (left || right) c.facing = right ? 1 : -1;
       if (up || down || (!(left || right) && !(c.walkSkidT > 0))) c.x = tx * TILE + 16;
       if (up) c.y -= 6; else if (down) c.y += 6;
-      if (up && !onLadder) { // laddertop：站上梯頂地面
+      if (up && !checkUpLadder) { // laddertop：站上梯頂地面（A15-046）
         var gyT = groundYAt(c.x, c.y);
         if (gyT !== Infinity) c.y = gyT - c.height;
         c.climb = false; c.onGround = true;
@@ -1303,13 +1341,11 @@
     if (c.rope) {
       if (left || right) c.facing = right ? 1 : -1;
       c.x = tx * TILE + 16;
-      // 繩端邊界：上方無繩格停住不離繩（A12-048）
-      var ropeAbove = tileAttr(tileAt(tx, Math.floor((c.y - 6) / TILE)));
-      var ropeBelow = tileAttr(tileAt(tx, Math.floor((c.y + c.height + 6) / TILE)));
-      if (up) { if ((ropeAbove && ropeAbove.rope) || (tileBelow && tileBelow.rope)) c.y -= 6; c.ropeDir = -1; }
-      else if (down) { if ((ropeBelow && ropeBelow.rope) || (tileHere && tileHere.rope)) c.y += 12; c.ropeDir = 1; }
-      else { c.y += 1; c.ropeDir = 1; }
-      if (!onRope && !up && !down) c.rope = false;
+      // 繩端邊界（A12-048）+ A15-049 無鍵滑繩僅上下繩格成立才 +1
+      if (up) { if (checkUpRope) c.y -= 6; c.ropeDir = -1; }
+      else if (down) { if (checkDownRope || (feetAttr && feetAttr.rope)) c.y += 12; c.ropeDir = 1; }
+      else if (checkDownRope || checkUpRope) { c.y += 1; c.ropeDir = 1; }
+      else c.rope = false;
       conveyorPush(c);
       if (up || down) findItems(); // A13-085：滑繩（無鍵）不拾道具
       updateCharFrame(); return;
@@ -1317,7 +1353,9 @@
 
     // 蹲：蓄勢中按↓取消揮/丟進 duck（A12-007），丟蓄勢取消不扣胡椒
     var wasDuck = c.duck;
-    if (down && c.onGround && !c.jump) {
+    // A15-053 duck 入口 jumpspeed>0 且（!jump 或 moving/goal 平台）
+    var onPlatDuck = platformGroundY(c) !== Infinity;
+    if (down && (c.jumpspeed > 0 || onPlatDuck) && (!c.jump || onPlatDuck)) {
       if (!c.duck) {
         c.swing = false; c.toss = false; c.swinging = false; c.tossing = false; c.skidT = 0; c.walkSkidT = 0; // A14-035
       }
@@ -1354,8 +1392,9 @@
         c.running = false; c.runTimer = 0; c.runspeed = 6;
       }
       if (c.skidT > 0 && dir === -c.skidDir && c.onGround) {
-        collideMove(c, c.skidDir * c.skidSpeed, 0);
-        c.skidSpeed--; if (c.skidSpeed <= 0) c.skidT = 0;
+        c.skidSpeed--; // A15-010 先遞減後移動，距離 (r-1)+...+1
+        if (c.skidSpeed <= 0) c.skidT = 0;
+        else collideMove(c, c.skidDir * c.skidSpeed, 0);
         c.walkT++;
       } else {
         if (c.skidT > 0 && dir === c.skidDir) c.skidT = 0;
@@ -1363,12 +1402,13 @@
           c.runTimer++;
           if (c.runTimer > 13) { c.running = true; c.runDir = dir; }
         }
-        if (c.running && c.runDir === dir && !((c.swing || c.toss) && !c.jump))
-          c.runspeed = Math.min(12, c.runspeed + (c.onGround || c.jump ? 1 : 0));
         // swing/toss 地面蓄勢為 strafing，速度恆 speed=2（frame_5:908-922）
+        // A15-008 先以舊 runspeed 移動、後 +1（running 觸發幀先以6移動）
         var sp = (c.swing || c.toss) && !c.jump ? speed
           : c.running && c.runDir === dir ? c.runspeed : speed;
         collideMove(c, dir * sp, 0);
+        if (c.running && c.runDir === dir && !((c.swing || c.toss) && !c.jump))
+          c.runspeed = Math.min(12, c.runspeed + (c.onGround || c.jump ? 1 : 0));
         c.walkT++;
       }
     } else {
@@ -1387,8 +1427,9 @@
       if (!c.jump && !(left || right)) { c.runTimer = 0; c.running = false;
         c.runspeed = (c.swing || c.toss) ? 2 : 6; } // 蓄勢 speed=2
       if (c.skidT > 0 && c.onGround) {
-        collideMove(c, c.skidDir * c.skidSpeed, 0);
-        c.skidSpeed--; if (c.skidSpeed <= 0) c.skidT = 0;
+        c.skidSpeed--; // A15-010 先遞減後移動
+        if (c.skidSpeed <= 0) c.skidT = 0;
+        else collideMove(c, c.skidDir * c.skidSpeed, 0);
       } else if (c.walkSkidT > 0 && c.onGround && !c.duck) {
         collideMove(c, c.walkSkidDir * ((c.swing || c.toss) ? 1 : 3), 0); c.walkSkidT--;
       }
@@ -1458,7 +1499,7 @@
       collideMove(c, 0, vy);
       if (c.hitHead && c.jumpspeed < 0) c.jumpspeed = 0;
       if (c.landed && vy > 0) {
-        c.onGround = true; c.jump = false; c.jumpspeed = 0; c.glide = false; c.gravity = 2;
+        c.onGround = true; c.jump = false; c.jumpspeed = vy; c.glide = false; c.gravity = 2; // 落地保留正 jumpspeed（A15-053 duck 條件）
         if (!wasGround) {
           var under = tileAttr(tileAt(Math.floor(c.x / TILE), Math.floor((c.y + 16) / TILE)));
           c.footsplashT = 6; c.footsplashSauce = !!(under && under.sauce); // A11-128
@@ -1544,7 +1585,7 @@
     var c = G.char, dy = ob.y - (c.duck ? c.y : c.y - c.height), dx = ob.x - c.x;
     return Math.sqrt(dx * dx + dy * dy);
   }
-  function hitEnemy(e, vol) {
+  function hitEnemy(e, vol, keepCollision) {
     if (e.hit && !e.object) { e.hit = true; return; } // 已hit不重播（B11-115/120）
     e.hitT = 0;
     // B13-014：objectable 未變 object 前照常飛出（fly 排除只留 object/
@@ -1556,7 +1597,7 @@
       return;
     }
     e.hit = true; e.hitVy = e.jumpstart != null ? e.jumpstart : -12;
-    if (e.collision) { delete G.collisionTiles[Math.floor(e.x / TILE) + "," + Math.floor(e.y / TILE)]; e.collision = false; }
+    if (e.collision) { if (!keepCollision) delete G.collisionTiles[Math.floor(e.x / TILE) + "," + Math.floor(e.y / TILE)]; e.collision = false; } // B15-131 object 路徑不清 collision 格
     addEffect(sym("enemyhit", 734), e.x, e.y, 11, 1, { depth: 510600 + Math.min(99, e.id || 0) }); // D12-060
     snd("hitenemy", vol == null ? 0.3 : vol);
   }
@@ -1603,14 +1644,12 @@
         // D13-065：型別1-4 內層13幀、型別6/7 內層31幀播滿
         addEffect(sym("getitems", 1068), it.x * TILE + 16, it.y * TILE + 16,
           it.type >= 6 ? 31 : 13, it.type,
-          { stopFrame: it.type, clipPlay: true, depth: 511001 + itIdx });
+          { stopFrame: it.type, clipPlay: true, depth: (it.type === 6 ? 514001 : 511001) + itIdx }); // B15-150 Kong getitems 514001
         if (it.type === 1) { G.points += 1; snd("coin", 0.6); }
         else if (it.type === 2) { G.points += 10; snd("coin", 0.6); }
         else if (it.type === 3) { G.pepperbombs += 1; snd("getpepper", 0.6); }
         else if (it.type === 4) { if (c.health < c.maxhealth) c.health++; snd("getheart", 0.6); }
-        else if (it.type === 5) { // 訓練觸發 dboy+彈窗（C109）
-          if (!G.dboy) G.dboy = { x: it.x * TILE + 16, y: it.y * TILE - 14, vy: -20, jump: true, popup: 0, phase: 0 };
-        }
+        else if (it.type === 5) { /* A15-096 訓練觸發改 x 範圍預觸發（stepGame） */ }
         else if (it.type === 6) {
           G.save.kongcoins[it.kongIndex] = 1; snd("getheart", 0.6); saveSlot();
           G.bonusShow = 56; G.canPressBonus = false; // Kong 路徑56幀（A12-132）
@@ -1832,18 +1871,20 @@
       if (!e.immobile) conveyorPush(e);
       if (e.collision) G.collisionTiles[Math.floor(e.x / TILE) + "," + Math.floor(e.y / TILE)] = true;
 
-      // 滾動物體撞敵/清 colobject（B039）
-      if (e.object && e.hit && e.xMove !== 0) {
+      // 滾動物體撞敵/清 colobject（B039；B15-130 靜止重疊亦 hit 無 xMove 條件）
+      if (e.object && e.hit) {
         var otx = Math.floor(e.x / TILE), oty = Math.floor(e.y / TILE);
-        // 未來位置前方上下角 colobject（B12-129 enemyBrain:3929-3962）
-        var ftx = Math.floor((e.x + e.speed * e.xMove + e.xMove * e.width) / TILE);
-        delete G.collisionTiles[ftx + "," + oty];
-        delete G.collisionTiles[ftx + "," + (oty - 1)];
+        if (e.xMove !== 0) {
+          // 未來位置前方上下角 colobject（B12-129 enemyBrain:3929-3962）
+          var ftx = Math.floor((e.x + e.speed * e.xMove + e.xMove * e.width) / TILE);
+          delete G.collisionTiles[ftx + "," + oty];
+          delete G.collisionTiles[ftx + "," + (oty - 1)];
+        }
         G.enemies.forEach(function (o) {
           if (o !== e && Math.floor(o.x / TILE) === otx && Math.floor(o.y / TILE) === oty) {
             if (o.hit) return; // 只處理 !hit（B11-131）
             if (o.object) { o.hit = true; o.hitT = 0; o.xMove = e.xMove; e.xMove = -e.xMove; snd("hitenemy", 0.5); }
-            else hitEnemy(o, 0.5); // 含 harmless/sign/spikes，hit 後飛出
+            else hitEnemy(o, 0.5, true); // B15-131 object 路徑不清 collision 格
           }
         });
       }
@@ -1976,6 +2017,7 @@
   // 機關觸發資格（B12-086/088/089）：敵/盒站 donut/spring/waitable
   function triggerMoving(ob, isBox) {
     if (ob.immobile) return; // B13-141 immobile 敵不下落不觸發機關
+    var springSndDone = false;
     G.moving.forEach(function (m) {
       var feet = ob.y + (ob.height || 14);
       // B13-119 角落幾何＋lasty：角落入平台、feet 頂~頂+32、上幀 feet<=頂
@@ -1986,6 +2028,7 @@
       if (m.springboard && (ob.jumpspeed == null || ob.jumpspeed >= 0) &&
           (ob.vy == null || ob.vy >= 0)) {
         m.springT = 6;
+        if (!springSndDone) { snd("jump1", 0.25); springSndDone = true; } // B15-108 任何 ob 觸發彈簧皆有音
         // B13-123 盒 spring gravity1（jumpspeed>0 後回2，見 stepBoxes）
         if (isBox) { ob.vy = -31; ob.gravity = 1; ob.springjump = true; ob.settled = false; }
         else { ob.jump = true; ob.jumpspeed = -31; ob.gravity = 1; }
@@ -2457,6 +2500,9 @@
       saveSlot(); G.trainingEndPage = 0; goto("trainingend"); return; // 兩段文字非商店（A12-124）
     }
     // 死亡（A112/C130）；訓練死亡回公寓播倒下動畫後重打訓練（不死鎖）
+    // A15-103 exitMap 無條件：死亡抱滿盒 savedpizzas 照加
+    if (G.totalpizzas > 0 && G.carrying === G.totalpizzas)
+      G.save.savedpizzas = (G.save.savedpizzas || 0) + G.carrying;
     G.save.chardead = true; G.save.beatlevel = false;
     G.trainRetry = G.training;
     saveSlot(); enterApartment();
@@ -2483,7 +2529,7 @@
         G.stagePhase = 0; G.levelNameT = 0;
         G.startTick = PL_ENGINE.getTick(); // 計時自 buildMap（名卡後）
         G.pauseUnlockTick = G.startTick + 72; // A13-156 暫停3秒閘門（名卡跳過亦然）
-        G.pausePress = PL_INPUT.isDown("pause");
+        G.pausePress = false; // A15-112 按住暫停跨名卡，閘門到即觸發
         if (window.PL_AUDIO) PL_AUDIO.endIntoBox();
         if (G.pendingMusic != null) { music(G.pendingMusic); G.pendingMusic = null; }
       }
@@ -2528,7 +2574,7 @@
           else if (Math.floor(G.char.x / TILE) > targetTile) G.char.x -= 8;
         }
       }
-      stepProjectiles(); // goal期 bombs 續行結算（A12-075）
+      // A15-100 goal 期只跑 goalScript：敵/投射物/炸彈全凍結
       updateCharFrame();
       // goal 相機跟隨（C11-193）
       G.camX = Math.max(0, Math.min(G.level.mapWidth * TILE - 416, G.char.x - 208));
@@ -2548,6 +2594,25 @@
       updateCharFrame();
       stepBoss(); // goalPhase2 只 bossScript，投射物凍結（B083）
       if (G.goalT > 196) exitLevel(true);
+      G.camX = Math.max(0, Math.min(G.level.mapWidth * TILE - 416, G.char.x - 208));
+      G.camY = Math.max(0, Math.min(G.level.mapHeight * TILE - 288, G.char.y - 144));
+      return;
+    }
+    // A15-096 訓練 dboy：trainingCheckOnScreen 只查 x 範圍（halfvisx6-2）
+    // 預觸發，dboy 全程凍結 detectKeys（char 只重力），彈窗逐頁追加保留
+    if (G.training && !G.dboy && !G.char.dead) {
+      var ctxT = Math.floor(G.char.x / TILE);
+      G.items.forEach(function (it) {
+        if (it.type === 5 && !it.triggered && it.x < ctxT + 4 && it.x > ctxT - 4) {
+          it.triggered = true; it.taken = true;
+          G.dboy = { x: it.x * TILE + 16, y: it.y * TILE - 14, vy: -20, jump: true, popup: 0, phase: 0 };
+        }
+      });
+    }
+    if (G.dboy && !G.char.dead) {
+      stepDboy();
+      if (G.char.jump || !G.char.onGround) applyGravity(G.char);
+      updateCharFrame();
       G.camX = Math.max(0, Math.min(G.level.mapWidth * TILE - 416, G.char.x - 208));
       G.camY = Math.max(0, Math.min(G.level.mapHeight * TILE - 288, G.char.y - 144));
       return;
@@ -2660,7 +2725,7 @@
   }
   function drawGame() {
     var L = G.level, c = G.char;
-    ctx.setTransform(2, 0, 0, 2, 0, 0); // backing 832x576，邏輯 416x288
+    ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0); // D15-020 backing 依顯示，邏輯 416x288
     if (G.stagePhase === 1) {
       // 名卡 interstitial（C12-001/003/014）：期間不繪 game 世界/主角，
       // 不出現懸空缺地形；原版名卡移除後才建地圖
@@ -2688,6 +2753,7 @@
     // → items → moving → enemy → pmonster → boxes → sarge → char → foreground
     // B13-143 donut 停置負深度（-200層，依 depthcoord 排序）在 tiles 前；
     // B13-020 bush hiding/上升段背景層，下落段才 swap 敵層
+    drawEffectsRange(-Infinity, 0); // B15-165 leaves(-1000+id) 在 donut/sign 下
     G.moving.filter(function (m) { return m.donut && !m.falling; })
       .sort(function (a, b) {
         return (a.y1 * L.mapWidth + (L.mapWidth - a.x1)) -
@@ -2710,7 +2776,7 @@
       drawSpriteAt(391, Math.min(11, (G.dboy.animT || 0) + 1), G.dboy.x, G.dboy.y - 20, { clipPlay: false }); // dboy_leaves depth-14（D12-056）
       drawSpriteAt(sym("dboy", 339), G.char.x < G.dboy.x ? 1 : 2, G.dboy.x, G.dboy.y, { clipPlay: false }); // depth-15
     }
-    drawEffectsRange(-Infinity, 510001);
+    drawEffectsRange(0, 510001);
     var tsSprite = TILESET_SPRITE[L.tileSet] || 4150;
     for (var ty = y0; ty <= y1; ty++) for (var tx = x0; tx <= x1; tx++) {
       var id = L.map[ty][tx];
@@ -2826,20 +2892,19 @@
     drawEffectsRange(512001, 590000); // D14-114 深度帶缺口補齊不漏繪
     if (G.sarge && !G.sarge.dead) drawSarge(); // sarge590000 在 char 前
     drawEffectsRange(590000, 650000); // B13-145 boss enemyhit590001 在 char 前
-    // 第十四輪（A14-008/B14-005/D14-001/005）：可見性改 30ms 牆鐘相位
-    // 貼原版 setInterval(flickerHurt,30)，不綁全域 tick parity
-    if (!(c.hurtT > 0 && Math.floor((performance.now() - (c.hurtStart || 0)) / 30) % 2)) {
-      drawSpriteAt(sym("char", 963), c.frame, c.x, c.y,
-        { clipPlay: false, childFrame: charInnerFrame }); // footsplash 顯示（A11-127）
-    }
-    // A13-064 carrypizzas 獨立 clip 不隨 hurt 閃爍消失
+    // B15-161 carrypizzas 599999 在 char(600000) 前繪；不隨 hurt 閃爍消失
     if (G.carrying) {
       var bx = c.climb ? c.x : c.x + c.facing * 15;
       var by = c.climb ? c.y - 29 : c.y - 22;
       drawSpriteAt(sym("carrypizzas", 919), G.carrying, bx, by, { clipPlay: false });
     }
-    if (G.sarge && G.sarge.dead) drawSarge(); // B13-083 dead690000 char 後 foreground 前
+    // 第十四輪（A14-008/B14-005/D14-001/005）：可見性改 30ms 牆鐘相位
+    if (!(c.hurtT > 0 && Math.floor((performance.now() - (c.hurtStart || 0)) / 30) % 2)) {
+      drawSpriteAt(sym("char", 963), c.frame, c.x, c.y,
+        { clipPlay: false, childFrame: charInnerFrame }); // footsplash 顯示（A11-127）
+    }
     drawEffectsRange(650000, 700000); // cheesehit650000
+    if (G.sarge && G.sarge.dead) drawSarge(); // B15-164 dead690000 cheesehit 後 foreground 前
     G.enemies.forEach(function (e) {
       if (!e.gone && e.foreground && inView(e.x, e.y)) drawEnemy(e);
     });
@@ -3033,7 +3098,7 @@
   }
   function draw() {
     if (!ctx) return;
-    if (screen !== "game") ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (screen !== "game") ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0); // D15-020 邏輯550x400
     switch (screen) {
       case "loading":
         ctx.fillStyle = "#1a0e04"; ctx.fillRect(0, 0, W, H);
@@ -3225,13 +3290,41 @@
     _state: function () { return { screen: screen, screenT: screenT, G: G }; },
     _startLevel: startLevel,
     _goto: goto,
-    _setScreenT: function (t) { screenT = t; } // 測試 staging hook
+    _setScreenT: function (t) { screenT = t; }, // 測試 staging hook
+    _view: function () { // 第十五輪 backing/DPR 量測 hook
+      var r = canvas ? canvas.getBoundingClientRect() : { width: 0, height: 0 };
+      return { backing: canvas ? [canvas.width, canvas.height] : [0, 0],
+        css: [r.width, r.height], viewScale: viewScale,
+        dpr: window.devicePixelRatio || 1,
+        renderScale: window.PL_ENGINE && PL_ENGINE.getRenderScale
+          ? PL_ENGINE.getRenderScale() : null };
+    }
   };
 
   function init() {
+    if (window.CanvasRenderingContext2D &&
+        !CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+        r = Math.min(r || 0, w / 2, h / 2);
+        this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r);
+        this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r);
+        this.arcTo(x, y, x + w, y, r); this.closePath();
+      };
+    }
     canvas = document.getElementById("game");
     ctx = canvas.getContext("2d");
     syncLayout();
+    // D15-084 resize/orientation 重算 backing（rAF 節流）
+    var resizeQueued = false;
+    function onResize() {
+      if (resizeQueued) return; resizeQueued = true;
+      requestAnimationFrame(function () {
+        resizeQueued = false; syncLayout();
+        if (window.PL_ENGINE) PL_ENGINE.requestDraw();
+      });
+    }
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
     canvas.addEventListener("pointerdown", function (e) {
       if (window.PL_AUDIO) PL_AUDIO.init();
       var r = canvas.getBoundingClientRect();

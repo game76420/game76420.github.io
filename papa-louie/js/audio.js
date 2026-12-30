@@ -396,6 +396,7 @@
     applyTrackVolumes();
   }
   function stopMusic() {
+    pausedSong = null; // D15-035：停音樂後 resume 不得復活（pauseMusic 內部保留）
     musicGen++;
     musicPlaying = false;
     pending = null;
@@ -449,7 +450,8 @@
       musicVol = 1;
       applyTrackVolumes();
       Object.keys(channelEls).forEach(function (ch) {
-        if (channelEls[ch]) channelEls[ch].volume = 0.5;
+        // D15-031：原版 Track1 解靜音 100、其餘 FX 50
+        if (channelEls[ch]) channelEls[ch].volume = ch === 'track1' ? 1.0 : 0.5;
       });
       Object.keys(sfxPools).forEach(function (name) {
         sfxPools[name].els.forEach(function (el) {
