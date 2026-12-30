@@ -40,11 +40,17 @@ function img(src) {
   return imgCache[src];
 }
 function ui(name) {
+  // r23 去重（audit_c §3）：happy-0005/gbutton02/b[1-5]0003 與保留檔
+  // byte 相同，alias 到保留檔（原重複檔已移除）；r23 ui PNG 轉 lossless
+  // WebP，JPG_UI 四張仍 .jpg、其餘 .webp
+  if (name === 'happy-0005') name = 'happy-0004';
+  else if (name === 'gbutton02') name = 'button02';
+  else name = name.replace(/^b([1-5])0003$/, 'b$10001');
   const key = 'ui:' + name;
   if (!imgCache[key]) {
     const i = new Image();
     const JPG_UI = ['menu-back', 'finish-back', 'loading-back', 'option-back'];
-    i.src = 'image/ui/' + name + (JPG_UI.includes(name) ? '.jpg' : '.png');
+    i.src = 'image/ui/' + name + (JPG_UI.includes(name) ? '.jpg' : '.webp');
     imgCache[key] = i;
   }
   return imgCache[key];
@@ -61,7 +67,9 @@ function drawImg(im, x, y, w, h) {
 }
 
 // ---------- 音效：ID 查 General.txt（已證實）；未定位 ID 不自創對應 ----------
-const SOUND_FILES = { 90: 'danger1.mp3', 91: 'super1.mp3', 92: 'danger2.mp3',
+// r23 去重（audit_c §3）：45.mp3 與 22.mp3 byte 相同，45 alias 到 22.mp3
+const SOUND_FILES = { 45: '22.mp3',
+                      90: 'danger1.mp3', 91: 'super1.mp3', 92: 'danger2.mp3',
                       93: 'super2.mp3', 94: 'danger3.mp3', 95: 'super3.mp3' };
 const audioCache = {};
 // 第十七輪 C：三滑桿定案 音樂=CD(0x1005)/整體=主喇叭(4)/動作=wave(0x1008)，
@@ -390,13 +398,14 @@ function angleCos(fromDir,a,b){ // fromDir 0-3 iso；回傳與目標方向夾角
   const fl=Math.hypot(fu,fv)||1, tl=Math.hypot(tu,tv)||1;
   return (fu*tu+fv*tv)/(fl*tl);
 }
-// 道具圖示快取（C077）；第十輪黑底透明化已烘焙進 image/object/*.png alpha，
+// 道具圖示快取（C077）；第十輪黑底透明化已烘焙進 image/object 圖 alpha（r23 轉 WebP，_sock 除外），
 // 不再 runtime getImageData 去黑（file:// 雙擊時 canvas 被 taint、去黑靜默失敗留黑框）。
 // stripW>0 時只取第一幀（_key 240x48 五幀）
 const iconCache={};
 // image/object 中僅有底線檔名的圖示（其餘去底線版存在）
 const UNDERSCORE_ICONS=new Set(['key','money','moneyl','moneym','moneys','sock']); // 第十九輪 D 移除已刪 bad/dion
-function iconPath(icon){const n=String(icon).replace(/^_/,'');return 'image/object/'+(UNDERSCORE_ICONS.has(n)?'_':'')+n+'.png';}
+// r23：object PNG 轉 lossless WebP，唯 _sock.png 保留 PNG
+function iconPath(icon){const n=String(icon).replace(/^_/,'');return 'image/object/'+(UNDERSCORE_ICONS.has(n)?'_':'')+n+(n==='sock'?'.png':'.webp');}
 function iconImg(src,stripW){
   const key=src+'|'+(stripW||0);
   if(iconCache[key]) return iconCache[key];
@@ -1469,13 +1478,25 @@ function useSlot(i) {
     let lx=state.player.x+fx*64, ly=state.player.y+fy*64;
     // 第二十二輪 A：落點 MP 格 alt>60 時 lineFree 終點格永擋偵測（骨頭看得到怪不理），
     // 落點須 alt<=60 才算可偵測，否則退一格/原地
-    const lureSpotOk=(x,y)=>!blocked(x,y)&&altAtWP(x,y)<=60;
+    // 第二十三輪 R3（audit_d §6.2）：另查落點 MP 格中心 alt==0——A* pass
+    // 要求 alt==0，MP 格 alt 32/65 時可偵測但 claimed 怪到不了、站著不動；
+    // 不合格同樣退 32GP/原地
+    const lureSpotOk=(x,y)=>{ if (blocked(x,y)||altAtWP(x,y)>60) return false;
+      const [mu,mv]=wpToMP(x,y); const [mx,my]=mpToWP(mu,mv);
+      return altAtWP(mx,my)===0; };
     if (!lureSpotOk(lx,ly)) { lx=state.player.x+fx*32; ly=state.player.y+fy*32; }
     if (!lureSpotOk(lx,ly)) { lx=state.player.x; ly=state.player.y; }
     // 第十七輪 A/D：cast seq1022 時長0.75s，throw@tick3/8=0.375s 才落地+ID17
     state.pendingLure = { t: 3/8, x: lx, y: ly, dur: info.v2, id };
     state.actionAnim = { seq:1022, t:0.75, dur:0.75 };
-    showMessage('丟出' + info.name + '引誘怪物');
+    // 第二十三輪 R1 回饋【使用者追加輔助、非原版規則】：落點不在任一怪物
+    // 感知內（gpDist>=其 sight）或 lineFree 不通時，怪永遠不會理、誘餌又
+    // 不消失，玩家看不出原因；此時提示靠近再丟。有怪在感知內且視線通
+    // 維持原訊息。只改提示文字，不改丟出/偵測規則
+    const lureSeen = state.ents.some(e=>e.isMonster && e.state!=='dead' &&
+      gpDist(e,{x:lx,y:ly}) < e.sight && lineFree(e,{x:lx,y:ly}));
+    showMessage(lureSeen ? '丟出' + info.name + '引誘怪物'
+      : info.name + '離怪物太遠，靠近一點再丟');
   }
 }
 
@@ -1749,6 +1770,12 @@ function resolveAttack(ranged, info) {
     .sort((a,b)=>gpDist(a,p)-gpDist(b,p));
   if (ranged) targets = targets.slice(0,1); // 近戰清單逐一全中（B-272），遠程單體
   targets.forEach(target => {
+    // 第二十三輪 R2（audit_d §6.1）：lured 怪被打（寶寶轉 chase／非寶寶
+    // 轉 stun 兩分支皆然）須釋放 claimed 誘餌，否則 claimedBy 永不清、
+    // 所有怪永遠跳過該件、誘餌永久死亡；釋放後可被重新偵測（推定，
+    // 原版 obj+0x18 清除點未定位）
+    if (target.lureRef) { target.lureRef.claimedBy = null;
+      target.lureRef = null; target.lureT = 0; }
     if (['abob','babd','babs'].includes(target.base)) {
       target.state = 'chase'; target.stunT = 0;
       // 第十六輪 A：BeAttacked 0x41e350 扣攻擊者金錢 10、下限0、浮字-10，無音效
@@ -1948,17 +1975,20 @@ function updateGame(dt) {
   if (p.moveAnimT > 0) {
     p.moveAnimT -= dt;
     p.moving = true;
-    if (!p.movingRaw) { /* 第二十一輪 A-09 停步尾巴步聲凍結 */ }
-    else {
-    // 第十七輪 A：步聲對齊 seq sound tick（runa@1,5/10s、walk@2,7/12s）
+    // 第二十三輪（audit_e §1.5）：moveElapsed 每幀無條件以真實 dt 推進
+    // （第九/十七輪原設計）；第二十一輪 A-09 誤把 elapsed 一併綁
+    // movingRaw，60Hz 下動畫時鐘只剩 20.8%＝滑行。步聲判定才留
+    // movingRaw 閘門，保留 A-09「停步尾巴不響步聲」意圖
     const prev = p.moveElapsed || 0;
     p.moveElapsed = prev + dt;
-    const dur = p.tiptoe ? 10/12 : 0.8;
-    const ticks = p.tiptoe ? [2/12, 7/12] : [0.1, 0.5];
-    ticks.forEach(tk => { // 第二十輪 A：逐 tick 週期變化判定，wrap 邊界不雙響
-      if (Math.floor((prev - tk) / dur) !== Math.floor((p.moveElapsed - tk) / dur))
-        sfxId(p.tiptoe ? 4 : 3);
-    });
+    if (p.movingRaw) {
+      // 第十七輪 A：步聲對齊 seq sound tick（runa@1,5/10s、walk@2,7/12s）
+      const dur = p.tiptoe ? 10/12 : 0.8;
+      const ticks = p.tiptoe ? [2/12, 7/12] : [0.1, 0.5];
+      ticks.forEach(tk => { // 第二十輪 A：逐 tick 週期變化判定，wrap 邊界不雙響
+        if (Math.floor((prev - tk) / dur) !== Math.floor((p.moveElapsed - tk) / dur))
+          sfxId(p.tiptoe ? 4 : 3);
+      });
     }
     p.standElapsed = 0;
   } else { p.moveElapsed = 0;
@@ -2258,7 +2288,12 @@ function updateEnts(dt) {
     if (e.stunT > 0) {
       e.stunT -= dt;
       // 第九輪：到期直接轉追擊攻擊者（state7 handler 0x419cf0），非回巡邏
-      if (e.stunT <= 0) { e.weaponSleep=false; e.state = 'chase'; e.longT = 0;
+      if (e.stunT <= 0) { e.weaponSleep=false;
+        // 第二十三輪 R2 防禦性釋放：轉 chase 時若仍掛 lureRef（非 lured）
+        // 一併釋放 claimed，防 claimed 洩漏使誘餌永久死亡
+        if (e.lureRef && e.state !== 'lured') { e.lureRef.claimedBy = null;
+          e.lureRef = null; e.lureT = 0; }
+        e.state = 'chase'; e.longT = 0;
         e.longDur = (e.longLo + Math.random()*(e.longHi-e.longLo))/1000; }
       return;
     }
@@ -2271,8 +2306,10 @@ function updateEnts(dt) {
         e.lureRef = null; e.state = 'idle'; e.idleT = 0; return;
       }
       if (e.jumpT > 0) { e.jumpT -= dt; return; } // 第二十一輪 A-02 誘餌 jump 期間不移動
-      if (e.lurePos && gpCheb(e,e.lurePos) > CELL)
-        moveEntToward(e, e.lurePos, (MON_SPEED[e.base]||[40,160])[1]*dt, 0);
+      if (e.lurePos && gpCheb(e,e.lurePos) > CELL*1.5) // r23: tol1停相鄰MP格中心cheb可達~48, chew門檻同步
+        // 第二十三輪 R3（audit_d §6.2）：tol 0→1，原版 follow cheb<=1 格
+        // 不 MoveTo；精確目標格不可達時容許停在相鄰格，不站著不動
+        moveEntToward(e, e.lurePos, (MON_SPEED[e.base]||[40,160])[1]*dt, 1);
       return;
     }
     // AI 輪詢間隔 = Monster.txt 第26欄 ms（已證實欄位）
@@ -2521,7 +2558,7 @@ function drawGame(showUi=true) {
   state.cam.x = Math.round(ppx - W / 2);
   state.cam.y = Math.round(ppy - VIEW_H / 2);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, VIEW_H);
-  const atlas = img('image/map/' + state.mapCode + '.png');
+  const atlas = img('image/map/' + state.mapCode + '.webp'); // r23 map PNG 轉 lossless WebP（_mini 仍 .jpg）
   if (atlas.complete && atlas.naturalWidth && m.layers) {
     // SFG 組0-3 全圖層（第四輪）；AP->WP=(64x+32(y&1),16y)
     m.layers.forEach(rows => {
@@ -2576,8 +2613,8 @@ function drawGame(showUi=true) {
   // 使 GetCurFrame 恆 0，繪製幀=controller status（RenderObject 0x1004fd44
   // 起）；開箱 SwitchController(1) 即切 frame1 開啟圖（禮物箱掀蓋、靈柩
   // 開蓋、書櫃/攤車開啟狀態），無中間動畫幀、瞬間切換。frame1 圖集
-  // image/map/<code>_open.png、def.rect1/ax1/ay1。
-  const openAtlas = img('image/map/' + state.mapCode + '_open.png');
+  // image/map/<code>_open.webp（r23 由 PNG 轉 lossless WebP）、def.rect1/ax1/ay1。
+  const openAtlas = img('image/map/' + state.mapCode + '_open.webp');
   const usedBoxObjs = new Set(state.boxes.filter(b => b.used).map(b => b.objIdx));
   // 第十三輪 B16-B31：門/拉把 status=1 畫 frame1（同容器機制）
   state.doors.forEach(dr => { if (dr.opened && dr.objIdx >= 0) usedBoxObjs.add(dr.objIdx); });
@@ -2724,7 +2761,7 @@ function drawGame(showUi=true) {
         }
         else if (e.atkAnimT > 0)
           action = e.base + (['ddog','pigg'].includes(e.base) ? 'grip0000' : 'atta0000'); // B-239
-        else if (e.state === 'lured' && e.lurePos && gpCheb(e, e.lurePos) <= CELL)
+        else if (e.state === 'lured' && e.lurePos && gpCheb(e, e.lurePos) <= CELL*1.5)
           // 第二十二輪 A：寶寶無 chew seq1113/strip，舊版怪物消失；fallback slee 圖
           action = seqOf(e.base,1113) ? e.base + 'chew0000' : e.base + 'slee0000';
         else if (e.state === 'chase' || e.state === 'lured') action = e.base + 'chas0000';
@@ -2739,7 +2776,7 @@ function drawGame(showUi=true) {
       else if (e.path.length > 1 && e.moveAnimT > 0) action = e.base + 'walk0000';
       if (e._lastAction !== action) { e._lastAction = action; e.seqElapsed = 0; }
       if (e.isMonster && e.state === 'lured' && e.lurePos &&
-          gpCheb(e, e.lurePos) <= CELL && seqOf(e.base, 1113))
+          gpCheb(e, e.lurePos) <= CELL*1.5 && seqOf(e.base, 1113))
         drawSeqId(e.base, 1113, e.dir, e.seqElapsed || 0, sx, sy, true); // A-04 chew
       else if (e.isMonster && e.jumpT > 0 && (e.state==='chase'||e.state==='lured') && seqOf(e.base, 1231))
         drawSeqId(e.base, 1231, e.dir, (e.jumpDur||0.75) - e.jumpT, sx, sy, false); // A-01 jump
