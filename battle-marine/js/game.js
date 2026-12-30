@@ -35,7 +35,7 @@ const SUB_NAMES=['紅鯊魚艇','白粉大眼艇','藍白艇','紫黃大眼艇',
 
 /* ---------- 素材 ---------- */
 const IMG={};
-const IMG_LIST=['title','server','login','lobby','create_room','shop','room','result','hud','hud_top','help','loading','penguin','hud_digits','hud_compass','hud_crown','hud_dot','hud_micro1','hud_micro2','hud_delay_digits','hud_reset','hud_skip','hud_exit','hud_sound','hud_bar_e','hud_bar_m','hud_greenbar','hud_power','hud_ctrl_v','hud_ctrl_m']; // 第十三輪：bms06 原版 HUD 精靈（台版素材證據）
+const IMG_LIST=['title','server','login','lobby','create_room','shop','room','result','hud','hud_top','help','loading','penguin','hud_digits','hud_compass','hud_crown','hud_dot','hud_micro1','hud_micro2','hud_delay_digits','hud_reset','hud_skip','hud_exit','hud_sound','hud_bar_e','hud_bar_m','hud_greenbar','hud_power','hud_ctrl_v','hud_ctrl_m','vert_torp','vert_bubble','mine_torp','mine_bubble']; // 第十三輪：bms06 原版 HUD 精靈（台版素材證據）
 for(let i=0;i<10;i++)IMG_LIST.push('mapthumb'+i);
 for(let t=0;t<14;t++){const p='sub'+String(t).padStart(2,'0');IMG_LIST.push(p+'_idle',p+'_torp',p+'_boom',p+'_face',p+'_gray','head'+String(t).padStart(2,'0'));}
 for(let i=0;i<13;i++)IMG_LIST.push('portrait'+String(i).padStart(2,'0'));
@@ -865,8 +865,22 @@ function drawBattle(){
     const pn='sub'+String(t.p.type).padStart(2,'0');
     const torpImg=IMG[pn+'_torp'];
     const fw=48,frames=torpImg?Math.max(1,Math.floor(torpImg.naturalWidth/fw)):12;
-    const fr=t.p.facing>0?Math.floor(frames/2)+Math.floor(frame/4)%Math.floor(frames/2):Math.floor(frame/4)%Math.floor(frames/2);
-    sheet(pn+'_torp',fr,48,48,x-24,y-24,48,48,false);
+    // 第十九輪修魚雷頭向反了（真機回報：向右發射頭朝左）。台版反編譯證實
+    // （work/round19_torp_decompile.md）：facing 1=右水平鏡像（VA 0x44b314）、0=左原圖直繪
+    // （VA 0x44b127），facing 不參與幀索引；bmc r2 原圖全幀頭朝左。後半藍描邊幀組是
+    // 道具1 POWER UP 威力加倍（item1 case VA 0x49b601 setSeq(1)），非 ULTRA 穿透
+    // （item10 VA 0x49b8ab 不改序列，外觀與一般魚雷相同）。舊版誤把後半當向右幀且不翻轉。
+    // 垂直上射/下射地雷不用 bmc 魚雷圖：原版獨立素材 mic00（20幀）/mic01（30幀）主圖
+    // ＋泡泡圖（5/13幀），主圖依 facing 水平鏡像、泡泡不翻、無旋轉（VA 0x44c190）。
+    if(t.p.vert){
+      const up=t.p.vert<0;
+      sheet(up?'vert_torp':'mine_torp',Math.floor(frame/4),32,32,x-16,y-16,32,32,t.p.facing>0);
+      sheet(up?'vert_bubble':'mine_bubble',Math.floor(frame/4),32,60,x-16,y-(up?16:42),32,60,false);
+    }else{
+      const half=Math.max(1,Math.floor(frames/2));
+      const fr=(t.p.powerUp?half:0)+Math.floor(frame/4)%half;
+      sheet(pn+'_torp',fr,48,48,x-24,y-24,48,48,t.p.facing>0);
+    }
     // 軌跡點
     ctx.fillStyle='rgba(255,255,255,.65)';
     for(let j=10;j<i;j+=22)ctx.fillRect(t.pts[j][0]+t.dx-b.camX-1,t.pts[j][1]+t.dy-b.camY-1,3,3);
