@@ -21,8 +21,10 @@ html,body{margin:0;padding:0;background:#101018;color:#fff;
 #loadFill{height:100%;width:0%;border-radius:999px;
   background:linear-gradient(90deg,#b03030,#e0503c 55%,#ffd75e);
   transition:width .15s ease}
+/* r25 C C-01：文字不要陰影，刪 text-shadow 改深色底 pill 保可讀性 */
 #loadText{color:#fff;font-size:clamp(13px,3.6vw,16px);font-weight:700;
-  text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8);letter-spacing:.04em}
+  letter-spacing:.04em;background:rgba(0,0,0,.55);padding:4px 14px;
+  border-radius:999px}
 #loading.done{opacity:0;visibility:hidden;pointer-events:none}
 #touch{display:none}
 body.touch #touch{display:flex}
@@ -76,12 +78,28 @@ button:focus-visible{outline:2px solid #ffd75e;outline-offset:1px}
             max(12px,env(safe-area-inset-left))}
   /* r24 G-29：以高度為準+aspect-ratio 推寬，短豎版列高不足時等比縮小
      保持正圓（舊 width 固定+max-height 夾高成橢圓） */
+  /* r25 C E-09：加欄寬項（50vw-17px）防 280px 極窄溢出；>=284px 寬
+     44vw/47.5vw 仍為最小值，正常豎版尺寸不變 */
   body.touch #stick{grid-area:stick;align-self:center;justify-self:start;
-    height:min(100%,44vw,240px);width:auto;aspect-ratio:1;max-width:100%}
+    height:min(100%,44vw,240px,calc(50vw - 17px));width:auto;aspect-ratio:1;max-width:100%}
   body.touch #actions{grid-area:actions;align-self:center;justify-self:end;
-    height:min(100%,47.5vw,259px);width:auto;aspect-ratio:1/1.08;max-width:100%}
+    height:min(100%,47.5vw,259px,calc(54vw - 19px));width:auto;aspect-ratio:1/1.08;max-width:100%}
   body.touch #centerBar{grid-area:center;padding-top:2px}
   body.touch .slotbtn{width:clamp(32px,9.5vw,44px);height:clamp(36px,9.5vw,44px)}
+}
+/* r25 C E-07/E-08/E-11 短豎版（分割畫面，如 390x500/360x480）觸控保底：
+   stage 縮高讓操作列保底約 108px（A 鈕約 44px），A/B 改 pill 容完整
+   標籤（排列不變、標籤不刪不縮）；max-height 560px 以下才套用，
+   正常豎版（360x640 以上）完全不變 */
+@media (orientation:portrait) and (max-height:560px){
+  body.touch #stage{align-self:center;
+    width:min(100%,calc((100vh - 224px) * 4 / 3));
+    width:min(100%,calc((100dvh - 224px) * 4 / 3))}
+  body.touch #btnA{width:68%;aspect-ratio:auto;min-height:46px;
+    border-radius:999px}
+  body.touch #btnB{width:48%;aspect-ratio:auto;min-height:44px;top:48%;
+    border-radius:999px}
+  body.touch #btnTiptoe{min-height:36px}
 }
 
 /* ---- 橫版（GBA 式）：主畫面置中最大、左側圓形搖桿垂直置中、

@@ -1,5 +1,5 @@
 'use strict';
-/* 《聖誕任務》HTML 重製第二十四輪（audit A/B/C 錯誤修復；基底第二十三輪）
+/* 《聖誕任務》HTML 重製第二十五輪（audit A/B/C 錯誤修復；基底第二十四輪）
    第八輪證據：方向鍵 Up/PageUp=GP dir1(NE)、Right/PageDown=dir3(SE)、
    Down/End=dir5(SW)、Left/Home=dir7(NW)（CountDirPos 0x10066d70、輸入
    0x42d960 優先序，r2 §1.3）；碰撞=altitude AP格（SetOccupy 0x10053d40，
@@ -125,6 +125,13 @@ const keys = {};
 const pressedQueue = [];
 const repeatAt = {};
 let dirBuffer = null; // 短按方向佇列（C106）
+// r25 B R-24/R-25/R-08~R-10/S-10：畫面/對話切換後，Enter/Space 須放開
+// 才接受下一次確認（長按 repeat/held 不跨畫面連鎖觸發）。放開即解除。
+const confirmGate = { Enter: false, Space: false };
+function armConfirmGate() {
+  if (keys.Enter) confirmGate.Enter = true;
+  if (keys.Space) confirmGate.Space = true;
+}
 const keyDownT = {}; let stickDownT = 0; // 第十輪 C0491：長按放開不補步
 const DIR_CODES = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0],
   Home:[-1,-1], PageUp:[1,-1], End:[-1,1], PageDown:[1,1] };
@@ -151,12 +158,21 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => {
   keys[e.code] = false;
+  if (confirmGate[e.code]) confirmGate[e.code] = false; // r25 放開解除確認閘門
   const isoDir = { ArrowUp:0, PageUp:0, ArrowRight:1, PageDown:1,
                    ArrowDown:2, End:2, ArrowLeft:3, Home:3 }[e.code];
-  if (isoDir !== undefined && performance.now() - (keyDownT[e.code]||0) < 200)
+  // r25 A A-12：對話/攻擊/施放等 gate 期間短按不建 buffer，
+  // 避免 gate 結束後 350ms 內補走非當下意圖的一步（追加輔助保留）
+  const inGate = typeof state === 'undefined' || state.screen !== 'game' ||
+    state.dialog || (state.player && state.player.attackT > 0) ||
+    (state.actionAnim && [1242,1241,1021,1022].includes(state.actionAnim.seq));
+  if (isoDir !== undefined && !inGate &&
+      performance.now() - (keyDownT[e.code]||0) < 200)
     dirBuffer = { dir: isoDir, t: performance.now() }; // 僅短按（C0491）
 });
-function clearKeys(){ for(const k in keys) keys[k]=false;
+function clearKeys(){ dirBuffer = null; pressedQueue.length = 0; // r25 A-14 殘留清除
+  confirmGate.Enter = confirmGate.Space = false;
+  for(const k in keys) keys[k]=false;
   for(const k in touchDir) touchDir[k]=false;
   stickDir = null; // 第二十輪 D：blur 只清方向，保留 stickPointer，手指續拖可恢復
   if (typeof stickEl !== 'undefined') { stickEl.classList.remove('on');
@@ -164,6 +180,11 @@ function clearKeys(){ for(const k in keys) keys[k]=false;
 addEventListener('blur', clearKeys);
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden) clearKeys(); });
 function pressed(code) {
+  if (confirmGate[code]) { // r25 切換後未放開：吞掉 repeat/邊緣
+    if (!keys[code]) confirmGate[code] = false;
+    else { const j = pressedQueue.indexOf(code);
+      if (j >= 0) pressedQueue.splice(j, 1); return false; }
+  }
   const i = pressedQueue.indexOf(code);
   if (i >= 0) { pressedQueue.splice(i, 1); return true; }
   return false;
@@ -190,9 +211,13 @@ function setStickDir(dir) {
   if (dir === stickDir) return;
   stickDir = dir;
   for (const d of STICK_DIRS) touchDir[d] = (d === dir);
-  const code = STICK_ARROW[dir];
+  let code = STICK_ARROW[dir];
   // 第二十一輪 D-09：對話中搖桿不推方向鍵；第二十二輪 D：choice 對話放行選項切換
   const dlg = (typeof state !== 'undefined') ? state.dialog : null;
+  // r25 B Q-28：choice 末句 se/nw 改映射 Down/Up 切換選項，
+  // 不再推 ArrowRight/Left 被當「其他鍵」取消對話
+  if (code && dlg && dlg.choice && dlg.idx >= dlg.lines.length - 1)
+    code = { ne:'ArrowUp', se:'ArrowDown', sw:'ArrowDown', nw:'ArrowUp' }[dir];
   if (code && (!dlg || (dlg.choice && dlg.idx >= dlg.lines.length - 1))) {
     pressedQueue.push(code);
     stickNextRepeat = performance.now() + 380;
@@ -212,7 +237,11 @@ function stickMove(e) {
   else setStickDir(dx >= 0 ? (dy > 0 ? 'se' : 'ne') : (dy > 0 ? 'sw' : 'nw'));
 }
 function resetJoystick(keepBuffer) {
-  if (keepBuffer && stickDir && performance.now() - stickDownT < 200)
+  // r25 A-13：比照 A-12，gate 期間短推不建 buffer
+  const inGate = typeof state === 'undefined' || state.screen !== 'game' ||
+    state.dialog || (state.player && state.player.attackT > 0) ||
+    (state.actionAnim && [1242,1241,1021,1022].includes(state.actionAnim.seq));
+  if (keepBuffer && !inGate && stickDir && performance.now() - stickDownT < 200)
     dirBuffer = { dir: STICK_DIRS.indexOf(stickDir), t: performance.now() }; // 短推補走一步
   stickPointer = null;
   setStickDir(null);
@@ -248,7 +277,8 @@ function bindBtn(id, code) {
     if (!ptrs.size) pressedQueue.push(code);
     ptrs.add(e.pointerId); keys[code] = true; });
   const off = e => { e.preventDefault(); ptrs.delete(e.pointerId);
-    if (!ptrs.size) keys[code] = false; };
+    if (!ptrs.size) { keys[code] = false;
+      if (confirmGate[code]) confirmGate[code] = false; } }; // r25 放開解除閘門
   b.addEventListener('pointerup', off);
   b.addEventListener('pointercancel', off);
 }
@@ -310,6 +340,7 @@ const slotsEl = document.getElementById('slots');
 for (let i = 1; i <= 6; i++) {
   const b = document.createElement('button');
   b.className = 'slotbtn'; b.textContent = i;
+  b.setAttribute('aria-label', '道具格 ' + i); // r25 C D-04
   b.addEventListener('pointerdown', e => { e.preventDefault();
     // 第十九輪 D 誤觸防護；第二十二輪 D：choice 對話數字格1/2可選
     const dlg = state.dialog;
@@ -422,6 +453,7 @@ function gpCheb(a,b){ const [u,v]=gpVec(b.x-a.x,b.y-a.y); return Math.max(Math.a
 function angleCos(fromDir,a,b){ // fromDir 0-3 iso；回傳與目標方向夾角 cos（GP 空間）
   const [fx,fy]=DIR_VEC[fromDir]; const [fu,fv]=gpVec(fx,fy);
   const [tu,tv]=gpVec(b.x-a.x,b.y-a.y);
+  if (Math.hypot(tu,tv) < 0.01) return 1; // r25 A C-11 同位置視為命中（角度豁免）
   const fl=Math.hypot(fu,fv)||1, tl=Math.hypot(tu,tv)||1;
   return (fu*tu+fv*tv)/(fl*tl);
 }
@@ -452,8 +484,10 @@ function drawIconFit(src,cx,cy,box,stripW){
   const w=c.width*sc,h=c.height*sc;
   ctx.drawImage(c,cx-w/2,cy-h/2,w,h);
 }
-function textStroke(t,x,y,fill){
-  ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,0.75)';
+function textStroke(t,x,y,fill,lw){
+  // r25 C C-04~C-10：描邊 3px 半透明黑近似陰影且小字糊，改預設 2px；
+  // 面板小字傳 lw=1；已有底框/淺底文字改純 fill（見 toast/製作小組）
+  ctx.lineWidth = lw || 2; ctx.strokeStyle='rgba(0,0,0,0.85)';
   ctx.strokeText(t,x,y); ctx.fillStyle=fill||'#fff'; ctx.fillText(t,x,y);
 }
 // GP 速度換 WP：moveEntToward 依方向換算（東 1.414x、北 0.707x）
@@ -473,7 +507,7 @@ const state = {
   inputGateT: 0, lastDirKey: null, stepT: 0, equipT: 0, finished: false,
   optionReturn: 'menu', loadReturn: 'menu', questSel: 0, teamScroll: 0, teamT: 0,
   overwrite: null, mapState: {}, backpack: [], lures: [], levers: [],
-  attackCdT: 0, pushSfxT: 0, pushing: false, pendingLure: null, pendingSock: null, renderTest: null, linkExit: null, exitSel: 0, alt: null, pushCells: {}, dynPush: [],
+  attackCdT: 0, pushSfxT: 0, pushing: false, pendingLure: null, pendingSock: null, renderTest: null, linkExit: null, exitSel: 0, alt: null, dynPush: [],
   drops: [], entrySave: null, presentKinds: {}, hurtT: 0, actionAnim: null, pendingAttack: null, hintFx: null,
 };
 function newPlayer(x, y) {
@@ -609,6 +643,7 @@ function setEntDir(e, dx, dy) {
 function angleCos8(dir8, a, b) {
   const [fu, fv] = DIR8_GP[dir8 == null ? 3 : dir8];
   const [tu, tv] = gpVec(b.x - a.x, b.y - a.y);
+  if (Math.hypot(tu, tv) < 0.01) return 1; // r25 A C-11 同位置視為命中
   const fl = Math.hypot(fu, fv) || 1, tl = Math.hypot(tu, tv) || 1;
   return (fu*tu + fv*tv) / (fl * tl);
 }
@@ -649,6 +684,7 @@ function loadMap(code, spawn) {
   if (!D.maps[code]) return false; // 第二十一輪 B-06 無效 code 不 crash
   // 第十九輪：跨場景清輸入佇列與 pending，避免卸貨/死亡中按鍵殘留誤觸新場景
   pressedQueue.length = 0; state.spaceLatch = false;
+  armConfirmGate(); // r25 B R-08/R-10 按住 Space/Enter 跨場景不觸發首幀互動
   state.pendingSock = null; state.pendingLure = null; state.pendingAttack = null;
   // 第二十一輪 B-05/C-04：切圖/讀檔清拉霸轉動與動作殘留，獎品不落異圖
   if (state.slot) state.slot = {reels:[0,0,0],spinning:false,t:0,spinT:0,lever:false,free:!!state.slot.free};
@@ -676,8 +712,6 @@ function loadMap(code, spawn) {
     d.objIdx = state.objects.findIndex(o => { const df = m.defs[o[0]];
       return df && df.f13 === d.f13 && Math.abs(o[1]-d.wp[0])<2 && Math.abs(o[2]-d.wp[1])<2; });
   });
-  state.pushCells = {};
-  state.dynPush.forEach(d => { state.pushCells[d.wp[0] + ',' + d.wp[1]] = d; });
   let sp = spawn;
   if (!sp && m.areas && m.areas.BIRTH) {
     // 第九輪：BIRTH rect 內隨機點（0x42b328，audit_c C23）
@@ -837,7 +871,7 @@ function loadMap(code, spawn) {
     if (Array.isArray(ms.pushObj)) { let pi=0;
       state.objects.forEach(o=>{ const df=m.defs[o[0]];
         if(df&&df.f13===32){ if(ms.pushObj[pi]){ o[1]=ms.pushObj[pi][0]; o[2]=ms.pushObj[pi][1]; } pi++; } }); // 第十七輪 B pi 無條件遞增
-      state.pushCells={}; state.dynPush.forEach(d=>{ state.pushCells[d.wp[0]+','+d.wp[1]]=d; }); }
+    }
     if (Array.isArray(ms.ents)) ms.ents.forEach((sv,i)=>{ const e=state.ents[i];
       if(e&&sv&&isFinite(sv.x)){ e.x=sv.x; e.y=sv.y; e.pathIdx=sv.pathIdx||0;
         if(['sleep','ritual','idle','patrol'].includes(sv.state)) e.state=sv.state; } });
@@ -892,13 +926,28 @@ function blocked(x, y) {
   if (ax < 0 || ax >= 120 || ay < 0 || ay >= 360) return true;
   return state.alt[ay * 120 + ax] !== 0;
 }
+// r25 A G-15/G-16 + B D-16/D-17（推定所有權層疊，原版 SetOccupy 覆寫序
+// 未定位）：推箱 footprint 覆蓋的格，門/襪 alt 變更只更新 dyn.under，
+// 箱離開時 tryMove 以 under 還原最終值；不再門開著留阻擋/關門留洞/
+// 完成襪留隱形牆。
+function dynAtCell(ax, ay) {
+  return (state.dynPush || []).find(d =>
+    d.cells.some(([x, y]) => x === ax && y === ay)) || null;
+}
+function setAltCell(ax, ay, val) {
+  if (ax < 0 || ax >= 120 || ay < 0 || ay >= 360 || !state.alt) return;
+  const dyn = dynAtCell(ax, ay);
+  if (dyn) { dyn.under = dyn.under || {};
+    if (val === 0) delete dyn.under[ax + ',' + ay];
+    else dyn.under[ax + ',' + ay] = val;
+    state.alt[ay * 120 + ax] = dyn.f13;
+  } else state.alt[ay * 120 + ax] = val;
+}
 function clearDoorAlt(door) {
   // 開門 footprint 格寫 0（SwitchDoor 同法，含覆蓋鄰格副作用）
   (state.map.dyn_doors || []).forEach(d => {
     if (Math.abs(d.wp[0] - door.x) < 8 && Math.abs(d.wp[1] - door.y) < 8)
-      d.cells.forEach(([ax, ay]) => {
-        if (ax >= 0 && ax < 120 && ay >= 0 && ay < 360) state.alt[ay * 120 + ax] = 0;
-      });
+      d.cells.forEach(([ax, ay]) => setAltCell(ax, ay, 0));
   });
 }
 function clearSockAlt(sock) {
@@ -908,16 +957,19 @@ function clearSockAlt(sock) {
   // 第二十一輪 B-09：dyn_doors 配對分支為死碼（52 襪 pair 全 0）移除，
   // 襪 footprint 單格 alt99 只清中心格
   const [ax, ay] = wpToAP(sock.x, sock.y);
-  if (ax>=0&&ax<120&&ay>=0&&ay<360&&state.alt[ay*120+ax]===99) state.alt[ay*120+ax]=0;
+  // r25 G-16/D-17：箱壓襪格（alt=32、under=99）亦清 under，箱離開不還原 99
+  if (ax>=0&&ax<120&&ay>=0&&ay<360 &&
+      (state.alt[ay*120+ax]===99 ||
+       (dynAtCell(ax,ay) && dynAtCell(ax,ay).under &&
+        dynAtCell(ax,ay).under[ax+','+ay]===99)))
+    setAltCell(ax, ay, 0);
 }
 function restoreDoorAlt(door) {
   // 第十三輪 B20/B32：關門還原 altitude（SwitchDoor(obj,0)）
   (state.map.dyn_doors || []).forEach(d => {
     if (Math.abs(d.wp[0] - door.x) < 8 && Math.abs(d.wp[1] - door.y) < 8)
-      d.cells.forEach(([ax, ay], i) => {
-        if (ax >= 0 && ax < 120 && ay >= 0 && ay < 360)
-          state.alt[ay * 120 + ax] = d.vals ? d.vals[i] : 99; // 第十五輪 D：dyn 格全 alt99
-      });
+      d.cells.forEach(([ax, ay], i) =>
+        setAltCell(ax, ay, d.vals ? d.vals[i] : 99)); // 第十五輪 D：dyn 格全 alt99
   });
 }
 // 第九輪視線（audit_b §2.1）：CScene::IsLineFree 0x10056110，MP 格 Bresenham、
@@ -955,10 +1007,13 @@ function lineFree(a, b, threshold = 60) {
 }
 // 第九輪 A*（audit_b §1）：CStarSearch 0x10069c40，MP 格 8 鄰居、成本均一 1.0
 // （斜向不乘√2）、斜向防切角、展開上限 500、無平滑；被擋放棄整條等輪詢重算。
-function astarPath(from, to, tol = 1) {
+function astarPath(from, to, tol = 1, extraBlock) {
   const [sx, sy] = wpToMP(from.x, from.y);
   const [gx, gy] = wpToMP(to.x, to.y);
-  const pass = (u, v) => { const [wx, wy] = mpToWP(u, v); return altAtWP(wx, wy) === 0; };
+  // r25 A G-11：extraBlock 為活體佔據 MP 格集合，視為暫時阻擋繞行（起點除外）
+  const pass = (u, v) => { const [wx, wy] = mpToWP(u, v);
+    return altAtWP(wx, wy) === 0 &&
+      !(extraBlock && extraBlock.has(u + ',' + v) && !(u === sx && v === sy)); };
   const goalOk = (u, v) => (Math.abs(u - gx) <= tol && v === gy) ||
                            (Math.abs(v - gy) <= tol && u === gx);
   if (goalOk(sx, sy)) return [];
@@ -1090,10 +1145,7 @@ function tryMove(p, dx, dy, isPlayer) {
           const cur = state.alt[ay*120+ax];
           if (cur !== 0 && cur !== dyn.f13) dyn.under[ax+','+ay] = cur;
           state.alt[ay*120+ax] = dyn.f13; } });
-        dyn.cells = destCells; dyn.ap = [bax, bay];
-        state.pushCells = {};
-        state.dynPush.forEach(d => {
-          state.pushCells[Math.round(d.wp[0])+','+Math.round(d.wp[1])] = d; });
+        dyn.cells = destCells; dyn.ap = [bax, bay]; // r25 G-20 pushCells 死碼移除
       }
       if (state.pushSfxT <= 0) { sfxId(7); state.pushSfxT = 0.5; }
       return;
@@ -1269,7 +1321,9 @@ function throwItem(id) {
   if (!ITEM_INFO[id]) return;
   const p = state.player;
   const [vx, vy] = DIR_VEC[p.dir] || [1, 0.5];
-  state.drops.push({ id, x: p.x + vx * 48, y: p.y + vy * 48 });
+  const tx = p.x + vx * 48, ty = p.y + vy * 48;
+  // r25 A C-19：與拉霸 Throw 掉落統一欄位（flyT/tx/ty），snapshot 不靠預設補
+  state.drops.push({ id, x: tx, y: ty, flyT: 0, tx, ty });
   showMessage('得到' + ITEM_INFO[id].name + '（掉在地上，靠近拾取）');
 }
 function applyRewards(rewards) {
@@ -1477,6 +1531,11 @@ function refillSlot(i){
   const j=state.backpack.findIndex(id=>ITEM_INFO[id]&&slotIndexOf(ITEM_INFO[id])===i);
   if (j>=0) state.slots[i]=state.backpack.splice(j,1)[0];
 }
+function lureSpotOk(x, y) { // 落點可偵測且 A* 可達（見 useSlot 註解歷程）
+  if (blocked(x, y) || altAtWP(x, y) > 60) return false;
+  const [mu, mv] = wpToMP(x, y); const [mx, my] = mpToWP(mu, mv);
+  return altAtWP(mx, my) === 0;
+}
 function useSlot(i) {
   // r24 C-22/P-12/P-13：攻擊/跳/施放/開關門 situation 期間擋道具使用，
   // 不再攻擊中換武器/偽裝使 pendingAttack 舊參數配新武器圖結算
@@ -1518,9 +1577,6 @@ function useSlot(i) {
     // 第二十三輪 R3（audit_d §6.2）：另查落點 MP 格中心 alt==0——A* pass
     // 要求 alt==0，MP 格 alt 32/65 時可偵測但 claimed 怪到不了、站著不動；
     // 不合格同樣退 32GP/原地
-    const lureSpotOk=(x,y)=>{ if (blocked(x,y)||altAtWP(x,y)>60) return false;
-      const [mu,mv]=wpToMP(x,y); const [mx,my]=mpToWP(mu,mv);
-      return altAtWP(mx,my)===0; };
     if (!lureSpotOk(lx,ly)) { lx=state.player.x+fx*32; ly=state.player.y+fy*32; }
     if (!lureSpotOk(lx,ly)) { lx=state.player.x; ly=state.player.y; }
     // r24 F-04：退回原地亦須合格（玩家在 alt!=0 格時原地誘餌不可偵測/
@@ -1609,7 +1665,7 @@ function drawShop() {
     ctx.fillText((i + 1) + '.' + it.name, 150, y);
     ctx.fillText(String(it.price).padStart(3, ' '), 440, y);
   });
-  ctx.fillStyle = '#ffd76a'; ctx.font = '15px sans-serif';
+  ctx.fillStyle = '#ffd76a'; ctx.font = '15px "Microsoft JhengHei",sans-serif';
   ctx.fillText('Enter 購買（金幣須大於價格）　Esc／B 離開', 140, 430);
   if (state.messageT > 0) { ctx.font='bold 18px "Microsoft JhengHei",sans-serif';
     ctx.textAlign='center'; // 第二十輪 D：置中繪製防右溢出
@@ -1779,13 +1835,12 @@ function frontObj() {
   // 第二十輪 B：推物在前方格時不穿透互動門/箱/襪（GetFirstMovableObj 回推物）
   // r24 D-09(B)：推物無條件優先（原版 altitude==32 分支在 _good/_bad 之前），
   // 不再因 objIdx 較小被同格箱/門遮蔽；live 仍在上方先回傳
-  (state.dynPush || []).forEach(d => {
-    if (d.f13 !== 32 || d.objIdx == null || d.objIdx < 0) return;
-    const o = state.objects[d.objIdx]; if (!o) return;
-    const [ox, oy] = wpToAP(o[1], o[2]);
-    if (ox === fax && oy === fay)
-      best = { kind: 'push', ref: { objIdx: d.objIdx, x: d.wp[0], y: d.wp[1] } };
-  });
+  // r25 A G-03：推物判定與 pushObjectAt 統一認 footprint 格，
+  // 面對箱邊格按 Space 不再穿透互動後方門/箱
+  const pushO = pushObjectAt(p.x + vx * 32, p.y + vy * 32);
+  if (pushO) { const dyn = pushDynOf(pushO);
+    if (dyn) best = { kind: 'push',
+      ref: { objIdx: dyn.objIdx, x: dyn.wp[0], y: dyn.wp[1] } }; }
   return best;
 }
 function spaceAssistObj() {
@@ -1829,6 +1884,10 @@ function resolveAttack(ranged, info) {
     // 所有怪永遠跳過該件、誘餌永久死亡；釋放後可被重新偵測（推定，
     // 原版 obj+0x18 清除點未定位）
     if (target.lureRef) { target.lureRef.claimedBy = null;
+      // r25 A F-08/F-09（推定，原版 obj+0x18 清除點未定位）：釋放的怪
+      // 對同一件誘餌排除再偵測，寶寶不立即重 lured 推翻追擊、非寶寶
+      // stun 到期不全時長重 claimed 無限重置；他怪仍可偵測
+      (target.lureRef.excl = target.lureRef.excl || new Set()).add(target);
       target.lureRef = null; target.lureT = 0; }
     if (['abob','babd','babs'].includes(target.base)) {
       target.state = 'chase'; target.stunT = 0;
@@ -1847,7 +1906,6 @@ function resolveAttack(ranged, info) {
 }
 function updateGame(dt) {
   const p = state.player;
-  if (state.pushSfxT>0) state.pushSfxT-=dt;
   // r24 B-14：attackCdT 移到卸貨/死亡/對話 early-return 之後，
   // 與 equip/disguise/pendingAttack/actionAnim/hurtT 同口徑凍結
   // LINK 逐件卸貨退款，每件 200ms（A248）
@@ -1875,7 +1933,10 @@ function updateGame(dt) {
     // r24 Q-21：Tab（脫偽裝鍵）不算對話「其他鍵」；修飾/功能鍵已不入佇列
     for (let i = pressedQueue.length - 1; i >= 0; i--)
       if (pressedQueue[i] === 'Tab') pressedQueue.splice(i, 1);
-    state.ents.forEach(e => { e.seqElapsed = (e.seqElapsed||0) + dt; }); // 第二十輪 A 對話 talk 不凍結
+    dirBuffer = null; // r25 A-12 對話中不留短按 buffer
+    state.ents.forEach(e => { e.seqElapsed = (e.seqElapsed||0) + dt;
+      // r25 A B-07：對話中 NPC moveAnimT 遞減至 0，不再 walk 圖原地踏步
+      if (e.moveAnimT > 0) e.moveAnimT = Math.max(0, e.moveAnimT - dt); });
     const d = state.dialog;
     const last = d.idx >= d.lines.length - 1;
     if (last && d.choice) {
@@ -1885,6 +1946,7 @@ function updateGame(dt) {
       else if (pressed('ArrowUp') || pressed('ArrowDown'))
         d.choiceSel = 1 - (d.choiceSel || 0); // 追加操作（Q11，手機/方向鍵）
       else if (pressed('Enter') || pressed('Space')) pick = d.choiceSel || 0;
+      else if (pressed('ArrowLeft') || pressed('ArrowRight')) { /* r25 Q-28 左右不取消 */ }
       else if (state.click) {
         const c=state.click; state.click=null;
         d.choice.options.forEach((t,i)=>{
@@ -1913,6 +1975,7 @@ function updateGame(dt) {
     return;
   }
   if (state.attackCdT>0) state.attackCdT-=dt; // r24 B-14 見上方凍結口徑
+  if (state.pushSfxT>0) state.pushSfxT-=dt; // r25 A A-21 同凍結口徑
   if (pressed('KeyH')) { state.helpReturn='game'; state.screen='help';
     state.helpPage=null; state.helpSub=0; return; }
   if (pressed('Escape')) { openGameMenu(); return; }
@@ -1924,25 +1987,31 @@ function updateGame(dt) {
     }
     // 第十一輪追加：點箱子開啟（範圍內），與 Space 輔助同路徑（推定明標）
     // 第二十一輪 B-13：點中箱取最近點擊件，本身在 assist 範圍即可開
-    const clickBox = state.boxes.filter(b => !b.used &&
+    // r25 B D-34：點箱限定遊戲視窗內（c.y<VIEW_H），點面板/HUD 不開箱
+    const clickBox = c.y < VIEW_H ? state.boxes.filter(b => !b.used &&
       Math.abs(b.x - state.cam.x - c.x) < 60 && Math.abs(b.y - state.cam.y - 30 - c.y) < 60)
       .sort((a,b)=>Math.hypot(a.x-state.cam.x-c.x,a.y-state.cam.y-30-c.y)-
-                   Math.hypot(b.x-state.cam.x-c.x,b.y-state.cam.y-30-c.y))[0];
-    if (clickBox && !(state.actionAnim && [1021,1022].includes(state.actionAnim.seq))) {
+                   Math.hypot(b.x-state.cam.x-c.x,b.y-state.cam.y-30-c.y))[0] : null;
+    // r25 B D-05：點箱加 attack/pending/actionAnim gate（同 useSlot 清單），
+    // 不在攻擊/開關門動畫中覆寫 actionAnim
+    if (clickBox && !(p.attackT > 0) && !state.pendingAttack &&
+        !(state.actionAnim && [1242,1241,1021,1022].includes(state.actionAnim.seq))) {
       const [u,v]=gpVec(clickBox.x-state.player.x, clickBox.y-state.player.y);
       if (Math.max(Math.abs(u),Math.abs(v)) <= 96) { openBox(clickBox); return; } }
   }
+  // r25 B R-12：出生/讀檔點在 LINK 內時，首幀不先執行道具/Space，
+  // 交下方 LINK 判定卸貨結算（面板 q 點擊不受影響）
+  const inLinkNow = state.mapCode !== '0000' && state.map && state.map.areas &&
+    state.map.areas.LINK && (() => { const [x1,x2,y1,y2] = state.map.areas.LINK;
+      const gx = p.x/2 + p.y, gy = p.x/2 - p.y;
+      return gx >= x1 && gx <= x2 && gy >= y1 && gy <= y2; })();
   for (let i = 1; i <= 6; i++)
-    if (pressed('Digit'+i) || pressed('Numpad'+i)) {
+    if (!inLinkNow && (pressed('Digit'+i) || pressed('Numpad'+i))) {
       if (state.mapCode === '0000' && i > 1) continue; // D63 小鎮僅1可用
       useSlot(i-1);
     }
   if (pressed('Tab') && state.disguise) {
     state.disguise = null; state.disguiseT = 0; showMessage('解除偽裝'); sfxId(5);
-  }
-  if (state.equipT > 0 && !(p.attackT > 0)) { // 第二十二輪 B：攻擊中延後到期
-    state.equipT -= dt;
-    if (state.equipT <= 0 && state.equipped) { state.equipped = null; showMessage('武器效果結束'); }
   }
   if (state.disguiseT > 0) {
     state.disguiseT -= dt;
@@ -1957,7 +2026,8 @@ function updateGame(dt) {
   // 第十八輪 A：移動 gate 0x449920 擋 situation {3攻擊,7open,8clos,9jump,
   // 14cast}，期間不可移動/轉向；happ/surp/stab 不設 situation 不擋。
   if (p.attackT > 0 || (state.actionAnim &&
-      [1242, 1241, 1021, 1022].includes(state.actionAnim.seq))) v = null;
+      [1242, 1241, 1021, 1022].includes(state.actionAnim.seq))) { v = null;
+    dirBuffer = null; } // r25 A-12 gate 期間清 buffer
   let buffered = false;
   if (!v && dirBuffer && performance.now() - dirBuffer.t < 350 && state.inputGateT <= 0 &&
       !(p.attackT > 0 || (state.actionAnim && [1242,1241,1021,1022].includes(state.actionAnim.seq)))) {
@@ -2058,11 +2128,29 @@ function updateGame(dt) {
   p.pushElapsed = state.pushing ? (p.pushElapsed || 0) + dt : 0;
   if (state.inputGateT < -0.4) state.inputGateT = -0.4; // 防切分頁後暴衝
   if (p.attackT > 0) p.attackT -= dt;
+  // r25 A C-05：equipT 到期結算移到 attackT 遞減後、Space 攻擊段前；
+  // 連攻每循環至少結算一幀，不再按住 Space 武器永不過期（攻擊中凍結保留）
+  if (state.equipT > 0 && !(p.attackT > 0)) {
+    state.equipT -= dt;
+    if (state.equipT <= 0 && state.equipped) { state.equipped = null; showMessage('武器效果結束'); }
+  }
   if (state.actionAnim) { state.actionAnim.t -= dt;
     if (state.actionAnim.t <= 0) state.actionAnim = null; }
   if (state.pendingLure) { state.pendingLure.t -= dt;
     if (state.pendingLure.t <= 0) { const pl = state.pendingLure; state.pendingLure = null;
-      state.lures.push({ x: pl.x, y: pl.y, t: pl.dur, id: pl.id }); sfxId(17); } }
+      // r25 A F-14：落地重查落點（0.375s 內門關/箱推入使落點不合格時
+      // 就近找合格格；全不合格退還道具，推定修法明標）
+      let lx = pl.x, ly = pl.y;
+      if (!lureSpotOk(lx, ly)) {
+        const cand = DIR_VEC.flatMap(([vx,vy]) =>
+          [[pl.x+vx*32, pl.y+vy*32], [pl.x+vx*64, pl.y+vy*64]])
+          .concat([[p.x, p.y]]).find(([x,y]) => lureSpotOk(x, y));
+        if (cand) [lx, ly] = cand;
+        else { if (canGive(pl.id)) giveItem(pl.id);
+          else state.drops.push({ id: pl.id, x: p.x, y: p.y, flyT: 0, tx: p.x, ty: p.y });
+          showMessage('誘餌落點被擋，已退還'); lx = null; }
+      }
+      if (lx !== null) { state.lures.push({ x: lx, y: ly, t: pl.dur, id: pl.id }); sfxId(17); } } }
   if (state.pendingSock) { state.pendingSock.t -= dt;
     if (state.pendingSock.t <= 0) { const ps = state.pendingSock; state.pendingSock = null;
       const sk = ps.sock;
@@ -2091,17 +2179,24 @@ function updateGame(dt) {
   // （0x42c799）獨立路徑；Space/點箱輔助開箱為使用者追加，插攻擊前保留明標。
   const spacePressed = pressed('Space');
   // 短按邊緣亦算按住一幀（慢幀/FB 下 keys.Space 可能在幀間放開被漏檢）
-  const spaceHeld = keys.Space || spacePressed;
+  // r25 B R-08~R-10/S-10/R-12：切換後未放開的 held、LINK 內首幀不觸發
+  const spaceHeld = (keys.Space || spacePressed) && !confirmGate.Space && !inLinkNow;
   if (!spaceHeld) state.spaceLatch = false;
-  if (spacePressed && state.mapCode === '0000') {
+  // r25 B Q-31/D-35：攻擊/pending/開關門/跳/施放期間 Space 不開對話、
+  // 不拉把/開門/拉霸/輔助開箱（同 useSlot gate 清單，推定統一）
+  const spaceBusy = p.attackT > 0 || !!state.pendingAttack ||
+    (state.actionAnim && [1242,1241,1021,1022].includes(state.actionAnim.seq));
+  if (spacePressed && !spaceBusy && !inLinkNow && state.mapCode === '0000') {
     const npc = state.ents.filter(e => !e.isMonster && gpDist(e, p) <= 96)
       .sort((a,b)=>gpDist(a,p)-gpDist(b,p))[0];
-    if (npc) { talkTo(npc); return; }
+    if (npc) { talkTo(npc);
+      // r25 A E-17：NPC 互動消耗本次 Space（含無對話可開），
+      // 續按不落攻擊段；放開後才接受下一次
+      armConfirmGate(); state.spaceLatch = true; return; }
   }
   let spaceHandled = false;
   // 第二十二輪 B：jump/cast gate 期間 Space 不覆寫 actionAnim（pending 不遠距完成）
-  if (spaceHeld && state.actionAnim && [1021,1022].includes(state.actionAnim.seq))
-    spaceHandled = true;
+  if (spaceHeld && spaceBusy) spaceHandled = true; // r25 D-35 擴及攻擊/開關門
   if (spaceHeld && !spaceHandled) {
     let fo = frontObj();
     if (!fo) fo = spaceAssistObj(); // 第二十輪 B：exact 前方有物件（襪/箱/live/推物）assist 不搶
@@ -2273,11 +2368,14 @@ function canDetect(e, dt = 0) {
   const dInfo = disguised ? ITEM_INFO[state.disguise] : null;
   const busy = p.attackT > 0 || state.pushing || state.hurtT > 0 ||
     (state.actionAnim && [1022,1021,1242,1241].includes(state.actionAnim.seq));
+  // r25 A 根因1 A-03/A-04/D-03：感知改連續移動狀態 p.moving
+  // （moveAnimT 跨幀保持），movingRaw 只留步聲閘門；舊版 movingRaw
+  // 僅 80ms 閘門幀為 true，睡眠吵醒/背後偵測相位相依幾乎不成立
   const stab = !busy && state.actionAnim && state.actionAnim.seq === 1007 &&
-    !p.movingRaw;
+    !p.moving;
   const cos = angleCos8(e.dir8, e, p);
   if (e.state === 'sleep') {
-    if (disguised || stab || (!busy && (p.tiptoe || !p.movingRaw))) {
+    if (disguised || stab || (!busy && (p.tiptoe || !p.moving))) {
       e.wakeT = 0; return false; }
     e.wakeT = (e.wakeT || 0) + dt;
     if (e.wakeT * 1000 < (e.wakeMs || 500)) return false;
@@ -2286,12 +2384,12 @@ function canDetect(e, dt = 0) {
   if (busy) return true;
   if (stab) return cos >= Math.cos(Math.PI/4);
   if (disguised) {
-    if (!p.movingRaw) return false;
+    if (!p.moving) return false;
     if (dInfo && dInfo.v1 % 2 === 0) return false;
     return cos >= 0; // 半角90
   }
   if (p.tiptoe) return cos >= 0;
-  if (p.movingRaw) return true; // 正常移動不查角度
+  if (p.moving) return true; // 正常移動不查角度
   return cos >= 0; // 站立半角90
 }
 function settleMonsterHit(e) {
@@ -2309,14 +2407,24 @@ function settleMonsterHit(e) {
   const ms = MON_SOUND[e.base]; if (ms) sfxId(ms[0], e);
 }
 function babyCall(baby) {
-  // 第二十一輪 A-05：寶寶呼叫同伴（0x41e6a0 半徑256GP、type3 MoveTo 寶寶位置；
-  // 語意推定明標：同伴轉 chase 玩家）
+  // 第二十一輪 A-05：寶寶呼叫同伴（0x41e6a0 半徑256GP、type3 MoveTo 寶寶位置）
+  // r25 A D-18（推定明標）：感知內同伴轉 chase 並補 jump/清殘留計時
+  // （sleep/ritual 不再瞬醒無 jump）；感知外同伴不轉 chase 立即放棄，
+  // 改 MoveTo 寶寶位置（callTarget），到達後 idle 再依感知判定
   state.ents.forEach(o => {
     if (o === baby || !o.isMonster || o.state === 'dead' || o.stunT > 0) return;
     if (gpDist(o, baby) <= 256 && o.state !== 'chase' && o.state !== 'lured') {
-      o.state = 'chase'; o.longT = 0;
+      o.pauseT = 0; o.doubtT = 0; o.pendingHitT = 0; o.justAttacked = false;
+      o.wakeT = 0; o.longT = 0;
       o.longDur = (o.longLo + Math.random()*(o.longHi-o.longLo))/1000;
-      setEntDir(o, state.player.x-o.x, state.player.y-o.y);
+      o.jumpT = entSeqDur(o.base, 1231, 0.75); o.jumpDur = o.jumpT;
+      if (gpDist(o, state.player) <= o.sight) {
+        o.state = 'chase'; o.callTarget = null;
+        setEntDir(o, state.player.x-o.x, state.player.y-o.y);
+      } else {
+        o.state = 'patrol'; o.callTarget = { x: baby.x, y: baby.y };
+        setEntDir(o, baby.x-o.x, baby.y-o.y);
+      }
     }
   });
 }
@@ -2324,15 +2432,18 @@ function updateEnts(dt) {
   const p = state.player;
   state.ents.forEach(e => {
     if (e.state === 'dead') return;
+    // r25 A B-15：狀態變更在 update 端重置 seqElapsed（畫面外剔除期間
+    // 不靠繪製偵測 _lastAction，atta/chew 相位不錯位）
+    if (e._stateSeen !== e.state) { e._stateSeen = e.state; e.seqElapsed = 0; }
     e.seqElapsed = (e.seqElapsed || 0) + dt; // 第十七輪 A seq 表驅動
     if (e.atkCdT > 0) e.atkCdT -= dt;
     // r24 D-39：atkAnimT 全狀態頂部統一遞減（舊版 chase+jumpT>0 時
     // 非 chase 段與 chase 段皆跳過而凍結）；非 chase 時 pendingHit
     // 直接作廢、pauseT 遞減，不留舊命中回 chase 結算
     if (e.atkAnimT > 0) e.atkAnimT -= dt;
+    if (e.pauseT > 0) e.pauseT -= dt; // r25 A B-22 pauseT 全狀態頂部統一遞減
     if (e.state !== 'chase') {
       if (e.pendingHitT > 0) e.pendingHitT = 0;
-      if (e.pauseT > 0) e.pauseT -= dt;
     }
     if (e.moveAnimT > 0) e.moveAnimT -= dt;
     // 第二十二輪 B：doubt/jump/wake 全狀態遞減，跨狀態轉移不殘留凍結圖
@@ -2342,8 +2453,15 @@ function updateEnts(dt) {
     if (!e.isMonster) {
       if (e.path.length > 1) {
         const target = e.path[e.pathIdx % e.path.length];
-        if (gpDist(e, {x:target[0],y:target[1]}) < 40) e.pathIdx++; // 第十八輪 A B59 GP度量
-        else moveEntToward(e, { x: target[0], y: target[1] }, (MON_SPEED[e.base]||[40,40])[0]*dt, 0);
+        if (gpDist(e, {x:target[0],y:target[1]}) < 40) { e.pathIdx++; e.npcFailT = 0; } // 第十八輪 A B59 GP度量
+        else {
+          const mr = moveEntToward(e, { x: target[0], y: target[1] }, (MON_SPEED[e.base]||[40,40])[0]*dt, 0);
+          // r25 A E-09（推定）：waypoint 不可達/被擋持續 2 秒跳下一 path 點，
+          // 不再永久站立（原版跳點語意未定位）
+          if (mr < 0) { e.npcFailT = (e.npcFailT || 0) + dt;
+            if (e.npcFailT >= 2) { e.npcFailT = 0; e.pathIdx++; e.astarPath = null; } }
+          else e.npcFailT = 0;
+        }
       }
       return;
     }
@@ -2354,6 +2472,7 @@ function updateEnts(dt) {
         // 第二十三輪 R2 防禦性釋放：轉 chase 時若仍掛 lureRef（非 lured）
         // 一併釋放 claimed，防 claimed 洩漏使誘餌永久死亡
         if (e.lureRef && e.state !== 'lured') { e.lureRef.claimedBy = null;
+          (e.lureRef.excl = e.lureRef.excl || new Set()).add(e); // r25 F-09
           e.lureRef = null; e.lureT = 0; }
         e.state = 'chase'; e.longT = 0;
         e.longDur = (e.longLo + Math.random()*(e.longHi-e.longLo))/1000; }
@@ -2368,6 +2487,10 @@ function updateEnts(dt) {
         e.lureRef = null; e.state = 'idle'; e.idleT = 0; return;
       }
       if (e.jumpT > 0) { e.jumpT -= dt; return; } // 第二十一輪 A-02 誘餌 jump 期間不移動
+      // r25 B-15：進入 chew 範圍在 update 端重置相位（剔除期間亦然）
+      const chewing = !!(e.lurePos && gpCheb(e, e.lurePos) <= CELL*1.5);
+      if (chewing && !e._chewing) e.seqElapsed = 0;
+      e._chewing = chewing;
       if (e.lurePos && gpCheb(e,e.lurePos) > CELL*1.5) // r23: tol1停相鄰MP格中心cheb可達~48, chew門檻同步
         // 第二十三輪 R3（audit_d §6.2）：tol 0→1，原版 follow cheb<=1 格
         // 不 MoveTo；精確目標格不可達時容許停在相鄰格，不站著不動
@@ -2382,11 +2505,12 @@ function updateEnts(dt) {
       // 距離嚴格<半徑（0x100551d0）、obj+0x18>0 claimed 跳過（0x417fa1）、
       // 無種類檢查、無角度、IsLineFree60；偵測起算完整 v2（0x418054）
       const lure = state.lures.filter(l=>!l.claimedBy &&
+          !(l.excl && l.excl.has(e)) && // r25 F-08/F-09 同怪同件排除
           gpDist(e,l)<e.sight && lineFree(e,l))
         .sort((a,b)=>gpDist(e,a)-gpDist(e,b))[0];
       if (lure && e.state !== 'lured') { // 第九輪：state3/4/5（睡/舞/拜）亦偵測誘餌（0x4188d0）
         lure.claimedBy = e;
-        e.state='lured'; e.lureRef=lure;
+        e.state='lured'; e.lureRef=lure; e.callTarget = null;
         e.lureT=(ITEM_INFO[lure.id]||{}).v2 || lure.t || 7;
         e.lurePos={x:lure.x,y:lure.y};
         // 第二十一輪 A-02：誘餌偵測 Turn+jump seq1231（0x4180aa）
@@ -2402,7 +2526,7 @@ function updateEnts(dt) {
           e.jumpT = entSeqDur(e.base, 1231, 0.75); e.jumpDur = e.jumpT;
           if (['abob','babd','babs'].includes(e.base)) babyCall(e); // A-05
         } // B075 偵測重置長週期
-        e.state = 'chase';
+        e.state = 'chase'; e.callTarget = null;
       } else if (e.state === 'chase' && d > e.sight) { e.state = 'idle'; e.idleT = 0; }
       // 活動範圍 ranges：玩家離開擴張範圍失去目標（A216 部分）
       if (e.state==='chase' && e.ranges && e.ranges.length) {
@@ -2430,12 +2554,12 @@ function updateEnts(dt) {
       if (d > e.sight) { e.state = 'idle'; e.idleT = 0; e.astarPath = null; return; } // B-234 放棄轉 idle
       e.chaseT = (e.chaseT||0) + dt;
       // 第九輪追擊放棄：偽裝站立（0x419085）；距離>感知在輪詢處理
-      if (state.disguise && !p.movingRaw) { // 第二十一輪 A-10/A-03 doubt seq1221 後 idle
+      if (state.disguise && !p.moving) { // r25 D-04 連續移動判定（原 movingRaw 非閘門幀即放棄）
         e.state = 'idle'; e.idleT = 0; e.astarPath = null;
         e.doubtT = entSeqDur(e.base, 1221, 0.75); e.doubtDur = e.doubtT; return; }
       // atkAnimT 已在頂部統一遞減（r24 D-39），長停頓不凍結命中
       // 第九輪長週期停頓（第17/18欄 8-10秒，停第19/20欄 0.8-1.8秒，0x41915e）
-      if (e.pauseT > 0) { e.pauseT -= dt;
+      if (e.pauseT > 0) { // pauseT 已頂部統一遞減（r25 B-22）
         if (e.pendingHitT > 0) { e.pendingHitT -= dt;
           if (e.pendingHitT <= 0 && !p.dead) settleMonsterHit(e); } // 第二十輪 A 到期即結算不延遲
         return; }
@@ -2473,13 +2597,25 @@ function updateEnts(dt) {
         e.justAttacked = true;
         // 第十七輪 A：atta seq 時長與 attack tick/fps 逐種
         e.atkAnimT = {abor:0.5,ddog:0.533,deat:0.6,pigg:0.857,shar:0.875,swel:0.4}[e.base] || 0.5;
+        e.atkAnimDur = e.atkAnimT; // r25 B-15 atta one-shot 相位基準
         e.pendingHitT = {abor:2/10,ddog:4/15,deat:4/10,pigg:3/7,shar:3/8,swel:2/10}[e.base] || 3/8;
         e.pendingBand = inBand;
-        setEntDir(e, p.x-e.x, p.y-e.y);
+        // r25 A D-27：攻擊觸發強制以連續 delta 定向（同 MP 格 setEntDir
+        // 不轉向時 settle 半角以舊朝向判定會自失）；同點維持原朝向
+        const d8 = dir8FromDelta(p.x-e.x, p.y-e.y);
+        if (d8 >= 0) { e.dir8 = d8; e.dir = Math.floor(d8 / 2); }
+        else setEntDir(e, p.x-e.x, p.y-e.y);
       }
       return;
     }
     e.chaseT = 0;
+    if (e.callTarget) { // r25 D-18 感知外同伴 MoveTo 寶寶位置（推定）
+      if (e.jumpT > 0) return; // jumpT 已頂部遞減（非 chase/lured）
+      const mr = moveEntToward(e, e.callTarget, (MON_SPEED[e.base]||[40,160])[1]*dt, 1);
+      if (mr === 0 || gpDist(e, e.callTarget) < 48) {
+        e.callTarget = null; e.state = 'idle'; e.idleT = 0; }
+      return;
+    }
     if (e.path.length > 1) {
       const target = e.path[e.pathIdx % e.path.length];
       if (gpDist(e, {x:target[0],y:target[1]}) < 40) { // 第十八輪 A B60
@@ -2543,8 +2679,27 @@ function moveEntToward(e, target, gpStep, tol) { // 第二十一輪 A-14 tol 依
   if (blocked(wp.x, wp.y)) { e.astarPath = null;
     e.nextAstarT = now + (e.pollMs || 200); return -1; } // 被擋放棄整條+節流
   { const [wax,way] = wpToAP(wp.x, wp.y);
-    if (liveOccupied(wax, way, e)) { e.astarPath = null;
-      e.nextAstarT = now + (e.pollMs || 200); return -1; } } // B-046
+    if (liveOccupied(wax, way, e)) {
+      // r25 A G-11：waypoint 被活體佔據改以活體 MP 格為暫時阻擋重搜繞行，
+      // 不再整路放棄後節流重算同一最短路反覆卡在活體旁；重搜節流 pollMs
+      if (now < (e.liveRetryT || 0)) return -1;
+      e.liveRetryT = now + (e.pollMs || 200);
+      const liveBlock = new Set();
+      state.ents.forEach(o => { if (o !== e && o.state !== 'dead') {
+        const [u,v] = wpToMP(o.x, o.y); liveBlock.add(u + ',' + v); } });
+      if (state.player && e !== state.player) {
+        const [u,v] = wpToMP(state.player.x, state.player.y);
+        liveBlock.add(u + ',' + v); }
+      const alt = astarPath(e, target, tol == null ? 1 : tol, liveBlock);
+      if (!alt) { e.astarPath = null; return -1; }
+      if (!alt.length) { e.astarPath = null; return 0; } // 已在容差內
+      e.astarPath = alt; e.astarIdx = 0;
+      wp = e.astarPath[e.astarIdx];
+      while (wp && Math.hypot(wp.x - e.x, wp.y - e.y) < 6) wp = e.astarPath[++e.astarIdx];
+      if (!wp) { e.astarPath = null; return 0; }
+      const [nax,nay] = wpToAP(wp.x, wp.y);
+      if (blocked(wp.x, wp.y) || liveOccupied(nax, nay, e)) return -1;
+    } }
   const dx = wp.x - e.x, dy = wp.y - e.y;
   const len = Math.hypot(dx, dy);
   if (!len) return 0;
@@ -2553,8 +2708,11 @@ function moveEntToward(e, target, gpStep, tol) { // 第二十一輪 A-14 tol 依
   const step = Math.min(len, gpStep / Math.sqrt(sx * sx / 2 + 2 * sy * sy));
   const ox = e.x, oy = e.y;
   tryMove(e, sx * step, sy * step, false);
-  if (e.x !== ox || e.y !== oy) e.moveAnimT = 0.12; // 第二十輪 A NPC walk 依實際位移
-  return 1; // r24 D-36 回傳碼：1移動/0已到達/-1失敗（其餘呼叫端忽略）
+  const displaced = (e.x !== ox || e.y !== oy);
+  if (displaced && !e._blockKind) e.moveAnimT = 0.12; // 第二十輪 A NPC walk 依實際位移
+  // r25 A G-07/G-08：被擋（_blockKind，含 snap 位移）或無位移回 -1，
+  // randTarget 失敗計時不再被假移動歸零、r24 重抽在步進被擋路徑生效
+  return (displaced && !e._blockKind) ? 1 : -1;
 }
 function updateStateMusic(dt) {
   const danger = state.ents.some(e => e.isMonster && e.state === 'chase');
@@ -2860,6 +3018,11 @@ function drawGame(showUi=true) {
         drawSeqId(e.base, 1221, e.dir, (e.doubtDur||0.75) - e.doubtT, sx, sy, false); // A-03 doubt
       else if (e.isMonster && e.state === 'stun' && e.weaponSleep && seqOf(e.base, 1112))
         drawSeqId(e.base, 1112, e.dir, e.seqElapsed || 0, sx, sy, true); // weaponSleep seq1112
+      else if (e.isMonster && e.atkAnimT > 0 &&
+               e.state !== 'sleep' && e.state !== 'stun')
+        // r25 B-15：atta/grip one-shot 以 atkAnimT 推 elapsed，不 loop 捲回首幀
+        drawChar(e.base, action, e.dir,
+          Math.max(0, (e.atkAnimDur || 0.5) - e.atkAnimT), sx, sy, false, e);
       else drawChar(e.base, action, e.dir, e.seqElapsed || 0, sx, sy, undefined, e);
       coverRedraw(d.px, d.py, charRect(e.base, action, sx, sy));
       // 睡眠靠原版動畫幀，不加 Zz 自創標記（C087）
@@ -2955,7 +3118,8 @@ function drawGame(showUi=true) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect((W-tw)/2, VIEW_H-40, tw, 30);
     ctx.textAlign='center';
-    textStroke(state.message, W/2, VIEW_H-19, '#ffe9a8');
+    ctx.fillStyle = '#ffe9a8'; // r25 C-08 toast 已有底框，純 fill 不描邊
+    ctx.fillText(state.message, W/2, VIEW_H-19);
     ctx.textAlign='left';
   }
 }
@@ -2999,7 +3163,7 @@ function drawPanel() {
       if (state.disguise === id) n++;
       ctx.font = 'bold 14px "Microsoft JhengHei",sans-serif';
       ctx.textAlign = 'center';
-      textStroke(String(n).padStart(2, ' '), rx + 15, ry + 30 - 2);
+      textStroke(String(n).padStart(2, ' '), rx + 15, ry + 30 - 2, '#fff', 1); // r25 C-07 面板小字描邊減細
       ctx.textAlign = 'left';
     }
   }
@@ -3168,7 +3332,9 @@ function loadGame(slot) {
   state.progress=PROGRESS_ORDER.includes(d.progress)?d.progress:'0000';
   // V11 逐欄 schema 驗證，防 arrive=["9999"] 使 P 爆炸等損壞存檔
   const validCodes = Object.keys(D.maps);
-  state.arrive=Array.isArray(d.arrive)?d.arrive.filter(a=>validCodes.includes(a)):[];
+  // r25 B V-11：arrive 去重且長度<=11（地圖數）
+  state.arrive=Array.isArray(d.arrive)
+    ? [...new Set(d.arrive.filter(a=>validCodes.includes(a)))].slice(0,11) : [];
   const cleanObj=(o,ok)=>{ const r={}; if(o&&typeof o==='object')
     Object.keys(o).forEach(k=>{ if(ok(k,o[k])) r[k]=o[k]; }); return r; };
   state.questState={};
@@ -3179,12 +3345,22 @@ function loadGame(slot) {
       const n=[1,2,3].includes(v)?v:v==='active'?1:v==='done'?3:v==='given'?3:0;
       if (n) state.questState[k]=n;
     });
+  // r25 B V-10：舊/缺失 questState 補 talk 與 A-0101 初始 status2
+  // （同 initQuestState；已有紀錄含完成 3 不覆寫）
+  D.quests.forEach(q => { if (!q.present && !state.questState[q.id])
+    state.questState[q.id] = 2; });
+  if (!state.questState['A-0101']) state.questState['A-0101'] = 2;
   state.inventory=cleanObj(d.inventory,(k,v)=>ITEM_INFO[k]&&
     ITEM_INFO[k].kind==='quest'&&!['skull','croco','bear'].includes(k)&&
     isFinite(v)&&v>=0); // 第二十輪 C panel/娃娃不入 inventory
   // r24 V-14：inventory 每種 clamp<=900，防 crafted 值破壞 have 恰等/溢位
   Object.keys(state.inventory).forEach(k=>
     state.inventory[k]=Math.min(900,Math.floor(state.inventory[k])));
+  { // r25 B V-13：inventory 總和截<=900（EQUIP 900 容器語意，同 presentKinds）
+    let remain = 900;
+    Object.keys(state.inventory).forEach(k => {
+      state.inventory[k] = Math.min(remain, state.inventory[k]);
+      remain -= state.inventory[k]; }); }
   state.introSeen=cleanObj(d.introSeen,(k,v)=>QUEST_BY_ID[k]&&!!v);
   state.visited=cleanObj(d.visited,(k,v)=>validCodes.includes(k)&&!!v);
   state.mapState=cleanObj(state.mapState,k=>validCodes.includes(k));
@@ -3194,19 +3370,49 @@ function loadGame(slot) {
     // r24 V-17：座標以該圖 bounds±256 為界（同 spawn 容差），界外丟棄回原位
     const _mb=(D.maps[msCode]||{}).bounds;
     const inBounds=(x,y)=>!_mb||(x>=_mb[0]-256&&x<=_mb[2]+256&&y>=_mb[1]-256&&y<=_mb[3]+256);
+    // r25 B V-15/V-17/V-19：crafted 陣列截到該圖實際長度（上限以資料
+    // 物件計數推導），防記憶體/存檔膨脹與逐幀清理成本
+    const _mm = D.maps[msCode] || {};
+    const _objCount = pred => (_mm.objects || []).filter(o => {
+      const df = (_mm.defs || {})[o[0]]; return df && pred(df); }).length;
+    const _caps = {
+      socks: _objCount(df => df.name.startsWith('_sock')),
+      boxes: _objCount(df => df.name.startsWith('_good') || df.name.startsWith('_bad')),
+      doors: (_mm.named || []).filter(n => { const df = (_mm.defs || {})[n.defi];
+        return df && df.name.startsWith('_door'); }).length,
+      plainDoors: _objCount(df => df.name.startsWith('_door')),
+      levers: (_mm.named || []).filter(n => { const df = (_mm.defs || {})[n.defi];
+        return df && df.name.startsWith('_OP'); }).length,
+      unnamedOps: _objCount(df => df.name.startsWith('_OP')),
+      ents: (_mm.ents || []).length, items: (_mm.items || []).length,
+      push: (_mm.dyn_push || []).length,
+      pushObj: _objCount(df => df.f13 === 32),
+    };
     ['socks','boxes','doors','plainDoors','levers','unnamedOps'].forEach(k=>{
-      if (Array.isArray(ms[k])) ms[k]=ms[k].map(v=>!!v); else delete ms[k]; });
+      if (Array.isArray(ms[k])) ms[k]=ms[k].slice(0,_caps[k]).map(v=>!!v);
+      else delete ms[k]; });
+    if (Array.isArray(ms.ents)) ms.ents = ms.ents.slice(0, _caps.ents);
+    if (Array.isArray(ms.items)) ms.items = ms.items.slice(0, _caps.items);
+    if (Array.isArray(ms.push)) ms.push = ms.push.slice(0, _caps.push);
+    if (Array.isArray(ms.pushObj)) ms.pushObj = ms.pushObj.slice(0, _caps.pushObj);
     if (Array.isArray(ms.ents)) ms.ents=ms.ents.map(e=>
       (e&&isFinite(e.x)&&isFinite(e.y))?{x:+e.x,y:+e.y,
         pathIdx:Math.max(0,Math.floor(+e.pathIdx||0)),
         state:['sleep','ritual','idle','patrol'].includes(e.state)?e.state:'idle'}:null);
-    if (Array.isArray(ms.push)) ms.push=ms.push.map(sv=>{
+    if (Array.isArray(ms.push)) ms.push=ms.push.map((sv,pi2)=>{
       if (!sv||!Array.isArray(sv.wp)||!Array.isArray(sv.ap)||!Array.isArray(sv.cells))
         return null;
       if (!isFinite(sv.wp[0])||!isFinite(sv.wp[1])||!inBounds(+sv.wp[0],+sv.wp[1])||
           !(sv.ap[0]>=0&&sv.ap[0]<120&&sv.ap[1]>=0&&sv.ap[1]<360)) return null; // r24 V-17
+      // r25 V-17：cells 截原 footprint 長度並去重
+      const _cellCap = (((_mm.dyn_push || [])[pi2] || {}).cells || []).length || 25;
+      const _seenCell = new Set();
       const cells=sv.cells.filter(c=>Array.isArray(c)&&isFinite(c[0])&&isFinite(c[1])&&
-        c[0]>=0&&c[0]<120&&c[1]>=0&&c[1]<360).map(c=>[Math.floor(c[0]),Math.floor(c[1])]);
+        c[0]>=0&&c[0]<120&&c[1]>=0&&c[1]<360)
+        .map(c=>[Math.floor(c[0]),Math.floor(c[1])])
+        .filter(c=>{ const k=c[0]+','+c[1];
+          if (_seenCell.has(k)) return false; _seenCell.add(k); return true; })
+        .slice(0, _cellCap);
       return {wp:[+sv.wp[0],+sv.wp[1]],ap:[Math.floor(+sv.ap[0]),
         Math.floor(+sv.ap[1])],cells}; });
     if (Array.isArray(ms.pushObj)) ms.pushObj=ms.pushObj.map(o=>
@@ -3226,15 +3432,18 @@ function loadGame(slot) {
     else delete ms.items;
     if (isFinite(ms.socksDone)) ms.socksDone = Math.max(0, Math.floor(ms.socksDone));
     else delete ms.socksDone;
+    // r25 B V-21：drops 座標與飛行落點以該圖 bounds±256 驗界（同 spawn）
     const cleanDrop = d => (d && ITEM_INFO[d.id] && isFinite(d.x) && isFinite(d.y) &&
-      Math.abs(d.x) < 20000 && Math.abs(d.y) < 20000)
+      inBounds(+d.x, +d.y) &&
+      (!isFinite(d.tx) || !isFinite(d.ty) || inBounds(+d.tx, +d.ty)))
       ? { id:d.id, x:+d.x, y:+d.y, flyT:Math.max(0,Math.min(2,+d.flyT||0)),
           tx:isFinite(d.tx)?+d.tx:+d.x, ty:isFinite(d.ty)?+d.ty:+d.y } : null;
-    if (Array.isArray(ms.drops)) ms.drops = ms.drops.map(cleanDrop).filter(Boolean);
+    if (Array.isArray(ms.drops)) ms.drops = ms.drops.slice(0,900).map(cleanDrop).filter(Boolean);
     else delete ms.drops;
-    if (Array.isArray(ms.lures)) ms.lures = ms.lures.filter(l =>
+    if (Array.isArray(ms.lures)) ms.lures = ms.lures.slice(0,900).filter(l =>
       l && ITEM_INFO[l.id] && ITEM_INFO[l.id].kind==='lure' &&
-      isFinite(l.x) && isFinite(l.y) && isFinite(l.t) && l.t > 0 && l.t <= 60)
+      isFinite(l.x) && isFinite(l.y) && inBounds(+l.x, +l.y) && // r25 V-22
+      isFinite(l.t) && l.t > 0 && l.t <= 60)
       .map(l=>({x:+l.x,y:+l.y,t:+l.t,id:l.id}));
     else delete ms.lures;
     // r24 V-17：ents 界外丟棄該筆（restore 保留出生 path 位置），不歸0,0
@@ -3280,10 +3489,18 @@ function loadGame(slot) {
   state.pendingLure=(d.pendingLure&&ITEM_INFO[d.pendingLure.id]&&
     ITEM_INFO[d.pendingLure.id].kind==='lure' && // 第二十一輪 C-09
     isFinite(d.pendingLure.x)&&isFinite(d.pendingLure.y)&&
+    // r25 B V-23：pendingLure 座標以該圖 bounds±256 驗界
+    (!_b || (+d.pendingLure.x>=_b[0]-256&&+d.pendingLure.x<=_b[2]+256&&
+            +d.pendingLure.y>=_b[1]-256&&+d.pendingLure.y<=_b[3]+256)) &&
     isFinite(d.pendingLure.t)&&isFinite(d.pendingLure.dur))
     ? {t:Math.max(0,Math.min(1,+d.pendingLure.t)),x:+d.pendingLure.x,
        y:+d.pendingLure.y,dur:Math.max(0,Math.min(60,+d.pendingLure.dur)),
        id:d.pendingLure.id} : null;
+  // r25 A F-21：還原 pendingLure 同步補 cast actionAnim（自然丟出時序：
+  // cast 0.75s、落地後剩 0.375s），落地前不可移動/再操作
+  if (state.pendingLure)
+    state.actionAnim = { seq:1022,
+      t: Math.min(0.75, state.pendingLure.t + 0.375), dur: 0.75 };
   saveCheckpoint(); // 讀檔完成寫 __SAV__ 0x42a754
   stopStateMusic(); // r24 H-22 舊場景音樂不先恢復，新場景重新判定
   resetTouchTiptoe(); // r24 G-21
@@ -3299,11 +3516,17 @@ function slotInfo(i) {
     return state._slotCache[i].data;
   let data = null;
   try { const d = JSON.parse(raw);
-    data = { money: Math.floor(+d.money || 0),
-             name: d.displayName || MAP_NAMES[d.mapCode] || d.mapCode || '',
-             preview: d.preview || null };
+    // r25 B V-27：preview 只接受自家 data:image/jpeg 且限長，
+    // crafted 外部 URL 不在開讀檔畫面時載入；mapCode 驗證後才組 mini 路徑
+    const code = D.maps[d.mapCode] ? d.mapCode : null;
+    const preview = (typeof d.preview === 'string' &&
+      d.preview.startsWith('data:image/jpeg;base64,') &&
+      d.preview.length <= 200000) ? d.preview : null;
+    data = { money: Math.max(0, Math.min(999999, Math.floor(+d.money || 0))),
+             name: String(d.displayName || (code && MAP_NAMES[code]) || code || '').slice(0, 64),
+             preview };
     const im = new Image();
-    im.src = data.preview || ('image/map/' + d.mapCode + '_mini.jpg');
+    im.src = preview || (code ? 'image/map/' + code + '_mini.jpg' : '');
     data.img = im;
   } catch (e) { data = null; }
   state._slotCache[i] = { raw, data };
@@ -3346,6 +3569,13 @@ function newGame() {
   state.actionAnim=null; state.pendingAttack=null; state.attackCdT=0;
   state.hintFx=null; state.inputGateT=0; state.spaceLatch=false; // 第十九輪 C
   state.questSel = 0; state.helpSel = 0; state.loadSel = 0; state.optionSel = 0;
+  // r25 B V-34：newGame 重置殘留 UI 狀態（舊 toast/捲窗/覆蓋/測試不帶入新局）
+  state.message=''; state.messageT=0; state.loadOff=0;
+  state.helpPage=null; state.helpSub=0; state.helpReturn='menu';
+  state.optionReturn='menu'; state.loadReturn='menu'; state.saveMode=false;
+  state.overwrite=null; state.renderTest=null; state.teamScroll=0; state.teamT=0;
+  state.exitSel=0; state.loadDest=null; state.loadT=0;
+  state.pushSfxT=0; state.pushing=false; dirBuffer=null;
   state.mapCode=null;
   stopStateMusic(); // r24 H-22
   resetTouchTiptoe(); // r24 G-21
@@ -3369,6 +3599,7 @@ function frame(now) {
   // 進度條不再被提前操作抵銷、未載入圖不呈現黑畫面遊玩
   if (window.__loadProgress && !window.__loadProgress.finished) {
     pressedQueue.length = 0; state.click = null;
+    dirBuffer = null; stickDir = null; stickNextRepeat = 0; // r25 A-15
     for (const k in keys) keys[k] = false;
     for (const k in touchDir) touchDir[k] = false;
     requestAnimationFrame(frame);
@@ -3393,12 +3624,16 @@ function frame(now) {
     state.helpReturn = state.screen; state.screen = 'help';
     state.helpPage = null; state.helpSub = 0; state.click = null;
   }
+  const _prevScreen = state.screen, _prevDialog = !!state.dialog; // r25 確認閘門
   // r24 G-09：搖桿維持方向時選單類畫面連發方向鍵（比照鍵盤 repeat），
   // game 畫面移動走 touchDir 不連發；對話僅 choice 末句放行（同 setStickDir）
   if (stickDir && (state.screen !== 'game' || state.dialog) && performance.now() >= stickNextRepeat) {
     const dlg = state.dialog;
     if (!dlg || (dlg.choice && dlg.idx >= dlg.lines.length - 1)) {
-      pressedQueue.push(STICK_ARROW[stickDir]);
+      // r25 B Q-29：choice 連發同 Q-28 映射 se/nw->Down/Up，不取消對話
+      pressedQueue.push(dlg && dlg.choice
+        ? { ne:'ArrowUp', se:'ArrowDown', sw:'ArrowDown', nw:'ArrowUp' }[stickDir]
+        : STICK_ARROW[stickDir]);
       stickNextRepeat = performance.now() + 130;
     }
   }
@@ -3429,7 +3664,8 @@ function frame(now) {
       ctx.font='17px "Microsoft JhengHei",sans-serif'; ctx.textAlign='center';
       CREDIT.forEach((t,i)=>{
         const y=470-state.teamScroll+i*24;
-        if(y>20&&y<470&&t.trim()) textStroke(t,400,y,'#333');
+        if(y>20&&y<470&&t.trim()) { ctx.fillStyle='#333'; // r25 C-10 淺底深字純 fill
+          ctx.fillText(t,400,y); }
       });
       ctx.textAlign='left';
       if (pressed('ArrowDown')) state.teamScroll+=120;
@@ -3461,7 +3697,7 @@ function frame(now) {
         const wi = ui('wait');
         if (wi.complete && wi.naturalWidth)
           ctx.drawImage(wi, (W-wi.naturalWidth)/2, (H-wi.naturalHeight)/2);
-        ctx.font='bold 20px sans-serif'; ctx.textAlign='center';
+        ctx.font='bold 20px "Microsoft JhengHei",sans-serif'; ctx.textAlign='center';
         textStroke((rt.type+1)+'-'+rt.count[rt.type], W/2, H/2+90, '#c0c0c0');
         ctx.textAlign='left';
         if (rt.t >= 2) {
@@ -3656,7 +3892,7 @@ function frame(now) {
         ctx.font='17px "Microsoft JhengHei",sans-serif';
         wrapText(q.present||'',285,225,300,26);
       }
-      ctx.font='15px sans-serif'; ctx.fillStyle='#ffd76a';
+      ctx.font='15px "Microsoft JhengHei",sans-serif'; ctx.fillStyle='#ffd76a';
       ctx.fillText((state.questSel+1)+' / '+list.length,285,370);
       if (pressed('ArrowUp')) { state.questSel=Math.max(0,state.questSel-1); sfxId(1); }
       if (pressed('ArrowDown')) { state.questSel=Math.min(list.length-1,state.questSel+1); sfxId(1); }
@@ -3705,6 +3941,10 @@ function frame(now) {
       break;
     }
   }
+  // r25 B R-24/R-25：本幀畫面/對話切換且 Enter/Space 仍按住，
+  // 武裝確認閘門，須放開才接受下一次（長按不跨畫面連鎖）
+  if (state.screen !== _prevScreen || !!state.dialog !== _prevDialog)
+    armConfirmGate();
   // toast 只在遊戲畫面（C068）；click 每幀末清除防殘留誤觸（C112/C113）
   state.click = null;
   pressedQueue.length = 0;

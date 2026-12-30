@@ -10,11 +10,12 @@
 <link rel="stylesheet" href="css/style.css">
 <link rel="preload" as="image" href="image/ui/loading-back.jpg">
 <link rel="preload" as="image" href="image/ui/menu-back.jpg">
+<link rel="preload" as="image" href="image/ui/wait.webp"><!-- r25 C B-03 wait 圖首屏 preload -->
 </head>
 <body>
 <div id="wrap">
   <div id="stage">
-    <canvas id="game" width="640" height="480"></canvas>
+    <canvas id="game" width="640" height="480" role="img" aria-label="聖誕任務遊戲畫面"></canvas><!-- r25 C D-03 -->
     <!-- 載入提示：原版 loading 圖（loading-back + wait），下方進度條（第十六輪
          使用者追加）顯示真實圖片載入進度，全部載入完成後移除 -->
     <div id="loading">
