@@ -13,6 +13,7 @@ img.pix{image-rendering:pixelated;display:block}
 .intro .sunset img{width:50%;max-height:72vh;object-fit:cover;object-position:bottom}
 .intro .poem{position:absolute;top:2%;left:50%;transform:translateX(-50%);width:min(96%,900px)}
 .intro .poem img{width:100%;max-height:36vh;object-fit:contain}
+.intro .titfont{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(92%,720px)}
 .intro .hint{position:absolute;bottom:8px;left:0;right:0;text-align:center;color:#55ffff;font-size:clamp(14px,2.4vw,20px)}
 /* 主選單：純藍底（原版截圖參照） */
 .menu{position:absolute;inset:0;background:#5555ff;display:flex;flex-direction:column;align-items:center;padding-top:4vh}
@@ -25,6 +26,7 @@ img.pix{image-rendering:pixelated;display:block}
 .menu button{background:#005555;border:3px solid #55ffff;color:#ffff55;font-family:inherit;
   font-size:clamp(16px,3vw,28px);padding:1.4vh 0;cursor:pointer;letter-spacing:.15em}
 .menu button:hover,.menu button:focus{background:#007777}
+.menu .seal{position:absolute;right:3%;bottom:3%;width:56px;image-rendering:pixelated}
 /* 通用面板畫面 */
 .panel-screen{position:absolute;inset:0;background:#005500;color:#fff;padding:3vh 4vw;overflow:auto}
 .panel-screen h1{color:#ffff55;font-size:clamp(22px,4vw,36px);margin-bottom:2vh;letter-spacing:.2em}
@@ -38,32 +40,47 @@ img.pix{image-rendering:pixelated;display:block}
 .ruler-grid .nm{font-size:20px;color:#ffff55;margin-top:4px}
 .note{color:#aaffaa;margin-top:2vh;font-size:clamp(13px,2vw,17px);line-height:1.6}
 /* 大地圖 */
-.map-screen{position:absolute;inset:0;background:#a8c898;display:flex}
-.map-left{flex:0 0 11%;background:#b8d8a8;color:#005500;writing-mode:vertical-rl;display:flex;
-  align-items:center;justify-content:center;font-size:clamp(18px,3.4vw,32px);letter-spacing:.5em;border-right:4px solid #55aa55}
-.map-mid{flex:1;position:relative;background:#000;overflow:hidden}
-.map-mid canvas{position:absolute;inset:0;width:100%;height:100%}
-.map-right{flex:0 0 34%;background:#d8d0a0;color:#000;display:flex;flex-direction:column;border-left:4px solid #55aa55;min-width:0}
-.map-right .info{flex:1;padding:10px 12px;overflow:auto;font-size:clamp(13px,2.1vw,20px);line-height:1.55}
-.map-right .info h2{font-size:clamp(24px,4vw,40px);color:#005500;display:inline}
-.map-right .info img.face{float:right;width:34%;image-rendering:pixelated;border:3px solid #aa0000}
-.map-right .gold{color:#aa5500;font-weight:bold}
-.dialog{background:#00aa00;color:#ffff55;padding:10px 12px;font-size:clamp(14px,2.3vw,22px);min-height:18%;line-height:1.5}
-.cmd-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;background:#d8d0a0}
+.map-screen{position:absolute;inset:0;background:#000;display:flex;flex-direction:column}
+.map-main{position:relative;flex:1;min-height:0;background:#000;display:flex;align-items:center;justify-content:center}
+.map-stage{position:relative;width:min(100%,calc((100dvh - 155px)*1.5686));aspect-ratio:640/408;max-height:100%}
+.map-main canvas{position:absolute;inset:0;width:100%;height:100%}
+.date-strip{position:absolute;left:0;top:9%;width:11%;height:82%;writing-mode:vertical-rl;text-align:center;
+  color:#005500;font-size:clamp(15px,3.2vw,30px);letter-spacing:.35em;pointer-events:none}
+.info{position:absolute;right:0;top:9%;width:35%;height:54%;padding:6px 10px;overflow:auto;
+  color:#000;font-size:clamp(11px,1.75vw,17px);line-height:1.35}
+.info h2{font-size:clamp(22px,3.6vw,36px);color:#005500;display:inline}
+.info img.face{float:right;width:32%;image-rendering:pixelated}
+.info .gold{color:#aa5500;font-weight:bold}
+.info .ruler-name{clear:both;text-align:right;font-size:clamp(20px,3.4vw,34px);color:#005500}
+.dialog{position:absolute;right:0;bottom:9%;width:35%;height:27%;background:#00aa00;color:#ffff55;
+  padding:8px 10px;font-size:clamp(13px,2.1vw,20px);line-height:1.45;overflow:auto}
+.dialog input{font-size:18px;width:110px;font-family:inherit}
+.dialog .cursor{display:inline-block;width:12px;height:16px;background:#ff0000;margin-left:6px;vertical-align:-2px}
+.cmd-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:6px;background:#d8d0a0;
+  max-height:38%;overflow:auto}
 .cmd-grid button{background:#005555;border:2px solid #55ffff;color:#ffff55;font-family:inherit;
-  font-size:clamp(14px,2.2vw,20px);padding:10px 2px;cursor:pointer}
+  font-size:clamp(13px,2vw,19px);padding:9px 2px;cursor:pointer;min-height:42px}
 .cmd-grid button:hover{background:#007777}
-.list-screen{position:absolute;inset:0;background:#005500;color:#fff;padding:3vh 4vw;overflow:auto}
-.list-screen h1{color:#ffff55;margin-bottom:2vh;letter-spacing:.2em}
-.list-screen table{border-collapse:collapse;width:100%;font-size:clamp(12px,1.9vw,18px)}
-.list-screen th,.list-screen td{border:1px solid #55aa55;padding:5px 8px;text-align:left}
-.list-screen button.back{margin-top:2vh;background:#005555;border:3px solid #55ffff;color:#ffff55;
-  font-family:inherit;font-size:20px;padding:10px 28px;cursor:pointer}
+.cmd-grid button:disabled{opacity:.35;cursor:default}
+.fort-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;grid-column:1/-1}
+.fort-grid button{min-height:34px;padding:2px}
+.gen-card .bigface{width:128px;image-rendering:pixelated;float:right}
 @media (orientation:portrait){
-  .map-screen{flex-direction:column}
-  .map-left{flex:0 0 auto;writing-mode:horizontal-tb;padding:6px;letter-spacing:.3em}
-  .map-mid{flex:1.2}
-  .map-right{flex:1;border-left:none;border-top:4px solid #55aa55}
-  .menu .btns{grid-template-columns:1fr}
-  .menu .plaque img{height:auto;width:50%}
+  .cmd-grid{grid-template-columns:repeat(3,1fr)}
+  .info{font-size:clamp(11px,3.4vw,16px)}
+  .dialog{font-size:clamp(12px,3.6vw,17px)}
+  .date-strip{font-size:clamp(13px,4vw,20px)}
+}
+
+@media (orientation:landscape) and (max-height:500px){
+  #touchbar{display:none!important}
+  .cmd-grid button{min-height:34px;padding:4px 2px}
+  .map-stage{width:min(100%,calc((100dvh - 105px)*1.5686))}
+  .info{font-size:12px;line-height:1.3}
+  .dialog{font-size:13px}
+}
+@media (orientation:portrait){
+  .info{font-size:11px;line-height:1.3}
+  .info h2{font-size:20px}
+  .dialog{font-size:12px}
 }
