@@ -91,7 +91,7 @@ button:focus-visible{outline:2px solid #ffd75e;outline-offset:1px}
    stage 縮高讓操作列保底約 108px（A 鈕約 44px），A/B 改 pill 容完整
    標籤（排列不變、標籤不刪不縮）；max-height 560px 以下才套用，
    正常豎版（360x640 以上）完全不變 */
-@media (orientation:portrait) and (max-height:560px){
+@media (orientation:portrait) and (max-height:620px){ /* r28 C28-101 方形/折疊屏一併 pill 保底 */
   /* r26 C-151：高度<224 時寬不為負/零，stage 保底 160px 寬讓操作區讓步，
      遊戲畫面不消失（分割畫面極端尺寸） */
   body.touch #stage{align-self:center;
@@ -170,4 +170,43 @@ button:focus-visible{outline:2px solid #ffd75e;outline-offset:1px}
 @media (orientation:portrait) and (max-height:300px){
   body.touch #centerBar{padding-top:0;transform:scale(.72);transform-origin:top center}
   body.touch .slotbtn{width:32px;height:32px}
+}
+
+/* ---- r28 C 修復：btnA 橢圓/極端尺寸保底（標籤完整不縮短、排列不變） ---- */
+#btnA,#btnB{min-height:0}
+@media (orientation:landscape){
+  /* C28-093：橫版標籤字級隨高縮，min-content 不再撐高成直橢圓 */
+  body.touch #btnA,body.touch #btnB{font-size:clamp(10px,2.9vh,13px);
+    font-size:clamp(10px,2.9dvh,13px);line-height:1.1;padding:2px;overflow:hidden}
+}
+/* C28-107/108 短橫版：actions 隨高放大保 A 寬，躡腳/B 讓位不重疊 */
+@media (orientation:landscape) and (max-height:340px){
+  body.touch #actions{width:min(170px,54vh);width:min(170px,54dvh)}
+  body.touch #stick{width:min(170px,54vh);width:min(170px,54dvh)}
+  body.touch #btnB{top:44%}
+  body.touch #btnTiptoe{min-height:30px;font-size:11px;padding:2px}
+}
+/* C28-109/110/120 寬橫版極小：stage 保底 160px 寬不歸零、loading 可讀 */
+@media (orientation:landscape) and (min-aspect-ratio:199/100){
+  body.touch #stage{
+    width:min(calc(100vh * 4 / 3),max(160px,calc(100vw - 332px)));
+    width:min(calc(100dvh * 4 / 3),max(160px,calc(100vw - 332px)));
+    height:min(100vh,max(120px,calc((100vw - 332px) * 3 / 4)));
+    height:min(100dvh,max(120px,calc((100vw - 332px) * 3 / 4)))}
+}
+@media (max-height:220px){
+  #loading{gap:6px;padding:6px}
+  #loading img{width:min(110px,45%)}
+  #loadBar{height:12px}
+  #loadText{font-size:11px;padding:2px 8px}
+}
+/* C28-102/103 極短豎版：centerBar 真縮列高（不用 transform scale） */
+@media (orientation:portrait) and (max-height:300px){
+  body.touch #centerBar{transform:none;padding-top:0;gap:4px}
+  body.touch #centerBar .slotbtn{width:24px;height:24px;font-size:12px}
+  body.touch #centerBar .smallbtn{min-height:24px;padding:2px 7px;font-size:11px}
+  body.touch #btnA{min-height:36px;font-size:11px}
+  body.touch #btnB{min-height:32px;font-size:11px}
+  body.touch #btnTiptoe{min-height:28px;font-size:11px}
+  body.touch #touch{row-gap:4px;padding-top:6px;padding-bottom:6px}
 }
