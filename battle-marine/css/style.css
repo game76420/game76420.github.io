@@ -176,4 +176,8 @@ body.touch-ui.page #touchPages .touch-page-btn{height:100%;max-height:112px;alig
 /* 第二十三輪單機追加：寬螢幕戰鬥地圖左右延伸（JS layoutStage 設定舞台全寬，
    邏輯視野 VW>640）；底下 HUD 維持原尺寸置中，操作不動。非戰鬥/豎版不套用。 */
 body.wide-battle #stage{aspect-ratio:auto}
-body.wide-battle #wrap{justify-content:center}
+body.wide-battle #wrap{justify-content:center;background:linear-gradient(#06324f,#02121f)}
+/* 第二十四輪：寬螢幕戰鬥舞台滿高（HUD 原尺寸貼底不微縮），桌機提示列改底部浮層，
+   疊在底部背景/HUD 黑邊上、不佔版面、不擋操作；觸控裝置維持不顯示。 */
+body.wide-battle:not(.touch-ui) #hint{position:fixed;left:0;right:0;bottom:2px;z-index:6;
+  pointer-events:none;background:rgba(2,18,31,.55)} /* 第二十四輪：文字陰影移除保清晰，改半透明底襯托 */

@@ -20,11 +20,14 @@ function layoutStage(){
   let vw=640,ext=false;
   let inBattle=false;try{inBattle=(screen==='battle');}catch(e){}
   if(inBattle&&iw>ih){
-    const reserve=document.body.classList.contains('touch-ui')?0:24; // 桌機底部提示列
-    const availH=Math.max(200,ih-reserve);
+    /* 第二十四輪修邊界瑕疵1：不再預留桌機底部提示列 24px（舊版 HUD 縮小約2.7%且底緣上移），
+       舞台滿高、HUD 維持原尺寸貼底，提示列改 CSS 浮層疊在底部背景上（pointer-events:none）。
+       修邊界瑕疵2：超寬螢幕（32:9，邏輯寬>1600）VW 封頂 1600 時舞台寬依比例封頂置中，
+       不再全寬拉伸 canvas（含 HUD）；兩側留深海底色。 */
+    const availH=Math.max(200,ih);
     const logical=iw/(availH/480);
     if(logical>648){vw=Math.min(1600,Math.round(logical));ext=true;
-      stage.style.width=iw+'px';stage.style.height=availH+'px';}
+      stage.style.width=(logical>1600?Math.round(1600*(availH/480)):iw)+'px';stage.style.height=availH+'px';}
   }
   if(!ext){stage.style.width='';stage.style.height='';}
   if(vw!==VW||cv.width!==vw*RSCALE){
@@ -155,23 +158,54 @@ function sheet(n,frame,fw,fh,x,y,w,h,flip){
 const MAP_BGM=[55,56,57,68,79,79,80,57,81];
 const SUB_SFX={launch:[14,16,7,9,6,13,11,15,10,5,12,8,73,76],boom:[51,53,43,46,41,50,48,52,47,40,49,44,75,78],flight:[32,34,25,27,24,31,29,33,28,23,30,26,74,77]}; // 第九輪補飛行迴圈音（台版逐號證實）
 let audioOn=false,bgm=null,loopSfx={},sfxSet=new Set(),audioHidden=false;
-function sfx(n){if(!audioOn||audioHidden)return;try{const a=new Audio('sound/sfx'+n+'.opus');a.volume=.7;
-  sfxSet.add(a);a.addEventListener('ended',()=>sfxSet.delete(a));a.play().catch(()=>sfxSet.delete(a));}catch(e){}}
+/* 第二十四輪修真機回報「只有自己的音效、AI 電腦都沒聲音」：發射/爆炸/道具音效觸發
+   本來就走 fire()/explode()/useItem() 共用路徑不分玩家/AI，差別在播放時機——玩家發射
+   在手勢事件（放開發射鈕/空白鍵）內 new Audio().play() 可播；AI 發射由遊戲迴圈
+   rAF/timer 非手勢時機觸發，手機 WebView/Safari/iframe autoplay 政策拒播，舊版
+   play().catch(()=>{}) 靜默吞掉。改 WebAudio：context 於首次手勢解鎖後，非手勢時機
+   亦可播；短音效內嵌 base64（js/sfxdata.js）解碼為 buffer，file:// 雙擊版不需 fetch。
+   WebAudio 不可用/緩衝未就緒時 fallback 舊 Audio 元素路徑。BGM 維持 Audio 元素。 */
+let actx=null;const sfxBuffers={};const sfxLog=[];
+function ensureActx(){
+  try{
+    if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+      actx=new AC();
+      const data=window.SFX_DATA||{};
+      for(const k in data){const bin=atob(data[k]),buf=new Uint8Array(bin.length);
+        for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+        actx.decodeAudioData(buf.buffer).then(b=>{sfxBuffers[k]=b;}).catch(()=>{});}}
+    if(actx.state==='suspended')actx.resume().catch(()=>{});
+  }catch(e){}
+}
+function logSfx(n,kind,via){sfxLog.push({n,kind,via});if(sfxLog.length>500)sfxLog.shift();}
+function sfx(n){if(!audioOn||audioHidden)return;
+  if(actx&&sfxBuffers[n]){try{
+    const src=actx.createBufferSource();src.buffer=sfxBuffers[n];
+    const g=actx.createGain();g.gain.value=.7;src.connect(g);g.connect(actx.destination);
+    sfxSet.add(src);src.onended=()=>sfxSet.delete(src);src.start();
+    logSfx(n,'sfx','webaudio');return;}catch(e){}}
+  try{const a=new Audio('sound/sfx'+n+'.opus');a.volume=.7;
+  sfxSet.add(a);a.addEventListener('ended',()=>sfxSet.delete(a));
+  a.play().then(()=>logSfx(n,'sfx','element')).catch(()=>sfxSet.delete(a));}catch(e){}}
 /* 第五輪修 bug「在 Muse 點關閉音樂還沒停」：關閉/隱藏/離開頁面時停並釋放全部音訊。
    根因：先前無 pagehide/visibilitychange 處理，空間 iframe 被隱藏保留時 BGM 繼續播。 */
 function releaseAudioEl(a){try{a.pause();a.removeAttribute('src');a.load();}catch(e){}}
+function stopSfxEntry(e){if(!e)return;
+  if(e.pause)releaseAudioEl(e); // Audio 元素 fallback
+  else{try{e.stop();}catch(err){}try{e.disconnect();}catch(err){}}} // WebAudio BufferSource
 function stopAllAudio(){
   if(bgm){releaseAudioEl(bgm);bgm=null;}
-  for(const k in loopSfx){releaseAudioEl(loopSfx[k]);delete loopSfx[k];}
-  sfxSet.forEach(releaseAudioEl);sfxSet.clear();
+  for(const k in loopSfx){stopSfxEntry(loopSfx[k]);delete loopSfx[k];}
+  sfxSet.forEach(stopSfxEntry);sfxSet.clear();
 }
-function stopLoopSfx(){for(const k in loopSfx){releaseAudioEl(loopSfx[k]);delete loopSfx[k];}}
+function stopLoopSfx(){for(const k in loopSfx){stopSfxEntry(loopSfx[k]);delete loopSfx[k];}}
 function audioState(){let playing=0;
   if(bgm&&!bgm.paused)playing++;
-  for(const k in loopSfx)if(!loopSfx[k].paused)playing++;
-  sfxSet.forEach(a=>{if(!a.paused)playing++;});
+  playing+=Object.keys(loopSfx).length;
+  sfxSet.forEach(a=>{if(!a.pause||!a.paused)playing++;});
   return {bgmName:bgm?bgm.dataset.n:null,bgmPlaying:!!(bgm&&!bgm.paused),
-    loopCount:Object.keys(loopSfx).length,sfxCount:sfxSet.size,playingTotal:playing,audioOn,audioHidden};}
+    loopCount:Object.keys(loopSfx).length,sfxCount:sfxSet.size,playingTotal:playing,audioOn,audioHidden,
+    actxState:actx?actx.state:null,sfxReady:Object.keys(sfxBuffers).length};}
 window.addEventListener('pagehide',()=>{audioHidden=true;stopAllAudio();});
 window.addEventListener('beforeunload',()=>{audioHidden=true;stopAllAudio();});
 document.addEventListener('freeze',()=>{audioHidden=true;stopAllAudio();});
@@ -179,12 +213,17 @@ let hiddenSince=0;
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){audioHidden=true;stopAllAudio();hiddenSince=performance.now();}
   else{audioHidden=false;if(battle&&battle.turnStart&&hiddenSince)battle.turnStart+=performance.now()-hiddenSince;hiddenSince=0; // B40 切背景不計 delay
-    if(audioOn){const n=bgmForScreen(screen);if(n)playBgm(n);}}
+    if(audioOn){ensureActx();const n=bgmForScreen(screen);if(n)playBgm(n);}}
 });
 function sfxLoop(n,on){
-  if(!audioOn||audioHidden)return; // 第十一輪：隱藏期間迴圈音不得重啟（關閉停音樂保底）
-  if(on&&!loopSfx[n]){try{const a=new Audio('sound/sfx'+n+'.opus');a.loop=true;a.volume=.35;a.play().catch(()=>{});loopSfx[n]=a;}catch(e){}}
-  if(!on&&loopSfx[n]){releaseAudioEl(loopSfx[n]);delete loopSfx[n];}
+  if(!on){if(loopSfx[n]){stopSfxEntry(loopSfx[n]);delete loopSfx[n];}return;}
+  if(!audioOn||audioHidden||loopSfx[n])return; // 第十一輪：隱藏期間迴圈音不得重啟（關閉停音樂保底）
+  if(actx&&sfxBuffers[n]){try{
+    const src=actx.createBufferSource();src.buffer=sfxBuffers[n];src.loop=true;
+    const g=actx.createGain();g.gain.value=.35;src.connect(g);g.connect(actx.destination);
+    src.start();loopSfx[n]=src;logSfx(n,'loop-on','webaudio');return;}catch(e){}}
+  try{const a=new Audio('sound/sfx'+n+'.opus');a.loop=true;a.volume=.35;
+    a.play().then(()=>logSfx(n,'loop-on','element')).catch(()=>{});loopSfx[n]=a;}catch(e){}
 }
 function playBgm(num){
   if(!audioOn||audioHidden)return;
@@ -201,7 +240,7 @@ function bgmForScreen(s){
   if(s==='room')return 60;
   return 58;
 }
-function unlockAudio(){if(!audioOn){audioOn=true;const n=bgmForScreen(screen);if(n)playBgm(n);}}
+function unlockAudio(){ensureActx();if(!audioOn){audioOn=true;const n=bgmForScreen(screen);if(n)playBgm(n);}}
 
 /* ---------- 全域狀態 ---------- */
 let screen='loading',prevScreen='title',showHelp=false,paused=false;
@@ -235,9 +274,12 @@ function go(s){const prev=screen;screen=s;for(const k in keys)keys[k]=false;show
   if(audioOn){const n=bgmForScreen(s);if(n)playBgm(n);}
 }
 function text(t,x,y,size,color,align,bold){
+  /* 第二十四輪修真機回報「文字加陰影會變得很模糊」：舊版所有 canvas 文字都先畫一層
+     +1,+1 偏移深色影再畫本體，縮放後看起來糊成雙影。全面移除文字陰影（登入/大廳/
+     商店/準備室/戰鬥名牌與提示/結算/說明皆走此函式）；戰鬥名牌原版 12px 黑影證據
+     亦依張書維指示移除保清晰，隊伍色字體本身可辨。 */
   ctx.font=(bold?'bold ':'')+size+'px "Microsoft JhengHei","Noto Sans TC",sans-serif';
   ctx.textAlign=align||'left';ctx.textBaseline='middle';
-  ctx.fillStyle='rgba(0,20,40,.75)';ctx.fillText(t,x+1,y+1);
   ctx.fillStyle=color||'#eaf8ff';ctx.fillText(t,x,y);
 }
 function box(x,y,w,h,fill,stroke){ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);if(stroke){ctx.strokeStyle=stroke;ctx.strokeRect(x+.5,y+.5,w-1,h-1);}}
@@ -875,16 +917,28 @@ function drawBattle(){
   if(bg&&bg.naturalWidth){
     const sx=(b.camX*0.3)%1067;
     ctx.imageSmoothingEnabled=true;
-    for(let bx=-sx;bx<VW;bx+=1067)ctx.drawImage(bg,bx,0,1067,410); // 第二十三輪：背景視差鋪滿延伸寬度
+    for(let bx=-sx;bx<VW;bx+=1067){
+      ctx.drawImage(bg,bx,0,1067,410); // 第二十三輪：背景視差鋪滿延伸寬度
+      /* 第二十四輪（張書維指示「底部也要有背景」）：背景圖高410，底部410-480 以底緣
+         鏡像延續，與上方無縫連貫，不再深色空黑。單機追加顯示方式，明標。 */
+      ctx.save();ctx.translate(0,410);ctx.scale(1,-1);
+      ctx.drawImage(bg,0,340,1067,70,bx,-70,1067,70);ctx.restore();
+    }
     ctx.imageSmoothingEnabled=false;
   }
   // 第二十三輪：地形延伸至全寬（來源寬=VW，相機夾限保證不超出地圖右界；VW<=1600<地圖寬2348）
-  ctx.imageSmoothingEnabled=true;ctx.drawImage(b.terrain.canvas,b.camX,b.camY,VW,WORLD.viewH,0,0,VW,WORLD.viewH);ctx.imageSmoothingEnabled=false;
-  if(HUDX>0){ // HUD 兩側底列：深海漸層填補（不露破圖、不改 HUD 本體）
-    const g=ctx.createLinearGradient(0,WORLD.viewH,0,H);
-    g.addColorStop(0,'#0a2e44');g.addColorStop(1,'#02121f');ctx.fillStyle=g;
-    ctx.fillRect(0,WORLD.viewH,HUDX,H-WORLD.viewH);ctx.fillRect(HUDX+640,WORLD.viewH,HUDX,H-WORLD.viewH);
+  ctx.imageSmoothingEnabled=true;ctx.drawImage(b.terrain.canvas,b.camX,b.camY,VW,WORLD.viewH,0,0,VW,WORLD.viewH);
+  /* 第二十四輪：地形延續至底部（HUD 兩側看得到海底地形、與上方地圖連貫；HUD 本體
+     後繪覆蓋中央，位置/大小/操作不動）。來源 y=camY+349 起 131px；camY 大時超出
+     地圖底緣530 的部分以地圖底緣鏡像延續，不露空黑、不改地圖邊界/碰撞。 */
+  if(HUDX>0){
+    const sy=b.camY+WORLD.viewH,bh=H-WORLD.viewH,avail=Math.max(0,WORLD.h-sy);
+    if(avail>0)ctx.drawImage(b.terrain.canvas,b.camX,sy,VW,avail,0,WORLD.viewH,VW,avail);
+    if(avail<bh){const rem=bh-avail;
+      ctx.save();ctx.translate(0,WORLD.viewH+avail);ctx.scale(1,-1);
+      ctx.drawImage(b.terrain.canvas,b.camX,WORLD.h-rem,VW,rem,0,-rem,VW,rem);ctx.restore();}
   }
+  ctx.imageSmoothingEnabled=false;
   // 環境泡泡（第二十輪台版證實 bms06 r25-r28，VA 0x451eef：每6tick生成2顆、上限295、速度1-4、y=510起升、七欄x）
   for(const bb of (b.bubbles||[])){const sz=[16,12,8,5][bb.k];
     sheet('bubble'+(bb.k+1),bb.fr,sz,sz,bb.x-b.camX,bb.y-b.camY,sz,sz,false);}
@@ -1152,14 +1206,15 @@ function updateBattle(dt){
   if(!p.alive){if(!checkOver())endTurn();return;} // B04 當前艇死亡立即結束回合
   const prevCeil=Math.ceil(b.timer);
   b.timer-=dt*(p.quickEff?2:1);
-  if(!p.ai&&Math.ceil(b.timer)!==prevCeil&&b.timer>0)sfx(b.timer<4?18:19); // 台版倒數音：<4播18、>=4播19
+  if(Math.ceil(b.timer)!==prevCeil&&b.timer>0)sfx(b.timer<4?18:19); // 台版倒數音：<4播18、>=4播19；第二十四輪 AI 回合亦播（舊版只播玩家回合）
   if(b.timer<=0){b.msg='時間到';endTurn();return;} // 逾時不自動發射（台版證實）
   if(p.ai){
     if(b.aiAnim&&b.aiAnim.p===p){ // 第九輪：AI 移動動畫（約0.55秒走完路徑，不再瞬移）
+      sfxLoop(37,true); // 第二十四輪：AI 移動亦播移動迴圈音（舊版只有玩家移動播）
       const an=b.aiAnim;an.t+=dt/0.55;
       const idx=Math.min(an.path.length-1,Math.floor(an.t*(an.path.length-1)));
       p.x=an.path[idx][0];p.y=an.path[idx][1];centerCam(p);
-      if(an.t>=1){const plan=an.plan;b.aiAnim=null;
+      if(an.t>=1){const plan=an.plan;b.aiAnim=null;sfxLoop(37,false);
         p.x=an.path[an.path.length-1][0];p.y=an.path[an.path.length-1][1];
         if(p.alive&&!b.over){fire(p,plan.power);if(b.phase==='aim')endTurn(true);}
         else if(!b.over)endTurn(true);}
@@ -1687,7 +1742,7 @@ let lastT=performance.now();
 function loop(now){
   requestAnimationFrame(loop);
   const dtRaw=(now-lastT)/1000,dt=isFinite(dtRaw)?Math.min(0.25,Math.max(0,dtRaw)):0;lastT=now;frame++; // 第九輪 clamp；第十輪 dt 異常值保底
-  ctx.fillStyle='#02121f';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#02121f';ctx.fillRect(0,0,VW,H); // 第二十四輪修邊界瑕疵3：清除寬度隨延伸視野 VW，背景未載入時延伸區不殘留上一幀
   if(screen==='loading')drawLoading();
   else if(screen==='title')drawTitle();
   else if(screen==='server')drawServer();
@@ -1714,7 +1769,7 @@ function loop(now){
     box(hx0+60,272,520,58,'rgba(0,30,60,.92)','#9fe3ff'); // UI-C20避數字鍵圖
     text('單機版無伺服器：對手皆AI；原版射後仍可移動，停手4秒自動交棒、AI耗時比照真人且不連續輪兩次為單機追加',hx0+320,288,11,'#ffe95e','center',true); // 第九輪揭露；第十七輪公平調整明標
     text('單機追加：滑鼠/手指拖動彈道面板近/中/遠三點上下調整；鍵盤與按鈕調整保留',hx0+320,312,11,'#9fe3ff','center',true); // 第二十二輪拖動教學
-    text('單機追加：寬螢幕戰鬥地圖左右延伸看更多地圖，底下控制維持原尺寸置中',hx0+320,326,11,'#9fe3ff','center',true); // 第二十三輪延伸教學
+    text('單機追加：寬螢幕戰鬥地圖左右延伸看更多地圖，底下控制原尺寸置中、兩側延續地圖背景',hx0+320,326,11,'#9fe3ff','center',true); // 第二十三/二十四輪延伸教學
     if(screen==='battle')btn(hx0+250,340,140,34,'離開戰鬥回大廳',false,13); // 第八輪追加出口
   }
 }
@@ -1730,7 +1785,7 @@ window.__BM={
   aiThink,simulateShot,explode,currentFromR,firePoints, // 第十四輪：命中率量化採樣用測試掛鉤
   updateBattle,endTurn,requestEndTurn,nextTurn,checkOver,fire, // 第十六輪：回合交棒500+項步進檢查用測試掛鉤（不影響玩法）
   aimCtrlPoints,aimDragHit,get aimDrag(){return aimDrag;},get aimHover(){return aimHover;}, // 第二十二輪拖動測試掛鉤
-  layoutStage,get VW(){return VW;},get HUDX(){return HUDX;},centerCam, // 第二十三輪延伸視野測試掛鉤
+  layoutStage,get VW(){return VW;},get HUDX(){return HUDX;},centerCam,get sfxLog(){return sfxLog;}, // 第二十三輪延伸視野/第二十四輪音效測試掛鉤
   setMap(m){mapSel=m;},setAiLevel(n){aiLevel=n;},get aiLevel(){return aiLevel;},setSlots(cfg){cfg.forEach((c,i)=>Object.assign(slots[i],c));},
   login(){loginDone=true;$('loginPw').value='';$('loginId').style.display=$('loginPw').style.display=$('loginOkBtn').style.display='none';},
   click:onClick,
