@@ -384,11 +384,21 @@ body.playing #stage { aspect-ratio: 416 / 288; }
   .tc-pause, #btn-sound { min-width: 44px; min-height: 44px; } /* 死選擇器修正（D12-084） */
   /* 豎版遊玩音效鈕半透明縮小不遮告示/金幣（D12-090） */
   body.playing #btn-sound { opacity: .8; font-size: 11px; padding: 2px 7px;
-    top: calc(100vw * 0.6923 + 8px); left: 6px; right: auto; } /* 移出舞台不遮告示（D12-090） */
+    top: calc(env(safe-area-inset-top) + 100vw * 0.6923 + 8px); left: 6px; right: auto; } /* 移出舞台不遮告示（D12-090）；safe-area 修正（D13-133） */
 }
 /* 矮橫版觸控鈕縮小半透明，圓形搖桿排列不變（死選擇器修正 D12-085） */
 @media (orientation: landscape) and (max-height: 500px) {
   #touch-controls .tc-btn { opacity: 0.82; }
   #tc-joy { width: 104px; height: 104px; }
   #btn-sound { min-height: 44px; } /* 橫版 hit區44（D12-088） */
+}
+/* 第十三輪 D13-130：1024x768 等高橫版觸控（pointer:coarse）音效鈕 hit區44、
+   暫停鈕移至右側中段避開舞台右上 HUD/內容；圓形搖桿排列不變 */
+@media (orientation: landscape) and (pointer: coarse) and (min-height: 501px) {
+  #btn-sound { min-width: 44px; min-height: 44px; }
+  .tc-pause, body.playing .tc-pause {
+    top: calc(50% + env(safe-area-inset-top));
+    right: calc(8px + env(safe-area-inset-right));
+    width: 44px; height: 44px;
+  }
 }

@@ -761,19 +761,25 @@
   }
 
   var down = {}, edge = {}, touchDown = {}, touchSources = {}; // 來源分流（D12-098）
-  function setKey(k, pressed) {
-    if (pressed && !down[k]) edge[k] = (edge[k] || 0) + 1; // 計數佇列防同幀雙擊塌陷
-    down[k] = pressed;
+  // 第十三輪 A13-021/022：同動作雙鍵逐實體鍵計數（原版 Key.isDown 逐鍵 OR），
+  // 放開一鍵、另一鍵仍按住不誤釋放；edge 只在 0→1 時 +1。
+  function downCount(k) { return down[k] ? Object.keys(down[k]).length : 0; }
+  function setKey(k, pressed, phys) {
+    var set = down[k] || (down[k] = {});
+    var was = Object.keys(set).length > 0 || !!touchDown[k];
+    if (pressed) set[phys || k] = true; else delete set[phys || k];
+    var now = Object.keys(set).length > 0 || !!touchDown[k];
+    if (pressed && now && !was) edge[k] = (edge[k] || 0) + 1; // 計數佇列防同幀雙擊塌陷
     if (window.PL_AUDIO) PL_AUDIO.init();
   }
   window.addEventListener("keydown", function (e) {
     var k = actionForEvent(e);
-    if (k) { setKey(k, true); e.preventDefault(); }
+    if (k) { setKey(k, true, e.code || ("kc" + e.keyCode)); e.preventDefault(); }
     if (window.PL_GAME && PL_GAME.onKey) PL_GAME.onKey(e.key, true);
   });
   window.addEventListener("keyup", function (e) {
     var k = actionForEvent(e);
-    if (k) { setKey(k, false); e.preventDefault(); }
+    if (k) { setKey(k, false, e.code || ("kc" + e.keyCode)); e.preventDefault(); }
     if (window.PL_GAME && PL_GAME.onKey) PL_GAME.onKey(e.key, false);
   });
   function clearAllKeys() {
@@ -789,7 +795,7 @@
   });
 
   window.PL_INPUT = {
-    isDown: function (k) { return !!(down[k] || touchDown[k]); },
+    isDown: function (k) { return downCount(k) > 0 || !!touchDown[k]; },
     pressed: function (k) { if (edge[k] > 0) { edge[k]--; return true; } return false; },
     peekEdge: function (k) { return edge[k] > 0; },
     clearEdges: function () { edge = {}; },
@@ -800,7 +806,7 @@
       var was = Object.keys(set).length > 0;
       if (pressed) set[src] = true; else delete set[src];
       var now = Object.keys(set).length > 0;
-      if (now && !was) edge[k] = (edge[k] || 0) + 1;
+      if (now && !was && downCount(k) === 0) edge[k] = (edge[k] || 0) + 1;
       touchDown[k] = now;
       if (window.PL_AUDIO) PL_AUDIO.init();
       if (window.PL_GAME && PL_GAME.onTouchKey) PL_GAME.onTouchKey(k, pressed);
