@@ -94,6 +94,20 @@
 <script src="js/data.js"></script>
 <script src="js/game.js"></script>
 <script>
+// r24 B-06：game.js 本身載入失敗/損壞時顯示錯誤，不留空白 canvas；
+// data.js 失敗已由 game.js 設 __loadError，不覆寫其訊息
+(function () {
+  if (window.__xmas || window.__loadError) return;
+  window.__loadError = true; // 進度 finish() 不淡出
+  var lt = document.getElementById('loadText');
+  if (lt) lt.textContent = '遊戲程式載入失敗（js/game.js），請完整解壓後再開啟 index.html';
+  var loading = document.getElementById('loading');
+  if (loading) loading.classList.remove('done');
+  var touch = document.getElementById('touch');
+  if (touch) touch.style.display = 'none';
+})();
+</script>
+<script>
 // 載入提示移除 + 觸控裝置偵測（載入後才接上觸控/旋轉亦生效，audit C154）
 (function () {
   // 載入畫面由上方進度條 script 在圖片全載入後移除
