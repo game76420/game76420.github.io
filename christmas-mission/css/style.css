@@ -136,10 +136,10 @@ button:focus-visible{outline:2px solid #ffd75e;outline-offset:1px}
   body.touch #wrap{display:grid;grid-template-columns:1fr auto 1fr;
     grid-template-rows:minmax(0,1fr)}
   body.touch #stage{grid-column:2;grid-row:1;align-self:center;flex:none;
-    width:min(calc(100vh * 4 / 3),calc(100vw - 332px));
-    width:min(calc(100dvh * 4 / 3),calc(100vw - 332px));
-    height:min(100vh,calc((100vw - 332px) * 3 / 4));
-    height:min(100dvh,calc((100vw - 332px) * 3 / 4))}
+    width:min(calc(100vh * 4 / 3),max(0px,calc(100vw - 332px))); /* r27 C27-132 */
+    width:min(calc(100dvh * 4 / 3),max(0px,calc(100vw - 332px)));
+    height:min(100vh,max(0px,calc((100vw - 332px) * 3 / 4)));
+    height:min(100dvh,max(0px,calc((100vw - 332px) * 3 / 4)))}
   body.touch #game{width:100%;height:100%}
   body.touch #touch{display:contents}
   body.touch #stick{grid-column:1;grid-row:1;align-self:center;justify-self:center;
@@ -164,4 +164,10 @@ button:focus-visible{outline:2px solid #ffd75e;outline-offset:1px}
   body.touch #stick{background:radial-gradient(circle at 50% 50%,rgba(54,54,80,.72) 0 57%,rgba(35,35,54,.72) 58% 100%)}
   body.touch .abtn{background:rgba(42,42,61,.72)}
   body.touch .abtn:active,body.touch .abtn.on{background:rgba(176,48,48,.85)}
+}
+
+/* r27 C C27-122 極短豎版 centerBar 縮小不擠爆操作區 */
+@media (orientation:portrait) and (max-height:300px){
+  body.touch #centerBar{padding-top:0;transform:scale(.72);transform-origin:top center}
+  body.touch .slotbtn{width:32px;height:32px}
 }
