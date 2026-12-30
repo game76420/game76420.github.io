@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#20130d">
+<title>老爹披薩店歷險記</title>
+<link rel="stylesheet" href="css/style.css?v=12">
+</head>
+<body>
+<div id="app">
+  <main id="stage-wrap">
+    <button type="button" id="btn-sound" aria-pressed="true" aria-label="音效開關">音效：開</button>
+    <div id="stage">
+      <canvas id="game" width="550" height="400"></canvas>
+      <div id="loading" role="status" aria-live="polite">
+        <div class="loading-title">載入中.. <span id="loading-pct">0%</span></div>
+        <div class="loading-track"><div id="loading-bar"></div></div>
+        <div id="loading-count">0 / 0</div>
+        <div id="loading-error" hidden></div>
+      </div>
+    </div>
+
+    <!-- 手機觸控操作（使用者指定追加操作方式，與原版鍵盤規則分開揭露）：
+         左側圓形虛擬搖桿只送方向鍵等效訊號（left/right/up/down）到
+         PL_INPUT.setTouch，不做類比傾斜對應；原版走/跑是同方向按住計時
+         （runTimer 計時後才跑），所以搖桿按住方向即照原版計時走→跑。
+         右側動作鈕同樣只轉發到 PL_INPUT.setTouch，不處理遊戲邏輯。
+         桌機（pointer:fine）整區隱藏，鍵盤操作不變。 -->
+    <div id="touch-controls" aria-label="觸控操作">
+      <div id="tc-joy" class="tc-joy" role="application" tabindex="-1"
+           aria-label="圓形虛擬搖桿：拖曳移動／爬梯／蹲下，放開回中">
+        <div id="tc-joy-knob" class="tc-joy-knob" aria-hidden="true"></div>
+      </div>
+
+      <div class="tc-group tc-actions" aria-label="動作">
+        <div class="tc-row">
+          <button type="button" class="tc-btn tc-small" data-key="bonus" tabindex="-1" aria-label="查看獎勵">獎勵<small>金幣</small></button>
+          <button type="button" class="tc-btn tc-act" data-key="throw" tabindex="-1" aria-label="胡椒炸彈（按住蓄勢放開丟出）">炸彈<small>胡椒</small></button>
+        </div>
+        <div class="tc-row">
+          <button type="button" class="tc-btn tc-act" data-key="swing" tabindex="-1" aria-label="揮鏟（按住蓄勢放開揮出）">揮鏟<small>披薩鏟</small></button>
+          <button type="button" class="tc-btn tc-jump" data-key="jump" tabindex="-1" aria-label="跳躍／滑翔">跳躍</button><!-- 第八輪：被起司困住時 game.js 改標「掙脫！」閃爍 -->
+        </div>
+      </div>
+
+      <!-- 暫停：小顆、放右上最不容易誤觸處 -->
+      <button type="button" class="tc-btn tc-pause" data-key="pause" tabindex="-1" aria-label="暫停">❚❚</button>
+    </div>
+  </main>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---- 載入錯誤處理（比照 sleepwalker：在所有資料 script 之前註冊，
+         capture 攔截資源錯誤，失敗寫回 #loading） ---- */
+  function showLoadError(text) {
+    var loading = document.getElementById('loading');
+    var err = document.getElementById('loading-error');
+    if (!loading || !err) return;
+    err.textContent = text;
+    err.hidden = false;
+    loading.style.display = ''; // 確保錯誤看得到（引擎載入完成後會隱藏 loading）
+  }
+  window.addEventListener('error', function (ev) {
+    var t = ev && ev.target;
+    if (t && t !== window && (t.tagName === 'SCRIPT' || t.tagName === 'LINK' || t.tagName === 'IMG')) {
+      var src = t.src || t.href || '';
+      var name = src ? src.split('/').pop() : t.tagName;
+      showLoadError('載入失敗：' + name + '。請確認檔案完整（解壓後再開啟），或重新整理頁面。');
+      return;
+    }
+    // 一般 JS 錯誤：只在載入層還顯示時寫回，避免遊戲進行中被錯誤層蓋住
+    var loading = document.getElementById('loading');
+    if (loading && getComputedStyle(loading).display !== 'none' && ev && ev.message) {
+      showLoadError('載入時發生錯誤：' + ev.message);
+    }
+  }, true);
+  window.addEventListener('unhandledrejection', function (ev) {
+    var loading = document.getElementById('loading');
+    if (loading && getComputedStyle(loading).display !== 'none') {
+      var reason = ev && ev.reason;
+      showLoadError('載入時發生錯誤：' + (reason && reason.message ? reason.message : String(reason)));
+    }
+  });
+
+  /* ---- 鎖右鍵選單與長按選字／iOS 捏合手勢 ---- */
+  document.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+  document.addEventListener('gesturestart', function (ev) { ev.preventDefault(); });
+
+  /* ---- 觸控按鈕轉發：pointer 事件 → PL_INPUT.setTouch(key, pressed)。
+         引擎尚未定義 PL_INPUT 時先排隊到 PL_TOUCH_QUEUE（[key, pressed] 陣列），
+         引擎定義 PL_INPUT 後依序消化佇列。 ---- */
+  function sendTouch(key, pressed) {
+    if (window.PL_INPUT && typeof window.PL_INPUT.setTouch === 'function') {
+      window.PL_INPUT.setTouch(key, pressed);
+    } else {
+      if (!Array.isArray(window.PL_TOUCH_QUEUE)) window.PL_TOUCH_QUEUE = [];
+      window.PL_TOUCH_QUEUE.push([key, pressed]);
+    }
+  }
+
+  var activeByKey = {}; // key -> { pointerId: true }，同鍵多指只送一次狀態變化
+  function setKeyState(key, pointerId, pressed) {
+    var set = activeByKey[key] || (activeByKey[key] = {});
+    var was = Object.keys(set).length > 0;
+    if (pressed) set[pointerId] = true; else delete set[pointerId];
+    var now = Object.keys(set).length > 0;
+    if (was !== now) sendTouch(key, now);
+    return now;
+  }
+
+  var buttons = document.querySelectorAll('#touch-controls [data-key]');
+  Array.prototype.forEach.call(buttons, function (btn) {
+    var key = btn.getAttribute('data-key');
+    function down(ev) {
+      ev.preventDefault();
+      /* pointer capture：手指滑出按鈕範圍仍收到 pointerup，
+         揮鏟/炸彈「按住蓄勢、放開觸發」不會漏放開；多點觸控各指獨立 */
+      try { btn.setPointerCapture(ev.pointerId); } catch (err) {}
+      if (setKeyState(key, ev.pointerId, true)) btn.classList.add('is-pressed');
+    }
+    function up(ev) {
+      ev.preventDefault();
+      if (!setKeyState(key, ev.pointerId, false)) btn.classList.remove('is-pressed');
+    }
+    btn.addEventListener('pointerdown', down);
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('lostpointercapture', up);
+    btn.addEventListener('click', function (ev) { ev.preventDefault(); btn.blur(); });
+  });
+
+  /* ---- 圓形虛擬搖桿（使用者指定追加操作方式，寫法參照 PC原人
+         pc_genjin_html 的 #joy/#joyKnob：圓形底座＋搖桿頭跟手拖曳、
+         位移夾在「底座半徑－搖桿頭半徑」內、放開回中、第二指不劫持）。
+         與 PC原人不同處：本遊戲上/下是爬梯/蹲下（不是跳躍），所以四個
+         方向都送方向鍵；斜向同時送兩鍵（如右上 = right+up，可邊走邊爬）。
+         只送方向鍵等效訊號、不做類比傾斜對應：原版走/跑是同方向按住計時
+         （runTimer>12 後 running、runspeed 6→12），搖桿按住方向即照原版
+         計時。死區：傾斜未達行程 30% 不觸發（遲滯：已觸發後退回 18%
+         以下才放開，防邊界抖動）。快速撥動在 pointerdown/move 當下就同步
+         送出 pressed，沿用 PL_INPUT 的 edge 佇列，短按不丟鍵。 ---- */
+  var joy = document.getElementById('tc-joy');
+  var joyKnob = document.getElementById('tc-joy-knob');
+  var joyPointerId = null;
+  var joyDir = { left: false, right: false, up: false, down: false };
+  var JOY_ON = 0.30, JOY_OFF = 0.18; // 以搖桿頭最大行程為 1 的觸發/放開門檻
+
+  function setJoyDir(key, pressed) {
+    if (joyDir[key] === pressed) return;
+    joyDir[key] = pressed;
+    setKeyState(key, 'joy', pressed);
+  }
+  function joyReset() {
+    joyPointerId = null;
+    ['left', 'right', 'up', 'down'].forEach(function (k) { setJoyDir(k, false); });
+    if (joyKnob) joyKnob.style.transform = '';
+    if (joy) joy.classList.remove('is-active');
+  }
+  function joyUpdate(ev) {
+    var r = joy.getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var knobR = joyKnob.getBoundingClientRect().width / 2;
+    var max = Math.max(10, r.width / 2 - knobR); // 搖桿頭不溢出底座
+    var dx = ev.clientX - cx, dy = ev.clientY - cy;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; } // 拖出範圍夾半徑、方向保持
+    joyKnob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    var nx = dx / max, ny = dy / max;
+    setJoyDir('left', joyDir.left ? nx < -JOY_OFF : nx < -JOY_ON);
+    setJoyDir('right', joyDir.right ? nx > JOY_OFF : nx > JOY_ON);
+    setJoyDir('up', joyDir.up ? ny < -JOY_OFF : ny < -JOY_ON);
+    setJoyDir('down', joyDir.down ? ny > JOY_OFF : ny > JOY_ON);
+  }
+  if (joy && joyKnob) {
+    joy.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault();
+      if (joyPointerId !== null) return; // 第二指不劫持搖桿
+      joyPointerId = ev.pointerId;
+      try { joy.setPointerCapture(ev.pointerId); } catch (err) {}
+      joy.classList.add('is-active');
+      joyUpdate(ev); // 落點偏離中心超過死區立刻送出方向（快速撥動不丟鍵）
+    });
+    joy.addEventListener('pointermove', function (ev) {
+      if (ev.pointerId !== joyPointerId) return;
+      ev.preventDefault();
+      joyUpdate(ev);
+    });
+    function joyEnd(ev) {
+      if (ev.pointerId !== joyPointerId) return;
+      ev.preventDefault();
+      joyReset(); // 放開/取消/失去 capture：方向鍵全放開、搖桿頭回中
+    }
+    joy.addEventListener('pointerup', joyEnd);
+    joy.addEventListener('pointercancel', joyEnd);
+    joy.addEventListener('lostpointercapture', joyEnd);
+  }
+
+  /* 切到背景／視窗失焦時放開全部觸控鍵（含搖桿方向），避免按鍵卡住 */
+  function releaseAll() {
+    joyReset();
+    Array.prototype.forEach.call(buttons, function (btn) {
+      btn.classList.remove('is-pressed');
+    });
+    Object.keys(activeByKey).forEach(function (key) {
+      if (Object.keys(activeByKey[key]).length > 0) {
+        activeByKey[key] = {};
+        sendTouch(key, false);
+      }
+    });
+  }
+  window.addEventListener('blur', releaseAll);
+  /* 觸控裝置備援判定（pointer:fine 的觸控筆電）：首次觸控後顯示觸控區 */
+  window.addEventListener('touchstart', function () {
+    document.body.classList.add('has-touch');
+  }, { passive: true, once: true });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) releaseAll();
+  });
+})();
+</script>
+<!-- 第六輪壓縮版：二進位資料 gzip+base64 內嵌於 data-pack.js，
+     unpack.js 解包後依序載入 audio/engine/game。 -->
+<script src="js/data-pack.js?v=12"></script>
+<script src="js/unpack.js?v=12"></script>
+</body>
+</html>

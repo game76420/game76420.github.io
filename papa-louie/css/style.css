@@ -1,0 +1,394 @@
+/* 《老爹披薩店歷險記》頁面外殼樣式（第七輪：等比放最大、無邊框）
+   使用者指定版面：遊戲本體 550×400 等比放最大、不拉伸，移除邊框/
+   標題列/說明/頁尾，剩餘空間只放控制區或純色底，後續不得改回有框。
+   證據揭露保留在 EVIDENCE/README，不佔遊戲畫面。
+   觸控配置（第三輪：圓形虛擬搖桿為使用者指定追加操作方式，只送方向鍵
+   等效訊號、走跑依原版按住計時；寫法參照 PC原人 pc_genjin_html 圓形搖桿）：
+   - 桌機（pointer:fine）：觸控區整區隱藏，鍵盤操作不變；窄視窗桌機同樣
+     隱藏（驗證手機版面請用 pointer:coarse 模擬）。
+   - 手機橫版（landscape + coarse）：stage 盡量滿高，搖桿左下、動作鈕右下
+     半透明疊畫面，暫停小鈕固定右上。
+   - 手機豎版（portrait + coarse）：主畫面滿寬貼頂，搖桿左下大顆、右側
+     跳躍/揮鏟/炸彈/Bonus 大按鈕，暫停小鈕在觸控區右上並與動作鈕拉開。
+     尺寸全以 vw 比例推導（搖桿 39vw＋動作群最寬列約 45.6vw＋間距/內距），
+     總寬不超過視窗——修第二階段固定比例過寬、豎版右側按鈕被裁約 17px
+     （390 寬量測右緣 407.5px）的問題。 */
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+  font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+  background: #000;
+  color: #fff3d6;
+  min-height: 100vh;
+  min-height: 100dvh;
+  /* 鎖長按選字與 iOS 長按彈出選單 */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  padding: 0;
+}
+
+/* ---------- 舞台（等比放最大、無邊框） ----------
+   寬 = min(100vw, 100dvh×1.375)，550/400=1.375 等比不拉伸；
+   豎版滿寬貼頂、橫版/桌機以高度為準最大置中。 */
+#stage-wrap {
+  position: relative;
+  width: min(100vw, calc(100vh * 1.375));
+  width: min(100vw, calc(100dvh * 1.375));
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+#stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 550 / 400; /* 非遊玩畫面全舞台；遊玩畫面見 body.playing */
+  background: #000; /* 原版 SetBackgroundColor #000000 */
+  border: 0;
+  outline: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  touch-action: none;
+}
+
+#game {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: none;
+  touch-action: none;
+}
+
+/* ---------- 載入層 ---------- */
+#loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(16, 8, 4, .88);
+  color: #fff3d6;
+  text-align: center;
+  padding: 16px;
+  z-index: 5;
+}
+.loading-title { font-size: clamp(16px, 3.4vw, 22px); font-weight: 700; }
+#loading-pct { color: #ffd98a; }
+.loading-track {
+  width: min(72%, 340px);
+  height: 14px;
+  border: 2px solid #a35a2c;
+  border-radius: 999px;
+  background: #2a160b;
+  overflow: hidden;
+}
+#loading-bar {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #d6452c, #f2b33d, #d6452c);
+  background-size: 200% 100%;
+  border-radius: 999px;
+  transition: width .15s ease-out;
+  animation: loading-slide 1.2s linear infinite;
+}
+@keyframes loading-slide {
+  from { background-position: 0% 0; }
+  to { background-position: -200% 0; }
+}
+#loading-count { font-size: 14px; color: #e8cfa5; }
+#loading-error {
+  max-width: 92%;
+  color: #ffb3a0;
+  background: rgba(122, 20, 8, .45);
+  border: 1px solid #d6452c;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ---------- 觸控區（共用） ----------
+   預設隱藏（桌機 pointer:fine 用鍵盤）；只有 pointer:coarse 才顯示。
+   --tc-btn 為動作鈕基準直徑，--tc-jump 為跳躍鍵直徑，--tc-joy 為搖桿
+   底座直徑，各版面調整變數即可。 */
+#touch-controls {
+  --tc-btn: 52px;
+  --tc-jump: 74px;
+  --tc-joy: 140px;
+  position: relative;
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 10px 4px;
+  touch-action: none;
+}
+@media (pointer: coarse) {
+  #touch-controls { display: flex; }
+}
+/* 觸控筆電（pointer:fine）首次觸控後由 index.html 加 has-touch 顯示 */
+body.has-touch #touch-controls { display: flex; }
+
+.tc-group { display: flex; }
+
+/* 圓形虛擬搖桿（追加操作方式，只要排列不要遊戲機外觀）：
+   圓形底座＋十字參考線＋搖桿頭，拖曳跟手、放開回中（邏輯見 index.html）。
+   搖桿頭 42% 底座直徑（比照 PC原人豎版比例），置中靠 left/top 29%。 */
+.tc-joy {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--tc-joy);
+  height: var(--tc-joy);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(84, 44, 22, .55) 0 58%, rgba(52, 28, 14, .72) 60% 100%);
+  border: 2px solid rgba(255, 217, 138, .55);
+  touch-action: none; /* 拖曳不捲動頁面 */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tc-joy::before, .tc-joy::after {
+  content: "";
+  position: absolute;
+  background: rgba(255, 217, 138, .28);
+  pointer-events: none;
+}
+.tc-joy::before { left: 50%; top: 9px; bottom: 9px; width: 1px; }
+.tc-joy::after { top: 50%; left: 9px; right: 9px; height: 1px; }
+.tc-joy-knob {
+  position: absolute;
+  left: 29%;
+  top: 29%;
+  width: 42%;
+  height: 42%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(242, 179, 61, .95), rgba(180, 52, 32, .92) 72%);
+  border: 2px solid rgba(255, 217, 138, .85);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .45);
+  pointer-events: none; /* 觸控一律落在底座上，pointer capture 不被搖桿頭搶走 */
+}
+.tc-joy.is-active { border-color: #ffd98a; }
+
+/* 動作群：上排 Bonus＋炸彈，下排揮鏟＋大跳躍鍵 */
+.tc-actions { flex-direction: column; align-items: flex-end; gap: 8px; }
+.tc-row { display: flex; align-items: center; gap: 10px; }
+
+.tc-btn {
+  flex: 0 0 auto; /* 不被 flex 壓縮變形，尺寸完全由變數決定 */
+  font: inherit;
+  font-weight: 700;
+  color: #fff3d6;
+  background: rgba(84, 44, 22, .72);
+  border: 2px solid rgba(255, 217, 138, .55);
+  border-radius: 50%;
+  width: var(--tc-btn);
+  height: var(--tc-btn);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tc-btn small { font-size: 10px; font-weight: 400; color: #ffd98a; }
+.tc-act {
+  width: calc(var(--tc-btn) * 1.18);
+  height: calc(var(--tc-btn) * 1.18);
+  border-radius: 18px;
+  font-size: calc(var(--tc-btn) * .3);
+}
+.tc-jump {
+  width: var(--tc-jump);
+  height: var(--tc-jump);
+  font-size: calc(var(--tc-jump) * .3);
+  background: rgba(180, 52, 32, .78);
+  border-color: rgba(255, 217, 138, .8);
+}
+.tc-small {
+  width: calc(var(--tc-btn) * 1.05);
+  height: max(44px, calc(var(--tc-btn) * .82)); /* 最小邊44（D12-086） */
+  border-radius: 14px;
+  font-size: calc(var(--tc-btn) * .26);
+}
+/* 暫停：小顆，固定在觸控區右上，遠離動作鈕群 */
+.tc-pause {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px; /* hit區44（D12-084/087） */
+  font-size: 13px;
+  background: rgba(40, 24, 14, .6);
+}
+.tc-btn.is-pressed,
+.tc-btn:active {
+  background: rgba(214, 69, 44, .92);
+  border-color: #ffd98a;
+  transform: scale(.93);
+}
+
+/* 第八輪：被起司困住時跳躍鈕改「掙脫！」閃爍提示（追加適配，
+   標籤由 game.js updateTouchHints 切換，脫困自動恢復） */
+.tc-jump.is-cheese {
+  background: rgba(255, 190, 40, .95);
+  color: #5a3200;
+  border-color: #fff3d6;
+  animation: tc-cheese-flash .45s ease-in-out infinite alternate;
+}
+@keyframes tc-cheese-flash {
+  from { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 190, 40, .0); }
+  to { transform: scale(1.08); box-shadow: 0 0 18px 4px rgba(255, 190, 40, .75); }
+}
+
+/* ---------- 音效開關：小按鈕疊右上角（原版 475,45 等效位置） ---------- */
+#btn-sound {
+  position: fixed;
+  top: calc(6px + env(safe-area-inset-top));
+  right: calc(6px + env(safe-area-inset-right));
+  z-index: 12;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff3d6;
+  background: rgba(40, 24, 14, .55);
+  border: 1px solid rgba(255, 217, 138, .45);
+  border-radius: 999px;
+  padding: 3px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#btn-sound.is-off { opacity: .55; }
+/* 遊玩時下移避開 HUD 上緣條（血量/計數） */
+body.playing #btn-sound { top: calc(40px + env(safe-area-inset-top)); }
+
+/* ---------- 手機豎版：主畫面滿寬貼頂，觸控鈕在下方大按鈕區、無捲軸 ---------- */
+@media (orientation: portrait) {
+  #app { justify-content: flex-start; padding: 0 0 env(safe-area-inset-bottom); }
+
+  /* 豎版：主畫面滿寬貼頂（寬=100vw，高=100vw/1.375），下方控制區 */
+  #stage-wrap { width: 100vw; height: 100%; flex: 1; min-height: 0; }
+
+  #touch-controls {
+    /* 尺寸以 vw 比例推導、總寬必小於視窗（修右側按鈕被裁）：
+       搖桿 39vw ＋ 間距 12px ＋ 動作群最寬列（揮鏟 1.18＋跳躍 1.5 倍
+       --tc-btn=17vw，列內間距 8px ≈ 45.6vw＋8px）＋ 左右內距 20px
+       ≈ 84.6vw＋40px，360 寬時約 345px、390 寬時約 370px，皆有餘裕。
+       dvh 上限避免矮螢幕時觸控區高過可用空間。 */
+    --tc-joy: clamp(112px, min(39vw, 24dvh), 168px);
+    --tc-btn: clamp(44px, min(17vw, 9dvh), 72px);
+    --tc-jump: calc(var(--tc-btn) * 1.5);
+    flex: 1;
+    min-height: 0;
+    align-items: center;
+    padding: 8px calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
+  }
+  .tc-row { gap: 8px; }
+  /* 暫停在觸控區右上（最不容易誤觸處）；動作群下移與暫停鈕拉開距離 */
+  .tc-pause { top: 8px; right: calc(10px + env(safe-area-inset-right)); }
+  .tc-actions { margin-top: 52px; }
+
+}
+
+/* ---------- 手機橫版：stage 盡量滿高，觸控鈕半透明疊在兩側下方 ---------- */
+@media (orientation: landscape) {
+  #app { justify-content: center; }
+
+  /* 橫版：以高度為準等比最大置中，左右剩餘為純色底＋半透明控制 */
+  #stage-wrap { justify-content: center; }
+
+  #touch-controls {
+    --tc-joy: clamp(104px, min(34dvh, 20vw), 160px);
+    --tc-btn: clamp(44px, min(15dvh, 9vw), 64px);
+    --tc-jump: calc(var(--tc-btn) * 1.45);
+    position: fixed;
+    inset: 0;
+    padding: 0;
+    pointer-events: none; /* 只有搖桿/按鈕本身吃觸控，不擋畫面 */
+    z-index: 10;
+  }
+  .tc-btn { pointer-events: auto; background: rgba(60, 32, 18, .45); }
+  .tc-jump { background: rgba(180, 52, 32, .55); }
+  .tc-btn.is-pressed, .tc-btn:active { background: rgba(214, 69, 44, .9); }
+  .tc-joy {
+    pointer-events: auto;
+    background: radial-gradient(circle, rgba(60, 32, 18, .38) 0 58%, rgba(40, 22, 12, .5) 60% 100%);
+    border-color: rgba(255, 217, 138, .45);
+  }
+  .tc-joy-knob { background: radial-gradient(circle at 35% 30%, rgba(242, 179, 61, .8), rgba(180, 52, 32, .78) 72%); }
+
+  .tc-joy {
+    position: absolute;
+    left: calc(10px + env(safe-area-inset-left));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  .tc-actions {
+    position: absolute;
+    right: calc(10px + env(safe-area-inset-right));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  .tc-pause {
+    top: calc(96px + env(safe-area-inset-top)); /* 避開音效鈕不重疊（D12-089） */
+    right: calc(8px + env(safe-area-inset-right));
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ---------- 第九輪：遊玩畫面拿掉原版黑框、416x288 等比滿版 ----------
+   使用者指定追加版面（明知與原版畫面不同），後續不得改回黑框版。
+   豎版滿寬貼頂（390 寬→390x270）、橫版滿高（844x390→563x390）、
+   桌機等比最大（1280x800→1155x800）。非遊玩畫面維持 550x400。 */
+body.playing #stage-wrap {
+  width: min(100vw, calc(100vh * 1.444444));
+  width: min(100vw, calc(100dvh * 1.444444));
+}
+body.playing #stage { aspect-ratio: 416 / 288; }
+@media (orientation: portrait) {
+  body.playing #stage-wrap { width: 100vw; }
+}
+@media (orientation: landscape) {
+  body.playing .tc-pause { top: calc(96px + env(safe-area-inset-top)); }
+}
+
+/* 第十一輪：豎版 safe-area（D11-105） */
+@media (orientation: portrait) {
+  #app { padding-top: env(safe-area-inset-top); }
+  .tc-pause, #btn-sound { min-width: 44px; min-height: 44px; } /* 死選擇器修正（D12-084） */
+  /* 豎版遊玩音效鈕半透明縮小不遮告示/金幣（D12-090） */
+  body.playing #btn-sound { opacity: .8; font-size: 11px; padding: 2px 7px;
+    top: calc(100vw * 0.6923 + 8px); left: 6px; right: auto; } /* 移出舞台不遮告示（D12-090） */
+}
+/* 矮橫版觸控鈕縮小半透明，圓形搖桿排列不變（死選擇器修正 D12-085） */
+@media (orientation: landscape) and (max-height: 500px) {
+  #touch-controls .tc-btn { opacity: 0.82; }
+  #tc-joy { width: 104px; height: 104px; }
+  #btn-sound { min-height: 44px; } /* 橫版 hit區44（D12-088） */
+}
