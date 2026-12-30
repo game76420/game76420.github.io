@@ -274,7 +274,7 @@ function drawLobby(){
   });
   text('玩家',446,150,14,'#dff8ff','left',true);
   text('金錢 $'+money,446,172,14,'#ffe95e','left',true);
-  text('點房間或 CREATE ROOM 進入準備室',210,354,14,'#06324f','center',true); // UI-C23深字對亮青底
+  text('點房間或「建立房間」進入準備室',210,354,14,'#06324f','center',true); // UI-C23深字對亮青底
   text('單機版無伺服器：房名即 AI 難易度，進哪間決定難度；對手皆 AI 機器人',210,332,13,'#a33','center',true); // 第十四輪房間難易度揭露
   if(screenMsg)text(screenMsg,210,380,13,'#06324f','center',true);
   if(createOpen){ctx.fillStyle='rgba(0,10,30,.45)';ctx.fillRect(0,0,W,H);img('create_room',129,150,382,170,true);text('單機版：點 2/4/6/8 設定人數（自建房＝普通難度 AI）',320,336,12,'#ffe95e','center',true);} // UI-C17遮罩+人數鈕
@@ -282,6 +282,12 @@ function drawLobby(){
 let createOpen=false;let shopFrom='room'; // 第八輪：商店 EXIT 回來源頁（大廳/準備室）
 function drawShop(){
   img('shop',0,0,640,480,true);
+  // 第十八輪商店繁中：覆蓋背景圖內英文（ITEM SHOP/MONEY/EXIT），原版版面座標不動
+  {const g=ctx.createLinearGradient(0,80,180,80);g.addColorStop(0,'#e8b7c4');g.addColorStop(1,'#f2a97e');ctx.fillStyle=g;ctx.fillRect(6,80,150,24);}
+  text('道具商店',20,92,16,'#123a5e','left',true);
+  box(494,60,64,16,'#d84a4a');text('金錢',498,68,12,'#ffe95e','left',true); // MONEY 圖字實測 x498-557 y64-71
+  {const g=ctx.createLinearGradient(0,450,0,474);g.addColorStop(0,'#9aa4ac');g.addColorStop(1,'#c9d1d6');ctx.fillStyle=g;ctx.fillRect(556,450,76,24);}
+  text('離開',594,462,15,'#123a5e','center',true);
   box(560,54,68,26,'rgba(0,20,40,.55)');text('$'+money,625,67,money>=100000?14:16,'#ffe95e','right',true); // UI-C12深底+6位縮字
   // 上排攻擊(0-8) 下排防禦/輔助(9-17)，各顯示4張
   for(let row=0;row<2;row++){
@@ -289,6 +295,9 @@ function drawShop(){
     for(let c=0;c<4;c++){
       const it=ids[(shopScroll[row]+c)%9],x=42+c*140,y=row===0?121:247; // 卡底貼白條頂（推定）
       img('item'+String(it.id-1).padStart(2,'0')+'_card',x,y,120,67);
+      // 第十八輪：卡片白條英文名覆蓋繁中名（圖示/價格不動）
+      {const g=ctx.createLinearGradient(0,y+54,0,y+67);g.addColorStop(0,'#ffffff');g.addColorStop(1,'#d5dade');ctx.fillStyle=g;ctx.fillRect(x,y+54,120,13);}
+      text(it.zh,x+60,y+60.5,11,'#1c3d5a','center',true);
       if(carry.includes(it.id))box(x,y,120,67,'rgba(255,220,0,.28)','#ffe95e');
     }
   }
@@ -316,7 +325,7 @@ function drawRoom(){
     const hs=chipW>50?32:24;
     if(sl.type>=0)img('head'+String(sl.type).padStart(2,'0'),x+2,y+1,hs,hs);else img('portrait12',x+2,y+1,hs,hs);
     text(sl.ai?'AI':'玩家',x+chipW-9,y+11,10,i===selSlot?'#331f00':'#fff','center',true);
-    text(sl.type<0?'隨機':'NO.'+(sl.type+1),x+chipW/2,y+27,9,i===selSlot?'#331f00':'#bfe9ff','center');
+    text(sl.type<0?'隨機':'編號'+(sl.type+1),x+chipW/2,y+27,9,i===selSlot?'#331f00':'#bfe9ff','center');
   });
   // 右側 13 格選艇
   for(let i=0;i<13;i++){
@@ -325,7 +334,7 @@ function drawRoom(){
     if(slots[selSlot].type===i||(i===12&&slots[selSlot].type<0))box(gx,gy,57,49,'rgba(255,220,0,.25)','#ffe95e');
   }
   if(slots[selSlot].type>=0)abilityBars(slots[selSlot].type,548,387);
-  box(20,444,260,20,'rgba(0,20,40,.8)');text(slots[selSlot].type<0?'隨機（開戰抽，含隱藏艇低機率）':SUB_NAMES[slots[selSlot].type]+'（NO.'+(slots[selSlot].type+1)+'）',150,454,12,'#ffe95e','center',true); // UI-C04艇名移黑條不壓艇身
+  box(20,444,260,20,'rgba(0,20,40,.8)');text(slots[selSlot].type<0?'隨機（開戰抽，含隱藏艇低機率）':SUB_NAMES[slots[selSlot].type]+'（編號'+(slots[selSlot].type+1)+'）',150,454,12,'#ffe95e','center',true); // UI-C04艇名移黑條不壓艇身
   // 地圖縮圖
   img('mapthumb'+mapSel,286,368,100,92);
   if(!itemMode)box(338,304,46,24,'rgba(255,220,0,.35)','#ffe95e');else box(288,304,47,24,'rgba(255,220,0,.35)','#ffe95e');
@@ -338,7 +347,7 @@ function drawRoom(){
   btn(8,314,78,30,'AI難度：'+['簡單','普通','困難'][clamp(aiLevel|0,0,2)],false,11); // 第十四輪：只顯示不切換（房間決定）
   btn(90,314,78,30,'換地圖',false,11); // UI-C05字入鈕
   btn(172,314,78,30,itemMode?'道具戰':'無道具戰',false,11); // UI-C05字入鈕
-  btn(70,342,160,28,roomMsg||'▶ READY 開始對戰',!roomMsg,13); // 第八輪：畫面內開始文字改按鈕框＋熱區（原只有文字、點了沒反應，真機回報）
+  btn(70,342,160,28,roomMsg||'▶ 開始對戰',!roomMsg,13); // 第八輪：畫面內開始文字改按鈕框＋熱區（原只有文字、點了沒反應，真機回報）
   text('金錢 $'+money+'　攜帶道具 '+carry.length+'/4',150,378,12,'#dff8ff','center');
   if(sl.type>=0)sheet('sub'+String(sl.type).padStart(2,'0')+'_idle',Math.floor(frame/6),72,55,114,388,72,55,false);
   else img('portrait12',118,388,64,54);
@@ -615,7 +624,7 @@ function useItem(p,idx){
     case 18:p.teleport=true;p.shots=Math.min(p.shots||0,1);break; // TELEPORT發射次數封頂1（證實）
   }
   if(!p.ai&&p.shots<=0)b.autoEndT=4; // 第十六輪B-02：射後用道具視為操作，閒置重計4秒（非永久取消）
-  b.msg=p.name+' 使用 '+ITEMS[id-1].name;
+  b.msg=p.name+' 使用 '+ITEMS[id-1].zh;
   p.turnExtra=(p.turnExtra||0)+ITEM_DELAY_TW[id-1]; // 台版罰時 cs（證實）
   return true;
 }
@@ -987,7 +996,7 @@ function updateBattle(dt){
       if(checkOver())return;
       const p=b.current;
       if(p&&!p.alive){endTurn(true);} // 第十六輪B-10：當前艇已沉直接交棒，不閃一幀死者aim
-      else if(p&&p.shots>0&&b.timer>0){b.phase='aim';b.msg='第'+b.turnCount+'回合・'+p.name+' 連續發射第'+((p.turnShots||1)+1)+'發！（DOUBLE）'; // B21逾時不連射；第十七輪明標同回合第2發來源
+      else if(p&&p.shots>0&&b.timer>0){b.phase='aim';b.msg='第'+b.turnCount+'回合・'+p.name+' 連續發射第'+((p.turnShots||1)+1)+'發！（連射道具）'; // B21逾時不連射；第十七輪明標同回合第2發來源
         if(p.ai)aiAct(p);
       }else if(p&&!p.ai&&b.skipQueued){b.skipQueued=false;endTurn(true);} // 第十輪排隊交棒（第十六輪改在連續發射之後）
       else if(p&&p.ai)endTurn(true); // 第九輪：boom 交棒須 force，否則被守衛擋下永遠卡住
@@ -1156,16 +1165,16 @@ function onClick(x,y){
       for(let c=0;c<4;c++){
         const it=ITEMS[row*9+(shopScroll[row]+c)%9];
         if(hit(x,y,42+c*140,row?247:121,120,67,6,8)){ // 左緣不侵箭頭熱區
-          if(carry.includes(it.id))shopMsg='已攜帶 '+it.name;
+          if(carry.includes(it.id))shopMsg='已攜帶 '+it.zh;
           else if(carry.length>=4)shopMsg='攜帶已滿 4 個';
           else if(money<it.price)shopMsg='金錢不足';
-          else{money-=it.price;carry.push(it.id);shopMsg='購買 '+it.name+'：'+it.desc+(it.id===12?'（單機版無電擊狀態，此道具無效果）':'');saveMeta();sfx(63);} // 第八輪 B08 明標
+          else{money-=it.price;carry.push(it.id);shopMsg='購買 '+it.zh+'：'+it.desc+(it.id===12?'（單機版無電擊狀態，此道具無效果）':'');saveMeta();sfx(63);} // 第八輪 B08 明標
           return;
         }
       }
     }
     for(let i=0;i<carry.length;i++)if(hit(x,y,10+i*61,403,53,44,4,9)){
-      const id=carry.splice(i,1)[0];money+=ITEMS[id-1].price;shopMsg='退回 '+ITEMS[id-1].name;saveMeta();return;
+      const id=carry.splice(i,1)[0];money+=ITEMS[id-1].price;shopMsg='退回 '+ITEMS[id-1].zh;saveMeta();return;
     }
     return;
   }
@@ -1450,12 +1459,12 @@ function pageDefs(){
     const defs=[];
     for(let row=0;row<2;row++)for(let c=0;c<4;c++){
       const it=ITEMS[row*9+(shopScroll[row]+c)%9];
-      defs.push(D(it.name+'<small>$'+it.price+(carry.includes(it.id)?'・已攜帶':'')+'</small>',
+      defs.push(D(it.zh+'<small>售價 $'+it.price+(carry.includes(it.id)?'・已攜帶':'')+'</small>',
         C(42+c*140+60,(row?247:121)+33),{selected:carry.includes(it.id)}));
     }
     defs.push(D('上排 ◀',C(18,164)),D('上排 ▶',C(622,164)),
               D('下排 ◀',C(18,290)),D('下排 ▶',C(622,290)));
-    carry.forEach((id,i)=>defs.push(D('退回 '+ITEMS[id-1].name,C(36+i*61,425))));
+    carry.forEach((id,i)=>defs.push(D('退回 '+ITEMS[id-1].zh,C(36+i*61,425))));
     defs.push(D((shopFrom==='lobby'?'回大廳':'回準備室')+'<small>攜帶 '+carry.length+'/4・金錢 $'+money+'</small>',C(580,459),{wide:1,primary:1}));
     return defs;
   }
@@ -1465,15 +1474,15 @@ function pageDefs(){
       selSlot=idx[(idx.indexOf(selSlot)+d+idx.length)%idx.length];};
     const cycType=d=>()=>{let t=sl.type+d;if(t>11)t=-1;if(t<-1)t=11;sl.type=t;};
     return [
-      D('▶ 開始對戰 READY',C(67,93),{wide:1,primary:1}),
+      D('▶ 開始對戰',C(67,93),{wide:1,primary:1}),
       D('道具商店',C(556,93)),D('返回大廳',C(580,459)),
       D('◀ 選人',cycSlot(-1)),D('選人 ▶<small>'+sl.name+'・'+TEAM_NAME[sl.team]+'</small>',cycSlot(1)),
-      D('◀ 換艇',cycType(-1)),D('換艇 ▶<small>'+(sl.type<0?'隨機':'NO.'+(sl.type+1))+'</small>',cycType(1)),
+      D('◀ 換艇',cycType(-1)),D('換艇 ▶<small>'+(sl.type<0?'隨機':'編號'+(sl.type+1))+'</small>',cycType(1)),
       D('隊伍：'+TEAM_NAME[sl.team],C(129,291)),
       D(selSlot===0?'玩家（你）':'對手：AI 機器人',C(211,291)),
       D('人數 '+on.length+'（增減）',C(47,291)),
       D('AI 難度：'+['簡單','普通','困難'][clamp(aiLevel|0,0,2)]+'<small>由大廳房間決定</small>',C(47,329)),
-      D('換地圖<small>'+(mapSel===0?'隨機':MAPS[mapSel-1].name)+'</small>',C(129,329)),
+      D('換地圖<small>'+(mapSel===0?'隨機':MAPS[mapSel-1].zh)+'</small>',C(129,329)),
       D(itemMode?'道具戰':'無道具戰',C(211,329))];
   }
   if(screen==='result')return [
