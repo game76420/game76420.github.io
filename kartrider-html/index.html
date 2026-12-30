@@ -912,6 +912,33 @@
     body.krMob .tpStickWrap{width:min(30vh,124px,
       max(88px,calc((100vw - 133.34vh)/2 + 36px)))}
     body.krMob .tpSmall button{height:36px;font-size:14px}}
+  /* MOB31 搖桿真機修復+倒車鈕【使用者指定追加，非原版】：
+     (a) 整個觸控層 touch-action:none，瀏覽器不搶手勢
+     (scroll/下拉刷新)致 pointercancel/touchcancel 殺搖桿；
+     (b) 搖桿命中區外擴 16px(::before 透明)，拇指落點偏出
+     圓外/壓在 caption 上也算搖桿指，不再整段拖曳失效；
+     (c) 右組改 4 列 grid：道具/氮氣、甩尾/加速(跨3列)、
+     煞車/加速、倒車/加速，完整名稱、間距一致；
+     煞車=只減速到停、倒車=向後行駛(見 stepPhysics MOB31)。 */
+  body.krMob #touchPad,body.krMob #touchPad .tpStickWrap,
+  body.krMob #touchPad .tpStick,body.krMob #touchPad .tpStickCap,
+  body.krMob #touchPad .tpBtns,body.krMob #touchPad .tpSmall{
+    touch-action:none}
+  body.krMob .tpStick::before{display:block;inset:-16px;
+    border-radius:50%;background:transparent;pointer-events:auto}
+  body.krMob #touchPad .tpBtns{
+    grid-template-areas:'item nitro' 'drift accel'
+      'brake accel' 'reverse accel'}
+  body.krMob .tpBtns .tpReverse{grid-area:reverse;
+    background:rgba(150,90,10,.55)}
+  @media (orientation:portrait){
+    body.krMob .tpBtns{grid-template-rows:
+      repeat(4,clamp(36px,11.5vw,48px))}}
+  @media (orientation:landscape){
+    body.krMob .tpBtns{grid-template-rows:
+      repeat(4,clamp(32px,10.5vh,44px))}}
+  body:not(.krMob) #touchPad .tpBtns{flex-wrap:wrap;
+    justify-content:flex-end}
   /* R23-36 觸控 sticky hover 停用 */
   @media (hover:none){
     .mmBtn:not(:disabled):hover img.mmIcon{transform:translateX(-50%)}
@@ -1452,7 +1479,7 @@
 <div id="hudBest"><span class="segMin" id="btMin">--</span><span class="segSec" id="btSec">--</span><span class="segMil" id="btMil">--</span></div><div id="count"></div><div id="toast"></div></div></div>
 
 <div id="obscure"></div><div id="boostBlurFx"></div>
-<div id="touchPad" aria-label="手機觸控操作（追加設計，非原版）"><div class="tpStickWrap"><div class="tpStick" id="tpStick" role="slider" tabindex="-1" aria-orientation="horizontal" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" aria-label="圓形虛擬搖桿：左右轉向"><!-- UI30-15 --><div class="tpStickKnob" id="tpStickKnob"></div></div><div class="tpStickCap">左右轉向</div></div><button class="tpExit" id="tpExitBtn" tabindex="-1" aria-label="退出比賽">退出比賽</button><div class="tpBtns"><button class="tpItem" data-k="ControlLeft" tabindex="-1" aria-label="道具">道具</button><button class="tpNitro" data-k="Space" tabindex="-1" aria-label="氮氣">氮氣</button><button class="tpDrift" data-k="ShiftLeft" tabindex="-1" aria-label="甩尾">甩尾</button><button class="tpAccel" data-k="ArrowUp" tabindex="-1" aria-label="加速">加速</button><button class="tpBrake" data-k="ArrowDown" tabindex="-1" aria-label="煞車">煞車</button></div><div class="tpSmall"><button class="tpSteer" data-k="ArrowLeft" tabindex="-1" aria-label="左轉">◀</button><button class="tpSteer" data-k="ArrowRight" tabindex="-1" aria-label="右轉">▶</button><!-- R23-14 Tab 不落入駕駛鈕【HTML適配】 --><button data-k="AltLeft" tabindex="-1" aria-label="道具換位">道具換位</button><button data-k="KeyZ" tabindex="-1" aria-label="重抽道具">重抽道具</button><button data-k="KeyR" tabindex="-1" aria-label="復位">復位</button></div></div> <!-- MOB25 手機排列【追加設計，非原版】；鍵位沿用 D20-32/UI21-06 -->
+<div id="touchPad" aria-label="手機觸控操作（追加設計，非原版）"><div class="tpStickWrap"><div class="tpStick" id="tpStick" role="slider" tabindex="-1" aria-orientation="horizontal" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" aria-label="圓形虛擬搖桿：左右轉向"><!-- UI30-15 --><div class="tpStickKnob" id="tpStickKnob"></div></div><div class="tpStickCap">左右轉向</div></div><button class="tpExit" id="tpExitBtn" tabindex="-1" aria-label="退出比賽">退出比賽</button><div class="tpBtns"><button class="tpItem" data-k="ControlLeft" tabindex="-1" aria-label="道具">道具</button><button class="tpNitro" data-k="Space" tabindex="-1" aria-label="氮氣">氮氣</button><button class="tpDrift" data-k="ShiftLeft" tabindex="-1" aria-label="甩尾">甩尾</button><button class="tpAccel" data-k="ArrowUp" tabindex="-1" aria-label="加速">加速</button><button class="tpBrake" data-k="KrBrake31" tabindex="-1" aria-label="煞車">煞車</button><button class="tpReverse" data-k="KrReverse31" tabindex="-1" aria-label="倒車">倒車</button></div><div class="tpSmall"><button class="tpSteer" data-k="ArrowLeft" tabindex="-1" aria-label="左轉">◀</button><button class="tpSteer" data-k="ArrowRight" tabindex="-1" aria-label="右轉">▶</button><!-- R23-14 Tab 不落入駕駛鈕【HTML適配】 --><button data-k="AltLeft" tabindex="-1" aria-label="道具換位">道具換位</button><button data-k="KeyZ" tabindex="-1" aria-label="重抽道具">重抽道具</button><button data-k="KeyR" tabindex="-1" aria-label="復位">復位</button></div></div> <!-- MOB25 手機排列【追加設計，非原版】；鍵位沿用 D20-32/UI21-06 -->
 <div id="result"><div class="panel stage" id="resultStage"> <!-- B16-04 全屏 800x600 -->
   <div id="whitePlane" style="display:none;position:absolute;left:0;top:0;width:800px;height:600px;background:rgba(255,255,255,.157) /* UI24-55 ARGB alpha40白 */"></div>
   <div id="bonusIconPos" style="display:none;position:absolute;left:690px;top:500px;width:100px;height:95px"></div>
@@ -1881,12 +1908,27 @@ var KRCollision = (function () {
        但有 kap 的賽道；無 kap 賽道 build 本就無法載入）：
        走廊寬度 W 由賽道幾何推導——path0 每 5 點沿法線量測
        首牆/road 結束距離（上限 48），取兩側較小值為半寬證據，
-       ±4 樣本中位數 +8 後鉗制 [23,34]（下限保出生格 lat7.5+
-       車徑與 AI 線寬，上限防開出世界）；走廊點取全部 kap 路徑
+       ±4 樣本中位數 +8 後鉗制 [23,34]；走廊點取全部 kap 路徑
        聯集（捷徑/替代線不被 path0 走廊擋住），W 依路徑進度
        比例對應 path0 寬度剖面。resolveCollision 每子步把車心
        鉗回最近走廊點 W 內並移除外向速度（切向滑動同撞牆），
-       高速/斜角/倒車/落地皆同一鉗制，無牆段可穿。 */
+       高速/斜角/倒車/落地皆同一鉗制，無牆段可穿。
+       COL31 使用者實測沙漠仍開到外面（車在沙地建築下、速度0、
+       車體貼鏡頭）：根因一，W 下限23/中位24 遠大於路寬證據
+       （desert_I04 edge 兩側較小值中位8、I03/I05 中位8-12，
+       邊界落在首牆之後比例 I04 78%/I05 77%/I03 68%），車合法
+       開進建築/沙地區域不算逃逸、鉗制永不觸發。改 W=
+       clamp(min(±4樣本p25+3, 本地edge+8),14,24)【推測門檻】：
+       沙漠 W 中位14-15（修前23-24）、邊界在牆後比例降至
+       約49-52%（實牆仍由 pushOut 擋，缺口處邊界貼近牆線）；
+       下限14 保出生格 lat7.5+車徑3 與切彎餘裕，上限24 防
+       寬闊段開出地形。根因二，_clampCorridor 3x3 格搜尋在
+       車離走廊點 >約32（格對齊）、被傳送/擠出遠處、或 y 差
+       >14 全點被濾掉時找不到走廊點而不鉗制（合成直線案
+       逃逸至183-352、tele100/y+20 同）；改擴環搜尋+y 失效
+       後備（見 _clampCorridor31）。根因三，kap 間隔最大約
+       33、走廊點每2點取樣間隔可達約60，邊界扇貝缺口；走廊
+       點插值至間隔<=12。證據 phase31_research/sliceB_clipping.md。 */
     var corridor30 = null;
     if (paths && paths.length && paths[0].length > 8) {
       var _p030 = paths[0], _n030 = _p030.length;
@@ -1925,28 +1967,45 @@ var KRCollision = (function () {
           _win30.push(_edge30[(_k30 + _o30 + _edge30.length) %
                               _edge30.length]);
         _win30.sort(function (a, b) { return a - b; });
-        var _w30 = _win30[4] + 8; /* 中位數+8【推測門檻】 */
-        _wSamp30.push(_w30 < 23 ? 23 : (_w30 > 34 ? 34 : _w30));
+        /* COL31 W 收緊（見上）：p25+3 與本地 edge+8 取小，
+           鉗制 [14,24]【推測門檻】 */
+        var _w30 = Math.min(_win30[2] + 3, _edge30[_k30] + 8);
+        _wSamp30.push(_w30 < 14 ? 14 : (_w30 > 24 ? 24 : _w30));
       }
       var _pts30 = [], _grid30 = {}, _wMin30 = 1e9, _wMax30 = 0;
       for (var _pi30 = 0; _pi30 < paths.length; _pi30++) {
         var _path30 = paths[_pi30];
         for (var _j30 = 0; _j30 < _path30.length; _j30 += 2) {
-          var _frac30 = _path30.length > 1
-            ? _j30 / (_path30.length - 1) : 0;
-          var _pos30 = _frac30 * (_wSamp30.length - 1);
-          var _lo30 = Math.floor(_pos30);
-          var _hi30 = Math.min(_lo30 + 1, _wSamp30.length - 1);
-          var _wv30 = _wSamp30[_lo30] +
-            (_wSamp30[_hi30] - _wSamp30[_lo30]) * (_pos30 - _lo30);
-          var _pt30 = { x: _path30[_j30].x, z: _path30[_j30].z,
-                        y: _path30[_j30].y, w: _wv30 };
-          if (_wv30 < _wMin30) _wMin30 = _wv30;
-          if (_wv30 > _wMax30) _wMax30 = _wv30;
-          var _key30 = gridKey(Math.floor(_pt30.x * 0.03125),
-                               Math.floor(_pt30.z * 0.03125));
-          (_grid30[_key30] = _grid30[_key30] || []).push(_pts30.length);
-          _pts30.push(_pt30);
+          /* COL31 走廊點插值：與下一取樣點間隔>12 時等分插入
+             （kap 間隔最大約33、每2點間隔可達約60，邊界缺口） */
+          var _jn30 = (_j30 + 2) % _path30.length;
+          var _gdx31 = _path30[_jn30].x - _path30[_j30].x;
+          var _gdz31 = _path30[_jn30].z - _path30[_j30].z;
+          var _gap31 = Math.sqrt(_gdx31 * _gdx31 + _gdz31 * _gdz31);
+          var _sub31 = _gap31 > 12 ? Math.ceil(_gap31 / 12) : 1;
+          for (var _s31 = 0; _s31 < _sub31; _s31++) {
+            var _f31 = _s31 / _sub31;
+            var _jj31 = _j30 + 2 * _f31;
+            var _frac30 = _path30.length > 1
+              ? _jj31 / (_path30.length - 1) : 0;
+            var _pos30 = _frac30 * (_wSamp30.length - 1);
+            var _lo30 = Math.floor(_pos30);
+            var _hi30 = Math.min(_lo30 + 1, _wSamp30.length - 1);
+            var _wv30 = _wSamp30[_lo30] +
+              (_wSamp30[_hi30] - _wSamp30[_lo30]) * (_pos30 - _lo30);
+            var _pt30 = {
+              x: _path30[_j30].x + _gdx31 * _f31,
+              z: _path30[_j30].z + _gdz31 * _f31,
+              y: _path30[_j30].y +
+                 (_path30[_jn30].y - _path30[_j30].y) * _f31,
+              w: _wv30 };
+            if (_wv30 < _wMin30) _wMin30 = _wv30;
+            if (_wv30 > _wMax30) _wMax30 = _wv30;
+            var _key30 = gridKey(Math.floor(_pt30.x * 0.03125),
+                                 Math.floor(_pt30.z * 0.03125));
+            (_grid30[_key30] = _grid30[_key30] || []).push(_pts30.length);
+            _pts30.push(_pt30);
+          }
         }
       }
       corridor30 = { pts: _pts30, grid: _grid30,
@@ -2138,28 +2197,57 @@ var KRCollision = (function () {
     }
     return best;
   }
-  /* COL30 走廊鉗制：找最近 kap 走廊點（3x3 格、|y差|<=14 同
-     hasRoad 口徑，橋上/橋下不互相鉗制），車心超出該點 W 時
-     拉回 W 邊界；回傳池化物件，clamped 時 nx/nz 為外向法線 */
+  /* COL30 走廊鉗制；COL31 搜尋修正：修前只查 3x3 格（CELL=32），
+     車離最近走廊點 >約32 且格對齊、被傳送/擠壓到遠處、或
+     |y差|>14 把附近點全濾掉時找不到點而不鉗制，之後越開越遠
+     永不回鉗（合成案逃逸183-352、tele50/100 與 y+20 實測）。
+     改擴環搜尋：先 3x3（常態駕駛 dist<=32 時最近點必在其中，
+     效能不變），最近點距離大於已搜方形邊界距離或找不到時
+     逐環擴大至 8 環（256 單位）保證找到真最近點；y 帶內仍
+     無點時忽略 y 全點掃描後備（合法車恆有同層 kap 點在近處，
+     此後備只在已逃逸/傳送/y 層錯位時觸發，不影響橋上橋下
+     正常鉗制）。車心超出最近點 W 時拉回 W 邊界；回傳池化
+     物件，clamped 時 nx/nz 為外向法線 */
   var _corrOut30 = { x: 0, z: 0, nx: 0, nz: 0, clamped: false };
-  function _clampCorridor30(col, x, z, y) {
+  function _clampCorridor31(col, x, z, y) {
     _corrOut30.x = x; _corrOut30.z = z; _corrOut30.clamped = false;
     var corr = col.corridor;
-    if (!corr) return _corrOut30;
+    if (!corr || !corr.pts.length) return _corrOut30;
     var _cx30 = Math.floor(x * 0.03125);
     var _cz30 = Math.floor(z * 0.03125);
     var _best30 = null, _bestD230 = Infinity;
     var _hasY30 = y !== undefined && y !== null && isFinite(y);
-    for (var _gx30 = _cx30 - 1; _gx30 <= _cx30 + 1; _gx30++)
-    for (var _gz30 = _cz30 - 1; _gz30 <= _cz30 + 1; _gz30++) {
-      var _list30 = corr.grid[gridKey(_gx30, _gz30)];
-      if (!_list30) continue;
-      for (var _n30 = 0; _n30 < _list30.length; _n30++) {
-        var _pt30 = corr.pts[_list30[_n30]];
-        if (_hasY30 && Math.abs(_pt30.y - y) > 14) continue;
-        var _ddx30 = x - _pt30.x, _ddz30 = z - _pt30.z;
-        var _dd230 = _ddx30 * _ddx30 + _ddz30 * _ddz30;
-        if (_dd230 < _bestD230) { _bestD230 = _dd230; _best30 = _pt30; }
+    for (var _ring31 = 1; _ring31 <= 8; _ring31++) {
+      for (var _gx30 = _cx30 - _ring31; _gx30 <= _cx30 + _ring31; _gx30++)
+      for (var _gz30 = _cz30 - _ring31; _gz30 <= _cz30 + _ring31; _gz30++) {
+        if (_ring31 > 1 &&
+            Math.abs(_gx30 - _cx30) !== _ring31 &&
+            Math.abs(_gz30 - _cz30) !== _ring31) continue;
+        var _list30 = corr.grid[gridKey(_gx30, _gz30)];
+        if (!_list30) continue;
+        for (var _n30 = 0; _n30 < _list30.length; _n30++) {
+          var _pt30 = corr.pts[_list30[_n30]];
+          if (_hasY30 && Math.abs(_pt30.y - y) > 14) continue;
+          var _ddx30 = x - _pt30.x, _ddz30 = z - _pt30.z;
+          var _dd230 = _ddx30 * _ddx30 + _ddz30 * _ddz30;
+          if (_dd230 < _bestD230) { _bestD230 = _dd230; _best30 = _pt30; }
+        }
+      }
+      if (_best30) {
+        /* 已搜方形外最近可能點距離下限；best 不大於它即真最近 */
+        var _edge31 = Math.min(
+          x - (_cx30 - _ring31) * 32, (_cx30 + _ring31 + 1) * 32 - x,
+          z - (_cz30 - _ring31) * 32, (_cz30 + _ring31 + 1) * 32 - z);
+        if (_bestD230 <= _edge31 * _edge31) break;
+      }
+    }
+    if (!_best30) {
+      /* COL31 y 失效/遠傳送後備：忽略 y 全點掃描（僅逃逸時） */
+      for (var _ai31 = 0; _ai31 < corr.pts.length; _ai31++) {
+        var _ap31 = corr.pts[_ai31];
+        var _adx31 = x - _ap31.x, _adz31 = z - _ap31.z;
+        var _ad231 = _adx31 * _adx31 + _adz31 * _adz31;
+        if (_ad231 < _bestD230) { _bestD230 = _ad231; _best30 = _ap31; }
       }
     }
     if (!_best30) return _corrOut30;
@@ -2298,7 +2386,7 @@ var KRCollision = (function () {
        移除、切向保留滑動，impact 供撞牆音效/震動 */
     if (col.corridor) {
       for (var _ci30 = 0; _ci30 < 2; _ci30++) {
-        var _cl30 = _clampCorridor30(col, cx, cz, y);
+        var _cl30 = _clampCorridor31(col, cx, cz, y);
         if (!_cl30.clamped) break;
         cx = _cl30.x; cz = _cl30.z;
         var _vn30 = s.vx * _cl30.nx + s.vz * _cl30.nz;
@@ -2549,6 +2637,10 @@ var KRLogic = (function () {
     /* PF28 P28-11 input/被控旗標區域化（子步內 input 與
        trap/spin/lift 不被本函式改寫，逐次屬性鏈改區域變數） */
     var _inUp28 = input.up, _inDown28 = input.down;
+    /* MOB31 手機追加：煞車(只減速到停，永不倒退)與倒車
+       (減速後向後行駛)分開；鍵盤 ArrowDown=input.down
+       維持原合併語意，AI 未設此二欄=行為不變。 */
+    var _inBrake31 = input.brake, _inRev31 = input.reverse;
     var _inDrift28 = input.drift, _inBoost28 = input.boost;
     var _trap28 = s.trapT > 0, _spin28 = s.spinT > 0;
     var _lift28 = s.liftT > 0;
@@ -2575,7 +2667,8 @@ var KRLogic = (function () {
       ? (_sfRaw28 < PHYS_GUESS.lowSpeedSteerFloor
           ? PHYS_GUESS.lowSpeedSteerFloor
           : (_sfRaw28 > 1 ? 1 : _sfRaw28)) /* PF28 P28-12b */
-      : ((_inUp28 || _inDown28) ? PHYS_GUESS.lowSpeedSteerFloor : 0);
+      : ((_inUp28 || _inDown28 || _inRev31 || _inBrake31)
+          ? PHYS_GUESS.lowSpeedSteerFloor : 0); /* MOB31 */
     var _der = derivedOf(s, param); /* PF22 P22-09 */
     /* G28-01 缺 SteerConstraint 僅 C1 五台：fallback 0.25
        （E2 階梯 0.125~0.5 中值【推測】，修前 2.25 高階值）；
@@ -2851,11 +2944,18 @@ var KRLogic = (function () {
     }
     /* R19-26 aiLevel accel 欄位上限（accel x1.35 係數推測） */
     if (s.aiAccelCap && accel > s.aiAccelCap) accel = s.aiAccelCap;
-    if (_inDown28) {
+    if (_inDown28 || _inRev31) { /* MOB31 倒車=原 ArrowDown 語意 */
       if (vF > 2) accel -= ((wantDrift || sliding) ? PHYS_GUESS.brakeSlip
                                                   : PHYS_GUESS.brakeGrip) *
                            _der.chBrake; /* R19-03 PF22 */
       else accel -= _der.backA * _der.chBrake;
+    } else if (_inBrake31 && vF !== 0) {
+      /* MOB31 煞車：朝速度反方向減速(前進/倒退皆煞到停)，
+         不產生反向驅動力；穿越零點由下方鉗制歸零。 */
+      accel -= (vF > 0 ? 1 : -1) *
+        ((wantDrift || sliding) ? PHYS_GUESS.brakeSlip
+                                : PHYS_GUESS.brakeGrip) *
+        _der.chBrake;
     }
     /* R19-29 滑行拆分：放油門（非boost）只吃 coastDragK；引擎開啟時
        dragK=A/topSp（與修前 DragFactor*6.8 恆等，極速不變）。規格
@@ -2922,7 +3022,11 @@ var KRLogic = (function () {
     } else {
       /* 低速/倒車：前向積分+側向衰減（世界速度保存，不隨車頭旋轉） */
       var vF2 = vF + (accel - dragK * vF) * dt;
-      if (!_inUp28 && !_inDown28 && Math.abs(vF2) < 0.6) vF2 = 0;
+      if (!_inUp28 && !_inDown28 && !_inRev31 &&
+          Math.abs(vF2) < 0.6) vF2 = 0; /* MOB31 */
+      /* MOB31 純煞車不穿越零點：煞到停即停，不倒退/不前衝 */
+      if (_inBrake31 && !_inUp28 && !_inDown28 && !_inRev31 &&
+          ((vF >= 0 && vF2 < 0) || (vF < 0 && vF2 > 0))) vF2 = 0;
       var revTop = -PHYS_GUESS.reverseTopAt120 * _der.chBrake * /* R19-03 倒車 PF22 */
         _der.revTopF;
       vF2 = vF2 < revTop ? revTop : (vF2 > 120 ? 120 : vF2); /* PF28 P28-12i */
@@ -14645,6 +14749,7 @@ function _krLatchClear25() {
   _l25.ShiftRight = false; _l25.ControlLeft = false;
   _l25.ControlRight = false; _l25.AltLeft = false;
   _l25.KeyZ = false; _l25.KeyR = false;
+  _l25.KrBrake31 = false; _l25.KrReverse31 = false; /* MOB31 */
 }
 window._krPhys26 = {}; /* R26-13 實體按住集合（trusted 事件） */
 function krClearKeys() { /* R23-15/16 blur/隱藏/切畫面共用 */
@@ -15047,7 +15152,15 @@ window.addEventListener('pageshow', function (e) {
     if (_mob !== _lastMob27) {
       _lastMob27 = _mob;
       document.body.classList.toggle('krMob', _mob);
-      if (window._krTouchReset) window._krTouchReset();
+      /* MOB31 版面模式翻轉(網址列伸縮/旋轉)不再全清觸控：
+         修前 _krTouchReset 把按住中的搖桿/加速指全釋放，
+         且靜止指無新事件可重採納=真機「搖桿不能控制」。
+         改為版面穩定後以最後指位重定搖桿中心；隱藏時
+         仍由下方 _wasVisible 路徑全清。 */
+      if (show && window._krStickRecenter31)
+        requestAnimationFrame(window._krStickRecenter31);
+      else if (!show && window._krTouchReset)
+        window._krTouchReset();
       if (typeof pfScheduleResize === 'function') pfScheduleResize();
     }
     if (_wasVisible && !show && window._krTouchReset)
@@ -15059,9 +15172,11 @@ window.addEventListener('pageshow', function (e) {
      確認期間暫停；確定回準備畫面（同 Esc/endToSelect 路徑），
      繼續比賽則恢復。桌面 Esc 行為不變。 */
   var _exitBtn28 = $('tpExitBtn');
+  var _exitGuard31 = 0; /* MOB31 手動 click 後擋原生 click 重複 */
   if (_exitBtn28 && !_exitBtn28._krBound28) {
     _exitBtn28._krBound28 = true;
     _exitBtn28.addEventListener('click', function (e) {
+      if (Date.now() - _exitGuard31 < 400) return; /* MOB31 */
       e.preventDefault(); e.stopPropagation();
       if (!race || currentScreen !== 'raceScr') return;
       if (document.getElementById('krDlg23')) return;
@@ -15159,7 +15274,20 @@ window.addEventListener('pageshow', function (e) {
      豎版 GB 排列/橫版 GBA 排列純排列無外殼（MOB25 既有保留）。 */
   var _stickEl = $('tpStick'), _knobEl = $('tpStickKnob');
   var _stickId = null, _stickMouse = false;
+  /* MOB31 根因修復：_stickCx/_stickCy/_stickR 修前未宣告，
+     主 script 為 'use strict'，搖桿一碰 _stickStart 賦值即
+     ReferenceError -> window error handler krClearKeys 清空
+     全部觸控(含按住的加速) = 真機搖桿完全不能控制。 */
+  var _stickCx = 0, _stickCy = 0, _stickR = 24;
   var _stickTouches30 = {}; /* R30-21 多指位置集合 */
+  /* MOB31 類比轉向值(null=未按搖桿)、最後指位(resize 重定
+     中心用)、Pointer Events 指位圖(與 touch 圖分開) */
+  window._krStickSteer31 = null;
+  var _stickLast31 = null, _ptrCode31 = {}, _ptrStick31 = {};
+  var _exitPtr31 = null;
+  function _isStickTarget31(el) {
+    return !!(el && el.closest && el.closest('.tpStickWrap'));
+  }
   var _stickStale30 = false; /* R30-23 resize 後待重定中心 */
   var _exitTouch30 = null; /* R30-19/20 退出指 id */
   /* PF28 P28-01 搖桿方向改 mask（1=左/2=右，MOB27 僅左右）：
@@ -15175,6 +15303,7 @@ window.addEventListener('pageshow', function (e) {
     _stickMask28 = mask;
   }
   function _stickUpdate(x, y) {
+    _stickLast31 = { x: x, y: y }; /* MOB31 */
     var dx = (x - _stickCx) * _stickInvR28; /* PF28 P28-01 乘倒數約 1 ulp */
     if (dx > 1) dx = 1; else if (dx < -1) dx = -1;
     if (_knobEl && dx !== _stickKnobDx28) {
@@ -15184,8 +15313,14 @@ window.addEventListener('pageshow', function (e) {
       if (_stickEl) _stickEl.setAttribute('aria-valuenow',
         dx.toFixed(2)); /* UI30-15b */
     }
-    var _tL = (_stickMask28 & 1) ? 0.24 : 0.32;
-    var _tR = (_stickMask28 & 2) ? 0.24 : 0.32;
+    /* MOB31 類比值：死區 0.12、0.85 滿舵；二值 mask 閾值
+       0.32->0.18(放開 0.12) 修前小推無反應像壞掉。 */
+    var _adx31 = Math.abs(dx);
+    window._krStickSteer31 = _adx31 <= 0.12 ? 0
+      : (dx < 0 ? -1 : 1) *
+        Math.min(1, (_adx31 - 0.12) / 0.73);
+    var _tL = (_stickMask28 & 1) ? 0.12 : 0.18;
+    var _tR = (_stickMask28 & 2) ? 0.12 : 0.18;
     _stickSetMask28(dx < -_tL ? 1 : (dx > _tR ? 2 : 0));
   }
   function _stickStart(x, y) {
@@ -15200,6 +15335,7 @@ window.addEventListener('pageshow', function (e) {
   }
   function _stickEnd() {
     _stickId = null; _stickMouse = false;
+    window._krStickSteer31 = null; _stickLast31 = null; /* MOB31 */
     _stickTouches30 = {}; _stickStale30 = false; /* R30-21/23 */
     _stickSetMask28(0); _stickKnobDx28 = null; /* PF28 P28-01c */
     if (_knobEl) _knobEl.style.transform = '';
@@ -15209,13 +15345,18 @@ window.addEventListener('pageshow', function (e) {
      保留 id 標 stale 清 mask，首次 touchmove 重定中心接管
      （靜止指無新座標，須微動/重落，揭露） */
   function _stickResize30() {
-    if (_stickMouse) { _stickEnd(); return; }
-    if (_stickId !== null) {
-      _stickStale30 = true; _stickSetMask28(0);
-      _stickKnobDx28 = null;
-      if (_knobEl) _knobEl.style.transform = '';
-    }
+    /* MOB31 resize/vv(網址列伸縮)/旋轉：以最後指位+新中心
+       立即重算，不清 mask、不等下一次 move(靜止按住的指
+       不會再送事件，修前轉向被清掉後永不恢復)。
+       搖桿不可見(矩形為 0)才退回 stale 待重落。 */
+    if (_stickId === null && !_stickMouse) return;
+    if (!_stickLast31 || !_stickEl) { _stickStale30 = true; return; }
+    var r = _stickEl.getBoundingClientRect();
+    if (!(r.width > 0)) { _stickStale30 = true; return; }
+    _stickStale30 = false;
+    _stickStart(_stickLast31.x, _stickLast31.y);
   }
+  window._krStickRecenter31 = _stickResize30; /* MOB31 sync 用 */
   function press(code) {
     _counts[code] = (_counts[code] || 0) + 1;
     keys[code] = true;
@@ -15265,6 +15406,7 @@ window.addEventListener('pageshow', function (e) {
       /* R27-14 reset 保留實體按住（同 R26-13） */
       if (_counts[c] > 0) keys[c] = !!window._krPhys26[c];
     _counts = {}; _touchCode = {}; _mouseCode = null;
+    _ptrCode31 = {}; _ptrStick31 = {}; _exitPtr31 = null; /* MOB31 */
     Array.prototype.forEach.call(pad.querySelectorAll('button.tpOn'),
       function (b) { b.classList.remove('tpOn'); }); /* MOB25-09 */
   };
@@ -15273,10 +15415,15 @@ window.addEventListener('pageshow', function (e) {
   pad.addEventListener('touchstart', function (e) {
     e.preventDefault(); /* R30-19 全事件抑制合成 mouse，
        退出鈕改 touchend 手動 click（R28-01 例外移除） */
+    /* MOB31 Pointer Events 為主路徑(Android Chrome/iOS13+)，
+       touch 僅作無 PointerEvent 舊瀏覽器 fallback，避免
+       同一指 pointer+touch 雙重計數；preventDefault 保留
+       以阻止 iOS 捲動搶手勢殺 pointermove。 */
+    if (window.PointerEvent) return;
     if (window._krExitPause28) return; /* R30-24 確認期間不 press */
     for (var _ti27 = 0; _ti27 < e.changedTouches.length; _ti27++) { var t = e.changedTouches[_ti27]; /* PF27 P27-17a 索引迴圈免 closure */
-      if (_stickEl && (t.target === _stickEl ||
-          t.target === _knobEl)) { /* MOB25-07 PF28 P28-60 */
+      if (_stickEl && _isStickTarget31(t.target)) {
+        /* MOB31 wrap/caption/外擴命中區皆算搖桿指 */
         if (_stickMouse) continue; /* R30-22 滑鼠來源優先 */
         /* MOB26-06/R30-21 最後落指接管、多指記錄回退 */
         _stickTouches30[t.identifier] =
@@ -15299,6 +15446,7 @@ window.addEventListener('pageshow', function (e) {
   }, { passive: false });
   pad.addEventListener('touchmove', function (e) {
     e.preventDefault(); /* R23-24 滑移換鈕（左右轉向滑動切換） */
+    if (window.PointerEvent) return; /* MOB31 見 touchstart */
     if (window._krExitPause28) return; /* R30-24 確認期間不重採納 */
     if (window._krExitPause28) return; /* UI30-43 暫停中不重採納 */
     for (var _ti27 = 0; _ti27 < e.changedTouches.length; _ti27++) { var t = e.changedTouches[_ti27]; /* PF27 P27-17b 索引迴圈免 closure */
@@ -15322,7 +15470,7 @@ window.addEventListener('pageshow', function (e) {
       /* R26-18/MOB26-06 重置後未抬指接管搖桿 */
       if (_stickId === null && !_stickMouse &&
           !_touchCode[t.identifier] && _stickEl &&
-          (t.target === _stickEl || t.target === _knobEl)) {
+          _isStickTarget31(t.target)) { /* MOB31 */
         _stickTouches30[t.identifier] =
           { x: t.clientX, y: t.clientY }; /* R30-21 */
         _stickId = t.identifier; _stickStale30 = false;
@@ -15330,8 +15478,8 @@ window.addEventListener('pageshow', function (e) {
       var old = _touchCode[t.identifier];
       if (!old) { /* R24-33 清計數後滑移採納當前鈕 */
         /* R28-12 搖桿指（接管後第一指）不採納按鈕 */
-        if (t.target === _stickEl || t.target === _knobEl)
-          continue; /* PF28 P28-60d R28-12 處同身分比對 */
+        if (_isStickTarget31(t.target))
+          continue; /* MOB31 R28-12 搖桿指不採納按鈕 */
         var _el0 = document.elementFromPoint(t.clientX, t.clientY);
         var _b0 = _el0 && _el0.closest &&
           _el0.closest('#touchPad button[data-k]');
@@ -15360,6 +15508,7 @@ window.addEventListener('pageshow', function (e) {
   ['touchend', 'touchcancel'].forEach(function (ev) {
     pad.addEventListener(ev, function (e) {
       e.preventDefault(); /* R30-19 全事件抑制合成 click */
+      if (window.PointerEvent) return; /* MOB31 見 touchstart */
       for (var _ti27 = 0; _ti27 < e.changedTouches.length; _ti27++) { var t = e.changedTouches[_ti27]; /* PF27 P27-17c */
         if (t.identifier === _exitTouch30) { /* R30-20 */
           _exitTouch30 = null;
@@ -15393,10 +15542,153 @@ window.addEventListener('pageshow', function (e) {
       }
     }, { passive: false });
   });
+  /* MOB31 Pointer Events 統一主路徑：touch/pen/mouse 同一套
+     狀態機，多指以 pointerId 分開(加速指+搖桿指同時按住
+     互不干擾)；setPointerCapture 到 pad 本體(非 knob/base，
+     knob 為 pointer-events:none)確保滑出範圍 move/up 仍
+     送達；pointercancel/lostpointercapture 同 up 釋放不卡鍵。
+     按鈕滑移換鈕/滑入搖桿接管/未知指重採納(版面翻轉或
+     reset 後靜止指微動即恢復)語意與 touch fallback 一致。 */
+  if (window.PointerEvent) {
+    var _ptrBtnAt31 = function (x, y) {
+      var el = document.elementFromPoint(x, y);
+      return el && el.closest
+        ? el.closest('#touchPad button[data-k]') : null;
+    };
+    var _ptrStickAt31 = function (x, y) {
+      var el = document.elementFromPoint(x, y);
+      return _isStickTarget31(el);
+    };
+    pad.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+      if (window._krExitPause28) return;
+      if (e.target.closest && e.target.closest('#tpExitBtn')) {
+        _exitPtr31 = e.pointerId; return;
+      }
+      if (_stickEl && _isStickTarget31(e.target)) {
+        _ptrStick31[e.pointerId] = { x: e.clientX, y: e.clientY };
+        _stickId = e.pointerId;
+        _stickMouse = e.pointerType === 'mouse';
+        _stickStale30 = false;
+        _stickStart(e.clientX, e.clientY);
+        return;
+      }
+      var b = e.target.closest &&
+        e.target.closest('button[data-k]');
+      if (!b) return;
+      var code = b.getAttribute('data-k');
+      if (_ptrCode31[e.pointerId])
+        release(_ptrCode31[e.pointerId]);
+      _ptrCode31[e.pointerId] = code; press(code);
+    });
+    pad.addEventListener('pointermove', function (e) {
+      var id = e.pointerId;
+      if (id === _exitPtr31) {
+        var _ex = document.elementFromPoint(e.clientX, e.clientY);
+        if (!(_ex && _ex.closest &&
+              _ex.closest('#tpExitBtn'))) _exitPtr31 = null;
+        return;
+      }
+      if (window._krExitPause28) return;
+      if (_ptrStick31[id]) {
+        _ptrStick31[id] = { x: e.clientX, y: e.clientY };
+        if (id === _stickId) {
+          if (_stickStale30) {
+            _stickStale30 = false;
+            _stickStart(e.clientX, e.clientY);
+          } else _stickUpdate(e.clientX, e.clientY);
+        }
+        return;
+      }
+      var held = e.pointerType !== 'mouse' || (e.buttons & 1);
+      if (!held) return;
+      var old = _ptrCode31[id];
+      if (!old) {
+        /* 未知指重採納：reset/翻轉後按住微動即恢復 */
+        if (_stickEl && _ptrStickAt31(e.clientX, e.clientY)) {
+          _ptrStick31[id] = { x: e.clientX, y: e.clientY };
+          _stickId = id;
+          _stickMouse = e.pointerType === 'mouse';
+          _stickStale30 = false;
+          _stickStart(e.clientX, e.clientY);
+          return;
+        }
+        var b0 = _ptrBtnAt31(e.clientX, e.clientY);
+        if (b0) {
+          _ptrCode31[id] = b0.getAttribute('data-k');
+          press(_ptrCode31[id]);
+        }
+        return;
+      }
+      if (_stickEl && _ptrStickAt31(e.clientX, e.clientY) &&
+          _stickId === null) {
+        release(old); delete _ptrCode31[id];
+        _ptrStick31[id] = { x: e.clientX, y: e.clientY };
+        _stickId = id;
+        _stickMouse = e.pointerType === 'mouse';
+        _stickStale30 = false;
+        _stickStart(e.clientX, e.clientY);
+        return;
+      }
+      var b = _ptrBtnAt31(e.clientX, e.clientY);
+      var code = b ? b.getAttribute('data-k') : null;
+      if (code !== old) {
+        release(old);
+        if (code) { _ptrCode31[id] = code; press(code); }
+        else delete _ptrCode31[id];
+      }
+    });
+    var _ptrEnd31 = function (e, cancelled) {
+      var id = e.pointerId;
+      if (id === _exitPtr31) {
+        _exitPtr31 = null;
+        if (!cancelled && _exitBtn28) {
+          var el = document.elementFromPoint(e.clientX, e.clientY);
+          if (el && el.closest && el.closest('#tpExitBtn')) {
+            _exitBtn28.click();
+            _exitGuard31 = Date.now(); /* MOB31 擋原生 click */
+          }
+        }
+        return;
+      }
+      if (_ptrStick31[id] || id === _stickId) {
+        delete _ptrStick31[id];
+        if (id === _stickId) {
+          var rest = Object.keys(_ptrStick31);
+          if (rest.length) {
+            var fb = rest[rest.length - 1];
+            _stickId = isNaN(+fb) ? fb : +fb;
+            _stickMouse = false; _stickStale30 = false;
+            _stickStart(_ptrStick31[fb].x, _ptrStick31[fb].y);
+          } else _stickEnd();
+        }
+        return;
+      }
+      if (_ptrCode31[id]) {
+        release(_ptrCode31[id]);
+        delete _ptrCode31[id];
+      }
+    };
+    pad.addEventListener('pointerup', function (e) {
+      e.preventDefault(); _ptrEnd31(e, false);
+    });
+    pad.addEventListener('pointercancel', function (e) {
+      _ptrEnd31(e, true);
+    });
+    pad.addEventListener('lostpointercapture', function (e) {
+      /* pointerup 後自動釋放 capture 也會觸發：已處理者
+         _ptrEnd31 內查無紀錄即 no-op，僅補 cancel 遺漏 */
+      if (_ptrCode31[e.pointerId] || _ptrStick31[e.pointerId] ||
+          e.pointerId === _exitPtr31) _ptrEnd31(e, true);
+    });
+  }
   Array.prototype.forEach.call(pad.querySelectorAll('button'), function (b) {
     var code = b.getAttribute('data-k');
     if (!code) return; /* MOB28-03d/R28-02 tpExitBtn 無 data-k 不 press(null) */
     b.addEventListener('mousedown', function (e) {
+      if (window.PointerEvent) return; /* MOB31 pointer 主路徑 */
       if (e.button !== 0) return; /* R25-19 右/中鍵不 press */
       if (_mouseCode === code) return; /* R25-21 同鈕不重計 */
       e.preventDefault();
@@ -15427,6 +15719,7 @@ window.addEventListener('pageshow', function (e) {
   /* MOB25-07 搖桿滑鼠拖曳（krMob 顯示時供測試）；旋轉/resize
      中心點 stale 先釋放防卡鍵（MOB25-11） */
   if (_stickEl) _stickEl.addEventListener('mousedown', function (e) {
+    if (window.PointerEvent) return; /* MOB31 pointer 主路徑 */
     if (e.button !== 0) return;
     if (_stickId !== null) return; /* R30-22 觸控來源優先 */
     e.preventDefault();
@@ -18073,8 +18366,14 @@ function frame(ts) {
        key 事件不插隊，子步內 krKeyEff 恆同值；修前每子步 9 次
        字串鍵查表+latch 物件查表。latch 清除時機不變。 */
     var _kUp24 = krKeyEff('ArrowUp'), _kDown24 = krKeyEff('ArrowDown');
-    var _kSteer24 = (krKeyEff('ArrowRight') ? 1 : 0) -
-      (krKeyEff('ArrowLeft') ? 1 : 0);
+    /* MOB31 搖桿類比轉向(手機追加)：搖桿按住期間以類比值
+       為準，否則鍵盤二值不變。煞車/倒車為手機虛擬鍵。 */
+    var _kSteer24 = (typeof window._krStickSteer31 === 'number')
+      ? window._krStickSteer31
+      : (krKeyEff('ArrowRight') ? 1 : 0) -
+        (krKeyEff('ArrowLeft') ? 1 : 0);
+    var _kBrake31 = krKeyEff('KrBrake31');
+    var _kRev31 = krKeyEff('KrReverse31');
     var _kDrift24 = krKeyEff('ShiftLeft') || krKeyEff('ShiftRight');
     var _kBoost24 = race._isItemMode ? krKeyEff('Space')
       : (krKeyEff('ControlLeft') || krKeyEff('ControlRight') ||
@@ -18134,6 +18433,7 @@ function frame(ts) {
           input = r._inputObj || (r._inputObj = {});
           /* R23-01 有效鍵含短按 latch（PF24 P24-28 幀首採樣值） */
           input.up = _kUp24; input.down = _kDown24;
+          input.brake = _kBrake31; input.reverse = _kRev31; /* MOB31 */
           input.steer = _kSteer24;
           input.drift = _kDrift24;
           input.boost = _kBoost24; /* PF23 P23-42 */
@@ -18317,7 +18617,7 @@ function frame(ts) {
       for (var _pri = 0; _pri < race.racers.length; _pri++) {
         var r = race.racers[_pri]; /* PF23 P23-39 */
         /* G04/COL30 開放邊界後備：走廊軟邊界（COL30，單機追加）
-           已鉗制車心離 kap <=34；此處僅作傳送/擠壓/y 層錯位等
+           已鉗制車心離 kap <=24（COL31 收緊）；此處僅作傳送/擠壓/y 層錯位等
            鉗制未覆蓋情況的後備——離 kap>55 持續 2s 依 kap 復位
            （修前 >60 且無 road：沙漠沙地 road mesh 使 hasRoad
            遠離 kap 仍成立、永不觸發，為沙漠開到外面根因之一；
