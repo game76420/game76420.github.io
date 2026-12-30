@@ -35,7 +35,7 @@ const SUB_NAMES=['紅鯊魚艇','白粉大眼艇','藍白艇','紫黃大眼艇',
 
 /* ---------- 素材 ---------- */
 const IMG={};
-const IMG_LIST=['title','server','login','lobby','create_room','shop','room','result','hud','hud_top','help','loading','penguin','hud_digits','hud_compass','hud_crown','hud_dot','hud_micro1','hud_micro2','hud_delay_digits','hud_reset','hud_skip','hud_exit','hud_sound','hud_bar_e','hud_bar_m','hud_greenbar','hud_power','hud_ctrl_v','hud_ctrl_m','vert_torp','vert_bubble','mine_torp','mine_bubble']; // 第十三輪：bms06 原版 HUD 精靈（台版素材證據）
+const IMG_LIST=['title','server','login','lobby','create_room','shop','room','result','hud','hud_top','help','loading','bubble1','bubble2','bubble3','bubble4','hud_digits','hud_compass','hud_crown','hud_dot','hud_micro1','hud_micro2','hud_delay_digits','hud_reset','hud_skip','hud_exit','hud_sound','hud_bar_e','hud_bar_m','hud_greenbar','hud_power','hud_ctrl_v','hud_ctrl_m','vert_torp','vert_bubble','mine_torp','mine_bubble']; // 第十三輪：bms06 原版 HUD 精靈（台版素材證據）
 for(let i=0;i<10;i++)IMG_LIST.push('mapthumb'+i);
 for(let t=0;t<14;t++){const p='sub'+String(t).padStart(2,'0');IMG_LIST.push(p+'_idle',p+'_torp',p+'_boom',p+'_face',p+'_gray','head'+String(t).padStart(2,'0'));}
 for(let i=0;i<13;i++)IMG_LIST.push('portrait'+String(i).padStart(2,'0'));
@@ -196,7 +196,8 @@ const keys={};
 
 function saveMeta(){try{localStorage.setItem('bm_money',money);localStorage.setItem('bm_carry',JSON.stringify(carry));}catch(e){}}
 let touchGuardUntil=0;
-function go(s){const prev=screen;screen=s;for(const k in keys)keys[k]=false;showHelp=false;if(typeof joyResetFn==='function'&&joyResetFn)joyResetFn();if(typeof moveLatch!=='undefined'){moveLatch.x=0;moveLatch.y=0;} // 第九輪換頁清搖桿/latch殘留if(s==='lobby')createOpen=false;if(battle)battle.charging=false;touchGuardUntil=performance.now()+450; // 第八輪：換頁清殘留＋防模式切換幽靈觸控落到新畫面按鈕（比照爆爆王）
+function go(s){const prev=screen;screen=s;for(const k in keys)keys[k]=false;showHelp=false;if(typeof joyResetFn==='function'&&joyResetFn)joyResetFn();if(typeof moveLatch!=='undefined'){moveLatch.x=0;moveLatch.y=0;} // 第九輪換頁清搖桿/latch殘留
+  if(s==='lobby')createOpen=false;if(battle){battle.charging=false;battle.power=0;battle.rawPower=0;}touchGuardUntil=performance.now()+450; // 第二十輪修：原三句被註解吞掉從未執行（稽核R20-01）；第八輪防幽靈觸控
   if(prev==='battle'&&s!=='battle')stopLoopSfx(); // 離開戰鬥：蓄力/移動循環音效立即停，不殘留
   document.body.classList.toggle('battle',s==='battle');
   document.body.classList.toggle('page',s!=='battle'&&s!=='loading');
@@ -429,7 +430,7 @@ function startBattle(auto,forceMap){
       shield:false,noMove:0,noAim:0,flipAim:0,quick:0,closeBase:({1:50,9:60,12:60}[rtype]||0),closeDmg:({1:50,9:60,12:60}[rtype]||0),closeTurn:-1,closeWith:null,damageDealt:0}; // 第八輪 B02 開局即有天生衝撞值
   });
   battle={mapId,map,players,terrain:makeTerrain(mapId),turn:0,current:null,timer:24,
-    phase:'idle',torp:null,boom:null,camX:0,camY:0,currentVec:[0,0],power:0,charging:false,
+    phase:'idle',torp:null,boom:null,camX:0,camY:0,currentVec:[0,0],power:0,rawPower:0,charging:false,bubbles:[],bubbleTick:0,compassFrame:undefined,
     msg:'戰鬥開始！',turnCount:0,auto:!!auto,over:false,wait:0,aiPlan:null,shots:0,hits:0};
   go('battle');
   nextTurn();
@@ -446,7 +447,8 @@ function currentFromR(r){
   else if(r<=69){dir=1;str=70-r;}
   else{str=(r-70)%3;dir=(((r-70)/3|0)&1)*2;}
   const vec=dir===0?[0,str]:dir===2?[0,-str]:dir===1?[str/3,0]:[-str/3,0];
-  return {r,dir,str,vec};
+  const disp=(r<=2)?3*r:(r>=70)?3*((r-70)%3):str; // 第二十輪台版證實：綠條顯示強度global 0x4cd0fc，垂直區段0/3/6（VA 0x49c712）
+  return {r,dir,str,disp,vec};
 }
 const ITEM_DELAY_TW=[2000,1000,1500,1500,2000,1000,1000,1000,1000,1500,1500,1000,1000,1000,1000,1000,1000,1000]; // 台版道具罰時 cs（證實）
 function aliveTeams(b){return [...new Set(b.players.filter(p=>p.alive).map(p=>p.team))];}
@@ -459,7 +461,7 @@ function checkOver(){
     const me=b.players[0];
     const draw=teams.length===0; // 第八輪：同歸於盡平手（原判敗北且勝者列空白）
     const earned=(draw?10000:me.team===winTeam?20000:5000)+me.damageDealt*2; // 結算公式未解，單機模擬
-    if(!b.auto){money+=earned;saveMeta();}
+    if(!b.auto){money=Math.min(999999,money+earned);saveMeta();} // 第二十輪：入帳鉗上限與讀取一致（稽核R20-07）
     result={win:!draw&&me.team===winTeam,draw,money:earned,
       winners:draw?[]:b.players.filter(p=>p.team===winTeam),losers:draw?b.players.slice():b.players.filter(p=>p.team!==winTeam)};
     const bb=b;setTimeout(()=>{if(screen==='battle'&&battle===bb)go('result');},1600); // 第十二輪：舊結算timeout不踢新戰鬥
@@ -516,7 +518,7 @@ function centerCam(p){
 }
 function firePoints(p,aim){
   const s=SUBS[p.type],f=p.facing;
-  const p0=[p.x+f*40,p.y-6]; // C06發射原點推定（韓版偏移未完全定位）
+  const p0=[p.x+f*55,p.y+6.5]; // 第二十輪：原版魚雷圖左上偏移proven（VA 0x47cc1b）、中心換算derived（舊+40/-6偏差約15/12.5px）
   const p1=[p0[0]+f*s.p1x*6,p0[1]+aim[0]*5];
   const p2=[p0[0]+f*s.p2x*6,p0[1]+aim[1]*5];
   const p3=[p0[0]+f*(s.fireCount-1),p0[1]+aim[2]*5];
@@ -524,12 +526,12 @@ function firePoints(p,aim){
 }
 function simulateShot(b,p,aim,power){
   const s=SUBS[p.type],f=p.facing;
-  const p0=[p.x+f*40,p.y-6],p1=[p0[0]+f*s.p1x*6,p0[1]+aim[0]*5],
+  const p0=[p.x+f*55,p.y+6.5],p1=[p0[0]+f*s.p1x*6,p0[1]+aim[0]*5],
         p2=[p0[0]+f*s.p2x*6,p0[1]+aim[1]*5],p3=[p0[0]+f*(s.fireCount-1),p0[1]+aim[2]*5];
-  const endStep=Math.floor(6*(power/100*(s.aimCount-1))); // 第十二輪台版證實：endStep=6*rawPower，raw上限aimCount-1（VA 0x49bc72）
+  const rawPower=clamp(Math.round(power/100*(s.aimCount-1)),0,s.aimCount-1);const endStep=6*rawPower; // 第二十輪：整數rawPower模型（VA 0x49bc72），與實際發射同量化
   let dx=0,dy=0;
-  for(let i=10;i<s.fireCount;i+=5){ // B19 取樣加密至5 step，接近實際逐 step
-    dx=b.currentVec[0]*(i-10)/TORP_STEP_INC[p.type];dy=b.currentVec[1]*(i-10)/TORP_STEP_INC[p.type]; // A05:與實際發射同起點(step10,dx=0)
+  const inc=TORP_STEP_INC[p.type];for(let i=0;i<s.fireCount;i+=inc){ // 第二十輪：原版取樣step（每inc一次判定，VA 0x4a2e35），起始step=0
+    dx=b.currentVec[0]*i/inc;dy=b.currentVec[1]*i/inc;
     const t=i/(s.fireCount-1),u=1-t;
     const x=u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0]+dx;
     const y=u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]+dy;
@@ -552,7 +554,7 @@ function fire(p,power){
   if(vertical){
     pts=[];for(let i=0;i<600;i++)pts.push([p.x,p.y+vertical*i*1.4]); // C23垂直彈參數未解模擬明標
   }else pts=firePoints(p,aim);
-  b.autoEndT=0;const rawMax=SUBS[p.type].aimCount-1;b.torp={p,pts,step:10,endStep:vertical?Math.floor(2*(power/100*rawMax)):Math.floor(6*(power/100*rawMax)),dx:0,dy:0,power,noBoomWait:(vertical>0||p.teleport)}; // 第十六輪台版證實：地雷0x4887e4/傳送0x4a2fa6射後回狀態0，不經爆炸等待 // 第十二輪力道證實模型；水雷終點2*rawPower（VA 0x49bb57）
+  b.autoEndT=0;const rawMax=SUBS[p.type].aimCount-1;const rawPower=clamp(Math.round(power/100*rawMax),0,rawMax);b.torp={p,pts,step:0,nextSample:0,anim:0,endStep:vertical?2*rawPower:6*rawPower,dx:0,dy:0,power,rawPower,noBoomWait:(vertical>0||p.teleport)}; // 第二十輪：step起始0（VA 0x4888b7）、整數rawPower、endStep=6*rawPower // 第十六輪台版證實：地雷0x4887e4/傳送0x4a2fa6射後回狀態0，不經爆炸等待 // 第十二輪力道證實模型；水雷終點2*rawPower（VA 0x49bb57）
   b.phase='firing';b.shots++;p.turnShots=(p.turnShots||0)+1;
   b.msg='第'+b.turnCount+'回合・'+p.name+' 發射！（本回合第'+p.turnShots+'發'+(p.shots>0?'，還可再射一發':'')+'）'; // 第十七輪：一眼看懂誰的回合第幾發，DOUBLE才有第2發
   sfx(SUB_SFX.launch[p.type]);sfxLoop(36,false);sfxLoop(vertical?(vertical>0?69:70):SUB_SFX.flight[p.type],true); // 第十二輪水雷69/深水炸彈70飛行迴圈音（證實）
@@ -560,14 +562,14 @@ function fire(p,power){
 function explode(b,x,y,step,hitTarget,hitKind){
   const p=b.torp.p,s=SUBS[p.type];
   sfxLoop(SUB_SFX.flight[p.type],false);sfxLoop(69,false);sfxLoop(70,false);
-  b.boom={x,y,frame:0,type:p.type};sfx(SUB_SFX.boom[p.type]);
+  b.boom={x,y,frame:0,type:p.type};sfx(SUB_SFX.boom[p.type]);sfx(72); // 第二十輪台版證實72=魚雷結束音（VA 0x4a2fba）
   const r=clamp(Math.sqrt(s.boomW*s.boomH)/4,26,64); // C12 stamp尺寸未解，幾何平均近似明標
   if(p.obstacle&&hitKind==='terrain')addTerrain(b,x,y,r*0.8);else if(!p.obstacle)crater(b,x,y,r); // 台版說明:碰地形才增加地形
   let anyHit=false;
   for(const q of b.players){
     if(!q.alive)continue;
     let dmg=0;
-    if(hitTarget===q)dmg=Math.floor(step/7)+(step>400?175:100); // 直擊結構證實；C08 +175條件(+0x34)未解，step門檻為替代推定明標
+    if(hitTarget===q)dmg=Math.floor(step/7)+(p.powerUp?175:100); // 第二十輪台版證實：sequence非0(POWER UP)直擊+175、否則+100（VA 0x4547e7）
     else{ // AABB 重疊路徑證實：(overlap_w*overlap_h*field>>12)+80；field語意未解，取128推定
       const ow=Math.min(x+s.boomW/2,q.x+36)-Math.max(x-s.boomW/2,q.x-36);
       const oh=Math.min(y+s.boomH/2,q.y+28)-Math.max(y-s.boomH/2,q.y-28);
@@ -576,7 +578,7 @@ function explode(b,x,y,step,hitTarget,hitKind){
     if(dmg>0){
       if(q!==p&&q.facing!==p.facing)dmg-=dmg>>3;
       if(p.powerUp&&q.team!==p.team)dmg*=2; // 台版文字：威力加倍（不加倍自己/隊友）
-      if(q.shield&&q!==p){dmg=0;q.shield=false;sfx(17);b.msg=q.name+' 護盾完全抵擋！';b.msgHold=2.5;} // 第十六輪M-04 // 第十二輪台版證實：護盾全擋1次傷害事件+播17（VA 0x49b091），非減半；立即消耗為簡化明標
+      if(q.shield&&q!==p){dmg=0;q.shield=false;sfx(17);b.msg=q.name+' 護盾抵擋傷害！';b.msgHold=2.5;} // 第二十輪：護盾只擋傷害不擋妨礙（組合未解），訊息與行為一致 // 第十六輪M-04 // 第十二輪台版證實：護盾全擋1次傷害事件+播17（VA 0x49b091），非減半；立即消耗為簡化明標
       q.hp-=dmg;if(q!==p&&q.team!==p.team)p.damageDealt+=dmg; // 第十二輪友傷不計結算傷害
       if(q!==p)anyHit=true;
       if(q.hp<=0){q.hp=0;q.alive=false;b.msg=q.name+' 被擊沉！';b.msgHold=2.5;sfx(61);} // 第十六輪M-04
@@ -664,7 +666,7 @@ function endTurn(force){
   // AI 單發後 phase 永遠停在 boom、waitT 一路負下去（真機「AI 卡住不動」）。
   // 內部交棒（boom 完成/AI 例外/看門狗）傳 force；玩家 SKIP/F3 仍受守衛。
   if(!force&&(b.phase==='firing'||b.phase==='boom'))return;
-  b.charging=false;b.power=0;sfxLoop(36,false);
+  b.charging=false;b.power=0;b.rawPower=0;sfxLoop(36,false);sfxLoop(37,false);sfxLoop(0,false); // 第二十輪：移動/軌跡迴圈音跨回合不停（稽核R20-02）
   if(force){b.torp=null;b.boom=null;for(const id of new Set([...SUB_SFX.flight,69,70]))sfxLoop(id,false);} // 第十二輪清殘留；第十六輪B-09停飛行迴圈音
   b.phase='idle';b.aiAnim=null;b.skipQueued=false;b.autoEndT=0;
   nextTurn();
@@ -838,13 +840,16 @@ function drawBattle(){
     ctx.imageSmoothingEnabled=true;ctx.drawImage(bg,-sx,0,1067,410);ctx.drawImage(bg,1067-sx,0,1067,410);ctx.imageSmoothingEnabled=false;
   }
   ctx.imageSmoothingEnabled=true;ctx.drawImage(b.terrain.canvas,b.camX,b.camY,640,WORLD.viewH,0,0,640,WORLD.viewH);ctx.imageSmoothingEnabled=false;
+  // 環境泡泡（第二十輪台版證實 bms06 r25-r28，VA 0x451eef：每6tick生成2顆、上限295、速度1-4、y=510起升、七欄x）
+  for(const bb of (b.bubbles||[])){const sz=[16,12,8,5][bb.k];
+    sheet('bubble'+(bb.k+1),bb.fr,sz,sz,bb.x-b.camX,bb.y-b.camY,sz,sz,false);}
   // 潛艇
   for(const p of b.players){
     const x=p.x-b.camX,y=p.y-b.camY;
     if(x<-90||x>730||y<-80||y>430)continue;
     const pn='sub'+String(p.type).padStart(2,'0');
     if(p.alive)sheet(pn+'_idle',Math.floor(frame/6)+p.slot*3,72,55,x-36,y-28,72,55,p.facing>0);
-    else img(pn+'_gray',x-36,y-28,72,55);
+    else sheet(pn+'_gray',0,72,55,x-36,y-28,72,55,p.facing>0); // 第二十輪：沉沒灰艇依朝向翻轉
     // 第十三輪原版名牌/血條（台版 Run.exe VA 0x443cc6-0x444911）：血條在艇下 32x7 白框、
     // 黃 (255,202,21) 靠右填充（左黑=未填充）；名牌在血條下左對齊、黑影、12px。
     // 座標換算：原版 player_x/y 為艇圖左上，本作 p.x/y 為中心（艇圖 72x55 繪於 x-36,y-28）。
@@ -852,7 +857,7 @@ function drawBattle(){
       const bx=x-15,by=y+18,fill=Math.round(30*clamp(p.hp/p.maxHp,0,1));
       box(bx,by,32,7,'#000');ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.strokeRect(bx+.5,by+.5,31,6);
       if(fill>0)box(bx+1+(30-fill),by+1,fill,5,'rgb(255,202,21)');
-      text(p.name+(p.ai?'':'（你）'),bx-5,by+16,12,TEAM_COLOR[p.team],'left',false);
+      text(p.name+(p.ai?'':'（你）'),Math.max(2,bx-5),by+16,12,TEAM_COLOR[p.team],'left',false); // 第二十輪：名牌左緣鉗制
     }
     // 第十三輪皇冠＝目前回合玩家標記（bms06 r29 50x50x20，VA 0x44619e；取代自繪黃圈）
     if(b.current===p&&p.alive)sheet('hud_crown',Math.floor(frame/4),50,50,x+(p.facing>0?-23:-27),y-63,50,50,false);
@@ -874,16 +879,16 @@ function drawBattle(){
     // ＋泡泡圖（5/13幀），主圖依 facing 水平鏡像、泡泡不翻、無旋轉（VA 0x44c190）。
     if(t.p.vert){
       const up=t.p.vert<0;
-      sheet(up?'vert_torp':'mine_torp',Math.floor(frame/4),32,32,x-16,y-16,32,32,t.p.facing>0);
-      sheet(up?'vert_bubble':'mine_bubble',Math.floor(frame/4),32,60,x-16,y-(up?16:42),32,60,false);
+      sheet(up?'vert_torp':'mine_torp',t.anim||0,32,32,x-16,y-16,32,32,t.p.facing>0); // 第二十輪：動畫每魚雷update取樣進一幀（threshold=0，VA 0x4a28c3）
+      sheet(up?'vert_bubble':'mine_bubble',t.anim||0,32,60,x-16,y-(up?16:42),32,60,false);
     }else{
       const half=Math.max(1,Math.floor(frames/2));
-      const fr=(t.p.powerUp?half:0)+Math.floor(frame/4)%half;
+      const fr=(t.p.powerUp?half:0)+(t.anim||0)%half; // 第二十輪：每取樣進一幀，不綁渲染frame/4
       sheet(pn+'_torp',fr,48,48,x-24,y-24,48,48,t.p.facing>0);
     }
     // 軌跡點
     ctx.fillStyle='rgba(255,255,255,.65)';
-    for(let j=10;j<i;j+=22)ctx.fillRect(t.pts[j][0]+t.dx-b.camX-1,t.pts[j][1]+t.dy-b.camY-1,3,3);
+    for(let j=0;j<i;j+=22)ctx.fillRect(t.pts[j][0]+t.dx-b.camX-1,t.pts[j][1]+t.dy-b.camY-1,3,3);
   }
   if(b.boom){
     const pn='sub'+String(b.boom.type).padStart(2,'0');
@@ -931,13 +936,27 @@ function drawHud(){
     const pts=bezier([0,0],[s.p1x,aim[0]],[s.p2x,aim[1]],[s.aimCount-1,aim[2]],s.aimCount);
     const dir=p.facing>0?1:-1, x0=dir>0?220:472; // 左向版 x=471-count 起（VA 0x44ea19）
     const X=i=>x0+dir*i, Y=v=>y0+61+v;
-    const ylim=40; // 橘框上下界（aim 鉗制 ±40 推導，VA 0x44e808 形式證實、ylim 值推定）
+    const ylim=s.aimYlim; // 第二十輪台版證實：橘框上下界=各型aimYlim（spec+0x50），舊固定40誤導距離
+    // 第二十輪（資深玩家回報）：台版底圖格線RGB(17,28,30)近黑幾乎看不見、台版無刻度數字；
+    // 以下調亮格線＋00..40數字為韓版借用/可用性追加（韓版bbs底圖量測），非台版還原，明標。
+    ctx.strokeStyle='rgba(66,66,66,.55)';ctx.lineWidth=1;ctx.beginPath();
+    for(let gx=227;gx<=473;gx+=6){ctx.moveTo(gx+.5,y0+19);ctx.lineTo(gx+.5,y0+101);}
+    for(let gy=19;gy<=101;gy+=6){ctx.moveTo(219,y0+gy+.5);ctx.lineTo(473,y0+gy+.5);}
+    ctx.stroke();
+    ctx.strokeStyle='rgba(64,141,37,.8)';ctx.setLineDash([3,3]);ctx.beginPath();
+    ctx.moveTo(348.5,y0+19);ctx.lineTo(348.5,y0+101);ctx.stroke();ctx.setLineDash([]);
+    for(let k=0;k<=8;k++)text(String(k*5).padStart(2,'0'),228+30*k,y0+24,8,'rgb(64,141,37)','left',true);
     ctx.strokeStyle='rgb(193,93,6)';ctx.lineWidth=1;ctx.beginPath();
     ctx.moveTo(Math.min(X(0),X(s.aimCount-1)),Y(-ylim));ctx.lineTo(Math.max(X(0),X(s.aimCount-1)),Y(-ylim));
     ctx.moveTo(Math.min(X(0),X(s.aimCount-1)),Y(ylim));ctx.lineTo(Math.max(X(0),X(s.aimCount-1)),Y(ylim));
     ctx.moveTo(X(s.aimCount-1),Y(-ylim));ctx.lineTo(X(s.aimCount-1),Y(ylim));ctx.stroke();
     ctx.fillStyle='rgb(73,157,43)';
     pts.forEach((pt,i)=>ctx.fillRect(X(i),Y(pt[1]),1,1));
+    // 第二十輪追加：蓄力/飛行時在曲線上標力道落點（i=rawPower），力道條與曲線比例不同也可對照
+    if(b.charging||b.torp){const raw=b.torp?b.torp.rawPower:Math.round((b.rawPower||0));
+      const mi=clamp(raw,0,pts.length-1);ctx.strokeStyle='rgba(255,210,62,.85)';ctx.beginPath();
+      ctx.moveTo(X(mi)+.5,y0+19);ctx.lineTo(X(mi)+.5,y0+101);ctx.stroke();
+      ctx.fillStyle='#ffd23e';ctx.fillRect(X(mi)-2,Y(pts[mi][1])-2,5,5);}
     [[s.p1x,aim[0]],[s.p2x,aim[1]],[s.aimCount-1,aim[2]]].forEach(pt=>{
       img('hud_ctrl_v',X(pt[0])-3,y0+21,5,80);
       img('hud_ctrl_m',X(pt[0])-7,Y(pt[1])-4,13,9);
@@ -959,8 +978,13 @@ function drawHud(){
     if(im&&im.naturalWidth){const fx=p&&p.facing<0?473-pwid:220;
       ctx.drawImage(im,p&&p.facing<0?252-pwid:0,0,pwid,10,fx,y0+110,pwid,10);}}
   // 羅盤 r12 45x45x36 自動旋轉動畫 (121,16)（VA 0x44d7c5、tick 0x451cda；非洋流指示）
-  sheet('hud_compass',Math.floor(frame/3),45,45,121,y0+16,45,45,false);
-  img('hud_greenbar',120,y0+71,47,11); // r13 綠條（VA 0x44d7e9；比例來源 [0x4cd0fc] 語意未解，先全寬繪製明標）
+  {const target=((b.currentInfo?b.currentInfo.dir:0)*9)%36; // 第二十輪台版證實：羅盤=洋流方向目標幀dir*9（VA 0x4a1c09），每tick朝目標±1
+   if(b.compassFrame===undefined)b.compassFrame=target;
+   let d=((target-b.compassFrame)%36+36)%36;if(d>18)d-=36;
+   if(d!==0&&frame%3===0)b.compassFrame=(b.compassFrame+Math.sign(d)+36)%36;
+   sheet('hud_compass',b.compassFrame,45,45,121,y0+16,45,45,false);}
+  {const gw=Math.round(47*clamp((b.currentInfo?b.currentInfo.disp:0)/16,0,1)); // 第二十輪：綠條寬=47*洋流強度/16（VA 0x44d7fb）
+   if(gw>0&&IMG['hud_greenbar']&&IMG['hud_greenbar'].naturalWidth)ctx.drawImage(IMG['hud_greenbar'],0,0,gw,11,120,y0+71,gw,11);}
   // M/E 直條素材：左藍 r02 x=188、右橘 r01 x=492，由下往上填充（VA 0x44dd1f/0x44dfda；E 非綠色）
   if(p){
     const mv=clamp(p.moveLeft/(p.moveMax||SUBS[p.type].move),0,1),ev=clamp(p.hp/p.maxHp,0,1);
@@ -982,22 +1006,33 @@ function updateBattle(dt){
     b.torp=null;b.boom=null;b.aiAnim=null;b.msg='（系統推進回合）';
     endTurn(true);return;
   }
+  if(b.msgHold>0)b.msgHold-=dt; // 第二十輪：msgHold牆鐘遞減不限玩家aim（稽核R20-14）
   if(b.boom){b.boom.frame++;if(b.boom.frame>40)b.boom=null;}
+  {b.bubbleTick=(b.bubbleTick||0)+1; // 泡泡每邏輯幀更新（tick Hz未證實，以渲染幀近似明標）
+   if(b.bubbles){for(const bb of b.bubbles){bb.y-=bb.sp;bb.fr++;}
+     b.bubbles=b.bubbles.filter(bb=>bb.y>-20);
+     if(b.bubbles.length<295&&(b.bubbleTick%6===0||b.bubbleTick%6===3)){
+       const cols=[50,330,780,980,1510,1890,2100];
+       b.bubbles.push({k:irnd(0,3),sp:irnd(1,4),fr:0,y:510,x:cols[irnd(0,6)]+irnd(-40,40)});}}}
   if(b.phase==='firing'&&b.torp){
     // 第十五輪台版證實：計時遞減只在狀態<3或6（VA 0x451743）；發射後狀態3（封包0x40f，VA 0x4504f3）飛行期間倒數暫停，不扣 timer
-    const t=b.torp;
+    const t=b.torp,inc=TORP_STEP_INC[t.p.type];
     b.torpAcc=Math.min(240,(b.torpAcc||0)+dt*840); // B20 魚雷 840 step/s；第九輪上限隨 dt 放寬，低幀率不慢動作
     const steps=Math.floor(b.torpAcc);b.torpAcc-=steps;
-    for(let k=0;k<steps;k++){
-      t.step+=1;t.dx+=b.currentVec[0]/TORP_STEP_INC[t.p.type];t.dy+=b.currentVec[1]/TORP_STEP_INC[t.p.type]; // 洋流每step漂移=向量/艇型步增量（證實）
-      const i=Math.min(Math.floor(t.step),t.pts.length-1);
+    t.step+=steps; // 第二十輪：位置連續推進供渲染，判定只在原版取樣step（0,inc,2inc…，VA 0x4a2e35）
+    while(t.nextSample<=t.step){
+      const ss=t.nextSample;t.nextSample+=inc;t.anim=(t.anim||0)+1; // 每取樣動畫進一幀（threshold=0）
+      t.dx=b.currentVec[0]*ss/inc;t.dy=b.currentVec[1]*ss/inc; // 洋流漂移=向量*取樣數（證實）
+      const i=Math.min(ss,t.pts.length-1);
       const x=t.pts[i][0]+t.dx,y=t.pts[i][1]+t.dy;
-      let hit=null;
-      for(const q of b.players){if(q.alive&&q.team!==t.p.team&&Math.abs(x-q.x)<36&&Math.abs(y-q.y)<27.5)hit=q;}
-      if(hit||t.step>=t.endStep||(!t.p.ultra&&terrainAt(b,x,y))||x<0||x>WORLD.w||y<0||y>WORLD.h){
-        explode(b,x,y,t.step,hit,hit?'sub':(t.step>=t.endStep?'end':(!t.p.ultra&&terrainAt(b,x,y))?'terrain':'out'));return;
+      let hit=null,hd=1e9;
+      for(const q of b.players){if(q.alive&&q.team!==t.p.team&&Math.abs(x-q.x)<36&&Math.abs(y-q.y)<27.5&&Math.abs(x-q.x)<hd){hd=Math.abs(x-q.x);hit=q;}} // 第二十輪：多敵取最近，與simulateShot一致
+      if(hit||ss>=t.endStep||(!t.p.ultra&&terrainAt(b,x,y))||x<0||x>WORLD.w||y<0||y>WORLD.h){
+        t.step=ss;explode(b,x,y,ss,hit,hit?'sub':(ss>=t.endStep?'end':(!t.p.ultra&&terrainAt(b,x,y))?'terrain':'out'));return;
       }
+      if(ss>=t.pts.length-1){t.step=ss;explode(b,x,y,ss,null,'end');return;}
     }
+    t.dx=b.currentVec[0]*t.step/inc;t.dy=b.currentVec[1]*t.step/inc;
     const i=Math.min(Math.floor(t.step),t.pts.length-1);
     b.camX=clamp(t.pts[i][0]+t.dx-320,0,WORLD.w-640);
     b.camY=clamp(t.pts[i][1]+t.dy-160,0,WORLD.h-WORLD.viewH);
@@ -1010,7 +1045,7 @@ function updateBattle(dt){
       if(checkOver())return;
       const p=b.current;
       if(p&&!p.alive){endTurn(true);} // 第十六輪B-10：當前艇已沉直接交棒，不閃一幀死者aim
-      else if(p&&p.shots>0&&b.timer>0){b.phase='aim';b.msg='第'+b.turnCount+'回合・'+p.name+' 連續發射第'+((p.turnShots||1)+1)+'發！（連射道具）'; // B21逾時不連射；第十七輪明標同回合第2發來源
+      else if(p&&p.shots>0&&b.timer>0){b.phase='aim';if(!p.ai)centerCam(p);b.msg='第'+b.turnCount+'回合・'+p.name+' 連續發射第'+((p.turnShots||1)+1)+'發！（連射道具）'; // B21逾時不連射；第十七輪明標同回合第2發來源
         if(p.ai)aiAct(p);
       }else if(p&&!p.ai&&b.skipQueued){b.skipQueued=false;endTurn(true);} // 第十輪排隊交棒（第十六輪改在連續發射之後）
       else if(p&&p.ai)endTurn(true); // 第九輪：boom 交棒須 force，否則被守衛擋下永遠卡住
@@ -1044,7 +1079,6 @@ function updateBattle(dt){
     aiAct(p);
     return;
   }
-  if(b.msgHold>0)b.msgHold-=dt; // 第十六輪M-04：事件訊息保留顯示，不被倒數逐幀覆寫
   if(b.autoEndT>0){ // 射完自動交棒（單機追加）：第十六輪B-02改閒置重計，操作重設4秒、停手4秒交棒
     const acting=b.charging||keys.ArrowLeft||keys.ArrowRight||keys.ArrowUp||keys.ArrowDown
       ||keys.Insert||keys.Delete||keys.Home||keys.End||keys.PageUp||keys.PageDown
@@ -1094,17 +1128,17 @@ function updateBattle(dt){
       if(ti===0)for(const k of aimLatch.splice(0)){if(!touchAim[k])adj(AIM_IDX[k][0],AIM_IDX[k][1]*2);} // C05短按佇列，held時不雙計
       keys._hold=any?(keys._hold||0)+1:0;
       if(ti===ticks-1)sfxLoop(0,any); // 第九輪軌跡調整迴圈音（台版0.wav證實）
-    }
+    }else if(ti===0)aimLatch.length=0; // 第二十輪：noAim期間丟棄瞄準latch，不釘住自動交棒（稽核R20-12）
   }
   sfxLoop(36,b.charging);
   sfxLoop(37,!!(mx||my));
-  if(b.charging){const rawMax=SUBS[p.type].aimCount-1;b.power=Math.min(100,b.power+dt*12800/rawMax);} // 第十二輪台版證實rawPower+4/tick、滿力鉗制不自動發射（tick頻率32/s為模擬明標）
+  if(b.charging){const rawMax=SUBS[p.type].aimCount-1;b.rawPower=Math.min(rawMax,(b.rawPower||0)+dt*128);b.power=b.rawPower/rawMax*100;} // 第二十輪：rawPower+4/tick（32tick/s模擬明標）、整數力道、滿力鉗制不自動發射
 }
 function releaseFire(){
   const b=battle;if(!b||!b.charging)return;if(showHelp){b.charging=false;b.power=0;return;} // 第十二輪說明下放開清蓄力不殘留自動發射
   b.charging=false;
   fire(b.current,b.power); // 第十二輪放開即發無最小力道門檻（台版證實）
-  b.power=0;
+  b.power=0;b.rawPower=0;
 }
 const touchAim={};const aimLatch=[];const moveLatch={x:0,y:0};
 
@@ -1202,7 +1236,7 @@ function onClick(x,y){
       if(startingBattle)return; // 第十六輪B-13獨立開戰鎖，不借roomMsg
       // 背景續載未完時，先等本場必需圖（地圖＋出賽潛艇＋HUD）再開戰，不卡首屏
       const mapId=mapSel===0?irnd(1,9):mapSel;
-      const need=['hud','hud_top','map'+mapId+'_bg','map'+mapId+'_terrain'];
+      const need=['hud','hud_top','map'+mapId+'_bg','map'+mapId+'_terrain','hud_digits','hud_compass','hud_crown','hud_dot','hud_micro1','hud_micro2','hud_delay_digits','hud_reset','hud_skip','hud_exit','hud_sound','hud_bar_e','hud_bar_m','hud_greenbar','hud_power','hud_ctrl_v','hud_ctrl_m','vert_torp','vert_bubble','mine_torp','mine_bubble','bubble1','bubble2','bubble3','bubble4']; // 第二十輪：開戰等待清單補齊HUD精靈/垂直彈/泡泡（稽核R20-03）
       carry.forEach(id=>need.push('item'+String(id-1).padStart(2,'0')+'_icon'));
       if(on.some(sl=>sl.type<0))for(let t=0;t<14;t++){const p='sub'+String(t).padStart(2,'0');need.push(p+'_idle',p+'_torp',p+'_boom',p+'_face',p+'_gray');} // 第八輪：隨機艇全型確保
       on.forEach(sl=>{if(sl.type<0)return;const p='sub'+String(sl.type).padStart(2,'0');need.push(p+'_idle',p+'_torp',p+'_boom',p+'_face',p+'_gray');}); // 隨機艇開戰才抽，圖走背景載入
@@ -1253,7 +1287,7 @@ function onClick(x,y){
       if(b.current&&!b.current.ai&&b.phase==='aim')useItem(b.current,i);
       return;
     }
-    if(b.current&&!b.current.ai&&b.phase==='aim'&&hit(x,y,220,WORLD.viewH+4,62,16,4,4)){b.current.aim=[0,0,0];if(b.current.shots<=0)b.autoEndT=4;return;} // RESET第十六輪M-09限aim、B-04重計、M-08熱區對齊標籤
+    if(b.current&&!b.current.ai&&b.phase==='aim'&&!b.current.noAimEff&&hit(x,y,220,WORLD.viewH+4,62,16,4,4)) // 第二十輪：noAim鎖彈道時RESET不繞過{b.current.aim=[0,0,0];if(b.current.shots<=0)b.autoEndT=4;return;} // RESET第十六輪M-09限aim、B-04重計、M-08熱區對齊標籤
     if(b.current&&!b.current.ai&&hit(x,y,423,WORLD.viewH+4,53,16,4,4)){requestEndTurn();return;} // SKIP第十六輪M-08熱區不侵軌跡面板
     if(hit(x,y,584,WORLD.viewH+107,37,19,4,6)){go('lobby');return;} // 第十三輪 EXIT 標籤 (588,460)（VA 0x45073a 離開；單機回大廳）
     // 點畫面置中/捲動
@@ -1298,12 +1332,12 @@ document.addEventListener('keydown',e=>{
   if(screen==='battle'&&battle){
     const b=battle,p=b.current;
     if(e.code==='F3'){e.preventDefault();if(p&&!p.ai)requestEndTurn();return;}
-    if(e.code==='Backspace'&&p&&!p.ai&&b.phase==='aim'){p.aim=[0,0,0];if(p.shots<=0)b.autoEndT=4;return;} // 第十二輪限aim；第十六輪B-04重計
+    if(e.code==='Backspace'&&p&&!p.ai&&b.phase==='aim'&&!p.noAimEff){p.aim=[0,0,0];if(p.shots<=0)b.autoEndT=4;return;} // 第十二輪限aim；第十六輪B-04重計
     if(p&&!p.ai&&b.phase==='aim'){
-      if(e.code==='Space'&&!b.charging&&p.shots>0){b.charging=true;b.power=0;} // 第十一輪：shots=0 不得再蓄力
+      if(e.code==='Space'&&!b.charging&&p.shots>0){b.charging=true;b.power=0;b.rawPower=0;} // 第十一輪：shots=0 不得再蓄力
       if(['Digit1','Digit2','Digit3','Digit4'].includes(e.code))useItem(p,+e.code.slice(-1)-1);
     }
-    if(e.code==='Numpad5'&&p)centerCam(p);
+    if((e.code==='Numpad5'||e.code==='Digit5')&&p)centerCam(p); // 第二十輪：主鍵盤5也可置中
   }
 });
 document.addEventListener('keyup',e=>{
@@ -1406,7 +1440,7 @@ const fireBtn=$('fireBtn'),fireActive=new Set();
 fireBtn.addEventListener('pointerdown',e=>{e.preventDefault();if(showHelp)return;unlockAudio(); // 第十二輪說明下發射鈕不可蓄力
   try{fireBtn.setPointerCapture(e.pointerId);}catch(err){}
   if(fireActive.size===0){const b=battle;
-    if(b&&b.current&&!b.current.ai&&b.phase==='aim'&&b.current.shots>0){fireBtn.classList.add('on');buzz(15);b.charging=true;b.power=0;} // 第十一輪鎖定防多射
+    if(b&&b.current&&!b.current.ai&&b.phase==='aim'&&b.current.shots>0){fireBtn.classList.add('on');buzz(15);b.charging=true;b.power=0;b.rawPower=0;} // 第十一輪鎖定防多射
     else if(b&&b.current&&!b.current.ai&&b.phase==='aim'&&b.current.shots<=0){b.msg='本回合已發射完：可移動，停手4秒自動交給 AI，或按結束回合';b.msgHold=2.5;buzz(8);}} // 第十六輪M-06鎖定給提示不亮燈
   fireActive.add(e.pointerId);});
 const fireUp=e=>{e.preventDefault();fireActive.delete(e.pointerId);
