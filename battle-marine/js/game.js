@@ -182,7 +182,7 @@ let money=60000,carry=[];
 try{money=parseInt(localStorage.getItem('bm_money')||'60000',10);if(!isFinite(money)||money<0)money=60000;money=Math.min(money,999999);}catch(e){money=60000;}
 try{carry=JSON.parse(localStorage.getItem('bm_carry')||'[]');
   if(!Array.isArray(carry))carry=[];
-  carry=[...new Set(carry.filter(id=>Number.isInteger(id)&&id>=1&&id<=18))].slice(0,4);
+  carry=carry.filter(id=>Number.isInteger(id)&&id>=1&&id<=18).slice(0,4); // 第二十一輪台版證實：同種可重複攜帶（攜帶欄byte[4]無去重，VA 0x428755），載入不去重
 }catch(e){carry=[];} // 第十二輪：carry損壞不連帶重置金錢；金錢上限防金額框溢出（模擬）
 let shopScroll=[0,0],shopMsg='';
 let loginDone=false,serverName='菜鳥練習場';
@@ -303,7 +303,7 @@ function drawShop(){
     }
   }
   carry.forEach((id,i)=>{img('item'+String(id-1).padStart(2,'0')+'_icon',13+i*61,403,48,44);}); // UI-C26入粉格
-  text('攜帶道具 '+carry.length+'/4（點卡購買，點已購格退回）',320,385,13,'#dff8ff','center');
+  text('攜帶道具 '+carry.length+'/4（同種可帶多個，點卡購買，點已購格退回）',320,385,13,'#dff8ff','center');
   if(shopMsg){box(90,448,460,24,'rgba(0,20,40,.72)');text(shopMsg,320,460,13,'#ffe95e','center',true);} // UI-C13深底框
 }
 function abilityBars(type,x,y){
@@ -447,8 +447,16 @@ function currentFromR(r){
   else if(r<=69){dir=1;str=70-r;}
   else{str=(r-70)%3;dir=(((r-70)/3|0)&1)*2;}
   const vec=dir===0?[0,str]:dir===2?[0,-str]:dir===1?[str/3,0]:[-str/3,0];
-  const disp=(r<=2)?3*r:(r>=70)?3*((r-70)%3):str; // 第二十輪台版證實：綠條顯示強度global 0x4cd0fc，垂直區段0/3/6（VA 0x49c712）
+  const disp=(dir===0||dir===2)?3*str:str; // 第二十一輪更正：台版顯示強度恆=3×|向量分量|，垂直含r35-37皆0/3/6（VA 0x49c86a imul3）；第二十輪r35-37誤作0/1/2
   return {r,dir,str,disp,vec};
+}
+/* 第二十一輪洋流漂移（台版證實，work/round21_decompile.md §1.3）：串列tick先加完整向量再update，
+   累積=向量×(取樣數+1)，step=0已偏移一個向量（VA 0x45894e/0x4a2a7b）；垂直上射step+=3/tick（VA 0x4a6b65）
+   故向量×(step/3+1)；地雷update不讀漂移欄、不漂移（VA 0x4a80dc）；潛艇/預覽不讀洋流 */
+function driftAt(b,vert,step,inc){
+  if(vert>0)return[0,0];
+  const n=vert<0?(step/3+1):(step/inc+1);
+  return[b.currentVec[0]*n,b.currentVec[1]*n];
 }
 const ITEM_DELAY_TW=[2000,1000,1500,1500,2000,1000,1000,1000,1000,1500,1500,1000,1000,1000,1000,1000,1000,1000]; // 台版道具罰時 cs（證實）
 function aliveTeams(b){return [...new Set(b.players.filter(p=>p.alive).map(p=>p.team))];}
@@ -531,7 +539,7 @@ function simulateShot(b,p,aim,power){
   const rawPower=clamp(Math.round(power/100*(s.aimCount-1)),0,s.aimCount-1);const endStep=6*rawPower; // 第二十輪：整數rawPower模型（VA 0x49bc72），與實際發射同量化
   let dx=0,dy=0;
   const inc=TORP_STEP_INC[p.type];for(let i=0;i<s.fireCount;i+=inc){ // 第二十輪：原版取樣step（每inc一次判定，VA 0x4a2e35），起始step=0
-    dx=b.currentVec[0]*i/inc;dy=b.currentVec[1]*i/inc;
+    [dx,dy]=driftAt(b,p.vert,i,inc); // 第二十一輪：第一步即偏移一個向量，與實際飛行同公式
     const t=i/(s.fireCount-1),u=1-t;
     const x=u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0]+dx;
     const y=u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]+dy;
@@ -886,9 +894,10 @@ function drawBattle(){
       const fr=(t.p.powerUp?half:0)+(t.anim||0)%half; // 第二十輪：每取樣進一幀，不綁渲染frame/4
       sheet(pn+'_torp',fr,48,48,x-24,y-24,48,48,t.p.facing>0);
     }
-    // 軌跡點
+    // 軌跡點（第二十一輪修：每點用該step當時漂移，舊版全用目前t.dx使軌跡整段平移、起點不在發射處）
     ctx.fillStyle='rgba(255,255,255,.65)';
-    for(let j=0;j<i;j+=22)ctx.fillRect(t.pts[j][0]+t.dx-b.camX-1,t.pts[j][1]+t.dy-b.camY-1,3,3);
+    for(let j=0;j<i;j+=22){const[ddx,ddy]=driftAt(b,t.p.vert,j,TORP_STEP_INC[t.p.type]);
+      ctx.fillRect(t.pts[j][0]+ddx-b.camX-1,t.pts[j][1]+ddy-b.camY-1,3,3);}
   }
   if(b.boom){
     const pn='sub'+String(b.boom.type).padStart(2,'0');
@@ -978,10 +987,15 @@ function drawHud(){
     if(im&&im.naturalWidth){const fx=p&&p.facing<0?473-pwid:220;
       ctx.drawImage(im,p&&p.facing<0?252-pwid:0,0,pwid,10,fx,y0+110,pwid,10);}}
   // 羅盤 r12 45x45x36 自動旋轉動畫 (121,16)（VA 0x44d7c5、tick 0x451cda；非洋流指示）
-  {const target=((b.currentInfo?b.currentInfo.dir:0)*9)%36; // 第二十輪台版證實：羅盤=洋流方向目標幀dir*9（VA 0x4a1c09），每tick朝目標±1
+  {const target=((b.currentInfo?b.currentInfo.dir:0)*9)%36; // 第二十輪台版證實：羅盤=洋流方向目標幀dir*9（VA 0x4a1c09），每邏輯tick朝目標±1（VA 0x4a1c22）
    if(b.compassFrame===undefined)b.compassFrame=target;
-   let d=((target-b.compassFrame)%36+36)%36;if(d>18)d-=36;
-   if(d!==0&&frame%3===0)b.compassFrame=(b.compassFrame+Math.sign(d)+36)%36;
+   // 第二十一輪：舊版每3渲染幀±1，低幀率時轉向要3秒以上、玩家讀到舊方向以為水流反了；
+   // 改依邏輯tick率32/s牆鐘推進（tick Hz未證實，以本作邏輯tick近似明標），最遠18幀約0.56秒到位
+   const nowC=performance.now();if(b.compassT===undefined)b.compassT=nowC;
+   let adv=Math.floor((nowC-b.compassT)/31.25);
+   if(adv>0){b.compassT+=adv*31.25;adv=Math.min(adv,18);
+     for(let k=0;k<adv;k++){let d=((target-b.compassFrame)%36+36)%36;if(d>18)d-=36;
+       if(d===0)break;b.compassFrame=(b.compassFrame+Math.sign(d)+36)%36;}}
    sheet('hud_compass',b.compassFrame,45,45,121,y0+16,45,45,false);}
   {const gw=Math.round(47*clamp((b.currentInfo?b.currentInfo.disp:0)/16,0,1)); // 第二十輪：綠條寬=47*洋流強度/16（VA 0x44d7fb）
    if(gw>0&&IMG['hud_greenbar']&&IMG['hud_greenbar'].naturalWidth)ctx.drawImage(IMG['hud_greenbar'],0,0,gw,11,120,y0+71,gw,11);}
@@ -1022,7 +1036,7 @@ function updateBattle(dt){
     t.step+=steps; // 第二十輪：位置連續推進供渲染，判定只在原版取樣step（0,inc,2inc…，VA 0x4a2e35）
     while(t.nextSample<=t.step){
       const ss=t.nextSample;t.nextSample+=inc;t.anim=(t.anim||0)+1; // 每取樣動畫進一幀（threshold=0）
-      t.dx=b.currentVec[0]*ss/inc;t.dy=b.currentVec[1]*ss/inc; // 洋流漂移=向量*取樣數（證實）
+      [t.dx,t.dy]=driftAt(b,t.p.vert,ss,inc); // 第二十一輪：累積=向量×(取樣數+1)，地雷不漂移（台版證實）
       const i=Math.min(ss,t.pts.length-1);
       const x=t.pts[i][0]+t.dx,y=t.pts[i][1]+t.dy;
       let hit=null,hd=1e9;
@@ -1032,7 +1046,7 @@ function updateBattle(dt){
       }
       if(ss>=t.pts.length-1){t.step=ss;explode(b,x,y,ss,null,'end');return;}
     }
-    t.dx=b.currentVec[0]*t.step/inc;t.dy=b.currentVec[1]*t.step/inc;
+    [t.dx,t.dy]=driftAt(b,t.p.vert,t.step,inc);
     const i=Math.min(Math.floor(t.step),t.pts.length-1);
     b.camX=clamp(t.pts[i][0]+t.dx-320,0,WORLD.w-640);
     b.camY=clamp(t.pts[i][1]+t.dy-160,0,WORLD.h-WORLD.viewH);
@@ -1213,8 +1227,8 @@ function onClick(x,y){
       for(let c=0;c<4;c++){
         const it=ITEMS[row*9+(shopScroll[row]+c)%9];
         if(hit(x,y,42+c*140,row?247:121,120,67,6,8)){ // 左緣不侵箭頭熱區
-          if(carry.includes(it.id))shopMsg='已攜帶 '+it.zh;
-          else if(carry.length>=4)shopMsg='攜帶已滿 4 個';
+          // 第二十一輪台版證實：同種可重複買、無每種上限，只查空格(總上限4)與金錢（VA 0x428755）；伺服器裁決未解明標
+          if(carry.length>=4)shopMsg='攜帶已滿 4 個';
           else if(money<it.price)shopMsg='金錢不足';
           else{money-=it.price;carry.push(it.id);shopMsg='購買 '+it.zh+'：'+it.desc+(it.id===12?'（單機版無電擊狀態，此道具無效果）':'');saveMeta();sfx(63);} // 第八輪 B08 明標
           return;
@@ -1507,7 +1521,8 @@ function pageDefs(){
     const defs=[];
     for(let row=0;row<2;row++)for(let c=0;c<4;c++){
       const it=ITEMS[row*9+(shopScroll[row]+c)%9];
-      defs.push(D(it.zh+'<small>售價 $'+it.price+(carry.includes(it.id)?'・已攜帶':'')+'</small>',
+      const nCarry=carry.filter(id=>id===it.id).length; // 第二十一輪同種可帶多個，標示已攜帶數量
+      defs.push(D(it.zh+'<small>售價 $'+it.price+(nCarry?'・已攜帶×'+nCarry:'')+'</small>',
         C(42+c*140+60,(row?247:121)+33),{selected:carry.includes(it.id)}));
     }
     defs.push(D('上排 ◀',C(18,164)),D('上排 ▶',C(622,164)),
