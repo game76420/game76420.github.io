@@ -458,7 +458,14 @@
       F+=field(548,252,"兵士 "+(p.troops100*100));
     }
     // 第六輪豎版：郡資訊改地圖下方橫向資訊列（桌機/橫版隱藏）
-    var PI='<div class="portrait-info"><div class="pi-head"><span class="pi-date">'+
+    // 第七輪（張書維指定）：豎版資訊區補主公（君主）頭像，臉譜=r.face（GEN+27對應），
+    // 換郡/換君主跟著換；無主郡不放錯臉，顯示「無主」佔位。
+    var piFace=(r&&r.face<256)?face(r.face,"pi-face-img")
+      :'<div class="pi-face-none">'+(r?esc(r.name.slice(0,1)):"無主")+'</div>';
+    var PI='<div class="portrait-info"><div class="pi-face" aria-label="'+
+      esc(r?("主公 "+r.name):"無人治理")+'">'+piFace+
+      '<span class="pi-face-name">'+esc(r?r.name:"無主")+'</span></div>'+
+      '<div class="pi-body"><div class="pi-head"><span class="pi-date">'+
       esc(yearLabel()+monthName()+season())+'</span><span class="pi-prov">'+esc(p.name)+
       '（'+esc(ZHOU[p.zhou])+' '+p.id+'）</span><span>'+(r?esc("君主 "+r.name+" 人望:"+r.renwang):"無人治理")+
       '</span>'+(gov?'<span>太守 '+esc(gov.name)+'</span>':"")+'</div><div class="pi-grid">'+
@@ -467,7 +474,7 @@
        ["現役將",p.active],["兵士",p.troops100*100],["在野",p.wild],
        ["軍師",(adv&&adv.prov===p.id)?adv.name:"—"]].map(function(kv){
         return '<div><span>'+kv[0]+'</span><b>'+esc(String(kv[1]))+'</b></div>';}).join("")+
-      '</div></div>';
+      '</div></div></div>';
     el('<div class="map-screen"><div class="map-main"><div class="map-stage"><canvas id="mapcv"></canvas>'+
        '<div class="date-strip">'+esc(yearLabel()+monthName()+season())+'</div>'+
        '<div class="info" aria-label="'+esc(p.name+" "+ZHOU[p.zhou]+" "+p.id+" 君主 "+(r?r.name:"無人治理")+
@@ -2095,6 +2102,7 @@
       if(sd.prov<1) return "";
       var r=rulerBySlot(sd.owner);
       return '<span class="bside" style="color:'+EGA[[11,11,12,13][sd.side]]+'">'+
+        (r&&r.face<256?face(r.face,"bside-face"):"")+
         SIDE_NAMES[sd.side]+" "+esc(r?r.name:"")+"軍 "+sideGenCount(sd)+"將 兵"+
         (sideTroops100(sd)*100)+" 金"+sd.gold+" 米"+sd.rice+"</span>";
     }).join("　");

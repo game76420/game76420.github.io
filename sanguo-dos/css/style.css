@@ -295,3 +295,24 @@ html,body{background:#005500}
 @media (orientation:portrait){
   .cmd-grid button{font-size:clamp(15px,4.3vw,19px);line-height:1.25;white-space:nowrap}
 }
+
+/* ===== 第七輪（張書維指定：豎版需要主公頭像）=====
+   豎版資訊列左側主公（君主）頭像，右側年月/郡名/君主與數據格；
+   地圖仍獨立一行滿寬、指令仍貼底。桌機/橫版 portrait-info 隱藏不受影響，
+   戰場各方君主名旁小頭像桌機/橫版/豎版一致。 */
+.bside-face{height:30px;width:24px;object-fit:cover;image-rendering:pixelated;
+  vertical-align:middle;margin-right:4px;border:1px solid #55ffff}
+@media (orientation:portrait){
+  .portrait-info{display:flex;gap:10px;align-items:stretch}
+  .pi-face{flex:0 0 62px;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .pi-face-img{width:62px;height:78px;object-fit:cover;image-rendering:pixelated;
+    display:block;border:2px solid #005500;background:#000}
+  .pi-face-none{width:62px;height:78px;display:flex;align-items:center;justify-content:center;
+    border:2px dashed #005500;color:#005500;font-size:18px;background:#d8d0a0}
+  .pi-face-name{font-size:14px;line-height:1.2;color:#005500;white-space:nowrap}
+  .pi-body{flex:1;min-width:0}
+  .pi-head{gap:3px 10px}
+  .pi-grid{grid-template-columns:repeat(4,1fr);gap:4px 7px}
+  .pi-grid div{font-size:13px;white-space:nowrap}
+  .battle-head .bside{display:inline-block;margin-right:10px}
+}
