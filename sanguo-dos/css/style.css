@@ -339,3 +339,64 @@ html,body{background:#005500}
   .pi-face-name{display:block;text-align:center;width:100%}
   .gen-card table{min-width:0;width:calc(100% - 140px)}
 }
+
+/* ===== 第十輪（張書維真機回報：將軍列表要有頭像／戰場圖壓扁／選君主被裁切）===== */
+/* 將軍列表：頭像併入將軍欄（頭像+姓名+現任・號），欄位11->9，豎版不擠壓 */
+.gen-list table{width:100%;table-layout:auto}
+.gen-list th,.gen-list td{white-space:nowrap;text-align:center;vertical-align:middle}
+.gen-list th:first-child,.gen-list td:first-child{text-align:left}
+.gen-cell{display:flex;align-items:center;gap:8px}
+.gen-face{width:40px;height:50px;object-fit:cover;image-rendering:pixelated;flex:none;
+  border:1px solid #00aaaa;background:#000}
+.gen-face.noface{display:flex;align-items:center;justify-content:center;color:#ffff55;font-size:18px}
+.gen-meta{display:flex;flex-direction:column;line-height:1.25}
+.gen-meta b{font-size:17px}
+.gen-meta small{font-size:12px;color:#aaffaa}
+.list-screen button.back{min-height:52px;min-width:140px;font-size:20px}
+/* 選將按鈕（登用/賞賜/整編派將/檢視/繼任等 pickGeneral）：小頭像+文字 */
+.cmd-grid button.pick-gen,.panel-screen button.pick-gen{display:flex;align-items:center;gap:6px;
+  justify-content:flex-start;text-align:left}
+.pick-face{width:28px;height:35px;object-fit:cover;image-rendering:pixelated;flex:none;
+  border:1px solid #55ffff;background:#000}
+.pick-face.noface{display:flex;align-items:center;justify-content:center;color:#ffff55;font-size:14px}
+.setup-gens label{display:inline-flex;align-items:center;gap:5px}
+.setup-face{width:26px;height:33px;object-fit:cover;image-rendering:pixelated;flex:none;
+  border:1px solid #00aaaa;background:#000}
+.setup-face.noface{display:flex;align-items:center;justify-content:center;color:#ffff55}
+/* 選君主：3欄x2列一屏完整，格子依可用高度自動縮小不裁切 */
+.ruler-screen{display:flex;flex-direction:column;overflow:hidden}
+.ruler-screen h1{flex:none;margin-bottom:1.2vh}
+.ruler-grid.paged{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);
+  grid-template-rows:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+.ruler-grid.paged button{min-height:0;display:flex;flex-direction:column;align-items:center;
+  padding:6px;overflow:hidden}
+.ruler-grid.paged button img{flex:1;min-height:0;width:auto;max-width:100%;height:100%;
+  aspect-ratio:64/80;object-fit:contain;image-rendering:pixelated}
+.ruler-grid.paged .nm{flex:none;text-align:center;width:100%;font-size:clamp(15px,2.2vw,20px);
+  line-height:1.3;margin-top:4px;white-space:nowrap}
+.ruler-screen .opts{flex:none;margin-top:10px!important}
+.ruler-screen .opts button{min-height:48px}
+.ruler-screen .note{flex:none;margin-top:8px}
+@media (orientation:portrait){
+  .gen-list{padding:2vh 2vw}
+  .gen-list h1{font-size:24px;margin-bottom:1.2vh}
+  .gen-list table{font-size:13px}
+  .gen-list th,.gen-list td{padding:4px 3px}
+  .gen-face{width:32px;height:40px}
+  .gen-meta b{font-size:15px}
+  .gen-meta small{font-size:11px}
+  .pick-face{width:24px;height:30px}
+  .ruler-grid.paged{gap:7px}
+  .ruler-screen{padding:2vh 3vw}
+}
+/* 第十輪修正：豎版選將按鈕不溢出（文字可換行、欄寬均分） */
+.cmd-grid button{min-width:0}
+.cmd-grid button.pick-gen span{min-width:0;white-space:normal;line-height:1.25;word-break:break-all}
+@media (orientation:portrait){
+  .cmd-grid button.pick-gen{font-size:14px;padding:4px 3px;gap:4px}
+}
+/* 第十輪修正：豎版戰場填滿高度，不留米色空區 */
+@media (orientation:portrait){
+  .battle-main{flex:1;min-height:0;height:auto}
+  .battle-screen .cmd-grid{flex:none;grid-template-rows:repeat(var(--rowsP,1),minmax(52px,68px))}
+}

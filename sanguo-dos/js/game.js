@@ -57,6 +57,10 @@
     if(faceId>=256) return "";
     return '<img class="'+(cls||"")+'" src="image/F'+("00"+faceId).slice(-3)+'.FAC.png" alt="">';
   }
+  // 第十輪（張書維真機回報：將軍列表要有頭像）：臉譜=g.face（GEN+27對應）
+  function faceOrNone(g,cls){
+    return g.face<256?face(g.face,cls):'<span class="'+cls+' noface">'+esc(g.name.slice(0,1))+'</span>';
+  }
   function el(html){ document.body.classList.remove("need-keys"); screen.innerHTML=html; }
   function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
   // 重算郡狀態（133b:3b18 已證實式）
@@ -117,9 +121,9 @@
     dialog(esc(title));
     dlgState={pick:function(d){ cb(gen(+d.id)); },cancel:onCancel||function(){showMap();}};
     cmdArea(list.map(function(g,i){
-      return '<button data-act="pick" data-id="'+g.id+'" data-key="'+((i+1)%10)+'">'+
-        (i+1)+'.'+esc(g.name)+' '+RANKS[g.rank]+' 謀'+g.stats[1]+' 戰'+g.stats[2]+
-        ' 魅'+g.stats[3]+' 兵'+g.troops+'</button>';
+      return '<button class="pick-gen" data-act="pick" data-id="'+g.id+'" data-key="'+((i+1)%10)+'">'+
+        faceOrNone(g,"pick-face")+'<span>'+(i+1)+'.'+esc(g.name)+' '+RANKS[g.rank]+' 謀'+g.stats[1]+' 戰'+g.stats[2]+
+        ' 魅'+g.stats[3]+' 兵'+g.troops+'</span></button>';
     }).join("")+'<button data-act="cancel" data-key="0">0.取消</button>');
   }
   function pickProvince(title,list,cb,onCancel){ S.inDialog=true;
@@ -564,11 +568,12 @@
     if(top==="謀略") return strategyCmd(sub);
   }
   // ---------- 查看 ----------
-  function showList(title,heads,rows){
+  function showList(title,heads,rows,cls){
     S.scene="list";
-    el('<div class="list-screen"><h1>'+esc(title)+'</h1><table><tr>'+
+    el('<div class="list-screen '+(cls||"")+'"><h1>'+esc(title)+'</h1><table><tr>'+
        heads.map(function(h){return "<th>"+esc(h)+"</th>";}).join("")+'</tr>'+
-       rows.map(function(r){return "<tr>"+r.map(function(c){return "<td>"+esc(c)+"</td>";}).join("")+"</tr>";}).join("")+
+       rows.map(function(r){return "<tr>"+r.map(function(c){
+         return "<td>"+(c&&c.html!==undefined?c.html:esc(c))+"</td>";}).join("")+"</tr>";}).join("")+
        '</table><button class="back" id="back">返回</button></div>');
     document.getElementById("back").onclick=function(){showMap();};
   }
@@ -577,9 +582,11 @@
     if(sub==="選擇州郡") return pickProvince("選擇州郡",G().provinces,function(pp){S.prov=pp.id;showMap();});
     if(sub==="將軍列表"){
       var gens=activeIn(p.id).concat(wildIn(p.id));
-      return showList(p.name+" 將軍列表",["號","姓名","現任","體能","謀略","戰力","魅力","忠誠","年齡","兵士","武裝"],
-        gens.map(function(g){return [g.id,g.name,RANKS[g.rank],g.stats[0],g.stats[1],g.stats[2],g.stats[3],
-          g.loyalty===255?"-":g.loyalty,g.age,g.troops,g.arm];}));
+      return showList(p.name+" 將軍列表",["將軍","體能","謀略","戰力","魅力","忠誠","年齡","兵士","武裝"],
+        gens.map(function(g){return [{html:'<div class="gen-cell">'+faceOrNone(g,"gen-face")+
+          '<span class="gen-meta"><b>'+esc(g.name)+'</b><small>'+RANKS[g.rank]+'・'+g.id+'號</small></span></div>'},
+          g.stats[0],g.stats[1],g.stats[2],g.stats[3],
+          g.loyalty===255?"-":g.loyalty,g.age,g.troops,g.arm];}),"gen-list");
     }
     if(sub==="檢視將軍"){
       var list=gensIn(p.id).filter(function(g){return g.state<=10;});
@@ -1471,7 +1478,8 @@
         var pages=Math.ceil(cands.length/12); page=((page%pages)+pages)%pages;
         el('<div class="panel-screen"><h1>'+esc(g.name)+'君主'+causeName+'，請選擇繼任的將軍(1-'+cands.length+'):</h1>'+
            '<div class="opts">'+cands.slice(page*12,page*12+12).map(function(c,i){
-             return '<button data-id="'+c.id+'">'+(page*12+i+1)+'.'+esc(c.name)+' 魅力'+c.stats[3]+'</button>';
+             return '<button class="pick-gen" data-id="'+c.id+'">'+faceOrNone(c,"pick-face")+
+               '<span>'+(page*12+i+1)+'.'+esc(c.name)+' 魅力'+c.stats[3]+'</span></button>';
            }).join("")+(pages>1?'<button id="inh-flip" data-key="Enter">翻頁（'+(page+1)+'/'+pages+'）</button>':"")+'</div></div>');
         screen.querySelectorAll("[data-id]").forEach(function(b){
           b.onclick=function(){ succeed(gen(+b.dataset.id)); };
@@ -2117,7 +2125,7 @@
       if(isHuman(sd.owner)){
         html+='<div class="setup-gens">'+members.map(function(g){
           return '<label><input type="checkbox" data-side="'+sd.side+'" data-id="'+g.id+'" checked'+
-            (sd.side===0?" disabled":"")+'> '+esc(g.name)+' 兵'+g.troops+'</label>';
+            (sd.side===0?" disabled":"")+'>'+faceOrNone(g,"setup-face")+'<span>'+esc(g.name)+' 兵'+g.troops+'</span></label>';
         }).join("")+'</div>'+
         '<label>攜帶金 <input type="number" id="carry-gold-'+sd.side+'" value="'+
           (sd.side===0?p.gold:idiv(p.gold,2))+'" min="0" max="'+p.gold+'"'+(sd.side===0?" disabled":"")+'></label> '+
@@ -2174,11 +2182,13 @@
        '<div class="battle-log" id="blog">'+esc((msg?msg+"\n":"")+B.log.slice(-5).join("\n")).replace(/\n/g,"<br>")+'</div>'+
        '<div class="cmd-grid" id="cmds"></div></div>');
     drawBattle();
+    setTimeout(function(){ if(S.scene==="battle")drawBattle(); },60); /*第十輪:佈局定案後重繪等比*/
     var canvas=document.getElementById("battlecv");
     canvas.onclick=function(ev){
       if(B.phase!=="place"&&B.phase!=="move") return;
       var rect=canvas.getBoundingClientRect();
-      var mx=(ev.clientX-rect.left)/rect.width*592+48, my=(ev.clientY-rect.top)/rect.height*352+28;
+      var geo=canvas._geo||{s:rect.width/592,ox:0,oy:0};
+      var mx=48+(ev.clientX-rect.left-geo.ox)/geo.s, my=28+(ev.clientY-rect.top-geo.oy)/geo.s;
       var best=null,bd=1e18;
       for(var y=0;y<10;y++)for(var x=0;x<12;x++){
         var px=x*48+56+24, py=y*32+36+(x&1?16:0)+16;
@@ -2202,15 +2212,29 @@
     if(canvas.clientWidth){ canvas.width=Math.round(canvas.clientWidth*dpr);
       canvas.height=Math.round(canvas.clientHeight*dpr); }
     var x=canvas.getContext("2d");
-    // 裁掉戰場圖塊外黑邊（圖塊區 x48..640,y28..380）再拉大填滿，不留黑邊
-    x.setTransform(canvas.width/592,0,0,canvas.height/352,
-      -48*canvas.width/592,-28*canvas.height/352);
-    x.imageSmoothingEnabled=false;
-    x.fillStyle="#000"; x.fillRect(0,0,640,408);
+    // 第十輪（張書維回報：圖被壓扁）：原版圖塊48x32（EICON表頭證實），
+    // 戰場區592x352等比縮放置中，圖塊/部隊圓標不變形；剩餘空間以草地圖塊
+    // 延伸鋪滿（壓暗），不用黑灰空區。ff格為戰場外，深綠無格線。
+    var W=canvas.width,H=canvas.height,sc=Math.min(W/592,H/352);
+    var ox=(W-592*sc)/2,oy=(H-352*sc)/2;
+    canvas._geo={s:sc/dpr,ox:ox/dpr,oy:oy/dpr};
+    x.setTransform(1,0,0,1,0,0); x.imageSmoothingEnabled=false;
+    x.fillStyle="#004400"; x.fillRect(0,0,W,H);
+    var bg=tileImgs[2];
+    if(!bg){ bg=new Image(); bg.src="image/EICON02.png";
+      bg.onload=function(){ if(S.scene==="battle")drawBattle(); }; tileImgs[2]=bg; }
+    if(bg.complete&&bg.naturalWidth){
+      for(var by=0;by<H;by+=32*sc)for(var bx=0;bx<W;bx+=48*sc)
+        x.drawImage(bg,bx,by,48*sc,32*sc);
+      x.fillStyle="rgba(0,51,0,.55)"; x.fillRect(0,0,W,H);
+    }
+    x.setTransform(sc,0,0,sc,ox-48*sc,oy-28*sc);
     for(var yy=0;yy<10;yy++)for(var xx=0;xx<12;xx++){
       var cell=B.sub?B.sub.terrain[yy*12+xx]:terrainAt(xx,yy);
       var px=xx*48+56, py=yy*32+36+(xx&1?16:0);
-      if(cell===0xff){ x.fillStyle="#222"; x.fillRect(px,py,48,32); continue; }
+      if(cell===0xff){ var bg2=tileImgs[2];
+        if(bg2&&bg2.complete&&bg2.naturalWidth) x.drawImage(bg2,px,py,48,32);
+        x.fillStyle="rgba(0,51,0,.55)"; x.fillRect(px,py,48,32); continue; }
       var lo=cell&15;
       var img=tileImgs[lo];
       if(!img){
