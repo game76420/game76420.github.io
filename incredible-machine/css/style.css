@@ -67,10 +67,13 @@ body.kbd-open #secondaryRow{display:none} /* 鍵盤開啟時讓出空間給觸�
  body.touch-ui #stageWrap{flex:none;width:100%}
  body.touch-ui #touchBar{flex:1 1 auto;width:auto}
 }
-/* 橫版：原版畫面等比最大，觸控區放右側剩餘空間（寬約 min(300px,34vw)，
-   高度受限時不縮畫面：寬度再以剩餘空間為上限，保底 150px） */
+/* 橫版（第八輪使用者指定）：整個觸控區（觸控板＋點選鍵＋按鈕）放左邊，
+   原版畫面在右邊等比最大（寬約 min(300px,34vw)，
+   高度受限時不縮畫面：寬度再以剩餘空間為上限，保底 150px）。
+   主點選列鏡像：最大顆「左鍵點選」靠右、鄰近原版畫面，左手拇指順手。 */
 @media (orientation:landscape){
- body.touch-ui #main{flex-direction:row}
+ body.touch-ui #main{flex-direction:row-reverse}
+ body.touch-ui #clickRow{flex-direction:row-reverse}
  body.touch-ui #touchBar{flex:none;
   width:clamp(150px,min(300px,34vw),calc(100% - 100dvh * 640 / 448))}
  body.touch-ui #secondaryRow{grid-template-columns:repeat(3,1fr);
