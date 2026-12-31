@@ -448,9 +448,13 @@
       F+=field(548,44,"君主 "+r.name);
       F+=field(548,66,"人望:"+r.renwang,"#aa5500");
       if(adv&&adv.prov===p.id) F+=field(548,88,"軍師"+adv.name,"#aa0077");
-      if(gov) F+='<div class="fld facefld" style="left:'+(548/640*100)+'%;top:'+(104/408*100)+
-        '%;width:'+(64/640*100)+'%">'+face(gov.face,"face")+'</div>'+
-        field(528,190,gov.name,"#005500",2);
+      // 第八輪（張書維回報：文字壓到圖；君主頭像與名字要對齊）：
+      // 肖像欄與太守名同欄(528..624)置中，肖像高19.6cqh(104..184單位)，
+      // 名字在肖像正下方190單位起，不壓圖、中心對齊。
+      if(gov) F+='<div class="fld facefld" style="left:'+(528/640*100)+'%;top:'+(104/408*100)+
+        '%;width:'+(96/640*100)+'%">'+face(gov.face,"face")+'</div>'+
+        '<div class="fld gov-name" style="left:'+(528/640*100)+'%;top:'+(190/408*100)+
+        '%;width:'+(96/640*100)+'%">'+dotText(gov.name,"#005500",2)+'</div>';
       F+=field(548,232,"現役將 "+p.active);
       F+=field(548,252,"兵士 "+(p.troops100*100));
     } else {
@@ -463,9 +467,9 @@
     // 換郡/換君主跟著換；無主郡不放錯臉，顯示「無主」佔位。
     var piFace=(r&&r.face<256)?face(r.face,"pi-face-img")
       :'<div class="pi-face-none">'+(r?esc(r.name.slice(0,1)):"無主")+'</div>';
-    var PI='<div class="portrait-info"><div class="pi-face" aria-label="'+
-      esc(r?("主公 "+r.name):"無人治理")+'">'+piFace+
-      '<span class="pi-face-name">'+esc(r?r.name:"無主")+'</span></div>'+
+    // 第八輪（張書維指定：君主頭像放右邊，頭像與名字對齊）：
+    // 資訊文字在左、君主頭像+君主名在右同欄置中。
+    var PI='<div class="portrait-info">'+
       '<div class="pi-body"><div class="pi-head"><span class="pi-date">'+
       esc(yearLabel()+monthName()+season())+'</span><span class="pi-prov">'+esc(p.name)+
       '（'+esc(ZHOU[p.zhou])+' '+p.id+'）</span><span>'+(r?esc("君主 "+r.name+" 人望:"+r.renwang):"無人治理")+
@@ -475,7 +479,9 @@
        ["現役將",p.active],["兵士",p.troops100*100],["在野",p.wild],
        ["軍師",(adv&&adv.prov===p.id)?adv.name:"—"]].map(function(kv){
         return '<div><span>'+kv[0]+'</span><b>'+esc(String(kv[1]))+'</b></div>';}).join("")+
-      '</div></div></div>';
+      '</div></div><div class="pi-face" aria-label="'+
+      esc(r?("主公 "+r.name):"無人治理")+'">'+piFace+
+      '<span class="pi-face-name">'+esc(r?r.name:"無主")+'</span></div></div>';
     el('<div class="map-screen"><div class="map-main"><div class="map-stage"><canvas id="mapcv"></canvas>'+
        '<div class="date-strip">'+esc(yearLabel()+monthName()+season())+'</div>'+
        '<div class="info" aria-label="'+esc(p.name+" "+ZHOU[p.zhou]+" "+p.id+" 君主 "+(r?r.name:"無人治理")+

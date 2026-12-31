@@ -320,3 +320,22 @@ html,body{background:#005500}
 /* 第七輪稽核修復 */
 @media (orientation:portrait){ .menu .btns button{order:var(--ord,0)} }
 .facefld img.face{width:100%;height:auto;aspect-ratio:64/80;object-fit:contain}
+
+/* ===== 第八輪（張書維指定：君主頭像放右邊、頭像與名字對齊；回報：文字壓到圖）=====
+   豎版：資訊文字在左、君主頭像+君主名在右同欄置中（DOM順序 pi-body -> pi-face）。
+   桌機/橫版：太守肖像高19.6cqh不被寬度撐高，肖像與太守名同欄(528..624)置中、
+   名字在肖像正下方不壓圖。全畫面文字不壓肖像：檢視將軍/自創君主肖像旁表格讓位。 */
+.facefld{display:flex;justify-content:center}
+.facefld img.face{width:auto;height:19.6cqh;max-width:100%;aspect-ratio:64/80;
+  object-fit:contain;margin:0 auto}
+.gov-name{text-align:center}
+.gov-name .jtext{text-align:center}
+.gen-card .bigface,.custom-form .bigface{margin-left:16px}
+.gen-card table{width:auto;min-width:min(520px,calc(100% - 150px))}
+@media (orientation:portrait){
+  .pi-face{order:2;text-align:center}
+  .pi-body{order:1}
+  .pi-face-img,.pi-face-none{margin:0 auto}
+  .pi-face-name{display:block;text-align:center;width:100%}
+  .gen-card table{min-width:0;width:calc(100% - 140px)}
+}
