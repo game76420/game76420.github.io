@@ -2597,7 +2597,7 @@
        esc(defP.name)+" "+ZHOU[defP.zhou]+" "+defP.id+"　天氣"+
        ["晴","雨","風"][B.weather]+"　第"+B.day+"日<br>"+sideInfo+"</div>"+
        '<div class="battle-main"><canvas id="battlecv" width="640" height="408"></canvas></div>'+
-       '<div id="dialog" class="battle-dialog"></div>'+'<div class="battle-log" id="blog">'+esc((msg?msg+"\n":"")+B.log.slice(-12).join("\n")).replace(/\n/g,"<br>")+'</div>'+
+       '<div id="dialog" class="battle-dialog"></div>'+'<div class="battle-log" id="blog">'+esc((msg?msg+"\n":"")+B.log.slice(-30).join("\n")).replace(/\n/g,"<br>")+'</div>'+
        '<div class="cmd-grid" id="cmds"></div></div>');
     drawBattle();
     var blog=document.getElementById("blog"); if(blog) blog.scrollTop=blog.scrollHeight;
@@ -2614,12 +2614,14 @@
         if(w&&h&&(w!==lastW||h!==lastH)){ lastW=w; lastH=h; drawBattle(); }
       }).observe(canvas);
     }
+    layoutBattleMain();
     canvas.onclick=function(ev){
       if(B.phase!=="place"&&B.phase!=="move") return;
       var rect=canvas.getBoundingClientRect();
-      var bs=Math.min(rect.width/592,rect.height/352);
-      var geo={s:bs,ox:(rect.width-592*bs)/2,oy:(rect.height-352*bs)/2};
-      var mx=48+(ev.clientX-rect.left-geo.ox)/geo.s, my=28+(ev.clientY-rect.top-geo.oy)/geo.s;
+      /*第十六輪:點擊反算改用drawBattle存的_geo(有效範圍放大後座標)*/
+      var geo=canvas._geo;
+      if(!geo||!geo.s) return;
+      var mx=(ev.clientX-rect.left-geo.ox)/geo.s, my=(ev.clientY-rect.top-geo.oy)/geo.s;
       var best=null,bd=1e18;
       for(var y=0;y<10;y++)for(var x=0;x<12;x++){
         var px=x*48+56+24, py=y*32+36+(x&1?16:0)+16;
@@ -2633,19 +2635,61 @@
     /*紮寨指令由placePrompt/waitBattle設定,不再自由拖移+開始戰鬥鈕*/
   }
   var tileImgs={};
+  /*第十六輪（張書維指定：有效地圖範圍放最大）：
+    有效範圍=非0xff格（+已放置部隊/單位）的邊界框。兩種形狀實讀data.js：
+    12欄x7列(bbox576x224)與8欄x10列(384x336，如鄴郡cols8-11全ff)。
+    舊版連ff戰場外以592x352整框縮小，8欄郡豎版有效寬僅64.9%。
+    改以有效邊界框等比放大至填滿canvas，圖塊仍48x32不變形；
+    ff格與剩餘空間仍草地延伸壓暗（第十輪規格）。*/
+  function battleBBox(){
+    var terr=B.sub?B.sub.terrain:B.terrain;
+    var x0=99,x1=-1,top=1e9,bot=-1e9;
+    function add(cx,cy){
+      if(cx<0||cy<0) return;
+      if(cx<x0)x0=cx; if(cx>x1)x1=cx;
+      var py=cy*32+36+(cx&1?16:0);
+      if(py<top)top=py; if(py+32>bot)bot=py+32;
+    }
+    for(var yy=0;yy<10;yy++)for(var xx=0;xx<12;xx++)
+      if(terr[yy*12+xx]!==0xff) add(xx,yy);
+    if(B.sub) B.sub.units.forEach(function(u){ add(u.x,u.y); });
+    else B.sides.forEach(function(sd){ sd.armies.forEach(function(ar){
+      if(ar.members.length) add(ar.x,ar.y); }); });
+    if(x1<0){ x0=0;x1=11;top=36;bot=372; }
+    return {left:x0*48+56,right:(x1+1)*48+56,top:top,bottom:bot,
+            w:(x1-x0+1)*48,h:bot-top,cols:x1-x0+1};
+  }
+  /*豎版：戰場區高度收至有效範圍等比高度（滿寬），不留上下大片草地延伸，
+    多出高度給訊息列與大按鈕。橫版/桌機維持flex填滿。*/
+  function layoutBattleMain(){
+    var main=document.querySelector(".battle-main"); if(!main||!B) return;
+    if(window.innerHeight>window.innerWidth){
+      var bb=battleBBox(), scr=document.getElementById("screen");
+      var w=scr?scr.clientWidth:window.innerWidth;
+      var h=Math.min(w*bb.h/bb.w,window.innerHeight*0.58);
+      main.style.flex="none"; main.style.height=Math.round(h)+"px";
+    }else{
+      main.style.flex=""; main.style.height="";
+    }
+  }
   function drawBattle(){
     var canvas=document.getElementById("battlecv"); if(!canvas) return;
-    // 第五輪：戰場 canvas 內部解析度隨顯示尺寸拉大（非等比填滿，比例上限由版面控制），文字不糊
+    // 第五輪：戰場 canvas 內部解析度隨顯示尺寸拉大，文字不糊
     var dpr=window.devicePixelRatio||1;
     if(canvas.clientWidth){ canvas.width=Math.round(canvas.clientWidth*dpr);
       canvas.height=Math.round(canvas.clientHeight*dpr); }
     var x=canvas.getContext("2d");
-    // 第十輪（張書維回報：圖被壓扁）：原版圖塊48x32（EICON表頭證實），
-    // 戰場區592x352等比縮放置中，圖塊/部隊圓標不變形；剩餘空間以草地圖塊
-    // 延伸鋪滿（壓暗），不用黑灰空區。ff格為戰場外，深綠無格線。
-    var W=canvas.width,H=canvas.height,sc=Math.min(W/592,H/352);
-    var ox=(W-592*sc)/2,oy=(H-352*sc)/2;
-    canvas._geo={s:sc/dpr,ox:ox/dpr,oy:oy/dpr};
+    // 第十輪：原版圖塊48x32（EICON表頭證實）等比不變形；第十六輪改以
+    // 有效邊界框（+2px邊）等比放大填滿canvas，剩餘草地延伸壓暗。
+    var bb=battleBBox(),pad=2;
+    var W=canvas.width,H=canvas.height;
+    var sc=Math.min(W/(bb.w+pad*2),H/(bb.h+pad*2));
+    var ox=(W-(bb.w+pad*2)*sc)/2-(bb.left-pad)*sc;
+    var oy=(H-(bb.h+pad*2)*sc)/2-(bb.top-pad)*sc;
+    canvas._geo={s:sc/dpr,ox:ox/dpr,oy:oy/dpr,
+      eff:{x:((W-(bb.w+pad*2)*sc)/2+pad*sc)/dpr,
+           y:((H-(bb.h+pad*2)*sc)/2+pad*sc)/dpr,
+           w:bb.w*sc/dpr,h:bb.h*sc/dpr},bbox:bb};
     x.setTransform(1,0,0,1,0,0); x.imageSmoothingEnabled=false;
     x.fillStyle="#004400"; x.fillRect(0,0,W,H);
     var bg=tileImgs[2];
@@ -2656,7 +2700,7 @@
         x.drawImage(bg,bx,by,48*sc,32*sc);
       x.fillStyle="rgba(0,51,0,.55)"; x.fillRect(0,0,W,H);
     }
-    x.setTransform(sc,0,0,sc,ox-48*sc,oy-28*sc);
+    x.setTransform(sc,0,0,sc,ox,oy);
     for(var yy=0;yy<10;yy++)for(var xx=0;xx<12;xx++){
       var cell=B.sub?B.sub.terrain[yy*12+xx]:terrainAt(xx,yy);
       var px=xx*48+56, py=yy*32+36+(xx&1?16:0);
@@ -3945,7 +3989,7 @@
   });
   window.addEventListener("resize",function(){
     if(S.scene==="map") drawMap();
-    if(S.scene==="battle") drawBattle();
+    if(S.scene==="battle"){ layoutBattleMain(); drawBattle(); }
   });
   // 測試介面（追加，非原版功能）
   window.__sanguo={state:S,showMenu:showMenu,showMap:showMap,
