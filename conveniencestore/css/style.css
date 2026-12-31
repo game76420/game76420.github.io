@@ -818,3 +818,11 @@ canvas[data-minimap],#cityViewportCanvas{image-rendering:auto}
 /* v193 手機橫/豎 MDI letterbox 帶底色跟場景走:商店場景黑底,
    灰帶改黑與場景融為一體(城市窗維持工作區灰) */
 .mdi-float-body:has(>svg[viewBox="47 49 705 477"]){background:#000!important}
+
+/* v194 確定要蓋嗎(TCheckSetNew 318x353):overlayBox貼合內容,不露底圖左右邊帶;
+   原版粉紅底紋stage填滿整窗,標題列同寬。桌機/豎版/橫版同。 */
+#overlayBox#overlayBox:has(>.checkset-stage){width:fit-content!important;max-width:96vw!important;padding:0!important;background:transparent!important;background-image:none!important;border:0!important;border-radius:0!important;box-shadow:0 8px 28px rgba(0,0,0,.35)!important;overflow:hidden!important}
+#overlayBox#overlayBox:has(>.checkset-stage)>.checkset-stage{margin:0 auto!important}
+.checkset-stage{text-size-adjust:none;-webkit-text-size-adjust:none}
+/* v194 同類:專家對話(v152-speech)模態框貼合內容,不露底圖邊帶 */
+#overlayBox#overlayBox:has(>.dfm94-box.v152-speech){width:fit-content!important;max-width:98vw!important;padding:0!important;background:transparent!important;background-image:none!important;border:0!important;border-radius:0!important;box-shadow:0 8px 28px rgba(0,0,0,.35)!important;overflow:hidden!important}
