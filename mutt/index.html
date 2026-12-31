@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>貓狗大戰 — HTML5 重製版</title>
-<link rel="stylesheet" href="css/style.css?v=47">
+<link rel="stylesheet" href="css/style.css?v=48">
 </head>
 <body class="has-local-pack">
 <main id="wrap">
@@ -76,6 +76,12 @@
     <button id="tc-menu" type="button">回到主選單</button>
   </div>
 
+  <!-- v48 手機版每個畫面對應大按鈕（選單/選角色/結算，舞台外） -->
+  <div id="touch-panel" class="hidden">
+    <div id="tc-panel-title"></div>
+    <div id="tc-panel-btns"></div>
+  </div>
+
   <div id="controls-bar">
     <span id="hint">按住角色蓄力，放開投擲</span>
     <button id="btn-sound">音效：開</button>
@@ -83,8 +89,8 @@
   </div>
   <p id="credit">玩法與數值依原版 Flash 檔（gametuner.com，2000）反編譯證據重製；圖形與音效取自原版素材。詳見 EVIDENCE.md。</p>
 </main>
-<script src="js/pause.js?v=47"></script>
-<script src="js/data-pack.js?v=47"></script>
-<script src="js/unpack.js?v=47"></script>
+<script src="js/pause.js?v=48"></script>
+<script src="js/data-pack.js?v=48"></script>
+<script src="js/unpack.js?v=48"></script>
 </body>
 </html>

@@ -448,8 +448,14 @@
     later(function () { GameAudio.play('win-title'); }, 50);          // sound413 標題首幀
     later(function () { GameAudio.play('win-long'); },
           winner === 'cat' ? 500 : 450);                              // sound419
-    later(function () { $('btn-replay').style.visibility = 'visible'; },
-          winner === 'cat' ? 550 : 500);
+    later(function () {
+      $('btn-replay').style.visibility = 'visible';
+      $('touch-controls').classList.add('hidden');
+      setTouchPanel((winner === 'cat' ? '貓' : '狗') + '獲勝！', [
+        { text: '再玩一次', fn: function () { quitToMenu(); } },
+        { text: '回到主選單', fn: function () { quitToMenu(); } }
+      ]);
+    }, winner === 'cat' ? 550 : 500);
   }
 
   // ---------- 繪圖 ----------
@@ -844,6 +850,26 @@
   var menuFrame = 0, menuStart = 0, menuFrom = 0, menuTo = 0, menuDone = null, menuTimers = [];
   var menuCharOpen = false;   // v45 選角色面板開啟時不畫背景選單字，免得被面板半遮
   function menuActive() { return state === 'menu' && menuFrame > 0; }
+  // v48 手機版追加：每個畫面對應大按鈕（舞台外，與畫面內原版按鈕同一動作）
+  var TC_LABELS = { 'START': '開始', 'how to play': '操作介紹', "let's play": '開始遊戲',
+    '1 player': '1 人遊玩', '2 players': '2 人遊玩', 'level 1': '我是新手',
+    'level 2': '我很普通', 'expert': '放馬過來！' };
+  var TC_TITLES = { 55: '貓狗大戰', 82: '貓狗大戰', 83: '操作介紹', 87: '選擇遊戲', 89: '選擇難度' };
+  function setTouchPanel(title, list) {
+    var panel = $('touch-panel'), box = $('tc-panel-btns');
+    if (!panel || !box) return;
+    $('tc-panel-title').textContent = title || '';
+    box.innerHTML = '';
+    (list || []).forEach(function (b) {
+      var el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'tc-panel-btn';
+      el.innerHTML = (b.img ? '<img src="' + b.img + '" alt="">' : '') + '<span>' + b.text + '</span>';
+      el.addEventListener('click', function () { b.fn(); });
+      box.appendChild(el);
+    });
+    panel.classList.toggle('hidden', !(list && list.length));
+  }
   function setMenuButtons(list) {
     var layer = $('menu-layer'); if (!layer) return;
     layer.innerHTML = ''; hoverBtn = 0;
@@ -865,6 +891,10 @@
       layer.appendChild(el);
     });
     layer.classList.toggle('hidden', !list.length);
+    setTouchPanel(TC_TITLES[menuFrame] || '', list.map(function (b) {
+      return { text: TC_LABELS[b.label] || b.label, fn: function () {
+        hoverBtn = 0; setMenuButtons([]); b.fn(); } };
+    }));
   }
   function playMenuFrames(from, to, done) {
     menuTimers.forEach(clearTimeout); menuTimers = [];
@@ -914,6 +944,13 @@
     menuFrame = 87;   // 背景用模式畫面木牌（選單字不畫，免得被面板半遮）
     setMenuButtons([]);
     showScreen('screen-char');
+    setTouchPanel('選擇角色', [
+      { text: '當貓', img: LocalAssets.url('shapes/43.svg'),
+        fn: function () { humanSide = 'cat'; menuDiff(); } },
+      { text: '當狗', img: LocalAssets.url('shapes/47.svg'),
+        fn: function () { humanSide = 'dog'; menuDiff(); } },
+      { text: '返回', fn: function () { menuMode(); } }
+    ]);
   }
   function menuDiff() {
     menuCharOpen = false;

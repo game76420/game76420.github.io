@@ -345,3 +345,38 @@ body{padding:0;background:#7fcbe9;display:flex;align-items:center;justify-conten
 @media (pointer:coarse) and (orientation:portrait){
   #touch-controls #tc-menu:hover,#touch-controls #tc-menu:active{transform:translateX(-50%)}
 }
+
+/* v48 手機版每個畫面對應大按鈕：選單/選角色/結算畫面在舞台外放大按鈕，
+   與畫面內原版按鈕同一動作；桌機不顯示 */
+#touch-panel{display:none}
+@media (pointer:coarse){
+  #touch-panel{display:block;position:fixed;inset:0;z-index:40;pointer-events:none}
+  #touch-panel.hidden{display:none!important}
+  #tc-panel-title{position:absolute;background:rgba(20,40,60,.6);color:#fff;
+    font-size:19px;font-weight:900;letter-spacing:2px;text-align:center;
+    padding:7px 16px;border-radius:999px;text-shadow:none;white-space:nowrap}
+  #tc-panel-btns{position:absolute;display:flex;flex-direction:column;gap:14px}
+  .tc-panel-btn{pointer-events:auto;margin:0;display:flex;align-items:center;justify-content:center;gap:10px;
+    background:linear-gradient(180deg,#ffd94d,#f2b705);color:#333;
+    border:3px solid #a87f2e;border-radius:16px;font-size:23px;font-weight:900;
+    letter-spacing:2px;padding:14px 10px;box-shadow:0 5px 0 rgba(0,0,0,.3);
+    text-shadow:none;touch-action:manipulation;white-space:nowrap}
+  .tc-panel-btn img{height:42px;width:auto;pointer-events:none}
+  .tc-panel-btn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.3)}
+  /* 豎版：標題與大按鈕在遊戲畫面下方置中直排 */
+  @media (orientation:portrait){
+    #tc-panel-title{left:50%;transform:translateX(-50%);
+      top:calc(100vw * 402 / 600 + 4dvh)}
+    #tc-panel-btns{left:50%;transform:translateX(-50%);width:min(74vw,340px);
+      top:calc(100vw * 402 / 600 + 4dvh + 58px)}
+    .tc-panel-btn{min-height:66px}
+  }
+  /* 橫版 GBA 配置：標題在左欄，大按鈕在右欄直排 */
+  @media (orientation:landscape){
+    #tc-panel-title{left:6px;width:124px;top:50%;transform:translateY(-50%);
+      font-size:16px;padding:7px 4px}
+    #tc-panel-btns{right:6px;width:124px;top:50%;transform:translateY(-50%);gap:12px}
+    .tc-panel-btn{min-height:60px;font-size:18px;letter-spacing:1px;padding:10px 4px}
+    .tc-panel-btn img{height:34px}
+  }
+}
