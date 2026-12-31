@@ -84,3 +84,44 @@ img.pix{image-rendering:pixelated;display:block}
   .info h2{font-size:20px}
   .dialog{font-size:12px}
 }
+
+/* 第三輪：右面板固定座標（640x408等比，禁止流式換行） */
+.info{position:absolute;inset:0;width:100%;height:100%;padding:0;overflow:visible;pointer-events:none}
+.fld{position:absolute;white-space:nowrap;line-height:0}
+.fld img.dot{image-rendering:pixelated;display:block;height:auto}
+.facefld img.face{width:100%;image-rendering:pixelated;display:block}
+.dialog{left:66.25%;right:auto;top:71.6%;bottom:auto;width:31.25%;height:17.6%}
+.date-strip{left:0;top:9%;width:11.25%}
+.ruler-grid.paged{grid-template-columns:repeat(3,1fr);max-width:760px}
+.ruler-grid button:disabled{opacity:.45}
+.pmark{color:#55ffff}
+.custom-form label{display:block;margin:8px 0;font-size:18px}
+.custom-form input,.custom-form select{font-size:18px;font-family:inherit;padding:4px}
+.custom-form .bigface{width:128px;image-rendering:pixelated;float:right}
+.setup-gens{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0;font-size:17px}
+.panel-screen h2{font-size:20px}
+.panel-screen label{font-size:17px}
+.panel-screen input[type=number]{width:90px;font-size:17px;font-family:inherit}
+/* 戰場 */
+.battle-screen{position:absolute;inset:0;background:#000;display:flex;flex-direction:column}
+.battle-head{color:#ffff55;font-size:clamp(13px,2vw,19px);padding:6px 10px;line-height:1.4;background:#002200}
+.battle-main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000}
+.battle-main canvas{width:min(100%,calc((100dvh - 230px)*1.5686));aspect-ratio:640/408;max-height:100%;image-rendering:pixelated}
+.battle-log{background:#00aa00;color:#ffff55;font-size:clamp(13px,2vw,19px);padding:6px 10px;min-height:52px;max-height:96px;overflow:auto;line-height:1.4}
+@media (orientation:portrait){
+  .battle-main canvas{width:100%}
+  .ruler-grid.paged{grid-template-columns:repeat(3,1fr)}
+  .dialog{font-size:12px}
+}
+.list-screen{position:absolute;inset:0;background:#005500;color:#fff;padding:3vh 4vw;overflow:auto}
+.list-screen h1{color:#ffff55;font-size:clamp(20px,3.4vw,34px);margin-bottom:2vh}
+.list-screen table{border-collapse:collapse;font-size:clamp(13px,2vw,18px)}
+.list-screen th,.list-screen td{border:1px solid #00aaaa;padding:5px 9px;text-align:left}
+.list-screen button.back{background:#005555;border:3px solid #55ffff;color:#ffff55;font-family:inherit;
+  font-size:18px;padding:10px 22px;margin-top:16px;cursor:pointer}
+.ruler-grid.paged{max-width:540px}
+.ruler-grid.paged button img{width:100%;aspect-ratio:64/80;object-fit:cover}
+.fld img.dot{width:100%!important}
+.date-strip{font-size:clamp(11px,2.6vw,17px);letter-spacing:.12em;color:#003300;font-weight:bold}
+@media (orientation:portrait){.map-main{align-items:flex-start}}
+@media (orientation:portrait){.map-main{flex:0 0 auto}.cmd-grid{margin-top:0}}
