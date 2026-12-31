@@ -125,3 +125,16 @@ img.pix{image-rendering:pixelated;display:block}
 .date-strip{font-size:clamp(11px,2.6vw,17px);letter-spacing:.12em;color:#003300;font-weight:bold}
 @media (orientation:portrait){.map-main{align-items:flex-start}}
 @media (orientation:portrait){.map-main{flex:0 0 auto}.cmd-grid{margin-top:0}}
+
+/* 第四輪（張書維指定追加）：全遊戲文字微軟正黑體粗體，覆蓋原版楷/隸呈現，後續不得改回 */
+html,body,body.lishu{font-family:"Microsoft JhengHei","微軟正黑體","Noto Sans TC",sans-serif;font-weight:700}
+button,input,select,textarea{font-family:inherit;font-weight:700}
+*{text-shadow:none!important}
+.map-stage{container-type:inline-size}
+.fld{line-height:1}
+.fld .jtext{display:block;white-space:nowrap;font-weight:700;line-height:1.05;letter-spacing:0}
+.date-strip{font-weight:700}
+/* 第四輪（張書維指定追加）：不要兩邊黑——剩餘空間用原版MAINMAP邊框紋理延伸填滿，不變形不裁切 */
+.map-main,.battle-main{background:#8fbf7a url(../image/MAINMAP1.IMG.png) repeat;background-size:480px 27px}
+.map-screen{background:#d8d0a0}.battle-screen{background:#002200}
+.map-stage{background:#8fbf7a url(../image/MAINMAP1.IMG.png) repeat;background-size:480px 27px}

@@ -352,36 +352,11 @@
     return fontCache.data;
   }
   function dotText(text,color,scale){
+    // 第四輪（張書維指定追加）：面板文字改微軟正黑體粗體真文字，覆蓋原版楷/隸點陣字呈現，後續不得改回。
+    // 字級照原座標：16px/字（scale倍）換算640寬百分比 cqw；白字在淺面板難辨識改深綠（追加，揭露）。
     scale=scale||1;
-    var key=S.font+"|"+color+"|"+scale+"|"+text;
-    if(fontCache[key]) return fontCache[key];
-    var F=dotFontData();
-    var w=0; for(var i=0;i<text.length;i++) w+=(text.charCodeAt(i)<128?8:16);
-    var c=document.createElement("canvas"); c.width=Math.max(1,w*scale); c.height=16*scale;
-    var x=c.getContext("2d"); x.fillStyle=color;
-    var cx=0;
-    for(var i2=0;i2<text.length;i2++){
-      var ch=text[i2];
-      if(ch.charCodeAt(0)<128){
-        if(F){ var off=(ch.charCodeAt(0))*16;
-          for(var yy=0;yy<16;yy++){ var byte=F.ying[off+yy]||0;
-            for(var xx=0;xx<8;xx++) if(byte&(0x80>>xx)) x.fillRect((cx+xx)*scale,yy*scale,scale,scale); } }
-        cx+=8; continue;
-      }
-      var idx=F?F.chars.indexOf(ch):-1;
-      if(idx>=0){
-        var pat=(S.font==="lishu"?F.li:F.kai), base=idx*32;
-        for(var y2=0;y2<16;y2++){ var b1=pat[base+y2*2],b2=pat[base+y2*2+1];
-          for(var x2=0;x2<8;x2++){ if(b1&(0x80>>x2))x.fillRect((cx+x2)*scale,y2*scale,scale,scale);
-            if(b2&(0x80>>x2))x.fillRect((cx+8+x2)*scale,y2*scale,scale,scale); } }
-      } else { // 缺字：CSS字型補（追加，明標）
-        x.font=(15*scale)+"px serif"; x.textBaseline="top"; x.fillText(ch,cx*scale,0);
-      }
-      cx+=16;
-    }
-    var url=c.toDataURL();
-    fontCache[key]='<img class="dot" src="'+url+'" alt="'+esc(text)+'" style="width:'+(w/640*100)+'%">'; 
-    return fontCache[key];
+    var c=(color==="#ffffff")?"#005500":(color||"#000000");
+    return '<span class="jtext" style="color:'+c+';font-size:'+(2.4*scale)+'cqw">'+esc(text)+'</span>';
   }
   function field(x,y,text,color,scale){
     scale=scale||1;
@@ -434,7 +409,7 @@
       var W=canvas.width=canvas.clientWidth*(window.devicePixelRatio||1);
       var H=canvas.height=canvas.clientHeight*(window.devicePixelRatio||1);
       var ctx=canvas.getContext("2d"); ctx.imageSmoothingEnabled=false;
-      ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H);
+      ctx.clearRect(0,0,W,H); // 第四輪追加：不要兩邊黑，底下透出邊框紋理
       var scale=Math.min(W/640,H/408), ox=(W-640*scale)/2, oy=(H-408*scale)/2;
       ctx.drawImage(filledMap(),ox,oy,640*scale,408*scale);
       canvas._geo={ox:ox,oy:oy,scale:scale};
@@ -2153,9 +2128,9 @@
       x.strokeStyle="rgba(0,0,0,.35)"; x.strokeRect(px+.5,py+.5,47,31);
       if(!B.sub&&(cell>>4)<10){
         var nb=prov(B.defMain).neighbors[cell>>4];
-        if(nb){ x.fillStyle="#fff"; x.font="11px sans-serif"; x.fillText(nb,px+2,py+11); }
+        if(nb){ x.fillStyle="#fff"; x.font="700 11px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; x.fillText(nb,px+2,py+11); }
       }
-      x.fillStyle="rgba(255,255,255,.75)"; x.font="9px sans-serif";
+      x.fillStyle="rgba(255,255,255,.75)"; x.font="700 9px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif";
       x.fillText(lo,px+38,py+10);
     }
     if(B.sub){
@@ -2164,9 +2139,9 @@
         var px=u.x*48+56, py=u.y*32+36+(u.x&1?16:0);
         x.fillStyle=u.side===0?"#5555ff":"#ff5555";
         x.beginPath(); x.arc(px+24,py+13,11,0,7); x.fill();
-        x.fillStyle="#fff"; x.font="bold 11px sans-serif"; x.textAlign="center";
+        x.fillStyle="#fff"; x.font="700 11px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; x.textAlign="center";
         x.fillText(u.gen.name.slice(0,2),px+24,py+17);
-        x.font="10px sans-serif"; x.fillText(u.gen.troops,px+24,py+31);
+        x.font="700 10px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; x.fillText(u.gen.troops,px+24,py+31);
         x.textAlign="left";
       });
       return;
@@ -2179,9 +2154,9 @@
         x.fillStyle=EGA[[9,11,12,13][sd.side]];
         x.beginPath(); x.arc(px+24,py+12,isCur?13:11,0,7); x.fill();
         if(isCur){ x.strokeStyle="#ffff55"; x.lineWidth=3; x.stroke(); x.lineWidth=1; }
-        x.fillStyle="#000"; x.font="bold 11px sans-serif"; x.textAlign="center";
+        x.fillStyle="#000"; x.font="700 11px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; x.textAlign="center";
         x.fillText(ARMY_NAMES[ar.army][0],px+24,py+16);
-        x.fillStyle="#fff"; x.font="10px sans-serif";
+        x.fillStyle="#fff"; x.font="700 10px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif";
         x.fillText(sumTroops(ar.members),px+24,py+31);
         x.textAlign="left";
       });
