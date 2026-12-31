@@ -143,7 +143,7 @@
   // ---------- 通用對話 UI（按鈕為觸控追加，數字鍵盤同原版） ----------
   var dlgState=null;
   function dialog(html){ var d=document.getElementById("dialog"); if(d)d.innerHTML=html; }
-  function cmdArea(html){ var c=document.getElementById("cmds"); if(c){ c.innerHTML=html;
+  function cmdArea(html){ var c=document.getElementById("cmds"); if(c){ c.classList.remove("dirpad"); c.innerHTML=html;
     document.body.classList.remove("need-keys");
     // 第六輪豎版：主指令3欄、子選單(<=6)2欄，按鈕緊湊不佔半屏
     var n=c.querySelectorAll("button").length;
@@ -2242,7 +2242,8 @@
     [0,0,0,10,10,0,0,0,0,0,0,0,0,0,0,0],[0,0,10,0,0,0,0,5,5,0,0,0,0,0,0,0],
     [0,0,0,10,10,0,0,5,5,0,0,0,0,0,0,0],[0,0,10,10,10,0,0,0,0,0,0,0,0,0,0,0],
     [0,0,12,13,15,8,8,6,6,5,0,0,0,0,0,0]];
-  var DX=[[-1,0,1,-1,0,1],[1,-1,0,1,-1,0]];
+  /*第十四輪:DX表DG 0x7dd8實讀奇偶欄相同[-1,0,1,-1,0,1](舊奇欄抄錯致奇欄移動方向亂);DY DG 0x7df0*/
+  var DX=[[-1,0,1,-1,0,1],[-1,0,1,-1,0,1]];
   var DY=[[0,1,0,-1,-1,-1],[1,1,1,0,-1,0]];
   var SIDE_NAMES=["主守軍","助守軍","主攻軍","助攻軍"];
   var ARMY_NAMES=["中軍","先鋒","左軍","右軍","後軍"];
@@ -2883,14 +2884,20 @@
         ARMY_NAMES[e.army]+" 兵"+sumTroops(ar.members)+"</button>";
     }).join("")+'<button data-act="cancel" data-key="0">0.取消</button>');
   }
+  /*第十四輪:移動數字照正確方向排列(原版提示4 5 6/1 2 3;4左上5上6右上/1左下2下3右下)*/
+  var DIR_ARROWS={1:"\u2199",2:"\u2193",3:"\u2198",4:"\u2196",5:"\u2191",6:"\u2197"};
+  function dirPad(doneLabel){
+    cmdArea([4,5,6,1,2,3].map(function(k){
+      return '<button data-act="dir" data-id="'+(k-1)+'" data-key="'+k+'">'+k+" "+DIR_ARROWS[k]+"</button>";
+    }).join("")+'<button data-act="done" data-key="Enter">'+doneLabel+"</button>");
+    var c=document.getElementById("cmds"); if(c)c.classList.add("dirpad");
+  }
   function moveMenu(_msg){
     var si=B.cur.side, ar=B.sides[si].armies[B.cur.army];
     showBattle((_msg?_msg+"\n":"")+"移動方向\n 4 5 6\n 1 2 3\n餘步("+ar.moveLeft+")：點相鄰格或按方向鈕");
     dlgState={dir:function(d){ moveStep(+d.id); },
               done:function(){ B.phase="command"; humanArmyMenu(); }};
-    cmdArea([4,5,6,1,2,3].map(function(k){
-      return '<button data-act="dir" data-id="'+(k-1)+'" data-key="'+k+'">'+k+'</button>';
-    }).join("")+'<button data-act="done" data-key="Enter">結束移動</button>');
+    dirPad("結束移動");
   }
   function moveClick(cell){
     var ar=B.sides[B.cur.side].armies[B.cur.army];
@@ -3495,9 +3502,7 @@
       u.x=nx; u.y=ny; u.moveLeft-=cost;
       if(u.moveLeft<=0) subNextUnit(); else subMoveMenu(u);
     },done:function(){ subHumanMenu(u); }};
-    cmdArea([4,5,6,1,2,3].map(function(k){
-      return '<button data-act="dir" data-id="'+(k-1)+'" data-key="'+k+'">'+k+'</button>';
-    }).join("")+'<button data-act="done" data-key="Enter">結束行軍</button>');
+    dirPad("結束行軍");
   }
   function subAttack(a,d){
     var dmgD=Math.trunc(a.gen.troops*a.power*0.01);

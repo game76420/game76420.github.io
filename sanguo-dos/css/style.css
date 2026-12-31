@@ -406,3 +406,14 @@ html,body{background:#005500}
    膚色變綠/粉/青。小頭像改面積平均32x40縮圖(image/thumb/)且平滑縮放；
    豎版君主頭像62x78近原尺寸亦改平滑，避免抖動取樣色偏。大肖像維持pixelated。 */
 .gen-face,.pick-face,.setup-face,.bside-face,.pi-face-img{image-rendering:auto}
+
+/* ===== 第十四輪（張書維回報：移動的數字應該照正確方向排列）=====
+   方向鍵固定3欄空間排列：上排4左上/5上/6右上，下排1左下/2下/3右下，
+   結束鈕整列在下。桌機/橫版側欄/豎版一致，不被其他cmd-grid欄數覆蓋。 */
+.cmd-grid.dirpad{grid-template-columns:repeat(3,1fr)!important;
+  grid-template-rows:repeat(3,minmax(52px,72px))!important;align-content:end}
+.cmd-grid.dirpad button[data-act="done"]{grid-column:1/-1}
+.cmd-grid.dirpad button[data-act="dir"]{font-size:clamp(20px,3vw,28px)}
+@media (min-aspect-ratio:2/1){
+  .cmd-grid.dirpad{grid-template-rows:repeat(3,minmax(52px,96px))!important;align-content:center}
+}
