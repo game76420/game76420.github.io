@@ -128,7 +128,11 @@ function loadLevel(n, freeform){
 function freeformBin(){
   return D.parts.filter(p=>p.bin_order>=0&&p.bin_order<=44)
     .sort((a,b)=>a.bin_order-b.bin_order)
-    .map(p=>[p.type,5,Array.from({length:5},()=>[p.type,-1,-1,p.w,p.h,0,0,-1,-1,-1,0,0,0,0,0,2])]);
+    .map(p=>[p.type,5,Array.from({length:5},()=>{
+      // 第七輪座標修正:自由模式模板app/h須與寬度檔一致(bin紀錄mode證據)
+      // 斜坡w32->app1; 輸送帶w96->app28; 燈泡app0->h54(+26尺寸表state0)
+      const app=p.type===2?1:p.type===5?28:0, hh=p.type===29?54:p.h;
+      return [p.type,-1,-1,p.w,hh,0,app,-1,-1,-1,0,0,0,0,0,2];})]);
 }
 function nextTplIdx(it){ // 取第一個未用逐顆模板（同型別異規格證據；P8 使用集，刪除歸還原模板）
   if(it.tpls&&it.tpls.length){
@@ -142,7 +146,7 @@ function nextTplIdx(it){ // 取第一個未用逐顆模板（同型別異規格�
 function nextTpl(it){ return nextTplIdx(it)[0]; }
 function claimTpl(it){ const [rec,idx]=nextTplIdx(it); if(idx>=0&&it.usedTpl)it.usedTpl.add(idx); return [rec,idx]; }
 /* ---------- 原版 UI（第三輪：640x480 原圖+原座標，座標由原版截圖模板比對量測，
-   圖組/子圖編號見報告07；繁中只換文字內容，圖內英文牌匾保留原圖） ---------- */
+   圖組/子圖編號見報告07；繁中只換文字內容，圖內牌匾第七輪已重繪繁中） ---------- */
 const VIEW_W=640, OX=8, OY=8; // 遊戲區原點（金邊框內）
 /* 畫面尺寸分開（第四輪UI線證實）：遊戲640x448（上區368+計分條80）、標題/製作群640x400、Sierra640x480 */
 function viewH(){ return UI.screen==='sierra'?480:(UI.screen==='title'||UI.screen==='credits'||UI.screen==='quit')?400:448; }
@@ -187,113 +191,153 @@ function wrapText(t,x,y,maxW,size,color,lineH,align){
   lines.forEach((ln,i)=>uiText(ln,align==='center'?x+maxW/2:x,y+i*(lineH||20),size,color,align||'left'));
   return lines.length*(lineH||20);
 }
-/* 木紋金框（GP_BORD #42平鋪+#16-19金邊+#12-15角+#37-39影角；刪自創描邊，第四輪稽核） */
+/* 第七輪 UI 座標線：以下 helper 依 TIM_unpacked.bin 靜態反組譯逐常數修正。
+   木框 0x14dec / 橫幅 0x15004 / 文字鈕 0x150db / 黃面板 0x151c8 /
+   螺絲面板 0x153b8 / 凹框 0x15523。原版裝飾多半伸出名義矩形外，
+   不可再把角飾/金邊塞回矩形內。繁中字型量測仍為替代，矩形與錨點照證據。 */
+function textWidth(t,size,bold){
+  ctx.save();ctx.font=(bold?'bold ':'')+(size||14)+'px "Noto Sans TC","Microsoft JhengHei",sans-serif';
+  const w=ctx.measureText(String(t)).width;ctx.restore();return w;
+}
+function clippedText(t,x,y,maxW,size,color){
+  let out=String(t);
+  while(out.length>1&&textWidth(out,size)>maxW)out=out.slice(1); // 原版左捲：逐字移出左端
+  uiText(out,x,y,size,color);
+  return out;
+}
 function woodFrame(x,y,w,h,shadow){
-  if(shadow!==false){ // 影角先畫，露出右/下各8px
-    drawImg('GP_BORD',37,x+w-16,y+8);drawImg('GP_BORD',38,x+8,y+h-16);drawImg('GP_BORD',39,x+w-16,y+h-16);
+  const x2=x+w,y2=y+h;
+  if(shadow!==false){
+    ctx.fillStyle='#000';ctx.fillRect(x-12,y+12,w,h);
+    drawImg('GP_BORD',37,x-15,y+7);
+    drawImg('GP_BORD',38,x-15,y2-9);
+    drawImg('GP_BORD',39,x2-32,y2-9);
   }
   tileImg('GP_BORD',42,x,y,w,h);
-  for(let tx=x+24;tx<x+w-24;tx+=16){drawImg('GP_BORD',18,tx,y+2);drawImg('GP_BORD',19,tx,y+h-6);}
-  for(let ty=y+24;ty<y+h-24;ty+=10){drawImg('GP_BORD',16,x+2,ty);drawImg('GP_BORD',17,x+w-10,ty);}
-  drawImg('GP_BORD',12,x,y);drawImg('GP_BORD',13,x+w-24,y);
-  drawImg('GP_BORD',14,x,y+h-24);drawImg('GP_BORD',15,x+w-24,y+h-24);
+  for(let tx=x;tx<x2;tx+=8){drawImg('GP_BORD',18,tx,y-4);drawImg('GP_BORD',19,tx,y2);}
+  for(let ty=y;ty<y2;ty+=8){drawImg('GP_BORD',16,x-4,ty);drawImg('GP_BORD',17,x2,ty);}
+  drawImg('GP_BORD',12,x-7,y-7);drawImg('GP_BORD',13,x2-17,y-7);
+  drawImg('GP_BORD',14,x-7,y2-17);drawImg('GP_BORD',15,x2-17,y2-17);
 }
-/* 黃面板：一般 CP#58+#10-15角+#14/15邊；variant=網點#43+螺絲角#50-57（選關/存讀檔小面板） */
 function yellowPanel(x,y,w,h,variant){
   if(variant){
-    tileImg('CP',43,x,y,w,h);
-    for(let tx=x+16;tx<x+w-16;tx+=8){drawImg('CP',56,tx,y);drawImg('CP',57,tx,y+h-8);}
-    for(let ty=y+16;ty<y+h-16;ty+=8){drawImg('CP',54,x,ty);
-      const im=img('CP',54);if(im){ctx.save();ctx.translate(x+w,ty);ctx.scale(-1,1);ctx.drawImage(im,0,0);ctx.restore();}}
+    for(let oy=8;oy<h-8;oy+=8)for(let ox=8;ox<w-8;ox+=8)drawImg('CP',43,x+ox,y+oy);
+    for(let oy=8;oy<h-8;oy+=8){drawImg('CP',54,x,y+oy);drawImg('CP',55,x+w-8,y+oy);}
+    for(let ox=8;ox<w-8;ox+=8){drawImg('CP',56,x+ox,y);drawImg('CP',57,x+ox,y+h-8);}
     drawImg('CP',50,x,y);drawImg('CP',51,x+w-16,y);
     drawImg('CP',52,x,y+h-16);drawImg('CP',53,x+w-16,y+h-16);
     return;
   }
-  tileImg('CP',58,x,y,w,h);
-  for(let ty=y+23;ty<y+h-25;ty+=8){drawImg('CP',14,x,ty);
-    const im=img('CP',14);if(im){ctx.save();ctx.translate(x+w,ty);ctx.scale(-1,1);ctx.drawImage(im,0,0);ctx.restore();}}
-  for(let tx=x+24;tx<x+w-24;tx+=8){drawImg('CP',15,tx,y+h-7);
-    const im=img('CP',15);if(im){ctx.save();ctx.translate(tx,y+7);ctx.scale(1,-1);ctx.drawImage(im,0,0);ctx.restore();}}
-  drawImg('CP',10,x,y);drawImg('CP',11,x+w-24,y);
-  drawImg('CP',12,x,y+h-25);drawImg('CP',13,x+w-24,y+h-21);
+  tileImg('CP',58,x,y,w,h-1);
+  ctx.fillStyle='#fff';ctx.fillRect(x,y+1,w+1,1);ctx.fillRect(x+w-1,y,1,h+1);
+  ctx.fillStyle='#f3f300';ctx.fillRect(x,y,w+1,1);
+  ctx.fillStyle='#f3b200';ctx.fillRect(x,y+h,w+1,1);
+  for(let ty=y+19;ty<y+h;ty+=8)drawImg('CP',14,x-2,ty);
+  for(let tx=x+16;tx<x+w;tx+=8)drawImg('CP',15,tx,y+h-4);
+  drawImg('CP',10,x-7,y-4);drawImg('CP',11,x+w-16,y-4);
+  drawImg('CP',12,x-7,y+h-16);drawImg('CP',13,x+w-19,y+h-14);
+}
+function insetFrame(x,y,w,h,color){
+  ctx.fillStyle=color;ctx.fillRect(x,y,w,h);
+  for(let tx=x;tx<x+w;tx+=8){drawImg('GP_BORD',26,tx,y-8);drawImg('GP_BORD',27,tx,y+h);}
+  for(let ty=y;ty<y+h;ty+=8){drawImg('GP_BORD',24,x-8,ty);drawImg('GP_BORD',25,x+w,ty);}
+  drawImg('GP_BORD',20,x-8,y-8);drawImg('GP_BORD',21,x+w-8,y-8);
+  drawImg('GP_BORD',22,x-8,y+h-5);drawImg('GP_BORD',23,x+w-8,y+h-8);
 }
 function banner(x,y,w,text){
-  drawImg('CP',0,x,y);drawImg('CP',2,x+w-24,y);
+  drawImg('CP',0,x,y);
   const im=img('CP',1);
   if(im){ctx.save();ctx.beginPath();ctx.rect(x+24,y,w-48,20);ctx.clip();
     for(let tx=x+24;tx<x+w-24;tx+=8)ctx.drawImage(im,tx,y+2);ctx.restore();}
   else{ctx.fillStyle='#f3d27a';ctx.fillRect(x+24,y,w-48,20);}
-  /* 原版橫幅文字：色15影(cx-1,y+6)+色5本體(cx,y+5)（ui_layout formulas.banner）；繁中系統字混排明標 */
-  uiText(text,x+w/2-1,y+3,14,'#fff','center',true);
-  uiText(text,x+w/2,y+2,14,'#000','center',true);
+  drawImg('CP',2,x+w-24,y);
+  const tx=x+Math.floor((w-textWidth(text,12,true))/2); // 繁中12px替代MEMOFNT8 11px，錨點照原版y+5/y+6
+  uiText(text,tx-1,y+6,12,'#fff','left',true);
+  uiText(text,tx,y+5,12,'#000','left',true);
 }
-/* 文字按鈕 CP#44-49：寬=roundup8(textw)+16、高18（formulas.text_button 證實公式） */
 function textBtnWidth(label){
-  ctx.save();ctx.font='bold 13px "Noto Sans TC","Microsoft JhengHei",sans-serif';
-  const tw=ctx.measureText(label).width;ctx.restore();
-  return Math.ceil(tw/8)*8+16;
+  return Math.ceil(textWidth(label,12,true)/8)*8+16;
 }
-function plaqueBtn(x,y,label,id,hotW){
+function plaqueBtn(x,y,label,id,hotW,hotH){
   const pressed=UI.pressed===id?1:0, w=textBtnWidth(label);
   drawImg('CP',44+pressed,x,y);
   const mid=img('CP',46+pressed);
   if(mid)for(let tx=x+8;tx<x+w-8;tx+=8)ctx.drawImage(mid,tx,y);
   drawImg('CP',48+pressed,x+w-8,y);
-  uiText(label,x+w/2-pressed,y+3+2*pressed,13,'#000','center',true);
-  UI.hotspots.push({id,x,y,w:hotW||w,h:18});
+  const tx=x+8+Math.floor((w-16-textWidth(label,12,true))/2)-pressed;
+  uiText(label,tx,y+4+2*pressed,12,'#000','left',true);
+  UI.hotspots.push({id,x,y,w:hotW||w,h:hotH||17});
   return w;
 }
 function binItems(){ return G?[...G.bin].sort((a,b)=>PART[a.type].bin_order-PART[b.type].bin_order):[]; }
 function renderBin(){ draw(); }
 function updateEditBtns(){}
+function visibleBinEntries(){
+  const items=binItems(), out=[], seen=new Set();
+  if(!items.length)return out;
+  UI.binScroll=((UI.binScroll%items.length)+items.length)%items.length;
+  for(let k=0;k<items.length&&out.length<5;k++){
+    const it=items[(UI.binScroll+k)%items.length];
+    const held=(typeof drag!=='undefined'&&drag&&drag.ghost&&drag.binType===it.type)?1:0;
+    const count=it.count-held;
+    if(count<=0||seen.has(it.type))continue; // 原版 0x15dfd：數量0不畫且不佔格，後項上移
+    seen.add(it.type);out.push({it,count});
+  }
+  return out;
+}
 function drawGameFrame(){
   ctx.fillStyle='#00a2a2';ctx.fillRect(0,0,640,368); // TIM.PAL index3
-  /* 金邊框逐磚（ui_layout frame_top/bottom/left/bin_outer 證實座標；刪自創描邊） */
-  for(let x=16;x<560;x+=8)drawImg('GP_BORD',6,x,0);       // 上磚#6
-  for(let x=16;x<560;x+=8)drawImg('GP_BORD',7,x,360);     // 下磚#7 y360（第四輪裁決）
-  for(let y=8;y<352;y+=8){drawImg('GP_BORD',4,0,y);drawImg('GP_BORD',5,568,y);} // 左#4/零件箱左#5
-  for(let y=0;y<360;y+=8)drawImg('GP_BORD',8,632,y);      // 零件箱右#8
+  /* 零件箱先畫、邊框後畫（原版 partbin 0x15dfd 在 frame 0x15af8 之前）：
+     高圖示溢出會被橫隔/邊框蓋住，不可反序。內底/橫隔色11 #00f3f3。 */
+  ctx.fillStyle='#00f3f3';
+  ctx.fillRect(577,99,55,2);
+  ctx.fillRect(576,101,56,259);
+  const entries=visibleBinEntries();
+  const cellHot=[[576,100,57,45],[576,145,57,52],[576,197,57,52],[576,249,57,52],[576,301,57,52]];
+  entries.forEach(({it,count},i)=>{
+    const y=100+i*52,im=img('ICONS',it.type);
+    if(G.selBin===it.type)drawSelBox(576,y,56,52,12);
+    if(im)ctx.drawImage(im,576+((56-im.naturalWidth)>>1),y+((42-im.naturalHeight)>>1));
+    const ih=im?im.naturalHeight:24;
+    const tw=Math.round(textWidth(String(count),11,true));
+    const cx=576+((56-tw)>>1), cy=Math.min(353,y+ih+((42-ih)>>1)+1);
+    uiText(String(count),cx-2,cy+1,11,'#000','left',true);
+    uiText(String(count),cx-1,cy,11,'#f3f300','left',true);
+    if(!UI.dialog&&G.mode==='edit'){
+      const [hx,hy,hw,hh]=cellHot[i];
+      UI.hotspots.push({id:'bin:'+it.type,x:hx,y:hy,w:hw,h:hh});
+    }
+  });
+  for(let x=16;x<559;x+=8)drawImg('GP_BORD',6,x,0);
+  for(let x=16;x<559;x+=8)drawImg('GP_BORD',7,x,360);
+  for(let y=8;y<354;y+=8){drawImg('GP_BORD',4,0,y);drawImg('GP_BORD',5,568,y);}
+  for(let y=0;y<367;y+=8)drawImg('GP_BORD',8,632,y);
   drawImg('GP_BORD',0,0,0);drawImg('GP_BORD',1,560,0);
   drawImg('GP_BORD',2,0,352);drawImg('GP_BORD',3,560,352);
-  drawImg('GP_BORD',10,568,0);drawImg('GP_BORD',10,568,59);drawImg('GP_BORD',10,568,89); // 零件箱橫隔#10
-  drawImg('GP_BORD',9,576,360);                           // 零件箱下#9
-  /* GP_MENU 靜止 si=0（第四輪UI線證實：繪製函式先歸零計數器，24幀動畫為未生效遺留路徑，已刪） */
+  ctx.fillStyle='#000';ctx.fillRect(568,0,72,1);
+  drawImg('GP_BORD',10,568,0);drawImg('GP_BORD',10,568,59);
+  if(!drawImg('GP_BORD',11,575,66)){ctx.fillStyle='#f3d27a';ctx.fillRect(576,64,64,26);}
+  if(UI.pressed==='binUp')drawImg('GP_BORD',40,584,69);
+  if(UI.pressed==='binDown')drawImg('GP_BORD',41,605,69);
+  drawImg('GP_BORD',10,568,89);
+  drawImg('GP_BORD',9,576,360);
   ctx.save();ctx.beginPath();ctx.rect(576,10,56,50);ctx.clip();
   drawImg('GP_MENU',0,576,10);
   drawImg('GP_MENU',1,520,26);drawImg('GP_MENU',2,520,32);
   drawImg('GP_MENU',3,600,19);drawImg('GP_MENU',7,586,42);
   ctx.restore();
-  if(G.mode==='edit')UI.hotspots.push({id:'startMachine',x:576,y:0,w:64,h:64});
-  // 雙箭頭捲動鈕
-  if(!drawImg('GP_BORD',11,575,66)){ctx.fillStyle='#f3d27a';ctx.fillRect(576,64,64,26);}
-  if(UI.pressed==='binUp')drawImg('GP_BORD',40,584,69);
-  if(UI.pressed==='binDown')drawImg('GP_BORD',41,605,69);
-  UI.hotspots.push({id:'binUp',x:576,y:67,w:28,h:24});
-  UI.hotspots.push({id:'binDown',x:608,y:67,w:32,h:24});
-  // 零件箱圖示直列（ICONS 原圖+數量；數量色0影/色14本體，formulas.partbin）
-  const items=binItems(),slotH=52,top=100,visible=5;
-  if(items.length)UI.binScroll=((UI.binScroll%items.length)+items.length)%items.length; // P5 上捲負值正規化
-  for(let i=0;i<Math.min(visible,items.length);i++){
-    const it=items[(UI.binScroll+i)%items.length];if(!it)break; // P6 尾頁wrap不留空格
-    const y=top+i*slotH,im=img('ICONS',it.type);
-    if(G.selBin===it.type)drawSelBox(576,y,56,52,12);
-    if(im)ctx.drawImage(im,576+(56-im.naturalWidth)/2,y+(42-im.naturalHeight)/2);
-    if(it.count>0){
-      ctx.save();ctx.font='bold 11px "Noto Sans TC","Microsoft JhengHei",sans-serif';
-      const tw=ctx.measureText(String(it.count)).width;ctx.restore();
-      const cx=576+(56-tw)/2, cy=Math.min(353,y+(im?im.naturalHeight:24)+(42-(im?im.naturalHeight:24))/2+1);
-      uiText(String(it.count),cx-2,cy+1,11,'#000','left',true);
-      uiText(String(it.count),cx-1,cy,11,'#f3f300','left',true);
-    }
-    UI.hotspots.push({id:'bin:'+it.type,x:576,y,w:56,h:slotH});
+  if(!UI.dialog&&G.mode==='edit'){
+    UI.hotspots.push({id:'startMachine',x:576,y:0,w:57,h:64});
+    UI.hotspots.push({id:'binUp',x:576,y:67,w:28,h:24});
+    UI.hotspots.push({id:'binDown',x:608,y:67,w:32,h:24});
   }
 }
 /* 選取框虛線精靈 MOUSE #10白/#12綠/#14紅（水平）+1（垂直）；相位每幀0-3循環（第四輪UI線） */
 function drawSelBox(x,y,w,h,kind){
   const phase=(UI.animT||0)%4, him=img('MOUSE',kind), vim=img('MOUSE',kind+1);
-  ctx.save();ctx.beginPath();ctx.rect(x-2,y-2,w+4,h+4);ctx.clip();
-  if(him){for(let tx=x-2-phase;tx<x+w+2;tx+=272){ctx.drawImage(him,tx,y-2);ctx.drawImage(him,tx,y+h+1);}}
-  if(vim){for(let ty=y-2-phase;ty<y+h+2;ty+=136){ctx.drawImage(vim,x-2,ty);ctx.drawImage(vim,x+w+1,ty);}}
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  if(him)for(let tx=x-phase;tx<x+w;tx+=272){ctx.drawImage(him,tx,y);ctx.drawImage(him,tx,y+h-1);}
+  if(vim)for(let ty=y-phase;ty<y+h;ty+=136){ctx.drawImage(vim,x,ty);ctx.drawImage(vim,x+w-1,ty);}
   ctx.restore();
 }
 function drawDigits(value,x,y,digits,strip){
@@ -323,16 +367,40 @@ function drawScore(){
    座標272/72+((world-scroll)*scale>>10)、16tile固定縮8x8、clip(272,72,256,160)、圖層5→0。
    零件先以descriptor合成至離屏再逐tile裁切（合成方式為HTML實作，公式照原版）。 */
 const previewCache=new Map();
+/* 第七輪座標修正:零件合成圖形範圍(descriptor/OFF子圖聯集,含flip鏡像)。
+   主畫面本就畫出物件框外(如驚喜盒頭y-59/大砲火光x+127),CP預覽舊版只建
+   w x h畫布把框外部分裁掉,entityAt也點不到框外可見部分。 */
+function partExtent(e,includeChain){
+  let ext=[0,0,e.w,e.h];
+  const grow=(ox,oy,sw,sh)=>{ext[0]=Math.min(ext[0],ox);ext[1]=Math.min(ext[1],oy);
+    ext[2]=Math.max(ext[2],ox+sw);ext[3]=Math.max(ext[3],oy+sh);};
+  const sizes=D.sprites['PART'+e.type]||[];
+  const desc=DESC[e.type]&&DESC[e.type][descState(e)];
+  if(desc){
+    for(const [sub,ox,oy] of desc[1]){const sz=sizes[sub];if(sz)grow(ox,oy,sz[0],sz[1]);}
+    if(includeChain&&desc[2])for(const [sub,ox,oy] of desc[2][1]){const sz=sizes[sub];if(sz)grow(ox,oy,sz[0],sz[1]);}
+  }else if(![1,2,5,46,48].includes(e.type)){
+    const idx=spriteIndex(e),sz=sizes[idx];
+    if(sz){const off=(OFF[e.type]&&OFF[e.type][idx])||[0,0];grow(off[0],off[1],sz[0],sz[1]);}
+  }
+  if(e.flags&0x10)ext=[e.w-ext[2],ext[1],e.w-ext[0],ext[3]];
+  if(e.flags&0x20)ext=[ext[0],e.h-ext[3],ext[2],e.h-ext[1]];
+  return ext;
+}
 function entityCanvas(e){
   const key=[e.type,descState(e),spriteIndex(e),e.app,e.flags,e.w,e.h,e.on?1:0,e.spin, // P30 快取鍵補狀態
     e.state.broken?1:0,e.state.frame,e.state.catState,e.state.fleeFrame,e.state.trampState,
     e.state.plungerState,e.state.bellowsState,e.state.wind,e.state.sprungT,e.state.fuse,
-    e.state.lit?1:0,e.state.cut?1:0,e.state.punched?1:0,e.state.ride?1:0,e.state.powered?1:0].join('|');
+    e.state.lit?1:0,e.state.cut?1:0,e.state.punched?1:0,e.state.ride?1:0,e.state.powered?1:0,
+    Math.round((e.state.roll||0)*10)].join('|');
   if(previewCache.has(key))return previewCache.get(key);
   if(previewCache.size>400)previewCache.clear();
-  const c=document.createElement('canvas');c.width=Math.max(1,e.w);c.height=Math.max(1,e.h);
+  const ext=partExtent(e,true);
+  const c=document.createElement('canvas');
+  c.width=Math.max(1,ext[2]-ext[0]);c.height=Math.max(1,ext[3]-ext[1]);
+  c._ox=ext[0];c._oy=ext[1];
   const g=c.getContext('2d');g.imageSmoothingEnabled=false;
-  const save={x:e.x,y:e.y,sel:G.sel};e.x=0;e.y=0;G.sel=null;
+  const save={x:e.x,y:e.y,sel:G.sel};e.x=-ext[0];e.y=-ext[1];G.sel=null;
   drawEntity(e,g);drawChain(e,g);
   e.x=save.x;e.y=save.y;G.sel=save.sel;
   if(spritesReady)previewCache.set(key,c); // 素材未載完不快取灰色fallback
@@ -341,16 +409,15 @@ function entityCanvas(e){
 function drawPreview(){
   const scrollMax=G.scrollMax||[-8,-8], scrollX=-8, scrollY=-8;
   const scale=Math.trunc(262144/(560+Math.max(scrollMax[0],scrollMax[1])));
-  ctx.save();ctx.fillStyle='#00a2a2';ctx.fillRect(272,72,256,160); // index3
-  ctx.beginPath();ctx.rect(272,72,256,160);ctx.clip();
+  ctx.save();ctx.beginPath();ctx.rect(272,72,256,160);ctx.clip();
   const px=wx=>272+(((wx-scrollX)*scale)>>10), py=wy=>72+(((wy-scrollY)*scale)>>10);
   const sorted=[...G.entities].filter(e=>!e.dead).sort(layerSort);
   const drawOne=e=>{
     if(e.type===8||e.type===10)return;
-    const c=entityCanvas(e), txN=Math.max(1,Math.ceil(e.w/16)), tyN=Math.max(1,Math.ceil(e.h/16)); // P29 部分tile不截斷
+    const c=entityCanvas(e), txN=Math.max(1,Math.ceil(c.width/16)), tyN=Math.max(1,Math.ceil(c.height/16)); // P29 部分tile不截斷; 第七輪含框外合成範圍
     for(let ty=0;ty<tyN;ty++)for(let tx=0;tx<txN;tx++){
-      const sw=Math.min(16,e.w-tx*16), sh=Math.min(16,e.h-ty*16);
-      const dx=px(e.x+tx*16), dy=py(e.y+ty*16);
+      const sw=Math.min(16,c.width-tx*16), sh=Math.min(16,c.height-ty*16);
+      const dx=px(e.x+(c._ox||0)+tx*16), dy=py(e.y+(c._oy||0)+ty*16);
       ctx.drawImage(c,tx*16,ty*16,sw,sh,dx,dy,sw/2,sh/2);
     }
   };
@@ -361,115 +428,122 @@ function drawPreview(){
 }
 function slider(x,y,value,min,max,id){
   drawImg('CP',9,61,y+29);
-  const px=61+Math.round(value*160/max);
+  const px=61+Math.trunc(value*160/max);
   drawImg('CP',6,px,y+24);
   UI.hotspots.push({id,x:65,y:y,w:161,h:49});
 }
 function drawCP(){
   ctx.fillStyle='#00a2a2';ctx.fillRect(8,8,560,352);
   woodFrame(32,32,512,312);
+  insetFrame(272,72,256,160,'#00a2a2');
   banner(60,39,444,G.freeform?'自由模式':'第 '+G.n+' 關：'+G.level.title);
+  yellowPanel(272,255,256,76);
+  wrapText(G.freeform?'在自由模式中，你可以創造任何你想要的機器。':G.level.goal,276,260,248,14,'#000',20);
+  drawPreview();
   yellowPanel(44,66,208,265);
-  drawImg('CP',3,83,66); // Control Panel 牌匾原圖
-  const btn=(id,idx,x,y,idxPressed)=>{
+  const btn=(id,idx,x,y,idxPressed,hx,hy,hw,hh)=>{
     drawImg('CP',UI.pressed===id&&idxPressed!=null?idxPressed:idx,x,y);
-    const im=img('CP',idx);UI.hotspots.push({id,x,y,w:im?im.naturalWidth:24,h:im?im.naturalHeight:24});
+    UI.hotspots.push({id,x:hx,y:hy,w:hw,h:hh});
   };
-  btn('cpPlay',G.mode==='run'?17:16,58,91,17);
-  btn('cpVolUp',37,88,93,38);btn('cpVolDown',39,88,111,40);
-  drawImg('CP',20,110,96); // 喇叭原版無熱區（第四輪稽核），只顯示不點擊
-  for(let i=1;i<=UI.volume;i++)drawImg('CP',20+i,[133,136,142,148,155,163][i-1],105-2*(i-1));
-  btn('cpRestart',31,188,92,32);
-  btn('cpQuit',18,216,96,19);
+  btn('cpPlay',G.mode==='run'?17:16,58,91,17,58,91,22,36);
+  btn('cpQuit',18,216,96,19,216,96,25,24);
+  btn('cpRestart',31,188,92,32,188,92,19,32);
+  btn('cpSelect',41,109,133,42,109,133,32,31);
   if(G.freeform){
-    drawImg('CP',UI.pressed==='cpSave'?30:29,166,139);drawImg('CP',33,150,140);
-    UI.hotspots.push({id:'cpSave',x:150,y:140,w:48,h:24});
-    drawImg('CP',UI.pressed==='cpLoad'?30:29,216,139);drawImg('CP',35,200,140);
-    UI.hotspots.push({id:'cpLoad',x:200,y:140,w:48,h:24});
-  }else btn('cpFree',27,57,134,28);
-  btn('cpSelect',41,109,133,42);
-  drawImg('CP',5,100,178); // Gravity 牌匾
+    drawImg('CP',UI.pressed==='cpSave'?34:33,150,140);
+    drawImg('CP',UI.pressed==='cpSave'?30:29,166,139);
+    UI.hotspots.push({id:'cpSave',x:150,y:140,w:42,h:25});
+    drawImg('CP',UI.pressed==='cpLoad'?36:35,200,140);
+    drawImg('CP',UI.pressed==='cpLoad'?30:29,216,139);
+    UI.hotspots.push({id:'cpLoad',x:200,y:140,w:42,h:25});
+  }else btn('cpFree',27,57,134,28,57,134,39,38);
+  for(let ty=95;ty<=119;ty+=8)for(let tx=132;tx<=172;tx+=8)drawImg('CP',43,tx,ty);
+  btn('cpVolUp',37,88,93,38,88,93,22,17);
+  btn('cpVolDown',39,88,111,40,88,111,22,16);
+  drawImg('CP',20,110,96);
+  for(let i=1;i<=UI.volume;i++)drawImg('CP',20+i,[133,136,142,148,155,163][i-1],105-2*(i-1));
   drawImg('CP',7,65,200);
   slider(65,200,G.gravity,0,512,'cpGravity');
-  drawImg('CP',4,91,254); // Air Pressure 牌匾
   drawImg('CP',8,65,276);
   slider(65,276,G.pressure,0,128,'cpPressure');
-  drawPreview();
-  yellowPanel(272,255,256,76);
-  wrapText(G.freeform?'在自由模式中，你可以創造任何你想要的機器。':G.level.goal,300,260,220,14,'#000',20);
-  UI.hotspots.push({id:'cpClose',x:272,y:72,w:256,h:160});
+  drawImg('CP',3,83,66);
+  drawImg('CP',5,100,178);
+  drawImg('CP',4,91,254);
+  UI.hotspots.push({id:'cpClose',x:272,y:72,w:257,h:161});
 }
 function drawDialog(){
   const d=UI.dialog;if(!d)return;
   if(d.kind==='cp'){drawCP();return;}
   if(d.kind==='select'){
-    woodFrame(32,32,512,312,false); // 原版選關 shadow=0（0xf4b5，ui_layout 證據）
+    woodFrame(32,32,512,312,false);
     banner(168,39,192,'選擇關卡');
-    ctx.fillStyle='#000';ctx.fillRect(48,72,400,216);
+    insetFrame(48,72,400,216,'#000');
     const page=UI.selectPage||0;
     for(let i=0;i<21;i++){
       const n=page*21+i+1;if(n>87)break;
       const lv=D.levels[n-1],unlocked=n===1||solved.has(n-1)||solved.has(n);
       uiText('第 '+n+' 關：'+lv.title,52,76+i*10,9,
-        n===UI.selectN?'#fff':(unlocked?'#0f0':'#f66'));
-      UI.hotspots.push({id:'selRow:'+n,x:48,y:76+i*10,w:400,h:10});
+        n===UI.selectN?'#fff':(unlocked?'#00f300':'#f30000'));
+      UI.hotspots.push({id:'selRow:'+n,x:48,y:76+i*10,w:401,h:10});
     }
     yellowPanel(460,66,32,32,true);drawImg('CP',UI.pressed==='selPageUp'?38:37,468,70);
     yellowPanel(460,264,32,32,true);drawImg('CP',UI.pressed==='selPageDown'?40:39,468,272);
     yellowPanel(496,300,40,40,true);drawImg('CP',UI.pressed==='selGo'?17:16,512,302);
-    UI.hotspots.push({id:'selPageUp',x:460,y:66,w:32,h:32});
-    UI.hotspots.push({id:'selPageDown',x:460,y:264,w:32,h:32});
-    UI.hotspots.push({id:'selGo',x:496,y:300,w:40,h:40});
-    banner(40,316,96,'密碼');
-    ctx.fillStyle='#000';ctx.fillRect(144,316,304,16);
-    uiText(UI.input+(UI.inputMode==='password'?'▌':''),148,318,12,'#fff');
-    UI.hotspots.push({id:'pwField',x:144,y:316,w:304,h:16});
+    UI.hotspots.push({id:'selPageUp',x:460,y:66,w:33,h:33});
+    UI.hotspots.push({id:'selPageDown',x:460,y:264,w:33,h:33});
+    UI.hotspots.push({id:'selGo',x:496,y:300,w:41,h:41});
+    banner(32,316,96,'密碼');
+    insetFrame(144,316,304,16,'#000');
+    clippedText(UI.input+(UI.inputMode==='password'?'▌':''),148,320,290,11,'#fff');
+    UI.hotspots.push({id:'pwField',x:144,y:316,w:201,h:17});
     if(d.msg)uiText(d.msg,288,296,12,'#a00','center');
     return;
   }
   if(d.kind==='save'||d.kind==='load'){
     woodFrame(48,49,224,280);
     banner(80,52,160,d.title);
-    ctx.fillStyle='#000';ctx.fillRect(64,86,184,16);
-    uiText('localStorage',68,88,11,'#fff'); // 媒介差異明標（原版為磁碟路徑）
-    ctx.fillStyle='#000';ctx.fillRect(64,112,128,128);
+    insetFrame(64,86,184,16,'#000');
+    clippedText('本機儲存',68,90,172,11,'#fff');
+    UI.hotspots.push({id:'filePath',x:64,y:86,w:185,h:17});
+    insetFrame(64,120,112,128,'#000');
     const names=d.names||[];
     UI.fileScroll=Math.max(0,Math.min(UI.fileScroll,Math.max(0,names.length-12)));
     names.slice(UI.fileScroll,UI.fileScroll+12).forEach((nm,i)=>{
-      uiText(nm+'.TIM',68,124+i*10,9,'#0f0');
-      UI.hotspots.push({id:'file:'+nm,x:64,y:124+i*10,w:128,h:10});
+      uiText(nm+'.TIM',68,124+i*10,9,'#fff');
+      UI.hotspots.push({id:'file:'+nm,x:64,y:124+i*10,w:113,h:10});
     });
     yellowPanel(188,116,32,32,true);drawImg('CP',UI.pressed==='fileUp'?38:37,196,120);
     yellowPanel(188,224,32,32,true);drawImg('CP',UI.pressed==='fileDown'?40:39,196,232);
-    UI.hotspots.push({id:'fileUp',x:188,y:116,w:32,h:32});
-    UI.hotspots.push({id:'fileDown',x:188,y:224,w:32,h:32});
+    UI.hotspots.push({id:'fileUp',x:188,y:116,w:33,h:33});
+    UI.hotspots.push({id:'fileDown',x:188,y:224,w:33,h:33});
     banner(48,268,84,'檔名：');
-    ctx.fillStyle='#000';ctx.fillRect(144,268,112,16);
-    uiText(UI.input+(UI.inputMode==='file'?'▌':''),148,270,11,'#fff');
-    UI.hotspots.push({id:'fileField',x:144,y:268,w:112,h:16});
+    insetFrame(144,268,112,16,'#000');
+    clippedText(UI.input+(UI.inputMode==='file'?'▌':''),148,272,100,11,'#fff');
+    UI.hotspots.push({id:'fileField',x:144,y:268,w:113,h:17});
     if(d.msg)uiText(d.msg,160,288,11,'#a00','center');
     yellowPanel(54,297,64,32,true);yellowPanel(182,297,64,32,true);
-    plaqueBtn(64,304,d.kind==='save'?'儲存':'讀取',d.kind==='save'?'fileSave':'fileLoad',80);
-    plaqueBtn(192,304,'取消','dlgClose',80);
+    plaqueBtn(64,304,d.kind==='save'?'儲存':'讀取',d.kind==='save'?'fileSave':'fileLoad',81,21);
+    plaqueBtn(192,304,'取消','dlgClose',81,21);
     return;
   }
-  // 通用框證實幾何：木框(176,112)-(400,248)、橫幅(184,116,w208)、黃面板(184,144,208,90)
   woodFrame(176,112,224,136);
   if(d.kind==='completed'){
     banner(184,128,208,d.title||'');
     for(const ln of (d.lines||[]))banner(184,ln.y,208,ln.text);
-    uiText('（點擊按鈕繼續）',288,237,11,'#fff','center');
+    uiText('（點擊按鈕繼續）',211,238,11,'#000');
+    uiText('（點擊按鈕繼續）',212,237,11,'#fff');
     UI.hotspots.push({id:'winChoice',x:176,y:112,w:224,h:136});
     return;
   }
   banner(184,116,208,d.title||'');
   yellowPanel(184,144,208,90);
-  wrapText(d.text||'',212,148,176,13,'#000',18);
+  wrapText(d.text||'',188,148,200,13,'#000',18);
   const btns=d.buttons||[{id:'dlgClose',label:'繼續'}];
-  if(btns.length===1)plaqueBtn(200,212,btns[0].label,btns[0].id);
-  else{plaqueBtn(200,212,btns[0].label,btns[0].id); // 左鈕x200
-       const rw=textBtnWidth(btns[1].label);
-       plaqueBtn(376-rw,212,btns[1].label,btns[1].id);} // 右鈕右緣376
+  plaqueBtn(200,212,btns[0].label,btns[0].id,17+Math.round(textWidth(btns[0].label,12,true)),17);
+  if(btns.length>1){
+    const rw=textBtnWidth(btns[1].label), rx=376-rw;
+    plaqueBtn(rx,212,btns[1].label,btns[1].id,376-rx+1,17);
+  }
 }
 /* MOUSE 熱點表（第四輪UI線證實）：#1(8,10)#2(4,0)#3(5,0)#4(6,0)#5(3,0)#6(7,0)#7(0,0)#8(3,0)，其餘(0,0) */
 const CURSOR_HOTSPOT={1:[8,10],2:[4,0],3:[5,0],4:[6,0],5:[3,0],6:[7,0],7:[0,0],8:[3,0]};
@@ -654,12 +728,21 @@ function drawEntity(e,c){
     const im = spriteFor(e);
     if (im && im.complete && im.naturalWidth){
       if ([1,46,48].includes(e.type)){
-        for(let ty=0; ty<e.h; ty+=16)
-          for(let tx=0; tx<e.w; tx+=16)
-            c.drawImage(im,e.x+tx,e.y+ty,Math.min(16,e.w-tx),Math.min(16,e.h-ty));
+        /* 第七輪座標修正:原版拉伸繪製路徑磚序(0x16e6e-0x16ecd證實):
+           單列:首state/中state+1+parity/末state+3; 單行:首+4/中+5+parity/末+7;
+           parity=((obj.x-scroll)&0x10)>>4逐磚toggle(scroll=-8,畫面偏移OX=8);
+           雙向皆>1磚時全用state(原版路徑照抄)。舊版全磚平鋪子圖0,端蓋/交錯磚全錯。 */
+        const txN=Math.max(1,Math.round(e.w/16)), tyN=Math.max(1,Math.round(e.h/16)), base=e.app||0;
+        for(let ty=0;ty<tyN;ty++)for(let tx=0;tx<txN;tx++){
+          let idx=base;
+          if(tyN===1&&txN>1)idx=base+(tx===0?0:tx===txN-1?3:1+(((e.x+8+tx*16)&16)?1:0));
+          else if(txN===1&&tyN>1)idx=base+(ty===0?4:ty===tyN-1?7:5+(((e.y+8+ty*16)&16)?1:0));
+          const tim=img('PART'+e.type,idx)||im;
+          c.drawImage(tim,e.x+tx*16,e.y+ty*16,Math.min(16,e.w-tx*16),Math.min(16,e.h-ty*16));
+        }
       } else if (e.type===2||e.type===5){
-        c.save();c.translate(e.x+(flipX?e.w:0),e.y);c.scale(flipX?-1:1,1);
-        c.drawImage(im,0,0,e.w,e.h);c.restore();
+        // 第七輪:長度檔子圖自然尺寸繪製(原版預設descriptor不拉伸),不再drawImage拉伸至e.w/e.h
+        drawSub(c,im,e.x+(flipX?e.w-im.naturalWidth:0),e.y,flipX,false);
       } else {
         const off=(OFF[e.type]&&OFF[e.type][spriteIndex(e)])||[0,0];
         const dx=e.x+(flipX?e.w-off[0]-im.naturalWidth:off[0]);
@@ -705,21 +788,62 @@ function drawEntities(){
   if(drag&&drag.ghost){ctx.save();ctx.globalAlpha=.75;drawEntity(drag.ghost);ctx.restore();}
 }
 function center(e){ return [e.x+e.w/2, e.y+e.h/2]; }
+/* 第七輪座標修正:連接點證據錨點表(flip/state/寬度檔感知)。
+   舊版優先用關卡紀錄stored beltPt/ropePt,放置後翻轉/拉伸/蹺蹺板換端時stored過期,
+   偏差最大103px(引爆器翻轉);大砲硬編碼左右反了(61px);自由模式stored=0落中心。
+   證據:polygons.json connect bytes、DG0x3330輸送帶寬度表(slot4查表)、
+   DG0x339a燈泡表、init連接點、87關紀錄beltPt/ropePt分佈。風扇為推定(扇葉中心)。 */
+function anchorPoint(e,kind,other){
+  const flip=!!(e.flags&0x10);
+  if(kind==='belt'){
+    switch(e.type){
+      case 5: return [e.x+[9,23,38,44,59][clampNum(Math.round((e.w-32)/16),0,4)],e.y];
+      case 6: return [e.x+(flip?3:30),e.y+4];
+      case 13: return [e.x+8,e.y+9];
+      case 14: return [e.x+13,e.y+13];
+      case 24: return [e.x+(flip?8:24),e.y+14]; // 推定:扇葉子圖中心
+      case 26: return [e.x+56,e.y+18];
+      case 31: return [e.x+(flip?36:47),e.y+60];
+      case 40: return [e.x+15,e.y+15];
+      case 50: return [e.x+(flip?37:0),e.y+13];
+    }
+  }else{
+    switch(e.type){
+      case 3: { const st=teeterState(e);
+        const pair=st===0?[[5,27],[73,3]]:st===1?[[4,2],[75,2]]:[[6,3],[74,27]];
+        const p=pair[other&&center(other)[0]>=e.x+40?1:0]; return [e.x+p[0],e.y+p[1]]; }
+      case 4: return [e.x+16,e.y+47];
+      case 7: return [e.x+(other&&center(other)[0]>=e.x+8?15:0),e.y+8];
+      case 11: return [e.x+21,e.y+2];
+      case 17: return [e.x+18,e.y];
+      case 18: return [e.x+(flip?62:1),e.y+3]; // 舊版左右反了
+      case 19: return [e.x+(flip?1:45),e.y+15];
+      case 22: return [e.x+(flip?11:114),e.y+5*Math.min(2,e.state.plungerState||0)];
+      case 23: return [e.x+7,e.y+((e.flags&0x20)?14:1)];
+      case 27: return [e.x+(flip?42:18),e.y+18];
+      case 29: { const p=[[21,51],[29,79],[20,25],[28,35]][(e.app>=2?2:0)+(e.on?1:0)];
+        return [e.x+p[0],e.y+p[1]]; }
+      case 31: return [e.x+(flip?16:75),e.y+45];
+      case 33: return [e.x+18,e.y+35];
+      case 36: return [e.x+11,e.y+60];
+      case 45: return [e.x+15,e.y+2];
+      case 55: return [e.x+48,e.y];
+      case 57: return [e.x+16,e.y];
+    }
+  }
+  return null;
+}
+function syncAnchors(e){ // 翻轉/拉伸後同步stored錨點(存檔/舊路徑一致)
+  const b=anchorPoint(e,'belt',null); if(b)e.beltPt=[b[0]-e.x,b[1]-e.y];
+  if(e.type===3){ const st=teeterState(e);
+    const pair=st===0?[[5,27],[73,3]]:st===1?[[4,2],[75,2]]:[[6,3],[74,27]];
+    e.ropePt=pair[0]; e.ropePt2=pair[1]; }
+  else { const r=anchorPoint(e,'rope',null); if(r)e.ropePt=[r[0]-e.x,r[1]-e.y]; }
+}
 function connPoint(e,kind,other){
-  // 連接點優先序：關卡紀錄 belt/rope connect pos > slot2/init 證實連接點 > 中心（推導）
+  const a=anchorPoint(e,kind,other); if(a)return a;
   if(kind==='belt'&&e.beltPt&&(e.beltPt[0]||e.beltPt[1]))return [e.x+e.beltPt[0],e.y+e.beltPt[1]];
   if(kind==='rope'&&e.ropePt&&(e.ropePt[0]||e.ropePt[1]))return [e.x+e.ropePt[0],e.y+e.ropePt[1]];
-  if(e.type===7){ // 滑輪 init 連接點 (0,8)/(15,8)，依對端左右選（推導）
-    const right=other&&center(other)[0]>=e.x+8; return [e.x+(right?15:0),e.y+8]; }
-  if(e.type===23)return [e.x+7,e.y+((e.flags&0x20)?14:1)]; // slot2 172c:19db
-  if(e.type===3){ const st=teeterState(e); const pts=[[5,27],[73,3]]; const pts1=[[4,2],[75,2]]; const pts2=[[6,3],[74,27]];
-    const pair=st===0?pts:st===1?pts1:pts2; const right=other&&center(other)[0]>=e.x+40; const p=pair[right?1:0]; return [e.x+p[0],e.y+p[1]]; }
-  if(e.type===18){ const p=(e.flags&0x10)?[1,3]:[62,3]; return [e.x+p[0],e.y+p[1]]; }
-  if(e.type===19){ const p=(e.flags&0x10)?[1,15]:[45,15]; return [e.x+p[0],e.y+p[1]]; }
-  if(e.type===22){ const p=(e.flags&0x10)?[11,0]:[114,0]; return [e.x+p[0],e.y+p[1]+5*Math.min(2,e.state.plungerState||0)]; }
-  if(e.type===27){ const p=(e.flags&0x10)?[42,18]:[18,18]; return [e.x+p[0],e.y+p[1]]; }
-  if(e.type===31){ const p=(e.flags&0x10)?[75,45]:[16,45]; return [e.x+p[0],e.y+p[1]]; }
-  const cp=CONNECT_PT[e.type]; if(cp)return [e.x+cp[0],e.y+cp[1]];
   return center(e);
 }
 function ropePathEntities(a,b){
@@ -796,18 +920,24 @@ function draw(){
   if(UI.screen==='sierra'){
     ctx.fillStyle='#000';ctx.fillRect(0,0,640,480);
     if(window._sierraImg&&window._sierraImg.complete)ctx.drawImage(window._sierraImg,0,0,640,480);
+    /* 吉祥物/製作字幕 31 對（DG0x2370，0xe4be）：每對約6 tick，擦除(448,415,192,65) */
+    const SIERRA_PAIRS=[[632,14,3,640],[629,13,0,640],[629,11,1,640],[620,11,2,640],[602,11,3,640],[594,13,4,640],[593,13,0,640],[593,11,1,632],[584,11,2,626],[566,11,3,619],[558,13,4,612],[557,14,0,605],[557,12,1,598],[548,12,2,591],[530,12,3,584],[522,14,4,577],[521,14,0,570],[521,13,1,563],[512,13,2,557],[495,13,3,550],[487,15,4,543],[486,14,0,536],[486,12,1,529],[477,12,2,522],[460,12,3,515],[451,14,4,508],[451,14,4,508],[451,14,5,501],[451,14,5,501],[451,14,5,501],[451,10,6,494]];
+    const elapsed=UI.sierraStart==null?0:performance.now()-UI.sierraStart;
+    const pair=SIERRA_PAIRS[Math.min(SIERRA_PAIRS.length-1,Math.floor(elapsed/(6000/FPS)))];
+    ctx.fillStyle='#000';ctx.fillRect(448,415,192,65);
+    drawImg('SIERRA',pair[2],pair[0],pair[1]+415);
+    drawImg('SIERRA',7,pair[3],462);
     drawCursor();return;
   }
   if(UI.screen==='quit'){
     /* 離開文字模式畫面（第四輪UI線證實原文；繁中說明與點按回標題為HTML追加明標） */
     ctx.fillStyle='#000';ctx.fillRect(0,0,640,400);
     ctx.save();ctx.fillStyle='#c0c0c0';ctx.textAlign='left';ctx.textBaseline='top';
-    ctx.font='16px "Courier New",monospace';
-    ctx.fillText("Thanks for playing 'The Incredible Machine'.",8,40);
-    if(UI.lastPw)ctx.fillText('The last password given to you was: '+UI.lastPw,8,64);
+    ctx.font='16px "Noto Sans TC","Microsoft JhengHei",sans-serif';
+    ctx.fillText('感謝遊玩《神奇機器》。',8,40);
+    if(UI.lastPw)ctx.fillText('最後給你的密碼是：'+UI.lastPw,8,64);
     ctx.font='14px "Noto Sans TC","Microsoft JhengHei",sans-serif';ctx.fillStyle='#888';
-    ctx.fillText('（感謝遊玩《神奇機器》。'+(UI.lastPw?'最後給你的密碼是：'+UI.lastPw+'。':'')+'）',8,104);
-    ctx.fillText('（HTML追加：點按任意處回到標題畫面）',8,368);
+    ctx.fillText('（網頁版追加：點按任意處回到標題畫面）',8,368);
     ctx.restore();drawCursor();return;
   }
   if(UI.screen==='title'||UI.screen==='credits'){
@@ -829,6 +959,7 @@ function draw(){
   ctx.restore();
   drawScore();
   drawDialog();
+  if(UI.pointer[0]>-50){const hs=hotspotAt(UI.pointer[0],UI.pointer[1]);UI.hoverBtn=hs?hs.id:null;}
   drawCursor();
 }
 function msg(t){ if(G){G.msg=t;G.msgT=180;} } // 原版無toast，不自創提示框
@@ -1136,8 +1267,12 @@ function explode(e){
   /* 爆炸矩形（第六輪逐行證實）：type41 實體 w/h=0、生成於炸藥 x-15,y-19（helper 0x185e8），
      state2 以 0x3566 查 ±20/±24：0x3566 條件為候選AABB與查詢AABB外擴重疊，
      故相對炸藥為 x[-35,+5]、y[-43,+5] 非對稱矩形，連鎖向左/上（L42 段間缺口由此跨越）。
-     type22 壓桿爆炸生成偏移不同，未逐行核對，暫沿用對稱矩形明標。牆劈裂helper未實作明標 */
-  const rect=e.type===19?[e.x-35,e.x+5,e.y-43,e.y+5]:[e.x-20,e.x+e.w+20,e.y-24,e.y+e.h+24];
+     type22 壓桿（第七輪D線逐行證實 slot1 172c:332a）：type41 生成於 (x-16,y)，
+     flip 時 x+=96 即 (x+80,y)；查詢 ±20/±24 合併為非flip x[-36,+4]/y[-24,+24]、
+     flip x[+60,+100]/y[-24,+24]。牆劈裂helper未實作明標 */
+  const rect=e.type===19?[e.x-35,e.x+5,e.y-43,e.y+5]
+    :e.type===22?((e.flags&0x10)?[e.x+60,e.x+100,e.y-24,e.y+24]:[e.x-36,e.x+4,e.y-24,e.y+24])
+    :[e.x-20,e.x+e.w+20,e.y-24,e.y+e.h+24];
   for(const o of G.entities){
     if(o===e||o.dead) continue;
     const [ox,oy]=center(o);
@@ -1297,6 +1432,15 @@ function ropeSlot5From(mover,partner,forcePull){
       if((dir&6)===4&&partner.state.fuse==null)partner.state.fuse=20; return 0;
     case 31: if((dir&6)===2)return 1;
       if((dir&6)===4&&!partner.state.ride){partner.state.ride=true;partner.state.spinT=10;sfx('bike');} return 0;
+    case 4: case 11: case 17: {
+      /* 第七輪D線逐行證實 slot5（氣球172c:02cd/籠子172c:0ffc/水桶172c:0802）：
+         mover為蹺蹺板時 self動量>param動量回1(卡住)，其他來源 2*self動量>param回1，否則回0。
+         動量 obj+0x3c/3e=(|vx|+|vy|)*mass（推導）；HTML 以 (|vx|+|vy|)*PART.mass 對映（推定明標，
+         兩側同式比較、512 subpixel 比例消去）。籠子 dir==2 時 y-=20/drive++ 之 caller 條件
+         未證實，不實作。teeter helper 探測回1阻擋傾斜（原版 0x1b8da 證實語意，HTML 套用點推定）。 */
+      const mom=e=>(Math.abs(e.vx)+Math.abs(e.vy))*((PART[e.type]||{}).mass||1000);
+      const self=mom(partner), param=mom(mover);
+      return (mover.type===3?self>param:2*self>param)?1:0; }
     default: return 0;
   }
 }
@@ -1464,7 +1608,7 @@ function stepPhysics(){
             if(o.dead||acted)continue;
             const dx=(center(o)[0]-center(e)[0])*dir, dy=center(o)[1]-center(e)[1];
             if(o.type===42&&dx>0&&dx<56&&dy>0&&dy<40){ // 吃鼠範圍近似原版 dx+16/dy 門檻
-              o.dead=true; sfx('mouse'); msg('Mort 被貓吃掉了！'); acted=true;
+              o.dead=true; sfx('mouse'); msg('莫特被貓吃掉了！'); acted=true;
             }else if(o.type===42&&dx>0&&dx<128&&Math.abs(dy)<48){pounce();acted=true;}
             else if(o.type===15&&dx>0&&dx<(o.state.broken?292:96)&&Math.abs(dy)<64){pounce();acted=true;}
           }
@@ -1717,7 +1861,7 @@ function winLevel(){
   const lines=[{y:156,text:'獎勵總分：'+gained}];
   if(pw&&wasHighest){lines.push({y:196,text:'新密碼'});lines.push({y:216,text:scoreCode(score,pw)});
     UI.lastPw=scoreCode(score,pw);}
-  else if(!pw){lines.push({y:196,text:'Wow!! INCREDIBLE Job!!!'});lines.push({y:216,text:'哇！！太神奇了！！你已解完所有關卡！！'});}
+  else if(!pw){lines.push({y:196,text:'哇！！太神奇了！！'});lines.push({y:216,text:'你已解完所有關卡！！'});}
   UI.dialog={kind:'completed',x:176,y:112,w:224,h:136,title:'第 '+G.n+' 關完成！',lines,buttons:[]};
   draw();
 }
@@ -1730,7 +1874,8 @@ function entityAt(x,y){
   const list=[...G.entities].reverse();
   for(const e of list){
     if(e.dead||e.type===8||e.type===10) continue;
-    if(x>=e.x&&x<=e.x+e.w&&y>=e.y&&y<=e.y+e.h) return e;
+    const ext=partExtent(e,false); // 第七輪:框外可見部分(驚喜盒頭等)可點選;chain火光不計
+    if(x>=e.x+ext[0]&&x<=e.x+ext[2]&&y>=e.y+ext[1]&&y<=e.y+ext[3]) return e;
   }
   return null;
 }
@@ -1789,7 +1934,7 @@ function fileDialog(kind){
 }
 function handleHotspot(id,x,y){
   unlockAudio();
-  if(id==='startMachine'){ if(!UI.dialog&&G.mode==='edit')startSim(); return; }
+  if(id==='startMachine'){ if(!UI.dialog&&G.mode==='edit'&&!drag)startSim(); return; }
   if(id==='binUp'){const n=binItems().length;UI.binScroll=n?((UI.binScroll-5)%n+n)%n:0;draw();return;}
   if(id==='binDown'){const n=binItems().length;UI.binScroll=n?(UI.binScroll+5)%n:0;draw();return;}
   if(id.startsWith('bin:')){
@@ -1825,8 +1970,8 @@ function handleHotspot(id,x,y){
         title:id==='cpGravity'?'不能改變重力':'不能改變氣壓',
         text:id==='cpGravity'?'關卡模式不能改變重力，只有自由模式可以。':'關卡模式不能改變氣壓，只有自由模式可以。',
         center:true,buttons:[{id:'dlgBackCP',label:'繼續'}]});return;}
-      if(id==='cpGravity')G.gravity=Math.max(0,Math.min(512,Math.round((x-67)*512/160)));
-      else G.pressure=Math.max(0,Math.min(128,Math.round((x-67)*128/160)));
+      if(id==='cpGravity')G.gravity=Math.max(0,Math.min(512,Math.trunc((x-67)*512/160)));
+      else G.pressure=Math.max(0,Math.min(128,Math.trunc((x-67)*128/160)));
       break;}
     case 'dlgClose': UI.dialog=G&&G.n>=0&&UI.screen==='game'?{kind:'cp'}:null;break;
     case 'dlgBackCP': UI.dialog={kind:'cp'};break;
@@ -1866,6 +2011,7 @@ function handleHotspot(id,x,y){
     case 'selSave': fileDialog('save');return;
     case 'selLoad': fileDialog('load');return;
     case 'fileField': UI.inputMode='file';break;
+    case 'filePath': break; // 原版路徑熱區；HTML localStorage 媒介差異，只保留熱區不自創路徑編輯
     case 'fileUp': UI.fileScroll=Math.max(0,(UI.fileScroll||0)-12);break;
     case 'fileDown': UI.fileScroll=(UI.fileScroll||0)+12;break;
     case 'overwriteYes': TIM.save(UI.pendingSave,true);return;
@@ -1937,8 +2083,8 @@ canvas.addEventListener('pointermove',ev=>{
   const hs=hotspotAt(x,y);UI.hoverBtn=hs?hs.id:null;
   // CP 滑桿拖曳（第五輪）：左鍵按住在 cpGravity/cpPressure 上移動即時更新，桌機/觸控板同受益
   if((UI.pressed==='cpGravity'||UI.pressed==='cpPressure')&&UI.dialog&&UI.dialog.kind==='cp'&&G&&G.freeform){
-    if(UI.pressed==='cpGravity')G.gravity=Math.max(0,Math.min(512,Math.round((x-67)*512/160)));
-    else G.pressure=Math.max(0,Math.min(128,Math.round((x-67)*128/160)));
+    if(UI.pressed==='cpGravity')G.gravity=Math.max(0,Math.min(512,Math.trunc((x-67)*512/160)));
+    else G.pressure=Math.max(0,Math.min(128,Math.trunc((x-67)*128/160)));
   }
   if(drag&&G&&G.mode==='edit'){
     const gx=x-OX,gy=y-OY;
@@ -1996,7 +2142,7 @@ document.addEventListener('keydown',ev=>{
       if(UI.dialog.kind==='select')handleHotspot('selPassword',0,0);
       else handleHotspot(UI.dialog.kind==='save'?'fileSave':'fileLoad',0,0);
       return;}
-    if(ev.key.length===1){UI.input=(UI.input+ev.key.toUpperCase()).slice(0,24);draw();return;}
+    if(ev.key.length===1){UI.input=(UI.input+ev.key.toUpperCase()).slice(0,UI.dialog.kind==='select'?25:24);draw();return;}
   }
   if(!G)return;
   if((ev.code==='Space'||ev.key==='Enter')&&UI.screen==='game'){ev.preventDefault(); // P13
@@ -2021,6 +2167,7 @@ function flipSel(){ if(!G||G.mode!=='edit'||UI.dialog)return; // P10
   else if(e.type===21){e.app=e.app===4?0:4;e.state.outletState=e.app;e.on=false;}
   else if(e.type===29){e.app=e.app===2?0:2;}
   else if(e.type===47){e.app=((e.app||0)+1)%4;} // 原版依arg xor1/xor2，四向cycle近似明標
+  syncAnchors(e); // 第七輪:翻轉後stored連接點同步(舊版過期最大103px)
   draw();
 }
 function deleteSel(){
@@ -2044,9 +2191,15 @@ function stretch(dw,dh){
   const maxW=off[0]>0?Math.min(off[0],240):240, maxH=off[1]>0?Math.min(off[1],240):240;
   const minW=off[2]>0&&off[2]<240?off[2]:16, minH=off[3]>0&&off[3]<240?off[3]:16;
   if(e.type===2||e.type===5)dh=0;
-  e.w=Math.max(minW,Math.min(maxW,e.w+dw)); e.h=Math.max(minH,Math.min(maxH,e.h+dh));
+  /* 第七輪座標修正:拉伸吸附16px檔位(編輯器步進證據;舊版拖曳任意px使
+     斜坡/輸送帶子圖拉伸變形且app檔位錯位);只夾限被改軸且不低於現值
+     (舊版16寬金屬/木格牆拉高時minW=32使寬被迫16->32)。 */
+  const snap=(v,lo,hi)=>Math.max(lo,Math.min(hi,Math.round(v/16)*16));
+  if(dw)e.w=snap(e.w+dw,Math.min(minW,e.w),maxW);
+  if(dh)e.h=snap(e.h+dh,Math.min(minH,e.h),maxH);
   if(e.type===2)e.app=Math.max(0,Math.min(3,Math.round(e.w/16)-1));
   if(e.type===5)e.app=Math.max(0,Math.min(28,Math.round((e.w-32)/16)*7));
+  syncAnchors(e); // 輸送帶beltPt隨寬度檔查表(DG0x3330)
   draw();
 }
 let snapshot=null;
@@ -2160,8 +2313,8 @@ function resize(){
     const mainH=$('main').getBoundingClientRect().height;
     s=Math.min(r.width/640,Math.max(0.2,(mainH-160)/vh));
   }
-  canvas.style.width=Math.floor(640*s)+'px';
-  canvas.style.height=Math.floor(vh*s)+'px';
+  const cw=Math.floor(640*s);canvas.style.width=cw+'px';
+  canvas.style.height=Math.round(cw*vh/640)+'px';
 }
 window.addEventListener('resize',resize);
 let last=0,acc=0;
@@ -2170,7 +2323,7 @@ function loop(ts){
   if(!G){draw();return;}
   if(UI.screen==='sierra'){
     if(UI.sierraStart==null)UI.sierraStart=ts;
-    if(ts-UI.sierraStart>1600){UI.sierraStart=null;titleScreen(true);}
+    if(ts-UI.sierraStart>31*6000/FPS){UI.sierraStart=null;titleScreen(true);}
     draw();last=ts;return;
   }
   if(UI.screen==='title'||UI.screen==='credits'){
@@ -2277,8 +2430,8 @@ function syncTouchUI(){ // draw() 每幀呼叫：虛擬鍵盤顯隱、觸控板�
     p.dist=Math.max(p.dist,Math.hypot(ev.clientX-p.sx,ev.clientY-p.sy));
     const d=Math.hypot(dx,dy);if(!d)return;
     let gain=d<3?1.0:(d<8?1.6:2.2);if(TOUCH.precision)gain/=2;
-    UI.pointer=[clampNum(UI.pointer[0]+dx*gain,0,640),
-                clampNum(UI.pointer[1]+dy*gain,0,viewH())];
+    UI.pointer=[clampNum(UI.pointer[0]+dx*gain,0,639),
+                clampNum(UI.pointer[1]+dy*gain,0,viewH()-1)];
     synthMove();
   });
   const padEnd=ev=>{
@@ -2361,7 +2514,7 @@ function syncTouchUI(){ // draw() 每幀呼叫：虛擬鍵盤顯隱、觸控板�
     vkbd.appendChild(b);
   };
   rows.forEach(row=>{for(const ch of row)
-    addKey(ch,()=>{UI.input=(UI.input+ch).slice(0,24);draw();});});
+    addKey(ch,()=>{UI.input=(UI.input+ch).slice(0,UI.dialog&&UI.dialog.kind==='select'?25:24);draw();});});
   addKey('刪除',()=>{UI.input=UI.input.slice(0,-1);draw();},true);
   addKey('清空',()=>{UI.input='';draw();},true);
   addKey('確定',()=>{
@@ -2416,7 +2569,7 @@ function hashRoute(){
         stopSim();
       }catch(err){ results.push({n,error:String(err)}); }
     }
-    document.title='SOAK '+JSON.stringify(results);
+    document.title='測試結果 '+JSON.stringify(results);
     const pre=document.createElement('pre');pre.id='testResult';
     pre.textContent=JSON.stringify(results);document.body.appendChild(pre);
     loadLevel(1); return;
