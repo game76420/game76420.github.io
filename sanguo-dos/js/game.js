@@ -80,11 +80,11 @@
   function recalcAll(){ G().provinces.forEach(recalc); }
   // 軍師諫言：rand(5)+80 < 軍師謀略（已證實）
   function advisorOf(r){ return r&&r.advisor>=0&&r.advisor<350?gen(r.advisor):null; }
-  function advice(cb,voiceId){
+  function advice(cb,voiceId,onCancel){
     var r=player(), adv=advisorOf(r);
     if(adv && rand(5)+80 < adv.stats[1]){
       if(voiceId) playVoice([voiceId],adv);
-      confirmDlg(adv.name+"軍師諫言。\n主公是否繼續呢(Y/N):", cb, function(){ showMap(); });
+      confirmDlg(adv.name+"軍師諫言。\n主公是否繼續呢(Y/N):", cb, onCancel||function(){ showMap(); });
     } else cb();
   }
   // ---------- 通用對話 UI（按鈕為觸控追加，數字鍵盤同原版） ----------
@@ -171,9 +171,9 @@
     el('<div class="menu"><div class="plaque"><img class="pix" src="image/MENU0A.IMG.png" alt="三國">'+
        '<img class="pix" src="image/MENU0B.IMG.png" alt="演義"></div>'+
        '<div class="cols"><div class="side">主選擇單</div><div class="btns">'+
-       '<button data-m="1">1.開始新遊戲</button><button data-m="4">4.使用隸書字</button>'+
-       '<button data-m="2">2.載入舊進度</button><button data-m="5">5.音樂欣賞</button>'+
-       '<button data-m="3">3.使用楷書字</button><button data-m="6">6.回作業系統</button>'+
+       '<button data-m="1" style="--ord:1">1.開始新遊戲</button><button data-m="4" style="--ord:4">4.使用隸書字</button>'+
+       '<button data-m="2" style="--ord:2">2.載入舊進度</button><button data-m="5" style="--ord:5">5.音樂欣賞</button>'+
+       '<button data-m="3" style="--ord:3">3.使用楷書字</button><button data-m="6" style="--ord:6">6.回作業系統</button>'+
        '</div></div><img class="seal" src="image/MENU3.IMG.png" alt=""></div>');
     screen.querySelectorAll("button").forEach(function(b){ b.onclick=function(){menuPick(b.dataset.m);}; });
   }
@@ -201,7 +201,7 @@
   function showScenario(){
     S.scene="scenario";
     // 兩欄三列清單（0ed4:3444 座標證據），直書「選擇年代」
-    var left=[0,1,2], right=[3,4,5];
+    var left=[0,3,1,4,2,5], right=[]; /*第七輪U134:2欄grid成左123右456*/
     function btn(i){ return '<button data-i="'+i+'">'+(i+1)+' '+DATA[i].name+'</button>'; }
     el('<div class="menu"><div class="plaque"><img class="pix" src="image/MENU0A.IMG.png" alt="三國">'+
        '<img class="pix" src="image/MENU0B.IMG.png" alt="演義"></div>'+
@@ -325,7 +325,8 @@
       g.troops=500; g.lifespan=60+rand(20); g.train=50; g.arm=100; g.debut=0;
       r.renwang=idiv(v.cha,2)+30;
       p.owner=r.slot; p.gov=g.id; p.troops100=10; p.active=1;
-      recalc(p); cb();
+      recalc(p); p.troops100=10; /*第七輪F335:原版STA troops100=10與兵500不一致行為保留*/
+      cb();
     };
   }
   function startGame(){
@@ -433,7 +434,7 @@
     var F="";
     F+=field(420,40,p.name,"#005500",2);
     F+=field(488,44,ZHOU[p.zhou]+" "+p.id,"#007777");
-    if(p.war<42) F+=field(488,66,"[作戰]","#aa0000");
+    if(p.war<42) F+=field(424,84,"[作戰]","#ffffff"); /*第七輪U117:原版座標(424,84)色15*/
     F+=field(420,92,AUTO[p.auto]);
     F+=field(420,112,"土地價值 "+p.land);
     F+=field(420,132,"洪水率 "+p.flood);
@@ -577,7 +578,7 @@
            ["年齡",g.age],["體能",g.stats[0]],["謀略",g.stats[1]],
            ["戰力",g.stats[2]],["魅力",g.stats[3]],["忠誠",g.loyalty===255?"-":g.loyalty],
            ["兵士",g.troops],["訓練度",g.train],["武裝度",g.arm],
-           ["兵種",["陸","山","水","山陸","水陸","山水","強力"][g.type]+"軍"],
+           ["兵種",(["陸","山","水","山陸","水陸","山水","強力"][g.type]||"陸")+"軍"] /*第七輪:原版劇本6王楷type=255異常,顯示降級陸軍,數據保留原值*/,
            ["籍貫",g.home>=1&&g.home<=42?ZHOU[prov(g.home).zhou]+prov(g.home).name+"人氏":"-"],
            ["所在郡",g.prov>=1&&g.prov<=42?prov(g.prov).name:"-"],
            ["君主",g.owner<16?ownerName({owner:g.owner}):"-"]]
@@ -595,7 +596,8 @@
       return showList("郡地理誌",["郡","州","君主","鄰接郡"],
         G().provinces.map(function(x){return [x.id+" "+x.name,ZHOU[x.zhou],ownerName(x),x.neighbors.join(",")];}));
     if(sub==="君主物品"){
-      var items=["玉璽","兵書","寶刀","美女","駿馬"], r=rulerBySlot(p.owner)||player();
+      var items=["玉璽","兵書","寶刀","美女","駿馬"], r=rulerBySlot(p.owner);
+      if(!r) return msgDlg("本郡無人治理，無君主物品。"); /*第七輪F019:原版MAS0==-1回-1,不fallback自己*/
       return showList(r.name+"主公 您的物品列表",["物品","數量"],items.map(function(n,i){return [n,r.items[i]];}));
     }
   }
@@ -603,7 +605,7 @@
   function domestic(sub){
     var p=prov(S.prov);
     if(sub==="休息") return advice(function(){
-      confirmDlg("休息 (Y/N):",function(){done("休息。");},function(){showMap();}); });
+      confirmDlg("休息 (Y/N):",function(){done("休息。");},function(){showMap();}); },377);
     if(sub==="洪水防冶"&&p.gold<10) return msgDlg("防洪須用10金");
     if(sub==="建築關寨"){
       if(p.fort>=5) return msgDlg("關寨已達上限5座。");
@@ -618,7 +620,7 @@
             done("建築關寨完成。金-"+cost+"，關寨"+p.fort+"座。");
           });
         });
-      });
+      },375);
     }
     advice(function(){
       pickGeneral(sub==="土地開發"?"<土地開發>派那一位將軍去":"<洪水防冶>派那一位將軍去",
@@ -633,14 +635,14 @@
             done("洪水防冶度"+dec+"，洪水率"+p.flood+"，金"+p.gold+"。");
           }
         });
-    });
+    },sub==="土地開發"?371:373); /*第七輪:諫言語音id*/
   }
   function pickFortCell(p,cb){
     dialog("選擇關寨位置（12×10地形格）");
     dlgState={cell:function(d){cb(+d.id);},cancel:function(){showMap();}};
     var html='<div class="fort-grid">';
     for(var y=0;y<10;y++)for(var x=0;x<12;x++){
-      var v=p.terrain[y*12+x], ok=v!==0xff&&(v&0xf0)>=0xa0;
+      var v=p.terrain[y*12+x], BUILD_OK=[0,0,1,0,0,0,0,1,1,0,1,1,1,0,0,0], ok=v!==0xff&&(v&0xf0)>=0xa0&&BUILD_OK[v&15]===1; /*第七輪F039:低nibble查DG0x729e可放表*/
       html+='<button data-act="'+(ok?"cell":"none")+'" data-id="'+(y*12+x)+'" '+(ok?"":"disabled")+'>'+
         (v&0x0f).toString(16)+'</button>';
     }
@@ -799,7 +801,7 @@
             if(loyalty<=0) return msgDlg(g.name+"拒絕登用。金"+p.gold+"。",loop);
             g.loyalty=Math.min(100,loyalty); g.state=3; g.owner=gov?gov.owner:S.curSlot;
             recalc(p); msgDlg(g.name+"登用成功，忠誠"+g.loyalty+"。",loop);
-          });
+          },undefined,function(){ any?done("登用完成。"):showMap(); }); /*第七輪F085*/
         },function(){ any?done("登用完成。"):showMap(); });
       })();
       return;
@@ -860,6 +862,8 @@
       var mine=G().provinces.filter(function(x){return x.owner===S.curSlot;});
       return pickProvince("指定那一郡的太守",mine,function(pp){
         pickGeneral("<指定太守>指定那一位",activeIn(pp.id),function(g){
+          if(activeIn(pp.id).some(function(x){return x.state===0;}))
+            return msgDlg("君主所在郡太守即君主，不可指定。"); /*第七輪F096:recalc君主優先,原指定會被覆寫*/
           if(pp.gov<350&&gen(pp.gov).state===2) gen(pp.gov).state=3;
           if(g.state===3) g.state=2;
           pp.gov=g.id; recalc(pp);
@@ -927,6 +931,7 @@
             }
             if(score<=resistance) return done(g.name+"拒絕登用。金"+p.gold+"。");
             var oldProv=prov(g.prov);
+            if(g.state===1&&lordR&&lordR.advisor===g.id) lordR.advisor=-1; /*第七輪F112*/
             g.loyalty=clamp(idiv(100-g.loyalty,2)+idiv(r.renwang,2),0,100);
             g.owner=S.curSlot; g.state=3; g.prov=p.id;
             recalc(oldProv); recalc(p);
@@ -995,7 +1000,7 @@
   // ---------- 其他 ----------
   function otherCommand(sub){
     if(sub==="結束") return confirmDlg("結束遊戲, 確認(Y/N):",function(){
-      S.gameOver=true; playSong(4); showMenu();
+      S.gameOver=true; showMenu(); /*第七輪U165:末路僅無繼承人結局,結束回選單播思古不覆蓋*/
     },function(){showMap();});
     if(sub==="儲存") return showSave();
     if(sub==="音樂"){ S.music=!S.music; if(!S.music)stopMusic(); else playSong(rand(3));
@@ -1033,7 +1038,11 @@
             label:saveLabel(),scenario:S.scenario,playerSlot:S.playerSlot,curSlot:S.curSlot,
             difficulty:S.difficulty,month:S.month,year:S.year,prov:S.prov,turnProv:S.turnProv,
             order:S.order,orderIdx:S.orderIdx,humans:S.humans,numPlayers:S.numPlayers,
-            demo:S.demo,jadeFound:S.jadeFound,acted:S.acted,G:S.G}));
+            demo:S.demo,jadeFound:S.jadeFound,acted:S.acted,
+            settings:{font:S.font,music:S.music,sound:S.sound,voice:S.voice,
+              watchBattle:S.watchBattle,eraMode:S.eraMode,delay:S.delay,voiceDelay:S.voiceDelay},
+            G:(function(){ var g=clone(S.G);
+              g.generals.forEach(function(x){ delete x._inBattle; }); return g; })()}));
           showMap("已儲存至第"+b.dataset.slot+"槽。");
         }catch(e){ showMap("儲存失敗："+e.message); }
       };
@@ -1058,6 +1067,14 @@
         S.humans=s.humans||{}; if(!Object.keys(S.humans).length&&s.playerSlot!==undefined)S.humans[s.playerSlot]=0;
         S.numPlayers=s.numPlayers||Object.keys(S.humans).length;S.demo=!!s.demo;
         S.jadeFound=!!s.jadeFound;S.acted=s.acted||{};S.G=s.G;S.gameOver=false;
+        if(s.settings){ S.font=s.settings.font;S.music=s.settings.music;S.sound=s.settings.sound;
+          S.voice=s.settings.voice;S.watchBattle=s.settings.watchBattle;S.eraMode=s.settings.eraMode;
+          S.delay=s.settings.delay;S.voiceDelay=s.settings.voiceDelay;
+          document.body.classList.toggle("lishu",S.font==="lishu"); }
+        S.G.generals.forEach(function(x){ delete x._inBattle; });
+        /*第七輪F343:行動郡尚未acted,插回orderIdx續行不跳過本月*/
+        if(S.turnProv&&!S.acted[S.turnProv]&&S.order.indexOf(S.turnProv)>=0&&
+           S.order.indexOf(S.turnProv)<S.orderIdx){ S.orderIdx=S.order.indexOf(S.turnProv); }
         mapCache.sig="";
         if(S.order.length) processNext(); else { monthlyPriceAndShuffle(); processNext(); }
       };
@@ -1067,7 +1084,7 @@
   // ---------- 語音（OKR台詞對應已證實，round3_misc §1；預設關） ----------
   var voiceQueue=[], voicePlaying=false;
   function playVoice(ids,speaker){
-    if(!S.voice||!S.sound) return;
+    if(!S.voice||!S.sound||!S._gestured) return; /*第七輪:無手勢不載音檔*/
     ids.forEach(function(id){ if(id>=0&&id<500&&id!==499) voiceQueue.push({id:id,speaker:speaker}); });
     if(!voicePlaying) nextVoice();
   }
@@ -1087,16 +1104,13 @@
     a.onended=a.onerror=function(){ nextVoice(); };
     var pr=a.play(); if(pr&&pr.catch) pr.catch(function(){ nextVoice(); });
   }
-  function sfx(pitch){ // S000.SND 單取樣變速（推導近似，用短促方波追加）
-    if(!S.sound) return;
+  function sfx(pitch){ // 第七輪:S000.SND原版單取樣(1-bit PCM轉WAV)變速播放,取樣率推導
+    if(!S.sound||!S._gestured) return;
     try{
-      audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
-      var o=audioCtx.createOscillator(), g=audioCtx.createGain();
-      o.type="square"; o.frequency.value=200+(pitch||32)*8;
-      g.gain.setValueAtTime(0.05,audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+0.08);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(); o.stop(audioCtx.currentTime+0.09);
+      if(!sfx._a) sfx._a=new Audio("sound/S000.wav");
+      var a=sfx._a; a.pause(); a.currentTime=0;
+      a.playbackRate=clamp((pitch||32)/32,0.4,3);
+      var pr=a.play(); if(pr&&pr.catch)pr.catch(function(){});
     }catch(e){}
   }
   // ---------- 回合引擎（每月洗牌逐郡，round3_ai_settle §0） ----------
@@ -1376,6 +1390,10 @@
     }
   }
   function processDeaths(list,msgs,cb){
+    /*第七輪F214/F233:戰場中君主死亡(火水/單挑)設rulerDown,勝負判定生效*/
+    if(typeof B!=="undefined"&&B&&B.sides) list.forEach(function(g){
+      if(g.state===0) B.rulerDown[g.owner===B.sides[0].owner||g.owner===B.sides[1].owner?0:2]=g.id;
+    });
     (function next(i){
       if(i>=list.length) return cb();
       var g=list[i];
@@ -1652,6 +1670,7 @@
       var score=idiv(3*r.renwang+(gov2?gov2.stats[3]:0),3)+[0,0,0,10,20,40][mode];
       if(score>resistance){
         var base=idiv(r.renwang,2);
+        if(base<=0) return; /*第七輪F265:同玩家式loyalty<=0拒絕*/
         g.loyalty=Math.min(100,base+rand(Math.max(1,base)));
         g.state=3; g.owner=p.owner; recalc(p);
       }
@@ -1679,14 +1698,15 @@
             var attr=item===1?g.stats[1]:item===2?g.stats[2]:g.stats[3];
             return (attr>rand(20)+60||g.state===0)&&attr<90;});
           if(!cand.length) break;
-          var g2=cand[rand(cand.length)];
+          var g2=cand[rand(cand.length)], before8=g2.stats.slice();
           r.items[item]--;
           if(item===1){g2.stats[1]+=rand(2)+2;}
           if(item===2){g2.stats[2]+=3;}
           if(item===3){g2.stats[3]+=5;}
           if(item===4){g2.stats[3]+=3;g2.stats[2]+=2;}
-          for(var si=1;si<4;si++)g2.stats[si]=Math.min(90,g2.stats[si]);
-          if(g2.loyalty!==255)g2.loyalty=Math.min(100,g2.loyalty+rand(30)+idiv(g2.stats[1],2));
+          for(var si=1;si<4;si++)g2.stats[si]=Math.max(before8[si],Math.min(90,g2.stats[si])); /*第七輪F270:cap90不降原>90*/
+          if(g2.loyalty!==255)g2.loyalty=Math.min(100,g2.loyalty+rand(30)+
+            idiv(item===1?g2.stats[1]:item===2?g2.stats[2]:g2.stats[3],2)); /*第七輪F270:忠誠依物品相關屬性*/
         }
       }
     }
@@ -1720,7 +1740,7 @@
     // 步11 空操作（原版）
     // 步12 開倉賑民
     setBudget(2);
-    var loyalTarget=[80,80,70,60,80,80][mode];
+    var loyalTarget=[80,80,70,60,80,80][mode]+rand(20); /*第七輪F274*/
     if(p.loyal<loyalTarget&&p.rice>0){
       var gov3=p.gov>=0&&p.gov<350?gen(p.gov):null;
       var cap=gov3?idiv(gov3.stats[3],3):0;
@@ -1757,13 +1777,15 @@
           var resistance2=tg.loyalty+idiv(tg.stats[2],10)+idiv(tg.stats[1],10);
           if(lordR){
             resistance2+=Math.max(0,idiv(lordR.renwang-50,3));
+            if(lordR.renwang>=rand(5)+90) resistance2+=rand(idiv(lordR.renwang,2)); /*第七輪F278同玩家式*/
+            if(tg.loyalty>=rand(7)+87) resistance2+=rand(30);
             if(lordR.items[0]>0)resistance2+=1000;
           }
           if(score2>resistance2){
             var oldP=prov(tg.prov);
+            if(tg.state===1&&lordR&&lordR.advisor===tg.id) lordR.advisor=-1; /*第七輪F279*/
             tg.loyalty=clamp(idiv(100-tg.loyalty,2)+idiv(r.renwang,2),0,100);
             tg.owner=p.owner; tg.state=3; tg.prov=p.id;
-            if(tg.state===1)tg.state=3;
             recalc(oldP); recalc(p);
             logMsg(r.name+"登用了"+tg.name);
           }
@@ -1954,10 +1976,14 @@
       for(var a2=0;a2<5;a2++){
         var li=side.armies[a2].members.findIndex(function(g){return g.state===0;});
         if(li>=0){
-          var lord=side.armies[a2].members.splice(li,1)[0];
-          side.armies[a2].members.unshift(side.armies[0].members.shift());
+          if(a2!==0){ /*第七輪F158:君主所在軍與中軍整軍交換(1d15:0e98)*/
+            var tmpM=side.armies[0].members;
+            side.armies[0].members=side.armies[a2].members;
+            side.armies[a2].members=tmpM;
+          }
+          var lord=side.armies[0].members.splice(
+            side.armies[0].members.findIndex(function(g){return g.state===0;}),1)[0];
           side.armies[0].members.unshift(lord);
-          side.armies[a2].members=side.armies[a2].members.filter(Boolean);
           break;
         }
       }
@@ -2038,7 +2064,10 @@
       return sd.prov>=1&&isHuman(sd.owner);});
     if(!humanSides.length){
       sides.forEach(aiAllocate); placeArmiesAI();
-      autoBattle();
+      if(S.watchBattle&&!S.demo){ /*第七輪F025:查看電腦戰役開關生效,先顯示戰場再自動結算*/
+        playSong(3); showBattle("查看電腦戰役："+prov(B.atkMain).name+" 攻 "+prov(B.defMain).name);
+        setTimeout(function(){ if(B)autoBattle(); },900);
+      } else autoBattle();
       return;
     }
     playSong(3); // 戰場播戰鼓
@@ -2219,16 +2248,17 @@
     // 統帥軍滅（難度11-20防守不算敗）
     function commanderAlive(si){
       var sd=B.sides[si];
-      if(sd.commander<0) return true;
+      if(sd.commander<0) return si===0||si===2; /*主side無統帥視同不判,盟軍缺席不替代*/
       return sd.armies.some(function(ar){
         return ar.members.some(function(g){return g.id===sd.commander;});});
     }
-    if(!commanderAlive(2)) return 0;
-    if(S.difficulty<11&&!commanderAlive(0)) return 2;
+    /*第七輪F250:盟軍統帥可替代(side2或3、0或1任一統帥存活)*/
+    if(!commanderAlive(2)&&!commanderAlive(3)) return 0;
+    if(S.difficulty<11&&!commanderAlive(0)&&!commanderAlive(1)) return 2;
     var defT=sideTroops100(B.sides[0])+sideTroops100(B.sides[1]);
     var atkT=sideTroops100(B.sides[2])+sideTroops100(B.sides[3]);
-    if(defT===0&&sideGenCount(B.sides[0])+sideGenCount(B.sides[1])===0) return 2;
-    if(atkT===0&&sideGenCount(B.sides[2])+sideGenCount(B.sides[3])===0) return 0;
+    if(defT===0) return 2; /*第七輪F252:總兵0即敗,不另要求將領0*/
+    if(atkT===0) return 0;
     return null;
   }
   function nextArmy(){
@@ -2247,6 +2277,7 @@
         B.cur={side:si,army:ai};
         if(isHuman(sd.owner)){ B.phase="command"; showBattle(); humanArmyMenu(); return; }
         aiArmyAction(si,ai,function(){
+          rebellionCheck(si,ai);
           var w=checkWin();
           if(w!==null) return finishBattle(w);
           setTimeout(nextArmy,60);
@@ -2314,7 +2345,7 @@
       rest:function(){ confirmDlg("休息 (Y/N):",function(){
         ar.moveLeft=Math.min(15,ar.moveLeft+2);
         battleLog(ARMY_NAMES[ai]+"紮寨休息"); playVoice([430],ar.members[0]);
-        afterAction();
+        afterAction(true); /*第七輪F176:休息+2保留不清零*/
       },function(){ humanArmyMenu(); }); }
     };
     cmdArea(
@@ -2328,8 +2359,28 @@
       '<button data-act="retreat" data-key="8">8.退兵</button>'+
       '<button data-act="rest" data-key="0">0.休息</button>');
   }
-  function afterAction(){
-    if(B.cur){
+  function rebellionCheck(si,ai){ /*第七輪F185:每軍行動後叛離檢查2044:36fa*/
+    if(!B) return;
+    var sd=B.sides[si], ar=sd.armies[ai];
+    var enemySide=idiv(si,2)===0?2:0, enemyR=rulerBySlot(B.sides[enemySide].owner);
+    if(!enemyR||!ar.members.length) return;
+    ar.members.slice().forEach(function(g,i){
+      if(i===0||g.state===0) return; /*非統帥*/
+      if(rand(5)!==0) return;
+      if(idiv(enemyR.renwang,2)>g.loyalty&&
+         sideGenCount(B.sides[enemySide])+sideGenCount(B.sides[enemySide+1])<50){
+        ar.members=ar.members.filter(function(x){return x.id!==g.id;});
+        if(g.state===1){ var oldR=rulerBySlot(g.owner); if(oldR)oldR.advisor=-1; }
+        g.loyalty=clamp(100-g.loyalty,0,100); g.owner=enemyR.slot; g.state=3; g.prov=B.defMain;
+        var tgt=B.sides[enemySide].armies.filter(function(a){return a.members.length<10;}).pop();
+        if(tgt) tgt.members.push(g); else g._inBattle=false;
+        battleLog(g.name+"叛逃至敵方!");
+      }
+    });
+  }
+  function afterAction(keepMove){
+    if(B&&B.cur) rebellionCheck(B.cur.side,B.cur.army);
+    if(B.cur&&!keepMove){
       var ar=B.sides[B.cur.side].armies[B.cur.army];
       if(ar) ar.moveLeft=0;
     }
@@ -2540,7 +2591,17 @@
   }
   function viewBattle(){
     var si=B.cur.side, sd=B.sides[si];
-    var lines=B.sides.map(function(s2){
+    /*第七輪F180:先選本軍(免費)/敵軍(10金),金不足仍可看本軍*/
+    dlgState={own:function(){ showView(false); },enemy:function(){
+        if(sd.gold<10){ showBattle("查看敵軍須10金!"); humanArmyMenu(); return; }
+        sd.gold-=10; showView(true); },cancel:function(){humanArmyMenu();}};
+    cmdArea('<button data-act="own" data-key="1">1.查看本軍</button>'+
+            '<button data-act="enemy" data-key="2">2.查看敵軍(10金)</button>'+
+            '<button data-act="cancel" data-key="0">0.取消</button>');
+    showBattleKeepCmds("查看那一方?");
+    function showView(enemy){
+    var lines=B.sides.filter(function(s2){
+      return s2.prov>=1&&(idiv(s2.side,2)!==idiv(si,2))===enemy;}).map(function(s2){
       if(s2.prov<1)return "";
       return SIDE_NAMES[s2.side]+"："+s2.armies.map(function(ar,i){
         return ar.members.length?ARMY_NAMES[i]+"["+ar.members.map(function(g){
@@ -2548,21 +2609,39 @@
             " 訓"+g.train+" 武"+g.arm+" 兵"+g.troops;}).join("；")+"]":"";
       }).filter(Boolean).join(" ");
     }).filter(Boolean).join("\n");
-    var enemyView=B.sides.some(function(s2){return s2.prov>=1&&idiv(s2.side,2)!==idiv(si,2);});
-    if(enemyView){
-      if(sd.gold<10){ showBattle("查看敵軍須10金!"); humanArmyMenu(); return; }
-      sd.gold-=10;
-    }
     showBattle(lines);
     dlgState={ok:function(){humanArmyMenu();}};
     cmdArea('<button data-act="ok" data-key=" ">請按任一鍵</button>');
+    }
   }
   function retreatDestinations(si,ar){
     var defP=prov(B.defMain), sd=B.sides[si], out=[];
-    defP.neighbors.forEach(function(pid){
+    /*第七輪F182:BFS出口判定(2044:0cea) - 可達高nibble鄰郡入口格才可退往該郡;
+      退回主守郡本身(守方)或來源郡入口同理。不可達不列。*/
+    var reach={}, queue=[{x:ar.x,y:ar.y}]; reach[ar.y*12+ar.x]=1;
+    while(queue.length){
+      var c=queue.shift();
+      hexNeighbors(c.x,c.y).forEach(function(n){
+        if(n.x<0||n.x>=12||n.y<0||n.y>=10||reach[n.y*12+n.x]) return;
+        var cell=terrainAt(n.x,n.y);
+        if(cell===0xff||MOVE_COST[cell&15]>=999) return;
+        var hit=armyAt(n.x,n.y);
+        if(hit&&idiv(hit.side,2)!==idiv(si,2)) return; /*敵軍擋路*/
+        reach[n.y*12+n.x]=1; queue.push(n);
+      });
+    }
+    var exitPids={};
+    Object.keys(reach).forEach(function(k){
+      var cell=terrainAt(k%12,Math.floor(k/12)), hi=cell>>4;
+      if(hi<10&&defP.neighbors[hi]) exitPids[defP.neighbors[hi]]=1;
+      if(hi>=10) exitPids[B.defMain]=1;
+    });
+    defP.neighbors.concat([B.defMain]).forEach(function(pid){
+      if(out.some(function(p){return p.id===pid;})) return;
       var p=prov(pid);
+      if(!exitPids[pid]) return;
       if((p.owner===255||p.owner===sd.owner)&&p.active+ar.members.length<=50&&
-         !B.sides.some(function(s2,i){return i!==si&&idiv(i,2)===idiv(si,2)&&s2.prov===pid;}))
+         !B.sides.some(function(s2,i){return i!==si&&idiv(i,2)===idiv(si,2)&&s2.prov===pid&&pid!==B.defMain;}))
         out.push(p);
     });
     return out;
@@ -2644,7 +2723,7 @@
         var targetArmy=sd.armies.filter(function(ar){return ar.members.length<10;}).pop();
         if(targetArmy) targetArmy.members.push(g);
         battleLog(g.name+"招降成功，忠誠"+newLoyalty);
-        playVoice([451],g);
+        playVoice([459,g.id,460],g); /*第七輪:主公+姓名+隨某加入拼接(原451改證據拼接)*/
         return cb();
       }
     }
@@ -2759,9 +2838,12 @@
   function subAlive(side){
     return B.sub.units.filter(function(u){return u.side===side&&u.alive&&u.gen.troops>0;});
   }
+  function subHeadAlive(side){ /*第七輪F219:首將(slot0)-1判定結束(29d6:0786)*/
+    return B.sub.units.some(function(u){return u.side===side&&u.slot===0&&u.alive&&u.gen.troops>0;});
+  }
   function subNextRound(){
     var sub=B.sub;
-    if(!subAlive(0).length||!subAlive(1).length||sub.hour>18) return endSubBattle();
+    if(!subHeadAlive(0)||!subHeadAlive(1)||sub.hour>18) return endSubBattle();
     sub.order=[];
     [0,1].forEach(function(side){
       sub.units.filter(function(u){return u.side===side;})
@@ -2773,7 +2855,7 @@
   }
   function subNextUnit(){
     var sub=B.sub;
-    if(!subAlive(0).length||!subAlive(1).length) return endSubBattle();
+    if(!subHeadAlive(0)||!subHeadAlive(1)) return endSubBattle();
     while(sub.idx<sub.order.length){
       var u=sub.order[sub.idx++];
       if(!u.alive||u.gen.troops<=0) continue;
@@ -2909,7 +2991,7 @@
   }
   function duel(a,d,cb){
     // 單挑（2662:60cc）
-    playVoice([433],a.gen);
+    playVoice([a.gen.id,433],a.gen); /*第七輪:姓名+台詞拼接*/
     var defOwnerSide=d.side===0?B.sub.defSide:B.sub.atkSide;
     function resolve(accept){
       if(!accept){
@@ -2953,7 +3035,7 @@
     }
     if(isHuman(B.sides[defOwnerSide].owner)){
       showBattle(a.gen.name+"向"+d.gen.name+"單挑…(Y/N)");
-      dlgState={yes:function(){resolve(true);},no:function(){resolve(false);}};
+      dlgState={yes:function(){resolve(true);},no:function(){ /*第七輪F229:真人拒絕後戰力>=90強制接受*/ if(rand(5)+90<=d.gen.stats[2]){battleLog(d.gen.name+"戰力高昂,強制接受單挑");resolve(true);} else resolve(false); }};
       cmdArea('<button data-act="yes" data-key="y">Y.接受</button>'+
               '<button data-act="no" data-key="n">N.拒絕</button>');
       return;
@@ -3019,6 +3101,7 @@
       home.rice=clamp(home.rice+winAlly.rice,0,30000);
       winAlly.armies.forEach(function(ar){ ar.members.forEach(function(g){
         g.prov=home.id; g._inBattle=false; }); ar.members=[]; });
+      winAlly.gold=0; winAlly.rice=0; /*第七輪F241/F243:回駐後歸零,佔領總和不雙計*/
       recalc(home);
     }
     // 敗方退兵/俘虜
@@ -3086,7 +3169,15 @@
             winR.items[i+1]=Math.min(100,winR.items[i+1]+take);
             got[i]=take;
           }
+          var bonusItem=rand(4); /*第七輪F246:敗君主隨機一類+2*/
+          loseR.items[bonusItem+1]=Math.max(0,loseR.items[bonusItem+1]-2);
+          winR.items[bonusItem+1]=Math.min(100,winR.items[bonusItem+1]+2);
           battleLog(winR.name+"主公, 我們發現"+got[0]+"兵書"+got[1]+"寶刀"+got[2]+"美女"+got[3]+"駿馬");
+        }
+        /*第七輪F248:戰後賞賜 - AI新owner隨機得四類各rand(2)+1;真人選單在結算訊息後*/
+        var defOwnerR=rulerBySlot(defP.owner);
+        if(defOwnerR&&!isHuman(defP.owner)){
+          for(var ri=1;ri<=4;ri++) defOwnerR.items[ri]=Math.min(100,defOwnerR.items[ri]+rand(2)+1);
         }
         recalcAll();
         S.prov=B.defMain;
@@ -3134,7 +3225,8 @@
     }catch(e){}
   }
   // ---------- 鍵盤/觸控列 ----------
-  document.addEventListener("keydown",function(ev){
+  document.addEventListener("pointerdown",function(){S._gestured=true;},true);
+  document.addEventListener("keydown",function(ev){ S._gestured=true;
     if(ev.target&&(ev.target.tagName==="INPUT"||ev.target.tagName==="SELECT")&&ev.key!=="Enter") return;
     if(S.scene==="intro"){ S.introStep===0?showIntro(1):showMenu(); return; }
     if(S.scene==="menu"&&ev.key>="1"&&ev.key<="6"){ menuPick(ev.key); return; }

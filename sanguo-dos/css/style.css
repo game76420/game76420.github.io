@@ -316,3 +316,7 @@ html,body{background:#005500}
   .pi-grid div{font-size:13px;white-space:nowrap}
   .battle-head .bside{display:inline-block;margin-right:10px}
 }
+
+/* 第七輪稽核修復 */
+@media (orientation:portrait){ .menu .btns button{order:var(--ord,0)} }
+.facefld img.face{width:100%;height:auto;aspect-ratio:64/80;object-fit:contain}
