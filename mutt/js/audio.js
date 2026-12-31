@@ -1,5 +1,8 @@
-// 音效播放：使用 sound/<id>.mp3（原版 sound id，
-// 證據見 EVIDENCE.md），沒有對應 id 的音效用 sound/ 內的合成 wav。
+// 音效播放：使用 sound/<id>.mp3（原版 sound id，證據見 EVIDENCE.md），
+// 沒有對應 id 的音效用 sound/ 內的合成 wav。v46 起音檔以原檔放在
+// sound/（比照老爹披薩店：MP3 不重壓、不再 base64 內嵌）；舊版
+// sound-data.js 內 10 支合成 wav 從未被呼叫（有 mp3 的名稱永遠走
+// mp3，唯一走 wav 的 stink 也無呼叫點），已移除，stink.wav 保留。
 (function () {
   var enabled = true;
   var cache = {};
@@ -36,7 +39,6 @@
     var entry = MAP[name] || [null, name];
     var src = entry[0] ? window.LocalAssets.url('sounds/' + entry[0] + '.mp3')
                    : 'sound/' + entry[1] + '.wav';
-    if (window.SOUND_DATA && window.SOUND_DATA[src]) src = window.SOUND_DATA[src];
     if (!cache[src]) {
       var a = new Audio(src);
       a.preload = 'auto';

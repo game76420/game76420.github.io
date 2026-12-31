@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>貓狗大戰 — HTML5 重製版</title>
-<link rel="stylesheet" href="css/style.css?v=45.4">
+<link rel="stylesheet" href="css/style.css?v=46">
 </head>
 <body class="has-local-pack">
 <main id="wrap">
@@ -47,12 +47,12 @@
         <p>1 人遊玩：你要當貓還是當狗？<br>（狗先攻，選貓時電腦狗會先丟）</p>
         <div class="char-choices">
           <button class="char-btn" id="btn-char-cat">
-            <img src="image/43.svg" alt="貓">
+            <img data-shape="43" alt="貓">
             <span>當貓</span>
             <small>Fleabag</small>
           </button>
           <button class="char-btn" id="btn-char-dog">
-            <img src="image/47.svg" alt="狗">
+            <img data-shape="47" alt="狗">
             <span>當狗</span>
             <small>Mutt</small>
           </button>
@@ -76,12 +76,8 @@
   </div>
   <p id="credit">玩法與數值依原版 Flash 檔（gametuner.com，2000）反編譯證據重製；圖形與音效取自原版素材。詳見 EVIDENCE.md。</p>
 </main>
-<script src="js/pause.js?v=45.4"></script>
-<script src="js/local-assets.js?v=45.4"></script>
-<script src="js/sound-data.js?v=45.4"></script>
-<script src="js/audio.js?v=45.4"></script>
-<script src="js/trajectories.js?v=45.4"></script>
-<script src="js/svg-sprites.js?v=45.4"></script>
-<script src="js/game.js?v=45.4"></script>
+<script src="js/pause.js?v=46"></script>
+<script src="js/data-pack.js?v=46"></script>
+<script src="js/unpack.js?v=46"></script>
 </body>
 </html>
