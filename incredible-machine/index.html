@@ -12,17 +12,34 @@
     <section id="stageWrap">
       <canvas id="stage" width="640" height="448" role="img" aria-label="神奇機器遊戲畫面"></canvas>
     </section>
-    <!-- 手機追加控制：只在原版畫面之外（遊戲640x448/標題640x400/Sierra640x480），不改變原版 UI 版面；停止鈕為HTML追加 -->
-    <aside id="touchBar" aria-label="手機追加控制">
-      <button id="btnRun" class="big">啟動機器</button>
-      <button id="btnStop" class="big hidden">停止機器</button>
-      <button id="btnPanel">控制面板</button>
-      <button id="btnFlip">翻轉零件</button>
-      <button id="btnStretchW">零件加寬</button>
-      <button id="btnShrinkW">零件縮窄</button>
-      <button id="btnStretchH">零件加高</button>
-      <button id="btnShrinkH">零件縮矮</button>
-      <button id="btnDelete">收回零件箱</button>
+    <!-- 使用者指定追加（第五輪）：手機觸控板＋點選鍵。只在原版畫面之外
+         （遊戲640x448/標題640x400/Sierra640x480），不重排、不縮小原版 UI 本體，
+         不加面板進原版畫面內；與原版規則分開揭露。桌機不顯示、滑鼠操作不變。 -->
+    <aside id="touchBar" aria-label="手機觸控板與點選鍵（追加控制）">
+      <div id="touchPad" role="application" aria-label="觸控板：滑動移動游標，輕點等於左鍵點選">
+        <div id="touchPadStatus">滑動移動游標</div>
+        <div id="touchPadDot"></div>
+        <div id="touchPadHint">滑動移動游標・輕點觸控板＝左鍵點選</div>
+      </div>
+      <div id="clickRow">
+        <button id="btnLeftClick" class="click-main">左鍵點選</button>
+        <button id="btnRightClick">右鍵點選</button>
+        <button id="btnDragLock">拖曳鎖定</button>
+        <button id="btnPrecision">精準模式</button>
+      </div>
+      <!-- 虛擬鍵盤（追加）：選關密碼/存讀檔名輸入時才顯示，按鍵由 game.js 建立 -->
+      <div id="vkbd" aria-label="虛擬鍵盤"></div>
+      <div id="secondaryRow">
+        <button id="btnRun" class="big">啟動機器</button>
+        <button id="btnStop" class="big hidden">停止機器</button>
+        <button id="btnPanel">控制面板</button>
+        <button id="btnFlip">翻轉零件</button>
+        <button id="btnStretchW">零件加寬</button>
+        <button id="btnShrinkW">零件縮窄</button>
+        <button id="btnStretchH">零件加高</button>
+        <button id="btnShrinkH">零件縮矮</button>
+        <button id="btnDelete">收回零件箱</button>
+      </div>
     </aside>
   </main>
 </div>

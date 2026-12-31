@@ -141,6 +141,7 @@ function viewH(){ return UI.screen==='sierra'?480:(UI.screen==='title'||UI.scree
 const UI={screen:'sierra',dialog:null,binScroll:0,pointer:[-99,-99],pressed:null,
   volume:3,selectN:1,input:'',inputMode:null,hoverBtn:null,titleT:0,credits:false,
   creditsMusic:1014,lastPw:null,fileScroll:0,pendingSave:null,sierraStart:null};
+var TOUCH=null; // 第五輪手機觸控板追加狀態（初始化見檔案後段觸控區塊）
 function updateHUD(){
   const b=$('btnRun'),s=$('btnStop');
   if(b)b.classList.toggle('hidden',!!G&&G.mode==='run');
@@ -740,6 +741,7 @@ function drawConnections(px,py){
 }
 function draw(){
   UI.animT=(UI.animT||0)+1; UI.hotspots=[];
+  syncTouchUI(); // 追加：虛擬鍵盤顯隱/觸控板狀態同步（桌機無作用）
   ctx.imageSmoothingEnabled=false;
   const vh=viewH();
   if(canvas.height!==vh){canvas.height=vh;resize();}
@@ -1769,6 +1771,8 @@ function handleHotspot(id,x,y){
 }
 canvas.addEventListener('pointerdown',ev=>{
   unlockAudio();
+  // 追加：直接點原版畫面為輔助操作，同步虛擬游標（下方 canvasPos），並解除拖曳鎖定旗標
+  if(ev.isTrusted&&TOUCH&&TOUCH.lock){TOUCH.lock=false;updateTouchStatus();}
   const [x,y]=canvasPos(ev);UI.pointer=[x,y];
   if(UI.screen==='sierra'){UI.screen='title';titleScreen(true);return;}
   if(UI.screen==='quit'){titleScreen();return;} // HTML追加：點按回標題（原版為DOS文字模式結束）
@@ -1814,6 +1818,11 @@ canvas.addEventListener('pointerdown',ev=>{
 canvas.addEventListener('pointermove',ev=>{
   const [x,y]=canvasPos(ev);UI.pointer=[x,y];
   const hs=hotspotAt(x,y);UI.hoverBtn=hs?hs.id:null;
+  // CP 滑桿拖曳（第五輪）：左鍵按住在 cpGravity/cpPressure 上移動即時更新，桌機/觸控板同受益
+  if((UI.pressed==='cpGravity'||UI.pressed==='cpPressure')&&UI.dialog&&UI.dialog.kind==='cp'&&G&&G.freeform){
+    if(UI.pressed==='cpGravity')G.gravity=Math.max(0,Math.min(512,Math.round((x-67)*512/160)));
+    else G.pressure=Math.max(0,Math.min(128,Math.round((x-67)*128/160)));
+  }
   if(drag&&G&&G.mode==='edit'){
     const gx=x-OX,gy=y-OY;
     if(drag.ghost){drag.ghost.x=gx-drag.ghost.w/2;drag.ghost.y=gy-drag.ghost.h/2;drag.moved=true;}
@@ -1995,7 +2004,7 @@ window.TIM={
   }
 };
 /* 測試介面（自動化驗證用，非遊戲 UI） */
-window.TIM_TEST={get G(){return G;},get ready(){return spritesReady;},loadLevel,startSim,stopSim,step(n){for(let i=0;i<n;i++)stepPhysics();draw();},
+window.TIM_TEST={get G(){return G;},get UI(){return UI;},get touch(){return TOUCH;},get ready(){return spritesReady;},loadLevel,startSim,stopSim,step(n){for(let i=0;i<n;i++)stepPhysics();draw();},
   place(type,x,y){const it=G.bin.find(i=>i.type===type);if(!it||it.count<=0)return false;
     const rec=[...nextTpl(it)];rec[1]=x;rec[2]=y;if(!rec[3])rec[3]=PART[type].w;if(!rec[4])rec[4]=PART[type].h;
     const e=makeEntity(rec,G.entities.length);e.placed=true;e.locked=false;e.dyn=DYNAMIC.has(type);
@@ -2007,7 +2016,13 @@ window.TIM_TEST={get G(){return G;},get ready(){return spritesReady;},loadLevel,
 /* ---------- 版面縮放與主迴圈 ---------- */
 function resize(){
   const wrap=$('stageWrap'), r=wrap.getBoundingClientRect();
-  const vh=viewH(),s=Math.min(r.width/640,r.height/vh);
+  const vh=viewH();
+  let s=Math.min(r.width/640,r.height/vh);
+  // 追加觸控豎版：原版畫面滿寬（高度不反過來縮小畫面），僅保留至少約160px觸控區的安全上限
+  if(TOUCH&&TOUCH.enabled&&window.innerHeight>window.innerWidth){
+    const mainH=$('main').getBoundingClientRect().height;
+    s=Math.min(r.width/640,Math.max(0.2,(mainH-160)/vh));
+  }
   canvas.style.width=Math.floor(640*s)+'px';
   canvas.style.height=Math.floor(vh*s)+'px';
 }
@@ -2047,7 +2062,182 @@ function loop(ts){
   } else last=ts;
   draw();
 }
-/* 手機追加控制（畫面外） */
+/* ===== 第五輪使用者指定追加：手機觸控板＋點選鍵（原版畫面之外） =====
+   使用者原話：「我認為下面要設計觸控板跟點選鍵，不然手機完全無法操作」。
+   與原版規則分開揭露：原版 640x448 UI 本體不重排、不縮小、不加面板進畫面內；
+   追加只在畫面之外。作法是把虛擬游標（UI.pointer，原版 MOUSE 游標）的位置
+   合成 PointerEvent dispatch 到 canvas，重用既有全部邏輯（零件箱取件 ghost 拖曳、
+   放置、移動、皮帶/繩索連接、CP 按鈕與滑桿、啟動、模擬左鍵停止、右鍵開 CP、
+   選關、存讀檔），不另寫一套遊戲邏輯。桌機滑鼠操作不變。
+   只在 pointer:coarse 顯示；?touch=1 強制顯示供自動化測試/截圖。 */
+TOUCH={enabled:false,lock:false,precision:false,leftHeld:false,leftId:null,rightId:null,
+  pad:null,kbd:false,_status:'',_dot:''};
+function synthPointer(type,button,buttons){
+  const r=canvas.getBoundingClientRect(),[x,y]=UI.pointer;
+  canvas.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,
+    pointerId:999,pointerType:'touch',isPrimary:true,button,buttons,
+    clientX:r.left+x/640*r.width,clientY:r.top+y/viewH()*r.height}));
+}
+function synthLeftDown(){synthPointer('pointerdown',0,1);}
+function synthLeftUp(){synthPointer('pointerup',0,0);}
+function synthMove(){synthPointer('pointermove',-1,(TOUCH.lock||TOUCH.leftHeld)?1:0);}
+function releaseLock(){ if(TOUCH.lock){TOUCH.lock=false;synthLeftUp();updateTouchStatus();} }
+function updateTouchStatus(){
+  if(!TOUCH||!TOUCH.enabled)return;
+  const text=TOUCH.lock?'拖曳鎖定中：滑動移動，再按「拖曳鎖定」放下'
+    :TOUCH.leftHeld?'左鍵按住中：滑動觸控板拖曳'
+    :TOUCH.precision?'精準模式：滑動移動游標':'滑動移動游標';
+  if(text!==TOUCH._status){TOUCH._status=text;
+    const st=$('touchPadStatus');if(st)st.textContent=text;}
+  const pad=$('touchPad');if(pad&&pad.classList)pad.classList.toggle('locked',TOUCH.lock);
+  const lk=$('btnDragLock');if(lk&&lk.classList)lk.classList.toggle('on',TOUCH.lock);
+  const pr=$('btnPrecision');if(pr&&pr.classList)pr.classList.toggle('on',TOUCH.precision);
+  const lf=$('btnLeftClick');if(lf&&lf.classList)lf.classList.toggle('held',TOUCH.leftHeld||TOUCH.lock);
+}
+function syncTouchUI(){ // draw() 每幀呼叫：虛擬鍵盤顯隱、觸控板狀態與游標位置點
+  if(!TOUCH||!TOUCH.enabled)return;
+  const d=UI.dialog;
+  const wantKbd=!!(d&&UI.inputMode&&(d.kind==='select'||d.kind==='save'||d.kind==='load'));
+  if(wantKbd!==TOUCH.kbd){TOUCH.kbd=wantKbd;
+    document.body.classList.toggle('kbd-open',wantKbd);resize();}
+  updateTouchStatus();
+  const dot=$('touchPadDot');
+  if(dot&&UI.pointer[0]>-50){
+    const key=Math.round(UI.pointer[0]/640*100)+','+Math.round(UI.pointer[1]/viewH()*100);
+    if(key!==TOUCH._dot){TOUCH._dot=key;
+      dot.style.left=(UI.pointer[0]/640*100)+'%';
+      dot.style.top=(UI.pointer[1]/viewH()*100)+'%';}
+  }
+}
+(function initTouch(){
+  const forceTouch=new URLSearchParams(location.search||'').get('touch')==='1';
+  const coarseMQ=window.matchMedia?window.matchMedia('(pointer:coarse)'):null;
+  const applyEnabled=()=>{
+    TOUCH.enabled=forceTouch||!!(coarseMQ&&coarseMQ.matches);
+    document.body.classList.toggle('touch-ui',TOUCH.enabled);
+    if(TOUCH.enabled&&UI.pointer[0]<-50)UI.pointer=[320,Math.round(viewH()/2)]; // 虛擬游標初始置中
+    resize();draw();
+  };
+  if(coarseMQ){if(coarseMQ.addEventListener)coarseMQ.addEventListener('change',applyEnabled);
+    else if(coarseMQ.addListener)coarseMQ.addListener(applyEnabled);}
+
+  /* 觸控板：相對移動虛擬游標。增益曲線（遊戲像素/螢幕像素，依單次位移分段）：
+     小幅慢移 1.0 精準、中幅 1.6、大幅快移 2.2 加速；精準模式增益減半。
+     輕點（<400ms 且位移<10px）＝左鍵點選。多點觸控以 pointerId 分別追蹤，
+     觸控板與點選鍵互不打架（可一指按住左鍵、另一指滑板拖曳）。 */
+  const pad=$('touchPad');
+  pad.addEventListener('pointerdown',ev=>{
+    ev.preventDefault();unlockAudio();
+    if(TOUCH.pad)return; // 觸控板只追蹤第一指
+    TOUCH.pad={id:ev.pointerId,x:ev.clientX,y:ev.clientY,
+      sx:ev.clientX,sy:ev.clientY,t:performance.now(),dist:0};
+    if(pad.setPointerCapture)try{pad.setPointerCapture(ev.pointerId);}catch(e){}
+  });
+  pad.addEventListener('pointermove',ev=>{
+    const p=TOUCH.pad;if(!p||ev.pointerId!==p.id)return;
+    ev.preventDefault();
+    const dx=ev.clientX-p.x,dy=ev.clientY-p.y;p.x=ev.clientX;p.y=ev.clientY;
+    p.dist=Math.max(p.dist,Math.hypot(ev.clientX-p.sx,ev.clientY-p.sy));
+    const d=Math.hypot(dx,dy);if(!d)return;
+    let gain=d<3?1.0:(d<8?1.6:2.2);if(TOUCH.precision)gain/=2;
+    UI.pointer=[clampNum(UI.pointer[0]+dx*gain,0,640),
+                clampNum(UI.pointer[1]+dy*gain,0,viewH())];
+    synthMove();
+  });
+  const padEnd=ev=>{
+    const p=TOUCH.pad;if(!p||ev.pointerId!==p.id)return;
+    TOUCH.pad=null;
+    if(ev.type==='pointerup'&&performance.now()-p.t<400&&p.dist<10
+       &&!TOUCH.lock&&!TOUCH.leftHeld){synthLeftDown();synthLeftUp();} // 輕點＝左鍵點選
+  };
+  pad.addEventListener('pointerup',padEnd);
+  pad.addEventListener('pointercancel',padEnd);
+
+  /* 左鍵點選：按住不放＝左鍵按住（可另一指滑觸控板拖曳零件）；
+     拖曳鎖定中按左鍵＝放下（解除鎖定），避免重複送 pointerdown。 */
+  const btnL=$('btnLeftClick');
+  btnL.addEventListener('pointerdown',ev=>{
+    ev.preventDefault();unlockAudio();
+    if(TOUCH.lock){releaseLock();return;}
+    if(TOUCH.leftHeld)return;
+    TOUCH.leftHeld=true;TOUCH.leftId=ev.pointerId;
+    if(btnL.setPointerCapture)try{btnL.setPointerCapture(ev.pointerId);}catch(e){}
+    updateTouchStatus();synthLeftDown();
+  });
+  const leftEnd=ev=>{
+    if(!TOUCH.leftHeld||ev.pointerId!==TOUCH.leftId)return;
+    TOUCH.leftHeld=false;TOUCH.leftId=null;updateTouchStatus();synthLeftUp();
+  };
+  btnL.addEventListener('pointerup',leftEnd);
+  btnL.addEventListener('pointercancel',leftEnd);
+
+  /* 右鍵點選：按下送右鍵 down、放開送 up＋contextmenu
+     （編輯中開 CP、模擬中停止開 CP，沿用既有邏輯）。 */
+  const btnR=$('btnRightClick');
+  btnR.addEventListener('pointerdown',ev=>{
+    ev.preventDefault();unlockAudio();
+    if(TOUCH.rightId!=null)return;
+    releaseLock();
+    TOUCH.rightId=ev.pointerId;
+    if(btnR.setPointerCapture)try{btnR.setPointerCapture(ev.pointerId);}catch(e){}
+    if(btnR.classList)btnR.classList.add('held');
+    synthPointer('pointerdown',2,2);
+  });
+  const rightEnd=ev=>{
+    if(ev.pointerId!==TOUCH.rightId)return;
+    TOUCH.rightId=null;
+    if(btnR.classList)btnR.classList.remove('held');
+    synthPointer('pointerup',2,0);
+    if(ev.type==='pointerup'){ // contextmenu 只在正常放開時送，避免與 pointerup 重複觸發
+      const r=canvas.getBoundingClientRect(),[x,y]=UI.pointer;
+      canvas.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,
+        clientX:r.left+x/640*r.width,clientY:r.top+y/viewH()*r.height}));
+    }
+  };
+  btnR.addEventListener('pointerup',rightEnd);
+  btnR.addEventListener('pointercancel',rightEnd);
+
+  /* 拖曳鎖定：切換虛擬左鍵按住/放開，單指也能拖（鎖定→滑板移動→再按放下）。
+     若按下後沒有形成拖曳/按壓狀態（純點選，如開 CP、放置、連接第一點），
+     自動放開，行為等同一次左鍵點選，不會卡在鎖定狀態。 */
+  $('btnDragLock').addEventListener('pointerdown',ev=>{
+    ev.preventDefault();unlockAudio();
+    if(TOUCH.lock){releaseLock();return;}
+    if(TOUCH.leftHeld)return;
+    TOUCH.lock=true;updateTouchStatus();synthLeftDown();
+    if(!drag&&!simPress&&!UI.pressed)releaseLock();
+    updateTouchStatus();
+  });
+  $('btnPrecision').addEventListener('pointerdown',ev=>{
+    ev.preventDefault();unlockAudio();
+    TOUCH.precision=!TOUCH.precision;updateTouchStatus();
+  });
+
+  /* 虛擬鍵盤（追加）：選關密碼/存讀檔名輸入時顯示（syncTouchUI 控制），
+     輸入寫入 UI.input 並 draw()；「確定」等同 Enter 邏輯。 */
+  const vkbd=$('vkbd');
+  const rows=['1234567890','QWERTYUIOP','ASDFGHJKL-','ZXCVBNM'];
+  const addKey=(label,fn,wide)=>{
+    const b=document.createElement('button');b.textContent=label;
+    if(wide)b.className='wide';
+    b.addEventListener('pointerdown',ev=>{ev.preventDefault();unlockAudio();fn();});
+    vkbd.appendChild(b);
+  };
+  rows.forEach(row=>{for(const ch of row)
+    addKey(ch,()=>{UI.input=(UI.input+ch).slice(0,24);draw();});});
+  addKey('刪除',()=>{UI.input=UI.input.slice(0,-1);draw();},true);
+  addKey('清空',()=>{UI.input='';draw();},true);
+  addKey('確定',()=>{
+    if(!UI.dialog)return;
+    if(UI.dialog.kind==='select')handleHotspot('selPassword',0,0);
+    else if(UI.dialog.kind==='save')handleHotspot('fileSave',0,0);
+    else if(UI.dialog.kind==='load')handleHotspot('fileLoad',0,0);
+  },true);
+
+  $('touchBar').addEventListener('contextmenu',ev=>ev.preventDefault()); // 長按不跳選單
+  applyEnabled();
+})();
+/* 手機追加控制次要列（畫面外，既有按鈕保留） */
 $('btnRun').onclick=()=>{unlockAudio();UI.dialog=null;startSim();};
 $('btnStop').onclick=()=>{unlockAudio();stopSim();};
 $('btnPanel').onclick=()=>{unlockAudio();UI.dialog={kind:'cp'};draw();};

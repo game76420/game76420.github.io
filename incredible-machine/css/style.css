@@ -6,20 +6,77 @@ html,body{margin:0;padding:0;height:100%;background:#000;color:#f5e9c9;
 #main{height:100%;display:flex;min-height:0}
 #stageWrap{flex:1;display:flex;align-items:center;justify-content:center;background:#000;min-width:0;min-height:0}
 #stage{display:block;background:#00a2a2;touch-action:none;image-rendering:pixelated;cursor:none}
-/* 手機追加控制列：位於原版畫面之外（橫版在側邊剩餘空間、豎版在下方） */
-#touchBar{display:none}
-@media (pointer:coarse){
- #touchBar{display:flex;flex-direction:column;gap:6px;padding:6px;background:#000;overflow-y:auto}
- #touchBar button{background:#5a3d17;color:#ffe9a8;border:2px solid #c9a227;border-radius:8px;
-  padding:10px 6px;font-size:15px;font-family:inherit;min-height:44px;white-space:nowrap}
- #touchBar button.big{background:#1d6b1d;color:#fff;font-weight:700}
- #btnStop{background:#8c1d1d!important}
- .hidden{display:none!important}
-}
-@media (pointer:coarse) and (orientation:portrait){
- #main{flex-direction:column}
- #stageWrap{flex:none;width:100%}
- #touchBar{flex:1;flex-direction:row;flex-wrap:wrap;align-content:flex-start}
- #touchBar button{flex:1 1 30%}
-}
 .hidden{display:none!important}
+
+/* ===== 第五輪使用者指定追加：手機觸控板＋點選鍵（原版畫面之外） =====
+   只在 pointer:coarse 顯示（game.js 加 body.touch-ui），或 ?touch=1 強制顯示供測試。
+   桌機不顯示、版面與滑鼠操作不變。文字無陰影、按鈕完整名稱。 */
+#touchBar{display:none}
+body.touch-ui #touchBar{display:flex;flex-direction:column;gap:6px;padding:6px;
+ background:#14100a;min-height:0;min-width:0;overflow:hidden}
+body.touch-ui #touchBar button{background:#5a3d17;color:#ffe9a8;border:2px solid #c9a227;
+ border-radius:8px;padding:6px 2px;font-size:14px;font-family:inherit;min-height:42px;
+ white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+body.touch-ui #touchBar button.big{background:#1d6b1d;color:#fff;font-weight:700}
+body.touch-ui #btnStop{background:#8c1d1d!important}
+body.touch-ui #touchBar button.on{background:#b8860b;color:#fff;border-color:#ffe9a8;font-weight:700}
+body.touch-ui #touchBar button.held{background:#1d6b1d;color:#fff;border-color:#ffe9a8}
+
+/* 觸控板：撐滿剩餘空間 */
+#touchPad{position:relative;flex:1 1 auto;min-height:110px;border:2px solid #c9a227;border-radius:12px;
+ background:
+  repeating-linear-gradient(0deg,rgba(201,162,39,.13) 0 1px,transparent 1px 28px),
+  repeating-linear-gradient(90deg,rgba(201,162,39,.13) 0 1px,transparent 1px 28px),
+  #241a0d;
+ touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+#touchPad.locked{border-color:#7ee787;background:
+  repeating-linear-gradient(0deg,rgba(126,231,135,.16) 0 1px,transparent 1px 28px),
+  repeating-linear-gradient(90deg,rgba(126,231,135,.16) 0 1px,transparent 1px 28px),
+  #12240f}
+#touchPadStatus{position:absolute;top:0;left:0;right:0;padding:8px 10px;text-align:center;
+ font-size:16px;font-weight:700;color:#ffe9a8;pointer-events:none}
+#touchPad.locked #touchPadStatus{color:#7ee787}
+#touchPadHint{position:absolute;bottom:0;left:0;right:0;padding:8px 10px;text-align:center;
+ font-size:13px;color:#cbb27a;pointer-events:none}
+#touchPadDot{position:absolute;width:16px;height:16px;border:2px solid #ffe9a8;border-radius:50%;
+ transform:translate(-50%,-50%);pointer-events:none;left:50%;top:50%}
+#touchPad.locked #touchPadDot{border-color:#7ee787;background:rgba(126,231,135,.35)}
+
+/* 主點選鍵列：左鍵最大 */
+#clickRow{display:flex;gap:6px;flex:none}
+body.touch-ui #clickRow button{min-height:56px;font-size:15px}
+body.touch-ui #btnLeftClick{flex:2.2 1 0;background:#1d6b1d;color:#fff;font-size:18px;font-weight:700}
+body.touch-ui #btnRightClick{flex:1.15 1 0}
+body.touch-ui #btnDragLock{flex:1.15 1 0}
+body.touch-ui #btnPrecision{flex:1 1 0;font-size:14px}
+
+/* 次要列：既有追加按鈕，完整名稱、≥40px 高 */
+#secondaryRow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:none}
+body.touch-ui #secondaryRow button{touch-action:pan-y} /* 橫版次要列可捲動 */
+
+/* 虛擬鍵盤：輸入密碼/檔名時才顯示，其他時候不佔版面 */
+#vkbd{display:none}
+body.touch-ui.kbd-open #vkbd{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;flex:none}
+body.touch-ui #vkbd button{min-height:44px;font-size:15px;padding:4px 0}
+body.touch-ui #vkbd button.wide{font-size:13px}
+body.kbd-open #secondaryRow{display:none} /* 鍵盤開啟時讓出空間給觸控板與鍵盤 */
+
+/* 豎版：原版畫面滿寬在上，下方整片觸控區 */
+@media (orientation:portrait){
+ body.touch-ui #main{flex-direction:column}
+ body.touch-ui #stageWrap{flex:none;width:100%}
+ body.touch-ui #touchBar{flex:1 1 auto;width:auto}
+}
+/* 橫版：原版畫面等比最大，觸控區放右側剩餘空間（寬約 min(300px,34vw)，
+   高度受限時不縮畫面：寬度再以剩餘空間為上限，保底 150px） */
+@media (orientation:landscape){
+ body.touch-ui #main{flex-direction:row}
+ body.touch-ui #touchBar{flex:none;
+  width:clamp(150px,min(300px,34vw),calc(100% - 100dvh * 640 / 448))}
+ body.touch-ui #secondaryRow{grid-template-columns:repeat(3,1fr);
+  max-height:92px;overflow-y:auto;overscroll-behavior:contain}
+ body.touch-ui #clickRow button{min-height:52px;font-size:14px}
+ body.touch-ui #btnLeftClick{font-size:16px}
+ body.touch-ui.kbd-open #touchPad{min-height:64px}
+ body.touch-ui #vkbd button{min-height:42px}
+}
