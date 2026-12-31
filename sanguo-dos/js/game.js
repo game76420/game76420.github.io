@@ -150,7 +150,10 @@
     c.style.setProperty("--cols",Math.max(1,Math.min(n,11)));
     var colsP=n<=6?2:3;
     c.style.setProperty("--colsP",colsP);
-    c.style.setProperty("--rowsP",Math.max(1,Math.ceil(n/colsP))); } bindCmds(); }
+    c.style.setProperty("--rowsP",Math.max(1,Math.ceil(n/colsP))); } bindCmds();
+    /*第十五輪:按鈕列高度變動會改變戰場canvas容器,下一幀重繪避免圖塊拉伸*/
+    if(S.scene==="battle"&&document.getElementById("battlecv")&&window.requestAnimationFrame)
+      requestAnimationFrame(function(){ if(S.scene==="battle")drawBattle(); }); }
   function bindCmds(){
     screen.querySelectorAll("[data-act]").forEach(function(b){
       b.onclick=function(){ if(dlgState&&dlgState[b.dataset.act]) dlgState[b.dataset.act](b.dataset); };
@@ -2600,6 +2603,17 @@
     var blog=document.getElementById("blog"); if(blog) blog.scrollTop=blog.scrollHeight;
     setTimeout(function(){ if(S.scene==="battle")drawBattle(); },60); /*第十輪:佈局定案後重繪等比*/
     var canvas=document.getElementById("battlecv");
+    /*第十五輪（張書維真機回報：戰爭地圖格子被拉長）：canvas以CSS填滿容器，
+      按鈕列列數/對話/log高度變動（休息Y/N、選單切換）會改變容器高度，
+      舊bitmap被CSS垂直拉伸、圖塊48x32變長方形。容器尺寸一變就重繪等比。*/
+    if(window.ResizeObserver&&canvas){
+      var lastW=canvas.clientWidth,lastH=canvas.clientHeight;
+      new ResizeObserver(function(){
+        if(S.scene!=="battle"||!document.getElementById("battlecv")) return;
+        var w=canvas.clientWidth,h=canvas.clientHeight;
+        if(w&&h&&(w!==lastW||h!==lastH)){ lastW=w; lastH=h; drawBattle(); }
+      }).observe(canvas);
+    }
     canvas.onclick=function(ev){
       if(B.phase!=="place"&&B.phase!=="move") return;
       var rect=canvas.getBoundingClientRect();
@@ -3368,6 +3382,39 @@
     }
   }
   // 子戰場對戰（29d6；生成點模板未解，排版推導）
+  /*第十五輪（張書維真機回報：對戰後無法行軍）：舊排版攻方固定x=10、守方x=1，
+    但子戰場地形複製主戰場，鄴郡等郡cols8-11全為0xff戰場外，攻方單位全落在
+    ff區、六方向皆不可進入，行軍全滅。原版子戰場地圖由模板表生成（29d6:0305，
+    模板內容未解），現行複製主地形為推導；排版改為落在可通行格：守方靠有效區
+    左緣、攻方靠右緣，逐將找最近可通行未佔格，且須有可通行鄰格，確保可行軍。*/
+  function subPlaceUnits(defUnits,atkUnits,terrain){
+    function passable(x,y){
+      if(x<0||x>=12||y<0||y>=10) return false;
+      var cell=terrain[y*12+x];
+      return cell!==0xff&&MOVE_COST[cell&15]<999;
+    }
+    var minCol=11,maxCol=0;
+    for(var y=0;y<10;y++)for(var x=0;x<12;x++)
+      if(passable(x,y)){ if(x<minCol)minCol=x; if(x>maxCol)maxCol=x; }
+    if(maxCol<minCol){ minCol=1; maxCol=10; }
+    var occupied={};
+    function place(list,desiredX){
+      list.forEach(function(u){
+        var wantY=Math.min(9,u.slot),best=null,bestScore=1e18;
+        for(var cy=0;cy<10;cy++)for(var cx=0;cx<12;cx++){
+          if(!passable(cx,cy)||occupied[cx+","+cy]) continue;
+          var hasNeighbor=hexNeighbors(cx,cy).some(function(c){
+            return passable(c.x,c.y); });
+          var score=Math.abs(cx-desiredX)*3+Math.abs(cy-wantY)+
+            (hasNeighbor?0:1000);
+          if(score<bestScore){ bestScore=score; best={x:cx,y:cy}; }
+        }
+        if(best){ u.x=best.x; u.y=best.y; occupied[best.x+","+best.y]=1; }
+      });
+    }
+    place(defUnits,Math.min(minCol+1,maxCol));
+    place(atkUnits,Math.max(maxCol-1,minCol));
+  }
   function startSubBattle(si,ai,ei,eai,cb){
     var atk=B.sides[si].armies[ai], def=B.sides[ei].armies[eai];
     function units(ar,subSide){
@@ -3383,6 +3430,7 @@
       });
     }
     var defUnits=units(def,0), atkUnits=units(atk,1);
+    subPlaceUnits(defUnits,atkUnits,B.terrain);
     defUnits.concat(atkUnits).forEach(function(u){ u.moveLeft=u.moveMax; });
     B.sub={atkSide:si,atkArmy:ai,defSide:ei,defArmy:eai,
       units:defUnits.concat(atkUnits),terrain:B.terrain.slice(),
@@ -3435,13 +3483,13 @@
       return v.side!==u.side&&v.alive&&v.gen.troops>0&&
         hexNeighbors(u.x,u.y).some(function(c){return c.x===v.x&&c.y===v.y;});});
   }
-  function subHumanMenu(u){
-    showBattle(u.gen.name+"（體"+u.gen.stats[0]+" 兵"+u.gen.troops+" 餘步"+u.moveLeft+"）命令:");
+  function subHumanMenu(u,_msg){
+    showBattle((_msg?_msg+"\n":"")+u.gen.name+"（體"+u.gen.stats[0]+" 兵"+u.gen.troops+" 餘步"+u.moveLeft+"）命令:");
     dlgState={
       move:function(){ subMoveMenu(u); },
       duel:function(){
         var list=subAdjacentEnemies(u);
-        if(!list.length){ showBattle("相鄰無敵將。"); subHumanMenu(u); return; }
+        if(!list.length){ subHumanMenu(u,"相鄰無敵將。"); return; }
         dlgState={pick:function(d){ duel(u,list[+d.id],function(){ subNextUnit(); }); },
                   cancel:function(){subHumanMenu(u);}};
         cmdArea(list.map(function(v,i){
@@ -3450,7 +3498,7 @@
       },
       attack:function(){
         var list=subAdjacentEnemies(u);
-        if(!list.length){ showBattle("相鄰無敵將。"); subHumanMenu(u); return; }
+        if(!list.length){ subHumanMenu(u,"相鄰無敵將。"); return; }
         dlgState={pick:function(d){ subAttack(u,list[+d.id]); subNextUnit(); },
                   cancel:function(){subHumanMenu(u);}};
         cmdArea(list.map(function(v,i){
@@ -3465,7 +3513,7 @@
         dlgState={pick:function(d){
             var v=list[+d.id];
             if(v.side!==u.side){
-              if(sd.gold<10){ showBattle("查看敵軍須10金!"); subHumanMenu(u); return; }
+              if(sd.gold<10){ subHumanMenu(u,"查看敵軍須10金!"); return; }
               sd.gold-=10;
             }
             showBattle((v.side===0?"守":"攻")+" "+v.gen.name+" 兵"+v.gen.troops+
