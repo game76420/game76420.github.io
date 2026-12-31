@@ -12,7 +12,7 @@ const ctx = canvas.getContext('2d');
 const $ = id => document.getElementById(id);
 const PART = {}; D.parts.forEach(p => PART[p.type] = p);
 const BALLS = new Set([0,9,28,43,44]);
-const DYNAMIC = new Set([0,4,9,11,12,13,15,17,19,22,28,29,31,36,42,43,44,45]);
+const DYNAMIC = new Set([0,4,9,11,12,17,19,28,36,42,43,44,45]); // 第十輪B線:13/15/22/29/31固定型放置不下落
 const ROTATORS = new Set([3,5,6,14,31,38,40,50]);
 const STRETCH = new Set([1,2,5,46,48]); // 47彎角牆不可拉伸
 /* 第二輪碰撞幾何：POLY 為 slot2 靜態模擬提取的原版 polygon byte offset
@@ -151,7 +151,7 @@ const VIEW_W=640, OX=8, OY=8; // 遊戲區原點（金邊框內）
 /* 畫面尺寸分開（第四輪UI線證實）：遊戲640x448（上區368+計分條80）、標題/製作群640x400、Sierra640x480 */
 function viewH(){ return UI.screen==='sierra'?480:(UI.screen==='title'||UI.screen==='credits'||UI.screen==='quit')?400:448; }
 const UI={screen:'sierra',dialog:null,binScroll:0,pointer:[-99,-99],pressed:null,
-  volume:3,selectN:1,input:'',inputMode:null,hoverBtn:null,titleT:0,credits:false,
+  volume:6, // 第十輪D線原版預設6selectN:1,input:'',inputMode:null,hoverBtn:null,titleT:0,credits:false,
   creditsMusic:1014,lastPw:null,fileScroll:0,pendingSave:null,sierraStart:null};
 var TOUCH=null; // 第五輪手機觸控板追加狀態（初始化見檔案後段觸控區塊）
 try{const v=parseInt(localStorage.getItem('tim_volume'));if(v>=0&&v<=6){UI.volume=v;audioOn=musicOn=v>0;}}catch(e){} // P9 音量持久化（原版tim.cfg存音量）
@@ -509,7 +509,7 @@ function drawDialog(){
     const names=d.names||[];
     UI.fileScroll=Math.max(0,Math.min(UI.fileScroll,Math.max(0,names.length-12)));
     names.slice(UI.fileScroll,UI.fileScroll+12).forEach((nm,i)=>{
-      uiText(nm+'.TIM',68,124+i*10,9,'#fff');
+      clippedText(nm+'.TIM',68,124+i*10,104,9,'#fff');
       UI.hotspots.push({id:'file:'+nm,x:64,y:124+i*10,w:113,h:10});
     });
     yellowPanel(188,116,32,32,true);drawImg('CP',UI.pressed==='fileUp'?38:37,196,120);
@@ -562,7 +562,7 @@ function editCursorState(gx,gy){
   if(gx<e.x&&gy<e.y)return 3; // 左上外側11px角區=回收
   if(STRETCH.has(e.type)){
     if((gx<e.x||gx>e.x+e.w)&&gy>e.y+e.h*0.25&&gy<e.y+e.h*0.75)return 6;
-    if((gy<e.y||gy>e.y+e.h)&&gx>e.x+e.w*0.25&&gx<e.x+e.w*0.75)return 7;
+    if((gy<e.y||gy>e.y+e.h)&&gx>e.x+e.w*0.25&&gx<e.x+e.w*0.75&&e.type!==2&&e.type!==5)return 7;
   }
   if(gy>e.y+e.h&&gx<e.x+e.w*0.5&&(FLIP_H.has(e.type)||[3,21,29,47].includes(e.type)))return 4;
   if(gy>e.y+e.h&&gx>=e.x+e.w*0.5&&e.type===23)return 5;
@@ -584,10 +584,13 @@ function drawCursor(){
 
 /* ---------- 音訊 ---------- */
 function unlockAudio(){ audioUnlocked=true; if(musicEl && musicOn) musicEl.play().catch(()=>{}); }
+let musicId=null;
 function playMusic(id){
+  if(id===musicId&&musicEl)return; // 第十輪D線原版同曲不重啟
+  musicId=id;
   if (musicEl){ musicEl.pause(); musicEl=null; }
   const f = MUSIC_FILE[id]; if(!f) return;
-  musicEl = new Audio('sound/'+f+'.ogg'); musicEl.loop=true; musicEl.volume=.08*UI.volume;
+  musicEl = new Audio('sound/'+f+'.ogg'); musicEl.loop=true; musicEl.volume=[0,3,5,8,10,13,15][UI.volume]/15;
   if (musicOn && audioUnlocked) musicEl.play().catch(()=>{});
 }
 /* 循環音效（DAT byte3 bit1=loop 證實；marker機制第四輪可解性線）：BELT/BIKE/HUM/FAN 運轉中循環、停轉停音 */
@@ -605,7 +608,7 @@ function updateLoops(){
   for(const k in want){
     if(want[k]&&audioOn&&audioUnlocked&&UI.volume>0){
       if(!loopEls[k]){loopEls[k]=new Audio('sound/'+SFX[k]+'.ogg');loopEls[k].loop=true;}
-      loopEls[k].volume=.1*UI.volume;
+      loopEls[k].volume=[0,3,5,8,10,13,15][UI.volume]/15;
       if(loopEls[k].paused)loopEls[k].play().catch(()=>{});
     }else if(loopEls[k]&&!loopEls[k].paused)loopEls[k].pause();
   }
@@ -615,7 +618,7 @@ function sfx(name){
   if(!audioOn || !audioUnlocked || UI.volume<=0) return;
   const now=performance.now(); if(lastSfx[name] && now-lastSfx[name]<120) return;
   lastSfx[name]=now;
-  const a=new Audio('sound/'+SFX[name]+'.ogg'); a.volume=.12*UI.volume; a.play().catch(()=>{});
+  const a=new Audio('sound/'+SFX[name]+'.ogg'); a.volume=[0,3,5,8,10,13,15][UI.volume]/15; a.play().catch(()=>{});
 }
 
 /* ---------- 繪圖 ---------- */
@@ -797,7 +800,7 @@ function anchorPoint(e,kind,other){
   const flip=!!(e.flags&0x10);
   if(kind==='belt'){
     switch(e.type){
-      case 5: return [e.x+[9,23,38,44,59][clampNum(Math.round((e.w-32)/16),0,4)],e.y];
+      case 5: return [e.x+[9,23,38,44,59][clampNum(Math.trunc((e.w-32)/16),0,4)],e.y]; // slot4 idiv截斷(0x19927)
       case 6: return [e.x+(flip?3:30),e.y+4];
       case 13: return [e.x+8,e.y+9];
       case 14: return [e.x+13,e.y+13];
@@ -867,12 +870,22 @@ function drawConnections(px,py){
     if (e.dead || (e.type!==8 && e.type!==10)) continue;
     const a=G.entities[e.conn[0]], b=G.entities[e.conn[1]];
     if(!a||!b||a.dead||b.dead) continue;
-    if (e.type===8){ // 皮帶：index0黑、1px雙線、四端點切線幾何（0x4b8f，半徑取belt_line_distance/2推導）
+    if (e.type===8){ // 皮帶：原版0x4e65四端點公式（第十輪逐行反組譯證實）
+      // 錨點=零件座標+obj+0x56/57 byte偏移（滑輪外框左上），dist=obj+0x58 belt_line_distance。
+      // |dx|<|dy|（縱向為主）：雙線 x=錨x 與 錨x+dist，y=錨y+dist/2；
+      // |dx|>=|dy|（橫向為主）：雙線 y=錨y 與 錨y+dist，x=錨x+dist/2。軸向偏移、非法線置中。
+      // 繪製0x167fa：index0黑、1px、線1=端點1-2、線2=端點3-4。
       const [ax,ay]=connPoint(a,'belt',b),[bx,by]=connPoint(b,'belt',a);
-      const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
-      const ra=Math.max(3,Math.min(9,(a.beltLineDist||14)/2)), rb=Math.max(3,Math.min(9,(b.beltLineDist||14)/2));
-      line(ax+nx*ra,ay+ny*ra,bx+nx*rb,by+ny*rb,'#000');
-      line(ax-nx*ra,ay-ny*ra,bx-nx*rb,by-ny*rb,'#000');
+      const DIST={5:14,6:12,13:14,14:8,26:12,31:9,40:8,50:18}; // init寫入obj+0x58證實值
+      const da=(a.beltLineDist>0&&a.beltLineDist<100)?a.beltLineDist:(DIST[a.type]||14);
+      const db=(b.beltLineDist>0&&b.beltLineDist<100)?b.beltLineDist:(DIST[b.type]||14);
+      if(Math.abs(ax-bx)<Math.abs(ay-by)){
+        line(ax,ay+(da>>1),bx,by+(db>>1),'#000');
+        line(ax+da,ay+(da>>1),bx+db,by+(db>>1),'#000');
+      }else{
+        line(ax+(da>>1),ay,bx+(db>>1),by,'#000');
+        line(ax+(da>>1),ay+da,bx+(db>>1),by+db,'#000');
+      }
     } else { // 繩：index6 #f3b200、slack>4下垂曲線、非滑輪端端結（sprite未定位以圓點近似明標）
       const path=ropePathEntities(a,b);
       const nodes=path||[a,b];
@@ -1431,7 +1444,7 @@ function ropeSlot5From(mover,partner,forcePull){
     case 22: if((dir&6)===2)return 1;
       if((dir&6)===4&&partner.state.fuse==null)partner.state.fuse=20; return 0;
     case 31: if((dir&6)===2)return 1;
-      if((dir&6)===4&&!partner.state.ride){partner.state.ride=true;partner.state.spinT=10;sfx('bike');} return 0;
+      if((dir&6)===4&&!partner.state.ride){partner.state.ride=true;partner.state.spinT=10;} return 0; // 第十輪D線BIKE僅循環軌
     case 4: case 11: case 17: {
       /* 第七輪D線逐行證實 slot5（氣球172c:02cd/籠子172c:0ffc/水桶172c:0802）：
          mover為蹺蹺板時 self動量>param動量回1(卡住)，其他來源 2*self動量>param回1，否則回0。
@@ -1533,8 +1546,10 @@ function stepPhysics(){
       if(r.type!==8||r.dead) continue;
       const a=G.entities[r.conn[0]],b=G.entities[r.conn[1]];
       if(!a||!b) continue;
-      if(a.spin&&!b.spin){b.spin=a.spin;b.state.spinDir=a.spin;b.state.spinT=Math.max(b.state.spinT||0,10);}
-      if(b.spin&&!a.spin){a.spin=b.spin;a.state.spinDir=b.spin;a.state.spinT=Math.max(a.state.spinT||0,10);}
+      // 第十輪B線:來源僅馬達50/猴31/鼠輪6/風車40/齒輪14(+風扇24推導);馬達partner drive=flip?+1:-1與自身反相
+      const SRC=[6,14,24,31,40,50];
+      if(a.spin&&!b.spin&&SRC.includes(a.type)){const v=a.type===50?-a.spin:a.spin;b.spin=v;b.state.spinDir=v;b.state.spinT=Math.max(b.state.spinT||0,10);}
+      if(b.spin&&!a.spin&&SRC.includes(b.type)){const v=b.type===50?-b.spin:b.spin;a.spin=v;a.state.spinDir=v;a.state.spinT=Math.max(a.state.spinT||0,10);}
     }
     for(const g of G.entities){
       if(g.type!==14||g.dead) continue;
@@ -1800,10 +1815,11 @@ function evalGoal(){
     } else if(c.kind==='compare'){
       ok=goalLatch.cage_x!=null&&goalLatch.mouse_x!=null&&
          goalLatch.cage_x<goalLatch.mouse_x&&goalLatch.mouse_x<goalLatch.cage_x+50;
-    } else if(c.kind==='count'){
-      const list=scopeEnts(c).filter(e=>condMatch(e,c));
-      if(c.count_eq!=null)ok=list.length===c.count_eq;
-      if(c.count_lt!=null)ok=list.length<c.count_lt;
+    } else if(c.kind==='count'){ // 第十輪C線計總數且全體符合
+      const all=scopeEnts(c);
+      ok=all.every(e=>condMatch(e,c));
+      if(c.count_eq!=null)ok=ok&&all.length===c.count_eq;
+      if(c.count_lt!=null)ok=ok&&all.length<c.count_lt;
     } else if(c.kind==='none'){
       const it=G.bin.find(i=>i.type===c.part_type);
       ok=!it||it.count<=0;
@@ -1892,7 +1908,7 @@ function placeFromBin(type,gx,gy){
   const ne=makeEntity(rec,G.entities.length);
   if(ne.x<-8||ne.y<-8||ne.x+ne.w>568||ne.y+ne.h>360)return null;
   if(G.entities.some(o=>!o.dead&&o.type!==8&&o.type!==10&&overlap(ne,o)))return null;
-  ne.placed=true; ne.locked=false; ne.dyn=DYNAMIC.has(ne.type); ne.tplIdx=tplIdx;
+  ne.placed=true; ne.locked=false; ne.dyn=DYNAMIC.has(ne.type); ne.tplIdx=tplIdx; ne.conn=[-1,-1]; ne.plug=-1; // 第十輪C線清模板殘留
   if(tplIdx>=0&&it.usedTpl)it.usedTpl.add(tplIdx);
   G.entities.push(ne); it.count--; G.sel=ne;
   return ne;
@@ -1954,10 +1970,10 @@ function handleHotspot(id,x,y){
     case 'cpPlay': UI.dialog=null;break; // 證實：播放三角=離開CP回編輯，非開始模擬
     case 'cpVolUp': UI.volume=Math.min(6,UI.volume+1);audioOn=musicOn=UI.volume>0;
       try{localStorage.setItem('tim_volume',String(UI.volume));}catch(e){}
-      if(musicEl){musicEl.volume=.08*UI.volume;if(audioUnlocked&&musicEl.paused)musicEl.play().catch(()=>{});}updateLoops();break; // P9 音量0調高恢復音樂
+      if(musicEl){musicEl.volume=[0,3,5,8,10,13,15][UI.volume]/15;if(audioUnlocked&&musicEl.paused)musicEl.play().catch(()=>{});}updateLoops();break; // P9 音量0調高恢復音樂
     case 'cpVolDown': UI.volume=Math.max(0,UI.volume-1);audioOn=musicOn=UI.volume>0;
       try{localStorage.setItem('tim_volume',String(UI.volume));}catch(e){}
-      if(musicEl){musicEl.volume=.08*UI.volume;if(UI.volume===0)musicEl.pause();else if(audioUnlocked)musicEl.play().catch(()=>{});}updateLoops();break;
+      if(musicEl){musicEl.volume=[0,3,5,8,10,13,15][UI.volume]/15;if(UI.volume===0)musicEl.pause();else if(audioUnlocked)musicEl.play().catch(()=>{});}updateLoops();break;
     case 'cpRestart': confirmDialog('重新開始這一關','確定要清除所有放置的零件並重開這一關嗎？','resetYes','確定重開');return;
     case 'cpQuit': confirmDialog('離開遊戲','確定要離開遊戲嗎？','quitYes','離開');return;
     case 'cpSelect': if(G.freeform){confirmDialog('離開自由模式','確定要離開自由模式嗎？','leaveFreeSelect','離開');return;} selectScreen();return;
@@ -1996,7 +2012,7 @@ function handleHotspot(id,x,y){
       const raw=(UI.input||'').trim().toUpperCase();
       const v=raw.split('-')[0];
       const i=D.passwords.findIndex(p=>p.toUpperCase()===v);
-      if(i<0||i>=86){msgDialog('密碼錯誤','那不是有效的密碼。','selBack');return;}
+      if(i<0||i>=86){msgDialog('密碼錯誤','那不是有效的密碼。','pwBadTitle');return;}
       const target=i+2, verified=verifyScoreCode(raw,D.passwords[i]);
       UI.lastPw=raw;
       for(let n=1;n<target;n++)solved.add(n);
@@ -2026,12 +2042,14 @@ function handleHotspot(id,x,y){
         else openDialog({kind:'msg',x:176,y:112,w:224,h:136,title:'需要密碼',
           text:'這一關尚未解鎖，請輸入密碼。',buttons:[{id:'selBack',label:'繼續'}]});
         break;}
+      if(id==='pwBadTitle'){titleScreen();return;} // 第十輪A線錯誤密碼回標題
       if(id==='selBack'){selectScreen();return;}
       if(id.startsWith('file:')){UI.input=id.slice(5);break;}
   }
   draw();
 }
 canvas.addEventListener('pointerdown',ev=>{
+  try{canvas.setPointerCapture(ev.pointerId);}catch(e){}
   unlockAudio();
   // 追加：直接點原版畫面為輔助操作，同步虛擬游標（下方 canvasPos），並解除拖曳鎖定旗標
   if(ev.isTrusted&&TOUCH&&TOUCH.lock){TOUCH.lock=false;updateTouchStatus();}
@@ -2048,7 +2066,7 @@ canvas.addEventListener('pointerdown',ev=>{
   if(hs&&ev.button===0&&(hs.id.startsWith('bin:')||hs.id==='binUp'||hs.id==='binDown'||hs.id==='startMachine')){
     UI.pressed=hs.id;handleHotspot(hs.id,x,y);return;
   }
-  if(G.mode==='run'){simPress={button:ev.button,x,y};return;} // sim任意左鍵放開停止/右鍵放開停止開CP（證實）
+  if(G.mode==='run'){if(ev.button===0||ev.button===2)simPress={button:ev.button,x,y};return;} // sim任意左鍵放開停止/右鍵放開停止開CP（證實）
   if(G.mode!=='edit'||ev.button!==0)return; // P11 右鍵不放置/連接（右鍵開CP走contextmenu）
   const gx=x-OX,gy=y-OY;
   if(gx<0||gy<0||gx>560||gy>344)return;
@@ -2067,6 +2085,23 @@ canvas.addEventListener('pointerdown',ev=>{
       if(it.count<=0)G.selBin=null;}
     draw();return;
   }
+  const zone=editCursorState(gx,gy); // 第十輪A線原版游標區即操作區
+  if(zone===3||zone===4||zone===5||zone===6||zone===7){
+    let near=null;
+    for(const en of [...G.entities].reverse()){
+      if(en.dead||en.type===8||en.type===10||en.locked)continue;
+      if(gx>=en.x-11&&gx<=en.x+en.w+11&&gy>=en.y-11&&gy<=en.y+en.h+11){near=en;break;}
+    }
+    if(near){
+      G.sel=near;
+      if(zone===4||zone===5){flipSel();draw();return;}
+      if(zone===3){deleteSel();draw();return;}
+      drag={e:near,dx:gx-near.x,dy:gy-near.y,sx:near.x,sy:near.y,moved:false,
+        stretch:{edgeL:zone===6&&gx<near.x,edgeR:zone===6&&gx>near.x+near.w,
+                 edgeT:zone===7&&gy<near.y,edgeB:zone===7&&gy>near.y+near.h}};
+      draw();return;
+    }
+  }
   const e=entityAt(gx,gy);
   if(e){
     G.sel=e;
@@ -2079,6 +2114,7 @@ canvas.addEventListener('pointerdown',ev=>{
   draw();
 });
 canvas.addEventListener('pointermove',ev=>{
+  if(!(ev.buttons&1)){UI.pressed=null;drag=null;}
   const [x,y]=canvasPos(ev);UI.pointer=[x,y];
   const hs=hotspotAt(x,y);UI.hoverBtn=hs?hs.id:null;
   // CP 滑桿拖曳（第五輪）：左鍵按住在 cpGravity/cpPressure 上移動即時更新，桌機/觸控板同受益
@@ -2092,6 +2128,8 @@ canvas.addEventListener('pointermove',ev=>{
     else if(drag.stretch){
       if(drag.stretch.edgeR)stretch(Math.round(gx-drag.e.x)-drag.e.w,0);
       if(drag.stretch.edgeB)stretch(0,Math.round(gy-drag.e.y)-drag.e.h);
+      if(drag.stretch.edgeL){const ow=drag.e.w;stretch(drag.e.x-Math.round(gx),0);drag.e.x+=ow-drag.e.w;}
+      if(drag.stretch.edgeT){const oh=drag.e.h;stretch(0,drag.e.y-Math.round(gy));drag.e.y+=oh-drag.e.h;}
       drag.moved=true;
     }else if(drag.e){
       drag.e.x=Math.max(-8,Math.min(568-drag.e.w,Math.round(gx-drag.dx))); // P17 clamp含尺寸
@@ -2115,7 +2153,7 @@ canvas.addEventListener('pointerup',ev=>{
       const it=G.bin.find(i=>i.type===drag.binType);if(it.count<=0)G.selBin=null;
     }
   }else if(drag&&drag.e){
-    if(x>=576){G.sel=drag.e;deleteSel();}
+    if(x>=576&&y<368){G.sel=drag.e;deleteSel();}
     else if(drag.moved&&!drag.stretch&&G.entities.some(o=>o!==drag.e&&!o.dead&&o.type!==8&&o.type!==10&&overlap(drag.e,o))){
       drag.e.x=drag.sx;drag.e.y=drag.sy; // P17 重疊還原原位
     }
@@ -2130,11 +2168,13 @@ canvas.addEventListener('contextmenu',ev=>{ev.preventDefault();
     else if(G.mode==='edit'){UI.dialog={kind:'cp'};draw();}
   }}); // 證實：編輯中右鍵開CP；sim右鍵停止並開CP
 canvas.addEventListener('wheel',ev=>{
-  if(!G||UI.dialog)return;
+  if(!G||UI.dialog||G.mode!=='edit')return;
   const [x]=canvasPos(ev);
   if(x>=576){ev.preventDefault();UI.binScroll+=ev.deltaY>0?1:-1;draw();}
 },{passive:false});
 document.addEventListener('keydown',ev=>{
+  if((UI.screen==='title'||UI.screen==='credits')&&(ev.code==='Space'||ev.key==='Enter'||ev.code==='Numpad5'||ev.key==='Insert'||ev.key==='Escape')){
+    ev.preventDefault();loadLevel(1);return;}
   if(UI.inputMode&&UI.dialog&&(UI.dialog.kind==='select'||UI.dialog.kind==='save'||UI.dialog.kind==='load')){
     if(ev.key==='Delete'||ev.key.startsWith('Arrow')){ev.preventDefault();return;} // P10 輸入框Delete不穿透刪零件
     if(ev.key==='Backspace'){UI.input=UI.input.slice(0,-1);ev.preventDefault();draw();return;}
@@ -2145,7 +2185,7 @@ document.addEventListener('keydown',ev=>{
     if(ev.key.length===1){UI.input=(UI.input+ev.key.toUpperCase()).slice(0,UI.dialog.kind==='select'?25:24);draw();return;}
   }
   if(!G)return;
-  if((ev.code==='Space'||ev.key==='Enter')&&UI.screen==='game'){ev.preventDefault(); // P13
+  if((ev.code==='Space'||ev.key==='Enter'||ev.code==='Numpad5'||ev.key==='Insert')&&UI.screen==='game'){ev.preventDefault(); // P13
     if(G.mode==='run'&&!UI.dialog)stopSim(); // Space/Enter等效左鍵停止（證實）
     else if(G.mode==='edit'&&!UI.dialog)startSim(); // 編輯啟動為HTML快捷追加
     draw();return;}
@@ -2250,11 +2290,11 @@ window.TIM={
       confirmDialog('覆寫檔案','檔案已存在，要覆寫它嗎？','overwriteYes','是','overwriteNo');return;}
     const placed=G.entities.filter(e=>e.placed&&!e.dead&&!e.spawned); // P7
     const idx=new Map(G.entities.map((e,i)=>[e.id,i]));
-    const data={v:3,level:G.n,freeform:G.freeform,score,gravity:G.gravity,pressure:G.pressure,base:G.entities.length-placed.length, // P15
+    const data={v:3,level:G.n,freeform:G.freeform,music:G.level?G.level.music:null,gravity:G.gravity,pressure:G.pressure,base:G.entities.length-placed.length, // P15
       placed:placed.map(e=>({old:idx.get(e.id),t:e.type,x:e.x,y:e.y,w:e.w,h:e.h,fl:e.flags,app:e.app,
         conn:e.conn.map(c=>idx.has(c)?idx.get(c):-1),
         beltPt:e.beltPt,ropePt:e.ropePt,ropePt2:e.ropePt2,segLen:e.segLen, // P15 連接點位移
-        plug:(e.plug!=null&&idx.has(e.plug))?idx.get(e.plug):-1,on:!!e.on}))};
+        plug:(e.plug!=null&&idx.has(e.plug))?idx.get(e.plug):-1,on:!!e.on,beltLineDist:e.beltLineDist,tplIdx:e.tplIdx}))};
     try{localStorage.setItem('tim_machine_'+name,JSON.stringify(data));}
     catch(e){msgDialog('檔案錯誤','無法開啟該檔案進行儲存。','fileErrBack');return;}
     UI.pendingSave=null;UI.dialog={kind:'cp'};draw();
@@ -2267,10 +2307,11 @@ window.TIM={
       msgDialog('格式錯誤','該檔案不是以《神奇機器》格式儲存的。','fileErrBack');return;}
     const list=Array.isArray(data)?data.map((a,i)=>({old:null,t:a[0],x:a[1],y:a[2],w:a[3],h:a[4],fl:a[5],app:a[6],conn:a[7]})):(data.placed||null);
     if(!Array.isArray(list)){msgDialog('格式錯誤','該檔案不是以《神奇機器》格式儲存的。','fileErrBack');return;}
+    if(data.level!=null&&(!Number.isInteger(data.level)||data.level<0||data.level>87)){msgDialog('格式錯誤','該檔案不是以《神奇機器》格式儲存的。','fileErrBack');return;}
     loadLevel(data.level!=null?data.level:G.n,!!data.freeform);UI.dialog=null;
     if(typeof data.gravity==='number')G.gravity=data.gravity; // P15
     if(typeof data.pressure==='number')G.pressure=data.pressure;
-    if(typeof data.score==='number'){score=data.score;try{localStorage.setItem('tim_score',String(score));}catch(e){}}
+    // 第十輪D線:原版存檔無score欄位,不回滾分數
     const base=G.entities.length, oldBase=data.base!=null?data.base:base;
     const idMap=new Map(); for(let i=0;i<Math.min(base,oldBase);i++)idMap.set(i,i);
     const created=[];
@@ -2280,7 +2321,7 @@ window.TIM={
       if(!bin||bin.count<=0){idMap.set(oldIndex,-1);created.push(null);return;}
       bin.count--;
       const e=makeEntity([it.t,it.x,it.y,it.w,it.h,it.fl,it.app,-1,-1,-1,0,0,0,0,0,2],G.entities.length);
-      e.placed=true;e.locked=false;e.dyn=DYNAMIC.has(it.t);e.on=!!it.on;e.tplIdx=claimTpl(bin)[1];
+      e.placed=true;e.locked=false;e.dyn=DYNAMIC.has(it.t);e.on=!!it.on;e.tplIdx=it.tplIdx!=null?it.tplIdx:claimTpl(bin)[1];if(it.beltLineDist!=null)e.beltLineDist=it.beltLineDist;
       if(it.beltPt)e.beltPt=it.beltPt; if(it.ropePt)e.ropePt=it.ropePt; // P15
       if(it.ropePt2)e.ropePt2=it.ropePt2; if(it.segLen!=null)e.segLen=it.segLen;
       G.entities.push(e);idMap.set(oldIndex,e.id);created.push(e);
@@ -2337,11 +2378,11 @@ function loop(ts){
         UI.screen='credits';UI.credits=true;
         G.entities=D.credits_parts.map((r,i)=>makeEntity(r,i));
         G.gravity=268;G.pressure=67;G.scrollMax=[-8,-8];
-        playMusic(UI.creditsMusic||1014);draw();
+        playMusic(1001); // 第十輪D線CREDITS音樂1001draw();
       }else{
         UI.creditsMusic=(UI.creditsMusic||1014)+1;
         if(UI.creditsMusic>1016)UI.creditsMusic=1002;
-        titleScreen(true,UI.creditsMusic);
+        titleScreen(true); // 第十輪A線TITLE音樂恆1001
       }
     }else draw();
     return;
@@ -2515,6 +2556,7 @@ function syncTouchUI(){ // draw() 每幀呼叫：虛擬鍵盤顯隱、觸控板�
   };
   rows.forEach(row=>{for(const ch of row)
     addKey(ch,()=>{UI.input=(UI.input+ch).slice(0,UI.dialog&&UI.dialog.kind==='select'?25:24);draw();});});
+  addKey('空格',()=>{UI.input=(UI.input+' ').slice(0,UI.dialog&&UI.dialog.kind==='select'?25:24);draw();},true);
   addKey('刪除',()=>{UI.input=UI.input.slice(0,-1);draw();},true);
   addKey('清空',()=>{UI.input='';draw();},true);
   addKey('確定',()=>{

@@ -1,7 +1,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;background:#000;color:#f5e9c9;
  font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;overscroll-behavior:none}
-#app{height:100dvh;box-sizing:border-box;
+#app{height:100vh;height:100dvh;box-sizing:border-box;
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #main{height:100%;display:flex;min-height:0}
 #stageWrap{flex:1;display:flex;align-items:center;justify-content:center;background:#000;min-width:0;min-height:0}
@@ -55,7 +55,6 @@ body.touch-ui #btnPrecision{flex:1 1 0;font-size:14px}
 
 /* 次要列：既有追加按鈕，完整名稱、≥40px 高 */
 #secondaryRow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:none}
-body.touch-ui #secondaryRow button{touch-action:pan-y} /* 橫版次要列可捲動 */
 
 /* 虛擬鍵盤：輸入密碼/檔名時才顯示，其他時候不佔版面 */
 #vkbd{display:none}
@@ -76,6 +75,7 @@ body.kbd-open #secondaryRow{display:none} /* 鍵盤開啟時讓出空間給觸�
    右欄約 60%（右欄兩列排按鈕、完整名稱不裁切）；欄寬有上下限，
    窄螢幕（接近 16:9）時畫面等比略縮讓出欄寬，不裁切按鈕文字。 */
 @media (orientation:landscape){
+ body.touch-ui #secondaryRow button{touch-action:pan-y}
  body.touch-ui #main{flex-direction:row}
  body.touch-ui #touchBar{display:contents}
  body.touch-ui #touchPad{order:1;flex:none;align-self:stretch;
