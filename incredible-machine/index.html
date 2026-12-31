@@ -12,15 +12,18 @@
     <section id="stageWrap">
       <canvas id="stage" width="640" height="448" role="img" aria-label="神奇機器遊戲畫面"></canvas>
     </section>
-    <!-- 使用者指定追加（第五輪，第八輪橫版移至左側）：手機觸控板＋點選鍵。只在原版畫面之外
-         （遊戲640x448/標題640x400/Sierra640x480），不重排、不縮小原版 UI 本體，
-         不加面板進原版畫面內；與原版規則分開揭露。桌機不顯示、滑鼠操作不變。 -->
+    <!-- 使用者指定追加（第五輪；第九輪橫版：只有觸控板在左邊、遊戲畫面置中、
+         其他按鈕在右邊，左手滑觸控板、右手按點選鍵）：手機觸控板＋點選鍵。
+         只在原版畫面之外（遊戲640x448/標題640x400/Sierra640x480），
+         不重排、不縮小原版 UI 本體，不加面板進原版畫面內；與原版規則分開揭露。
+         豎版畫面上、觸控區下；桌機不顯示、滑鼠操作不變。 -->
     <aside id="touchBar" aria-label="手機觸控板與點選鍵（追加控制）">
       <div id="touchPad" role="application" aria-label="觸控板：滑動移動游標，輕點等於左鍵點選">
         <div id="touchPadStatus">滑動移動游標</div>
         <div id="touchPadDot"></div>
         <div id="touchPadHint">滑動移動游標・輕點觸控板＝左鍵點選</div>
       </div>
+      <div id="btnColumn">
       <div id="clickRow">
         <button id="btnLeftClick" class="click-main">左鍵點選</button>
         <button id="btnRightClick">右鍵點選</button>
@@ -39,6 +42,7 @@
         <button id="btnStretchH">零件加高</button>
         <button id="btnShrinkH">零件縮矮</button>
         <button id="btnDelete">收回零件箱</button>
+      </div>
       </div>
     </aside>
   </main>

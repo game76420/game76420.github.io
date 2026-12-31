@@ -42,6 +42,9 @@ body.touch-ui #touchBar button.held{background:#1d6b1d;color:#fff;border-color:#
  transform:translate(-50%,-50%);pointer-events:none;left:50%;top:50%}
 #touchPad.locked #touchPadDot{border-color:#7ee787;background:rgba(126,231,135,.35)}
 
+/* 按鈕欄（第九輪）：橫版在右邊，豎版在觸控板下方 */
+#btnColumn{display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0}
+
 /* 主點選鍵列：左鍵最大 */
 #clickRow{display:flex;gap:6px;flex:none}
 body.touch-ui #clickRow button{min-height:56px;font-size:15px}
@@ -67,19 +70,36 @@ body.kbd-open #secondaryRow{display:none} /* 鍵盤開啟時讓出空間給觸�
  body.touch-ui #stageWrap{flex:none;width:100%}
  body.touch-ui #touchBar{flex:1 1 auto;width:auto}
 }
-/* 橫版（第八輪使用者指定）：整個觸控區（觸控板＋點選鍵＋按鈕）放左邊，
-   原版畫面在右邊等比最大（寬約 min(300px,34vw)，
-   高度受限時不縮畫面：寬度再以剩餘空間為上限，保底 150px）。
-   主點選列鏡像：最大顆「左鍵點選」靠右、鄰近原版畫面，左手拇指順手。 */
+/* 橫版（第九輪使用者澄清）：只有觸控板在左邊，原版畫面置中等比最大，
+   其他按鈕（點選鍵＋次要列）全在右邊——左手滑觸控板、右手按點選鍵。
+   三欄寬度：畫面以高度滿版為準（100dvh*640/448），剩餘寬度左欄約 40%、
+   右欄約 60%（右欄兩列排按鈕、完整名稱不裁切）；欄寬有上下限，
+   窄螢幕（接近 16:9）時畫面等比略縮讓出欄寬，不裁切按鈕文字。 */
 @media (orientation:landscape){
- body.touch-ui #main{flex-direction:row-reverse}
- body.touch-ui #clickRow{flex-direction:row-reverse}
- body.touch-ui #touchBar{flex:none;
-  width:clamp(150px,min(300px,34vw),calc(100% - 100dvh * 640 / 448))}
- body.touch-ui #secondaryRow{grid-template-columns:repeat(3,1fr);
-  max-height:92px;overflow-y:auto;overscroll-behavior:contain}
- body.touch-ui #clickRow button{min-height:52px;font-size:14px}
- body.touch-ui #btnLeftClick{font-size:16px}
- body.touch-ui.kbd-open #touchPad{min-height:64px}
+ body.touch-ui #main{flex-direction:row}
+ body.touch-ui #touchBar{display:contents}
+ body.touch-ui #touchPad{order:1;flex:none;align-self:stretch;
+  width:clamp(112px,calc((100vw - 6px - 100dvh * 640 / 448) * 0.40),190px);
+  margin:6px 0 6px 6px;min-height:0}
+ body.touch-ui #stageWrap{order:2}
+ body.touch-ui #btnColumn{order:3;flex:none;align-self:stretch;
+  width:clamp(150px,calc((100vw - 6px - 100dvh * 640 / 448) * 0.60),220px);
+  padding:6px;background:#14100a;overflow:hidden}
+ body.touch-ui #touchPadStatus{font-size:15px;padding:8px 4px}
+ body.touch-ui #touchPadHint{font-size:12px;padding:8px 4px;line-height:1.5}
+ /* 右欄主點選鍵：左鍵最大顆整列，右鍵/拖曳鎖定一列，精準模式整列 */
+ body.touch-ui #clickRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+ body.touch-ui #clickRow button{min-height:50px;font-size:14px}
+ body.touch-ui #clickRow #btnLeftClick{grid-column:1/-1;min-height:60px;font-size:18px}
+ body.touch-ui #clickRow #btnPrecision{grid-column:1/-1;min-height:44px}
+ /* 右欄次要按鈕：兩列排、完整名稱 */
+ body.touch-ui #secondaryRow{grid-template-columns:repeat(2,minmax(0,1fr));
+  overflow-y:auto;overscroll-behavior:contain}
+ body.touch-ui #secondaryRow button{min-height:44px;font-size:13px;padding:6px 0}
+ /* 虛擬鍵盤（輸入密碼/檔名時）：橫版浮在畫面下方中央，鍵夠大好按，
+    關閉即消失；觸控板與右欄按鈕位置不變 */
+ body.touch-ui.kbd-open #vkbd{position:fixed;left:50%;bottom:6px;
+  transform:translateX(-50%);width:min(600px,94vw);z-index:5;
+  background:#14100a;border:2px solid #c9a227;border-radius:10px;padding:6px}
  body.touch-ui #vkbd button{min-height:42px}
 }
