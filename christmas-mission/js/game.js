@@ -1,5 +1,8 @@
 'use strict';
-/* 《聖誕任務》HTML 重製第三十一輪（r31 五路稽核 1204 項修正整合＋使用者追加漢堡選單；基底第三十輪）
+/* 《聖誕任務》HTML 重製第三十二輪（r32 使用者追加兩邊不要黑邊、真實場景延伸＋500項檢查；基底第三十一輪）
+   r32 追加（非原版）：原版視野 640x480（面板129、場景高351）證據不變；
+   寬螢幕加寬相機視野 VW、窄高螢幕加高 VH，場景真延伸非拉伸非模糊填邊，
+   面板 640 寬置中不變形、兩側場景延伸，UI 畫面 640x480 置中+邊緣色延伸。
    第八輪證據：方向鍵 Up/PageUp=GP dir1(NE)、Right/PageDown=dir3(SE)、
    Down/End=dir5(SW)、Left/Home=dir7(NW)（CountDirPos 0x10066d70、輸入
    0x42d960 優先序，r2 §1.3）；碰撞=altitude AP格（SetOccupy 0x10053d40，
@@ -29,7 +32,51 @@ const D = window.GAME_DATA;
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
 ctx.imageSmoothingEnabled = false;
-const W = 640, H = 480, PANEL_H = 129, VIEW_H = H - PANEL_H;
+const W = 640, H = 480, PANEL_H = 129; // 原版 640x480 視野證據（r32 追加延伸不改原版常數）
+// r32 使用者追加：動態邏輯視野。stage 寬高比>4:3 時 VH=480、VW>640（左右真實
+// 場景延伸）；<4:3 時 VW=640、VH>480（上下延伸）。OX/OY=原版 640x480 UI 置中偏移，
+// VIEW_H=面板上方場景高。等比不拉伸，場景像素 1:1 邏輯單位。
+let VW = 640, VH = 480, OX = 0, OY = 0, VIEW_H = H - PANEL_H;
+function resizeView() {
+  const stage = cv.parentElement;
+  const sw = stage ? stage.clientWidth : 0, sh = stage ? stage.clientHeight : 0;
+  if (!sw || !sh) return;
+  let nw, nh;
+  if (sw / sh >= 4 / 3) { nh = 480; nw = Math.round(480 * sw / sh); }
+  else { nw = 640; nh = Math.round(640 * sh / sw); }
+  const capped = nw > 3840 || nh > 2400; // r32 A-004 極端比例封頂不拉伸
+  nw = Math.max(640, Math.min(3840, nw));
+  nh = Math.max(480, Math.min(2400, nh));
+  if (capped) { // canvas 等比 contain 置中（stage flex 置中），不非等比拉伸
+    const sc = Math.min(sw / nw, sh / nh);
+    cv.style.width = Math.floor(nw * sc) + 'px';
+    cv.style.height = Math.floor(nh * sc) + 'px';
+  } else { cv.style.width = '100%'; cv.style.height = '100%'; }
+  if (nw === VW && nh === VH && cv.width === nw && cv.height === nh) return;
+  VW = nw; VH = nh; OX = Math.round((VW - W) / 2); OY = Math.round((VH - H) / 2);
+  VIEW_H = VH - PANEL_H;
+  cv.width = VW; cv.height = VH;
+  ctx.imageSmoothingEnabled = false; // canvas resize 重置 context 狀態
+}
+if (typeof ResizeObserver !== 'undefined' && cv.parentElement)
+  new ResizeObserver(resizeView).observe(cv.parentElement);
+addEventListener('resize', resizeView);
+addEventListener('orientationchange', resizeView);
+if (window.visualViewport) visualViewport.addEventListener('resize', resizeView);
+resizeView();
+// r32：非遊戲畫面延伸區以原圖邊緣色填滿（640x480 UI 本體置中不裁不變形；
+// 不用 cover 放大背景，避免裝置邊框重複出現；遊戲場景則真實延伸，見 drawGame）
+const SCREEN_EDGE = { menu:'#f9eba9', exit:'#f9eba9', mail:'#695f58',
+  team:'#ffffff', option:'#90a5d0', loading:'#bdd6ef', overwrite:'#111111',
+  help:'#b9c7c2', loadscreen:'#202028', gamemenu:'#111111', quest:'#111111',
+  results:'#f4e396', ending:'#f4e396' };
+function screenCoverBg() {
+  if (VW === W && VH === H) return;
+  const sc = state.screen;
+  if (sc === 'game' || sc === 'shop') return; // 場景本身延伸
+  ctx.fillStyle = SCREEN_EDGE[sc] || '#101018';
+  ctx.fillRect(0, 0, VW, VH);
+}
 // WP 像素座標（第四輪證據：APtoWP(x,y)=(64x+32(y&1),16y)，GameUtl_Ad.dll
 // APtoGP 0x10066050 + GPtoWP 0x10065c70）。CELL=32px 為距離換算基準（推定）。
 const CELL = 32;
@@ -419,14 +466,14 @@ for (let i = 1; i <= 6; i++) {
 }
 cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect();
-  const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+  const x = (e.clientX - r.left) * VW / r.width, y = (e.clientY - r.top) * VH / r.height; // r32 動態視野
   state.click = { x, y, t: performance.now() };
 });
 let hoverPos = null;
 cv.addEventListener('pointermove', e => {
   if (e.pointerType && e.pointerType !== 'mouse') return; // 第二十輪 D 觸控不留 hover
   const r = cv.getBoundingClientRect();
-  hoverPos = { x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height };
+  hoverPos = { x:(e.clientX-r.left)*VW/r.width, y:(e.clientY-r.top)*VH/r.height }; // r32
 });
 cv.addEventListener('pointerup', e => {
   if (e.pointerType && e.pointerType !== 'mouse') hoverPos = null; });
@@ -1613,44 +1660,47 @@ function drawDialog() {
   // 第十五輪 C：原版對話泡泡圖 npc_talk_01/santa_talk_0（Panel/）
   // 第十八輪 D：泡泡左右帽等比、中段延展，避免整圖非等比拉伸變形
   const bub = ui(line.who === 'santa' ? 'santa_talk_0' : 'npc_talk_01');
+  // r32：泡泡寬上限 720 置中，寬螢幕不無限拉長；文字/選項同偏移
+  const bw = Math.min(VW - 80, 720), bx = Math.round((VW - bw) / 2);
+  d._bx = bx; d._bw = bw;
   if (bub.complete && bub.naturalWidth) {
-    const bw = W - 80, bh = 112, sw = bub.naturalWidth, sh = bub.naturalHeight;
+    const bh = 112, sw = bub.naturalWidth, sh = bub.naturalHeight;
     const capS = Math.round(sw * 0.30), capD = Math.round(capS * bh / sh);
-    ctx.drawImage(bub, 0, 0, capS, sh, 40, VIEW_H - 118, capD, bh);
-    ctx.drawImage(bub, capS, 0, sw - capS * 2, sh, 40 + capD, VIEW_H - 118, bw - capD * 2, bh);
-    ctx.drawImage(bub, sw - capS, 0, capS, sh, 40 + bw - capD, VIEW_H - 118, capD, bh);
+    ctx.drawImage(bub, 0, 0, capS, sh, bx, VIEW_H - 118, capD, bh);
+    ctx.drawImage(bub, capS, 0, sw - capS * 2, sh, bx + capD, VIEW_H - 118, bw - capD * 2, bh);
+    ctx.drawImage(bub, sw - capS, 0, capS, sh, bx + bw - capD, VIEW_H - 118, capD, bh);
   }
   ctx.fillStyle = '#4a2c14';
   // 第十三輪 N05/N06：長句縮字寬不溢出框、選項列依文字行數下移不重疊
   let fontPx = 18, lines = 0;
   do { ctx.font = fontPx + 'px "Microsoft JhengHei",sans-serif';
-       lines = countWrap(line.text || '', W - 190); fontPx--; }
+       lines = countWrap(line.text || '', bw - 110); fontPx--; } // r32
   while (lines + (line.answer ? 1 : 0) > 3 && fontPx >= 13); // r29 A-02 同屏 answer 佔一行
-  wrapText(line.text || '', 120, VIEW_H - 82, W - 190, 22);
+  wrapText(line.text || '', bx + 80, VIEW_H - 82, bw - 110, 22); // r32
   const last = d.idx >= d.lines.length - 1;
   // r29 A-02：answer 選項同屏呈現（showQuestion 選項列，Space 選之推進）
   if (line.answer && !(last && d.choice)) {
     // r30 R30-A10：answer 完整呈現（0x439ad0），超寬縮字級不截字
     let ansPx = 16;
     ctx.font = 'bold ' + ansPx + 'px "Microsoft JhengHei",sans-serif';
-    while (ansPx > 9 && ctx.measureText(line.answer).width > W - 240) {
+    while (ansPx > 9 && ctx.measureText(line.answer).width > bw - 160) { // r32
       ansPx--; ctx.font = 'bold ' + ansPx + 'px "Microsoft JhengHei",sans-serif'; }
     const ans = line.answer;
     const ay = VIEW_H - 82 + (lines - 1) * 22 + 28;
     ctx.fillStyle = 'rgba(255,215,106,0.45)';
-    ctx.fillRect(112, ay - 19, W - 224, 24);
-    ctx.fillStyle = '#7a3b00'; ctx.fillText(ans, 120, ay);
+    ctx.fillRect(bx + 72, ay - 19, bw - 144, 24); // r32
+    ctx.fillStyle = '#7a3b00'; ctx.fillText(ans, bx + 80, ay);
   }
   if (last && d.choice) {
     ctx.font = 'bold 17px "Microsoft JhengHei",sans-serif';
     // r24 F-13：optY 依實際行數下移（舊 min 夾死299，2行台詞第二行291
     // 落在選項底色內）；選項間距24，2行時底色300-324/324-348 不壓字
-    const optY = VIEW_H - 82 + (lines - 1) * 22 + 28; d._optY = optY;
+    const optY = VIEW_H - 82 + (lines - 1) * 22 + 28; d._optY = optY; d._lines = lines; // r32 A-068
     d.choice.options.forEach((t, i) => {
       const y = optY + i * 24;
       ctx.fillStyle = i === (d.choiceSel||0) ? 'rgba(255,215,106,0.45)' : 'rgba(255,215,106,0.18)';
-      ctx.fillRect(112, y - 19, W - 224, 24);
-      ctx.fillStyle = '#7a3b00'; ctx.fillText(t, 120, y);
+      ctx.fillRect(bx + 72, y - 19, bw - 144, 24); // r32
+      ctx.fillStyle = '#7a3b00'; ctx.fillText(t, bx + 80, y);
     });
   }
 }
@@ -1835,33 +1885,34 @@ function shopUpdate() {
   if (pressed('Enter') || pressed('Space')) { buy(); bought = true; }
   if (!bought && state.click) { // 第二十輪 D：Enter+click 同幀只買一次
     const c=state.click; state.click=null;
-    if (c.x<90||c.x>W-90||c.y<60||c.y>440) { state.shop=null; state.screen='game'; return; }
-    const i = Math.floor((c.y - 150 + 17) / 34);
+    if (c.x<OX+90||c.x>OX+W-90||c.y<OY+60||c.y>OY+440) { state.shop=null; state.screen='game'; return; } // r32 置中
+    const i = Math.floor((c.y - OY - 150 + 17) / 34); // r32
     if (i >= 0 && i < s.goods.length) { s.sel = i; buy(); bought = true; }
   } else if (bought) state.click = null;
   if (!bought && pressed('Escape')) { state.shop = null; state.screen = 'game'; }
 }
 function drawShop() {
   drawGame(false); // 不透出 HUD/對話（C091）；商店版面仍近似（C053 部分）
-  ctx.fillStyle = 'rgba(0,0,40,0.92)'; ctx.fillRect(90, 60, W - 180, 380);
-  ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3; ctx.strokeRect(90, 60, W - 180, 380);
+  // r32：商店框 460x380 置中不變形，兩側場景延伸
+  ctx.fillStyle = 'rgba(0,0,40,0.92)'; ctx.fillRect(OX + 90, OY + 60, W - 180, 380);
+  ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 3; ctx.strokeRect(OX + 90, OY + 60, W - 180, 380);
   ctx.fillStyle = '#fff'; ctx.font = 'bold 22px "Microsoft JhengHei",sans-serif';
-  ctx.fillText('你需要買甚麼東西呢？', 120, 105);
+  ctx.fillText('你需要買甚麼東西呢？', OX + 120, OY + 105);
   ctx.font = '18px "Microsoft JhengHei",sans-serif';
-  ctx.fillText('金幣 ' + state.money, 460, 105);
+  ctx.fillText('金幣 ' + state.money, OX + 460, OY + 105);
   state.shop.goods.forEach((it, i) => {
-    const y = 150 + i * 34;
-    if (y > 410) return;
+    const y = OY + 150 + i * 34; // r32
+    if (y > OY + 410) return;
     // 第十三輪 S03：原版清單格式 %d.%s%3d（0x485cb4），無圖示/已持有/元/▶
     ctx.fillStyle = i === state.shop.sel ? '#ffd76a' : '#fff';
-    ctx.fillText((i + 1) + '.' + it.name, 150, y);
-    ctx.fillText(String(it.price).padStart(3, ' '), 440, y);
+    ctx.fillText((i + 1) + '.' + it.name, OX + 150, y); // r32
+    ctx.fillText(String(it.price).padStart(3, ' '), OX + 440, y); // r32
   });
   ctx.fillStyle = '#ffd76a'; ctx.font = '15px "Microsoft JhengHei",sans-serif';
-  ctx.fillText('Enter 購買（金幣須大於價格）　Esc／B 離開', 140, 430);
+  ctx.fillText('Enter 購買（金幣須大於價格）　Esc／B 離開', OX + 140, OY + 430); // r32
   if (state.messageT > 0) { ctx.font='bold 18px "Microsoft JhengHei",sans-serif';
     ctx.textAlign='center'; // 第二十輪 D：置中繪製防右溢出
-    textStroke(state.message, 320, 455, '#ffe9a8'); ctx.textAlign='left'; }
+    textStroke(state.message, OX + 320, OY + 455, '#ffe9a8'); ctx.textAlign='left'; } // r32
 }
 
 // ---------- 拉霸場景呈現（第十七輪 B：原版無子畫面，三輪 _cacino-01/02/03
@@ -2157,9 +2208,12 @@ function updateGame(dt) {
       else if (pressed('ArrowLeft') || pressed('ArrowRight')) { /* r25 Q-28 左右不取消 */ }
       else if (state.click) {
         const c=state.click; state.click=null;
+        // r32 A-068：以目前視野重算泡泡幾何，resize 後第一幀不誤判
+        const _bw = Math.min(VW - 80, 720), _bx = Math.round((VW - _bw) / 2);
+        const _optY = VIEW_H - 82 + ((d._lines || 1) - 1) * 22 + 28;
         d.choice.options.forEach((t,i)=>{
-          const y=(d._optY||VIEW_H-52)+i*24; // r24 F-13 與繪製間距同步
-          if(c.x>=112&&c.x<=W-112&&c.y>=y-19&&c.y<=y+5) pick=i;
+          const y=_optY+i*24; // r24 F-13 與繪製間距同步
+          if(c.x>=_bx+72&&c.x<=_bx+_bw-72&&c.y>=y-19&&c.y<=y+5) pick=i; // r32
         });
       }
       if (pick >= 0) {
@@ -2202,13 +2256,14 @@ function updateGame(dt) {
       return gx >= x1 && gx <= x2 && gy >= y1 && gy <= y2; })();
   if (state.click) { // 面板 q 按鈕 133,VIEW_H+71 46x47（C070）
     const c=state.click; state.click=null;
-    if (c.x>=133&&c.x<=179&&c.y>=VIEW_H+71&&c.y<=VIEW_H+118) {
+    if (c.x>=OX+133&&c.x<=OX+179&&c.y>=VIEW_H+71&&c.y<=VIEW_H+118) { // r32 面板置中
       state.qLit=false; state.screen='quest'; return; // r28 F-17
     }
     // 第十一輪追加：點箱子開啟（範圍內），與 Space 輔助同路徑（推定明標）
     // 第二十一輪 B-13：點中箱取最近點擊件，本身在 assist 範圍即可開
     // r25 B D-34：點箱限定遊戲視窗內（c.y<VIEW_H），點面板/HUD 不開箱
-    const clickBox = c.y < VIEW_H ? state.boxes.filter(b => !b.used &&
+    // r32：面板兩側延伸場景可點箱，面板本體（OX..OX+640, VIEW_H..VH）不點
+    const clickBox = (c.y < VIEW_H || c.x < OX || c.x > OX + W) ? state.boxes.filter(b => !b.used &&
       Math.abs(b.x - state.cam.x - c.x) < 60 && Math.abs(b.y - state.cam.y - 30 - c.y) < 60)
       .sort((a,b)=>Math.hypot(a.x-state.cam.x-c.x,a.y-state.cam.y-30-c.y)-
                    Math.hypot(b.x-state.cam.x-c.x,b.y-state.cam.y-30-c.y))[0] : null;
@@ -3109,9 +3164,11 @@ function drawGame(showUi=true) {
   const [ppx, ppy] = placeToPixel(p.x, p.y);
   // 第十三輪接縫細線（使用者手機回報）：相機取整，靜態磚/物件目的座標
   // 全整數，避免手機 GPU 小數座標邊緣 AA 透出黑底格線（work/r13/seam_fix.md）
-  state.cam.x = Math.round(ppx - W / 2);
+  // r32 追加延伸：相機以 VW/VIEW_H 置中玩家，看到更多真實地圖；
+  // 場景畫滿 VH（面板兩側亦場景延伸，面板本體蓋中央）
+  state.cam.x = Math.round(ppx - VW / 2);
   state.cam.y = Math.round(ppy - VIEW_H / 2);
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, VIEW_H);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH);
   const atlas = img('image/map/' + state.mapCode + '.webp'); // r23 map 轉 WebP、r24 有損 q76（alpha 不變，r29 E-01；_mini 仍 .jpg）
   if (atlas.complete && atlas.naturalWidth && m.layers) {
     // SFG 組0-3 全圖層（第四輪）；AP->WP=(64x+32(y&1),16y)
@@ -3121,18 +3178,18 @@ function drawGame(showUi=true) {
         if (ay === -1) { // GP 直接座標單筆
           const def = m.defs[row[2][0]];
           if (def && def.rect &&
-              row[1] + def.rect[2] >= state.cam.x && row[1] - def.rect[2] <= state.cam.x + W &&
-              row[3] + def.rect[3] >= state.cam.y && row[3] - def.rect[3] <= state.cam.y + VIEW_H) // 第二十一輪 B-14 剔除
+              row[1] + def.rect[2] >= state.cam.x && row[1] - def.rect[2] <= state.cam.x + VW && // r32
+              row[3] + def.rect[3] >= state.cam.y && row[3] - def.rect[3] <= state.cam.y + VH) // 第二十一輪 B-14 剔除 r32 底延伸至 VH
             ctx.drawImage(atlas, def.rect[0], def.rect[1], def.rect[2], def.rect[3],
                           row[1] - state.cam.x - def.ax, row[3] - state.cam.y - def.ay,
                           def.rect[2], def.rect[3]);
           return;
         }
         const py = 16 * ay;
-        if (py < state.cam.y - 320 || py > state.cam.y + VIEW_H + 160) return; // 第二十輪 B margin涵蓋maxAy113
+        if (py < state.cam.y - 320 || py > state.cam.y + VH + 160) return; // 第二十輪 B margin涵蓋maxAy113 r32
         const x0 = row[1], cells = row[2], off = (ay & 1) * 32;
         const c0 = Math.max(0, Math.floor((state.cam.x - 192 - off) / 64) - x0);
-        const c1 = Math.min(cells.length, Math.ceil((state.cam.x + W + 192 - off) / 64) - x0 + 1);
+        const c1 = Math.min(cells.length, Math.ceil((state.cam.x + VW + 192 - off) / 64) - x0 + 1); // r32
         for (let c = c0; c < c1; c++) {
           const px = 64 * (x0 + c) + off;
           const def = m.defs[cells[c]];
@@ -3260,8 +3317,8 @@ function drawGame(showUi=true) {
     const openedC = usedBoxObjs.has(d.idx) && def.rect1;
     const rrC = openedC ? def.rect1 : def.rect;
     const ox = d.px - (openedC ? def.ax1 : def.ax), oy = d.py - (openedC ? def.ay1 : def.ay);
-    if (ox + rrC[2] + 160 < state.cam.x || ox - 160 > state.cam.x + W ||
-        oy + rrC[3] + 160 < state.cam.y || oy - 160 > state.cam.y + VIEW_H) return; // 第二十輪 B 鏡像/anim幀剔除放寬
+    if (ox + rrC[2] + 160 < state.cam.x || ox - 160 > state.cam.x + VW ||
+        oy + rrC[3] + 160 < state.cam.y || oy - 160 > state.cam.y + VH) return; // 第二十輪 B 鏡像/anim幀剔除放寬 r32
     drawObj(d, null);
   });
   // AP 格索引供 cover 掃描（窗 apx±3、apy+1..+15）
@@ -3383,8 +3440,8 @@ function drawGame(showUi=true) {
   drawList.sort((a, b) => a.apy - b.apy || a.apx - b.apx);
   drawList.forEach(d => {
     const sx = Math.round(d.px - state.cam.x), sy = Math.round(d.py - state.cam.y); // 第二十輪 B dest取整防抖動
-    if (d.kind !== 'player' && (sx < -160 || sx > W + 160 ||
-        sy < -200 || sy > VIEW_H + 160)) { // 第二十一輪 B-15 視窗剔除
+    if (d.kind !== 'player' && (sx < -170 || sx > VW + 170 ||
+        sy < -210 || sy > VH + 170)) { // 第二十一輪 B-15 視窗剔除 r32 A-030 邊距170
       // r26 A-035：剔除期間同狀態 action 變更仍重置 seqElapsed
       if (d.kind === 'ent') { const a2 = entActionOf(d.e);
         if (d.e._lastAction !== a2) { d.e._lastAction = a2; d.e.seqElapsed = 0; } }
@@ -3502,7 +3559,7 @@ function drawGame(showUi=true) {
     if (hi.complete && hi.naturalWidth) {
       const rise = (2.5 - state.hintFx.t) * 12;
       ctx.save(); ctx.globalAlpha = Math.min(1, state.hintFx.t);
-      ctx.drawImage(hi, W/2 - hi.naturalWidth/2, VIEW_H/2 - 90 - rise);
+      ctx.drawImage(hi, VW/2 - hi.naturalWidth/2, VIEW_H/2 - 90 - rise); // r32
       ctx.restore();
     }
   }
@@ -3510,14 +3567,14 @@ function drawGame(showUi=true) {
     // toast 為追加提示（C085 部分）：縮小並只在遊戲畫面（C068）
     let toastPx = 16; // 第二十輪 D 長訊息縮字不溢出框
     ctx.font = toastPx + 'px "Microsoft JhengHei",sans-serif';
-    while (ctx.measureText(state.message).width > 596 && toastPx > 11) {
+    while (ctx.measureText(state.message).width > Math.min(596, VW - 44) && toastPx > 11) { // r32
       toastPx--; ctx.font = toastPx + 'px "Microsoft JhengHei",sans-serif'; }
-    const tw=Math.min(624,ctx.measureText(state.message).width+28);
+    const tw=Math.min(624, VW - 16, ctx.measureText(state.message).width+28); // r32
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect((W-tw)/2, VIEW_H-40, tw, 30);
+    ctx.fillRect((VW-tw)/2, VIEW_H-40, tw, 30);
     ctx.textAlign='center';
     ctx.fillStyle = '#ffe9a8'; // r25 C-08 toast 已有底框，純 fill 不描邊
-    ctx.fillText(state.message, W/2, VIEW_H-19);
+    ctx.fillText(state.message, VW/2, VIEW_H-19);
     ctx.textAlign='left';
   }
 }
@@ -3532,35 +3589,41 @@ function drawHud() {
   // 有 r31 使用者追加漢堡鈕，圖示/數字右移 44px 避讓（追加優先明標），
   // _money strip 320x47=10幀、取首幀 32x47
   const _mi = img('image/object/_money.webp');
+  // r32：漢堡鈕 46 CSS px，邏輯偏移依顯示縮放換算，手機不遮金錢/禮物 HUD
+  const hudOff = Math.max(44, Math.ceil(54 * VW / Math.max(1, cv.clientWidth || VW)));
   if (_mi.complete && _mi.naturalWidth)
-    ctx.drawImage(_mi, 0, 0, 32, 47, 44, 0, 32, 47);
-  textStroke(moneyText(state.money), 80, 30, '#ffd76a');
-  textStroke('禮物 ' + state.presents, 44, 68);
+    ctx.drawImage(_mi, 0, 0, 32, 47, hudOff, 0, 32, 47);
+  textStroke(moneyText(state.money), hudOff + 36, 30, '#ffd76a');
+  textStroke('禮物 ' + state.presents, hudOff, 68);
   const sockText = '襪子 ' + state.socksDone + '/' + state.socksTotal;
-  textStroke(sockText, W - 14 - ctx.measureText(sockText).width, 26);
+  textStroke(sockText, VW - 14 - ctx.measureText(sockText).width, 26); // r32 右緣
   // 第十八輪 D：移除 HUD 重複鑰匙圖×N（MainPanel 已有鑰匙圖，無數量字證據）
   ctx.textAlign = 'center';
+  // r32 A-045：橫版 touch centerBar 頂中央 pill 不遮秒數，秒數下移避讓
+  const timerY = (document.body.classList.contains('touch') &&
+    cv.clientWidth > cv.clientHeight)
+    ? Math.max(26, Math.ceil(56 * VH / Math.max(1, cv.clientHeight))) : 26;
   if (state.disguise)
-    textStroke(Math.ceil(state.disguiseT) + ' 秒', W/2, 26, '#aee2ff');
+    textStroke(Math.ceil(state.disguiseT) + ' 秒', VW/2, timerY, '#aee2ff'); // r32
   else if (state.equipped)
-    textStroke(Math.ceil(state.equipT) + ' 秒', W/2, 26, '#ffd76a');
+    textStroke(Math.ceil(state.equipT) + ' 秒', VW/2, timerY, '#ffd76a'); // r32
   ctx.textAlign = 'left';
   // 躡腳不加非原版文字（C084）
 }
 function drawPanel() {
-  drawImg(ui('panel-back'), 0, VIEW_H, W, PANEL_H);
+  drawImg(ui('panel-back'), OX, VIEW_H, W, PANEL_H); // r32 面板640寬置中不變形，兩側場景延伸
   // 生命條：起點(174,33) 213x32，水平位移裁切（已證實）
   const blood = ui('panel-blood');
   if (blood.complete && blood.naturalWidth) {
     const off = Math.round(213 * (1 - Math.max(0, Math.min(100, state.hp)) / 100)); // 第十八輪 D 整數裁切
-    if (off < 213) ctx.drawImage(blood, off, 0, 213 - off, 32, 174 + off, VIEW_H + 33, 213 - off, 32);
+    if (off < 213) ctx.drawImage(blood, off, 0, 213 - off, 32, OX + 174 + off, VIEW_H + 33, 213 - off, 32); // r32
   }
   // 不疊生命/金幣非原版文字壓血條（C075）
   // 第十七輪 C：六格 rect 原版表（0x410b70）30x30、圖示原尺寸置中（0x410320）、
   // 數量 "%2d" 同名總數（面板+裝備+背包，0x4039a0），空格不畫不顯示0
   const slotRect = [[242,87],[289,76],[335,87],[381,75],[427,62],[467,87]];
   for (let i = 0; i < 6; i++) {
-    const [rx, ry] = [slotRect[i][0], VIEW_H + slotRect[i][1]];
+    const [rx, ry] = [OX + slotRect[i][0], VIEW_H + slotRect[i][1]]; // r32
     const id = state.slots[i];
     if (id && ITEM_INFO[id]) {
       const c = iconImg(iconPath(ITEM_INFO[id].icon));
@@ -3578,34 +3641,34 @@ function drawPanel() {
     }
   }
   // MainPanel.mrf：q 133,71 46x47（hover Q0002）、鑰匙 36,62、七指示燈暗態
-  const qHover = hoverPos && hoverPos.x>=133&&hoverPos.x<=179&&
+  const qHover = hoverPos && hoverPos.x>=OX+133&&hoverPos.x<=OX+179&& // r32
                  hoverPos.y>=VIEW_H+71&&hoverPos.y<=VIEW_H+118;
   drawImg(ui(state.qLit ? 'panel-santa' : qHover ? 'panel-Q0002' : 'panel-Q0001'), // 第十八輪 D Q點亮=接任務旗標
-          133, VIEW_H+71, 46, 47); // 第十七輪 C Q 狀態圖 [Q0001,santa,Q0001]
-  drawImg(ui(state.keyCount>0?'panel-key':'panel-keyb'), 36, VIEW_H+62, 28, 42);
+          OX + 133, VIEW_H+71, 46, 47); // 第十七輪 C Q 狀態圖 [Q0001,santa,Q0001] r32
+  drawImg(ui(state.keyCount>0?'panel-key':'panel-keyb'), OX + 36, VIEW_H+62, 28, 42); // r32
   // 第十六輪 D：七指示燈=鑰匙門進度（0x4100c0）：opened 亮、total 內暗、超額隱藏
   const keyDoors = state.doors.filter(d=>d.keyDoor);
   const keyOpened = keyDoors.filter(d=>d.opened).length;
   [[14,77],[18,63],[30,51],[44,47],[60,52],[71,63],[75,78]].forEach((pt,i)=>{
     if (i >= keyDoors.length) return;
-    drawImg(ui(i < keyOpened ? 'panel-light0'+(i+1) : 'panel-0'+(i+1)), pt[0], VIEW_H+pt[1]);
+    drawImg(ui(i < keyOpened ? 'panel-light0'+(i+1) : 'panel-0'+(i+1)), OX + pt[0], VIEW_H+pt[1]); // r32
   });
   // 小地圖 mapbox + mini 圖 + 玩家點（C079，落點依面板右圓量測推定）
   const mini=img('image/map/'+state.mapCode+'_mini.jpg');
   ctx.save();
-  ctx.beginPath(); ctx.arc(586,VIEW_H+71,42,0,Math.PI*2); ctx.clip();
+  ctx.beginPath(); ctx.arc(OX + 586,VIEW_H+71,42,0,Math.PI*2); ctx.clip(); // r32
   if (mini.complete&&mini.naturalWidth)
-    ctx.drawImage(mini,544,VIEW_H+29,85,86);
+    ctx.drawImage(mini,OX + 544,VIEW_H+29,85,86); // r32
   const b=state.map.bounds;
   if (b) {
-    const mx=544+85*(state.player.x-b[0])/Math.max(1,b[2]-b[0]);
+    const mx=OX + 544+85*(state.player.x-b[0])/Math.max(1,b[2]-b[0]); // r32
     const my=VIEW_H+29+86*(state.player.y-b[1])/Math.max(1,b[3]-b[1]);
     ctx.fillStyle='#ff3b30'; ctx.beginPath();
-    ctx.arc(Math.max(548,Math.min(624,mx)),Math.max(VIEW_H+33,Math.min(VIEW_H+109,my)),4,0,Math.PI*2);
+    ctx.arc(Math.max(OX + 548,Math.min(OX + 624,mx)),Math.max(VIEW_H+33,Math.min(VIEW_H+109,my)),4,0,Math.PI*2); // r32
     ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
   }
   ctx.restore();
-  drawImg(ui('mapbox'), 544, VIEW_H+28, 85, 86);
+  drawImg(ui('mapbox'), OX + 544, VIEW_H+28, 85, 86); // r32
 }
 
 // ---------- 結算 / 存檔 ----------
@@ -3673,9 +3736,13 @@ function saveGame(slot) {
   // 存檔當下在選單畫面，先重繪遊戲一幀再裁切（推定近似原版時機）
   let preview = null;
   try {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); // r32 存檔畫面 translate 中先還原
     drawGame(false);
     const pc = document.createElement('canvas'); pc.width = 84; pc.height = 63;
-    pc.getContext('2d').drawImage(cv, 160, 120, 320, 240, 0, 0, 84, 63);
+    // r32 中央 320x240 裁切（原版 rect(160,120)-(480,360) 於延伸視野取中央）
+    pc.getContext('2d').drawImage(cv, Math.round((VW - 320) / 2),
+      Math.round((VH - 240) / 2), 320, 240, 0, 0, 84, 63); // r32 A-103 原版 rect 取景
+    ctx.restore();
     preview = pc.toDataURL('image/jpeg', 0.8);
   } catch (e) { preview = null; }
   const data = { mapCode: state.mapCode, hp: state.hp, money: state.money,
@@ -4075,7 +4142,9 @@ function frame(now) {
     else if (!paused && stateMusic.audio.paused)
       stateMusic.audio.play().catch(()=>{});
   }
-  ctx.clearRect(0, 0, W, H);
+  resizeView(); // r32 stage 尺寸變化（旋轉/分割/觸控列）即時跟隨
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // r32 A-079：不 clearRect——各畫面皆全幅繪製，切畫面幀保留上一幀不黑閃
   // 第二十輪 D：說明鈕/H 在 shop/option/loading/results/team/exit/mail 等畫面可用
   if (!['game','menu','gamemenu','quest','help','loadscreen','ending']
         .includes(state.screen) && !state.renderTest && pressed('KeyH')) { // D-05 測試中 H 不跳出
@@ -4094,6 +4163,15 @@ function frame(now) {
         : STICK_ARROW[stickDir]);
       stickNextRepeat = performance.now() + 130;
     }
+  }
+  // r32：非遊戲/商店畫面邊緣色填延伸區、640x480 UI 置中；點擊座標同步偏移
+  screenCoverBg();
+  const _uiScreen = !['game', 'shop'].includes(state.screen);
+  if (_uiScreen && (OX || OY)) {
+    if (state.click && !state.click._r32off) {
+      state.click = { ...state.click, x: state.click.x - OX, y: state.click.y - OY, _r32off: true };
+    }
+    ctx.translate(OX, OY);
   }
   switch (state.screen) {
     case 'menu':
@@ -4296,6 +4374,12 @@ function frame(now) {
       }
       break;
     case 'game':
+      // r32 A-070：update 前以目前 VW/VIEW_H 重算 cam，resize 後點箱不偏移
+      if (state.map && state.player) {
+        const [_px, _py] = placeToPixel(state.player.x, state.player.y);
+        state.cam.x = Math.round(_px - VW / 2);
+        state.cam.y = Math.round(_py - VIEW_H / 2);
+      }
       if (!state.cheatOpen) updateGame(dt); // r31 追加漢堡選單開啟時凍結遊戲
       else { pressedQueue.length = 0; state.click = null; }
       if (state.screen === 'game' || state.screen === 'shop') drawGame(state.screen==='game');
@@ -4399,6 +4483,7 @@ function frame(now) {
       break;
     }
   }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); // r32 還原 UI 置中 translate
   // r25 B R-24/R-25：本幀畫面/對話切換且 Enter/Space 仍按住，
   // 武裝確認閘門，須放開才接受下一次（長按不跨畫面連鎖）
   if (state.screen !== _prevScreen || state.dialog !== _prevDialog)
@@ -4480,4 +4565,4 @@ function cheatJump(code) {
   sync();
 })();
 // 測試用掛鉤（不影響遊玩）
-window.__xmas = { state, loadMap, frontObj, giveItem, useSlot, talkTo, newGame, finishMap, blocked, wpToAP, inputVector, qs, progressCode, endDialog, reloadAfterDeath, saveCheckpoint, resolveAttack, babyCall, lureFlightPos, projectileHit, settleMonsterHit, moneyText, cheatJump, ITEM_INFO }; // r31 測試掛鉤
+window.__xmas = { state, loadMap, resizeView, getView: () => ({ VW, VH, OX, OY, VIEW_H }), frontObj, giveItem, useSlot, talkTo, newGame, finishMap, blocked, wpToAP, inputVector, qs, progressCode, endDialog, reloadAfterDeath, saveCheckpoint, resolveAttack, babyCall, lureFlightPos, projectileHit, settleMonsterHit, moneyText, cheatJump, ITEM_INFO }; // r31 測試掛鉤
