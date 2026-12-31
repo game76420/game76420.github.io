@@ -797,10 +797,10 @@
                 歡迎來到我的遊戲世界！這裡有各種有趣的遊戲，讓您在忙碌之餘放鬆心情。
             </p>
             <div class="game-filter" role="tablist" aria-label="遊戲分類">
-                <button class="game-filter-btn active" data-filter="all">全部（43）</button>
+                <button class="game-filter-btn active" data-filter="all">全部（44）</button>
                 <button class="game-filter-btn" data-filter="action">動作冒險（8）</button>
                 <button class="game-filter-btn" data-filter="versus">對戰競技（10）</button>
-                <button class="game-filter-btn" data-filter="puzzle">益智解謎（8）</button>
+                <button class="game-filter-btn" data-filter="puzzle">益智解謎（9）</button>
                 <button class="game-filter-btn" data-filter="cards">棋牌博弈（5）</button>
                 <button class="game-filter-btn" data-filter="casual">休閒小品（12）</button>
             </div>
@@ -812,6 +812,14 @@
             .game-card.game-hidden{display:none}
             </style>
             <div class="games-grid">
+                <div class="game-card" data-category="puzzle" onclick="openSanguoDos()">
+                    <img src="icon/sanguo-dos.jpg" alt="三國演義 DOS 網頁版" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
+                    <h3>三國演義 DOS 網頁版</h3>
+                    <p>智冠經典策略遊戲 HTML5 反編譯重製，選君主治理 42 郡、內政外交謀略、戰場單挑攻城，繁體中文，手機橫豎版都能玩！</p>
+                    <button class="game-btn">
+                        <i class="fas fa-play"></i> 開始遊戲
+                    </button>
+                </div>
                 <div class="game-card" data-category="action" onclick="openPapaLouie()">
                     <img src="icon/papa-louie.jpg" alt="老爹披薩店歷險記" style="width:100%;height:150px;object-fit:cover;border-radius:8px 8px 0 0;">
                     <h3>老爹披薩店歷險記</h3>
@@ -1467,6 +1475,10 @@
         // 雪克星球2遊戲
         function openShake2() {
             window.open("shake2-html/index.html", "_blank");
+        }
+        // 三國演義 DOS 網頁版
+        function openSanguoDos() {
+            window.open("sanguo-dos/index.html", "_blank");
         }
         // 老爹披薩店歷險記遊戲
         function openPapaLouie() {
