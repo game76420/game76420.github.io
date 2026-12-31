@@ -422,13 +422,17 @@
     return startMusicInternal(p.index, p.apartment, p.segment);
   }
 
-  /* ---------- 開關（D024 靜音續播） ---------- */
+  /* ---------- 開關（D024 靜音續播） ----------
+     第二十輪（使用者指示「音效開關收到漢堡按鈕」）：畫面外獨立音效鈕
+     移除，開關改在漢堡選單內（#btn-sound-menu，與生命無限/無敵並列）。
+     狀態行為不變：預設開啟、不持久化，重開回復開啟。 */
   function syncSoundButton() {
-    var btn = document.getElementById('btn-sound');
+    var btn = document.getElementById('btn-sound-menu');
     if (!btn) return;
-    btn.textContent = enabled ? '音效：開' : '音效：關';
     btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-    btn.classList.toggle('is-off', !enabled);
+    btn.classList.toggle('is-on', enabled);
+    var state = btn.querySelector('.cheat-state');
+    if (state) state.textContent = enabled ? '開' : '關';
   }
 
   function setEnabled(on) {
@@ -501,12 +505,14 @@
   }
 
   function wireSoundButton() {
-    var btn = document.getElementById('btn-sound');
+    var btn = document.getElementById('btn-sound-menu');
     if (!btn || btn.dataset.plSoundWired) return;
     btn.dataset.plSoundWired = '1';
-    btn.addEventListener('click', function () {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
       init();
-      setEnabled(!enabled);
+      setEnabled(!enabled); // 音樂/FX/串流音量即時生效（D024 靜音續播）
+      btn.blur();
     });
     syncSoundButton();
   }
@@ -531,6 +537,7 @@
     pauseMusic: pauseMusic,
     resumeMusic: resumeMusic,
     setEnabled: setEnabled,
+    syncSoundButton: syncSoundButton,
     getState: function () {
       return {
         enabled: enabled, inited: inited,

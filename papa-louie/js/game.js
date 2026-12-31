@@ -2834,15 +2834,15 @@
      資訊逐項保留——血量（healthbar 1285 幀=health+1）、胡椒數、金幣數、
      披薩盒計數（原 pizzatally 抱著/總數）、Boss 血量（1452 幀=health+1）、
      獎勵彈窗（原 challenge：第X-X關＋3 顆老爹金幣狀態）。logo 依規格
-     移除（明標）。半透明條在畫面上緣，音效鈕在左上角、血量右移避開；
-     橫版暫停鈕在右上、計數左移避開（CSS body.playing 亦下移暫停鈕）。 */
+     移除（明標）。半透明條在畫面上緣；第二十輪音效開關收進漢堡
+     選單，畫面外只剩漢堡鈕，HUD 版面不變。 */
   function drawHUD() {
     var L = G.level, c = G.char;
     ctx.save();
     ctx.fillStyle = "rgba(24,12,4,0.55)"; ctx.fillRect(0, 0, GW, 34);
     ctx.fillStyle = "rgba(255,214,100,0.35)"; ctx.fillRect(0, 34, GW, 1.5);
     ctx.restore();
-    // 右側預留音效鈕欄（D11-067~069/103），計數不重疊至 points9999
+    // 計數版面（D11-067~069/103），計數不重疊至 points9999
     drawSpriteScaled(sym("healthbar", 1285), c.health + 1, 0, 7, 0.6, 0.6);
     if (G.boss) {
       drawText("中士", 92, 17, 11, "#ffb3a0", "left");
@@ -3582,6 +3582,8 @@
     if (!btn || !menu || !backdrop) return;
     function setOpen(open) {
       G.cheatMenu.open = open;
+      // 第二十輪：開啟選單時同步音效開關列顯示（狀態以 PL_AUDIO 為準）
+      if (open && window.PL_AUDIO && PL_AUDIO.syncSoundButton) PL_AUDIO.syncSoundButton();
       menu.hidden = !open; backdrop.hidden = !open;
       btn.setAttribute("aria-expanded", open ? "true" : "false");
       PL_INPUT.clearEdges(); G.anyKeyBuf = [];
@@ -3598,7 +3600,8 @@
     document.addEventListener("keydown", function (e) {
       if (G.cheatMenu.open && e.key === "Escape") { e.preventDefault(); setOpen(false); }
     }, true);
-    Array.prototype.forEach.call(menu.querySelectorAll(".cheat-toggle"), function (t) {
+    // 只接生命無限/無敵（data-cheat）；音效列由 audio.js 接線（第二十輪）
+    Array.prototype.forEach.call(menu.querySelectorAll(".cheat-toggle[data-cheat]"), function (t) {
       t.addEventListener("click", function (e) {
         e.preventDefault(); e.stopPropagation();
         var k = t.getAttribute("data-cheat");

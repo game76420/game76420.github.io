@@ -275,27 +275,9 @@ body.has-touch #touch-controls { display: flex; }
   to { transform: scale(1.08); box-shadow: 0 0 18px 4px rgba(255, 190, 40, .75); }
 }
 
-/* ---------- 音效開關：小按鈕疊右上角（原版 475,45 等效位置） ---------- */
-#btn-sound {
-  position: fixed;
-  top: calc(6px + env(safe-area-inset-top));
-  right: calc(6px + env(safe-area-inset-right));
-  z-index: 12;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  color: #fff3d6;
-  background: rgba(40, 24, 14, .55);
-  border: 1px solid rgba(255, 217, 138, .45);
-  border-radius: 999px;
-  padding: 3px 10px;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-#btn-sound.is-off { opacity: .55; }
-/* 遊玩時下移避開 HUD 上緣條（血量/計數） */
-body.playing #btn-sound { top: calc(40px + env(safe-area-inset-top)); }
+/* 第二十輪（使用者指示「音效開關收到漢堡按鈕」）：畫面外獨立音效鈕
+   已移除，音效開關在漢堡選單內（.cheat-toggle 列，見下方選單樣式）；
+   畫面外只剩漢堡按鈕。 */
 
 /* ---------- 手機豎版：主畫面滿寬貼頂，觸控鈕在下方大按鈕區、無捲軸 ---------- */
 @media (orientation: portrait) {
@@ -363,7 +345,7 @@ body.playing #btn-sound { top: calc(40px + env(safe-area-inset-top)); }
     bottom: calc(10px + env(safe-area-inset-bottom));
   }
   .tc-pause {
-    top: calc(96px + env(safe-area-inset-top)); /* 避開音效鈕不重疊（D12-089） */
+    top: calc(8px + env(safe-area-inset-top)); /* 第二十輪音效鈕收進漢堡後回右上角延伸區 */
     right: calc(8px + env(safe-area-inset-right));
     width: 44px;
     height: 44px;
@@ -383,27 +365,22 @@ body.playing #stage { aspect-ratio: 416 / 288; }
   body.playing #stage-wrap { width: 100vw; }
 }
 @media (orientation: landscape) {
-  body.playing .tc-pause { top: calc(96px + env(safe-area-inset-top)); }
+  body.playing .tc-pause { top: calc(8px + env(safe-area-inset-top)); }
 }
 
 /* 第十一輪：豎版 safe-area（D11-105） */
 @media (orientation: portrait) {
   #app { padding-top: env(safe-area-inset-top); }
-  .tc-pause, #btn-sound { min-width: 44px; min-height: 44px; } /* 死選擇器修正（D12-084） */
-  /* 豎版遊玩音效鈕半透明縮小不遮告示/金幣（D12-090） */
-  body.playing #btn-sound { opacity: .8; font-size: 11px; padding: 2px 7px;
-    top: calc(env(safe-area-inset-top) + 100vw * 0.6923 + 8px); left: 6px; right: auto; } /* 移出舞台不遮告示（D12-090）；safe-area 修正（D13-133） */
+  .tc-pause { min-width: 44px; min-height: 44px; } /* 死選擇器修正（D12-084） */
 }
 /* 矮橫版觸控鈕縮小半透明，圓形搖桿排列不變（死選擇器修正 D12-085） */
 @media (orientation: landscape) and (max-height: 500px) {
   #touch-controls .tc-btn { opacity: 0.82; }
   #tc-joy { width: 104px; height: 104px; }
-  #btn-sound { min-height: 44px; } /* 橫版 hit區44（D12-088） */
 }
-/* 第十三輪 D13-130：1024x768 等高橫版觸控（pointer:coarse）音效鈕 hit區44、
+/* 第十三輪 D13-130：1024x768 等高橫版觸控（pointer:coarse）
    暫停鈕移至右側中段避開舞台右上 HUD/內容；圓形搖桿排列不變 */
 @media (orientation: landscape) and (pointer: coarse) and (min-height: 501px) {
-  #btn-sound { min-width: 44px; min-height: 44px; }
   .tc-pause, body.playing .tc-pause {
     top: calc(50% + env(safe-area-inset-top));
     right: calc(8px + env(safe-area-inset-right));
@@ -413,9 +390,11 @@ body.playing #stage { aspect-ratio: 416 / 288; }
 
 /* ---------- 第十八輪指定追加：漢堡選單（生命無限/無敵/跳關） ----------
    第十九輪（使用者回報「漢堡按鈕不要放進遊戲視窗」）：按鈕移出遊戲
-   視窗、與音效鈕同層 fixed——橫版/桌機在左側場景延伸區（舞台兩側
-   保證至少 52px 延伸區，見下）、豎版在舞台下方控制區左側（音效鈕
-   右移並列）；不遮遊戲畫面與 HUD 血條。選單開啟置中、可捲動。 */
+   視窗 fixed——橫版/桌機在左側場景延伸區（舞台兩側保證至少 52px
+   延伸區，見下）、豎版在舞台下方控制區左側；不遮遊戲畫面與 HUD
+   血條。選單開啟置中、可捲動。
+   第二十輪：音效開關收進本選單（#btn-sound-menu 列），畫面外獨立
+   音效鈕移除，畫面外只剩漢堡按鈕。 */
 #btn-menu {
   position: fixed; z-index: 30;
   left: calc(6px + env(safe-area-inset-left));
@@ -486,7 +465,7 @@ body.playing #stage { aspect-ratio: 416 / 288; }
   }
 }
 @media (orientation: portrait) {
-  /* 豎版：漢堡在舞台下方控制區左側（視窗外），音效鈕右移並列不重疊 */
+  /* 豎版：漢堡在舞台下方控制區左側（視窗外） */
   #btn-menu {
     left: calc(6px + env(safe-area-inset-left));
     top: calc(env(safe-area-inset-top) + 100vw * 0.727273 + 8px);
@@ -494,7 +473,6 @@ body.playing #stage { aspect-ratio: 416 / 288; }
   body.playing #btn-menu {
     top: calc(env(safe-area-inset-top) + 100vw * 0.692308 + 8px);
   }
-  body.playing #btn-sound { left: calc(58px + env(safe-area-inset-left)); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   /* 矮橫版選單壓縮：跳關格 4 欄、按鈕矮一點，盡量一屏看完 */

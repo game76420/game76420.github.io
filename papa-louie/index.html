@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#20130d">
 <title>老爹披薩店歷險記</title>
-<link rel="stylesheet" href="css/style.css?v=19">
+<link rel="stylesheet" href="css/style.css?v=20">
 </head>
 <body>
 <!-- 第十九輪指定追加：舞台兩側場景延伸畫布（game.js drawSceneExtension
@@ -13,21 +13,25 @@
 <canvas id="scene-ext" aria-hidden="true"></canvas>
 <div id="app">
   <main id="stage-wrap">
-    <button type="button" id="btn-sound" aria-pressed="true" aria-label="音效開關">音效：開</button>
     <!-- 第十八輪使用者指定追加（非原版，後續不得改掉）：漢堡選單
          生命無限／無敵／跳關。預設全關、重開回復預設（不寫入存檔）。
          第十九輪：按鈕移出遊戲視窗（橫版/桌機在左側延伸區、豎版在
-         舞台下方控制區，與音效鈕同層 fixed），選單開啟置中。 -->
+         舞台下方控制區），選單開啟置中。
+         第二十輪（使用者指示「音效開關收到漢堡按鈕」）：畫面外獨立
+         音效鈕移除，音效開關收進本選單與生命無限/無敵並列；音效
+         預設開啟、重開回復開啟（照原有行為，不寫入存檔）。 -->
     <button type="button" id="btn-menu" aria-label="功能選單" aria-haspopup="true" aria-expanded="false">☰</button>
     <div id="cheat-backdrop" hidden></div>
     <section id="cheat-menu" hidden aria-label="功能選單（指定追加）">
       <div class="cheat-head"><strong>功能選單</strong>
         <button type="button" id="cheat-close" aria-label="關閉選單">×</button></div>
-      <p class="cheat-note">指定追加功能（非原版規則）；預設關閉，重開遊戲回復關閉，不寫入存檔。</p>
+      <p class="cheat-note">指定追加功能（非原版規則）；生命無限／無敵預設關閉、重開回復關閉，音效預設開啟、重開回復開啟，皆不寫入存檔。</p>
       <button type="button" class="cheat-toggle" data-cheat="infiniteLife" aria-pressed="false">
         <span>生命無限</span><span class="cheat-state">關</span></button>
       <button type="button" class="cheat-toggle" data-cheat="invincible" aria-pressed="false">
         <span>無敵</span><span class="cheat-state">關</span></button>
+      <button type="button" class="cheat-toggle is-on" id="btn-sound-menu" aria-pressed="true" aria-label="音效開關">
+        <span>音效</span><span class="cheat-state">開</span></button>
       <div class="cheat-subtitle">跳關（照正常名卡進關，不清除存檔進度）</div>
       <div id="cheat-levels"></div>
     </section>
@@ -245,7 +249,7 @@
 </script>
 <!-- 第六輪壓縮版：二進位資料 gzip+base64 內嵌於 data-pack.js，
      unpack.js 解包後依序載入 audio/engine/game。 -->
-<script src="js/data-pack.js?v=19"></script>
-<script src="js/unpack.js?v=19"></script>
+<script src="js/data-pack.js?v=20"></script>
+<script src="js/unpack.js?v=20"></script>
 </body>
 </html>
