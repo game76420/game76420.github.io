@@ -112,7 +112,8 @@ function loadLevel(n, freeform){
     : D.levels[n-1];
   G = {level:lv, n:freeform?0:n, freeform:!!freeform, mode:'edit', tick:0,
     entities: lv.parts.map((r,i)=>makeEntity(r,i)),
-    bin: lv.bin.map(([t,c,tpl])=>({type:t,count:c,tpl:tpl[0],tpls:tpl})), // tpl逐顆清單（異規格）
+    bin: lv.bin.map(([t,c,tpl])=>({type:t,count:c,tpl:tpl[0],tpls:tpl,
+      usedTpl:new Set(Array.from({length:Math.max(0,tpl.length-c)},(_,i)=>i))})), // tpl逐顆清單（異規格）；usedTpl=已用模板索引（第六輪稽核P8，異規格刪除歸還原模板）
     selBin:null, sel:null, connectMode:null, connectFirst:null,
     bonus: lv.bonus[0]+lv.bonus[1], bonus1:lv.bonus[0], bonus2:lv.bonus[1], won:false, msg:'', msgT:0,
     gravity:lv.gravity, pressure:lv.pressure, bullets:[], fx:[],
@@ -127,12 +128,19 @@ function loadLevel(n, freeform){
 function freeformBin(){
   return D.parts.filter(p=>p.bin_order>=0&&p.bin_order<=44)
     .sort((a,b)=>a.bin_order-b.bin_order)
-    .map(p=>[p.type,5,[[p.type,-1,-1,p.w,p.h,0,0,-1,-1,-1,0,0,0,0,0,2]]]);
+    .map(p=>[p.type,5,Array.from({length:5},()=>[p.type,-1,-1,p.w,p.h,0,0,-1,-1,-1,0,0,0,0,0,2])]);
 }
-function nextTpl(it){ // 依剩餘數量取下一顆逐顆模板（同型別異規格證據）
-  if(it.tpls&&it.tpls.length) return it.tpls[Math.min(it.tpls.length-it.count,it.tpls.length-1)];
-  return it.tpl;
+function nextTplIdx(it){ // 取第一個未用逐顆模板（同型別異規格證據；P8 使用集，刪除歸還原模板）
+  if(it.tpls&&it.tpls.length){
+    if(!it.usedTpl)it.usedTpl=new Set();
+    for(let i=0;i<it.tpls.length;i++)if(!it.usedTpl.has(i))return [it.tpls[i],i];
+    const i=Math.max(0,Math.min(it.tpls.length-it.count,it.tpls.length-1)); // P1 索引夾限防 -4 崩潰
+    return [it.tpls[i],i];
+  }
+  return [it.tpl,-1];
 }
+function nextTpl(it){ return nextTplIdx(it)[0]; }
+function claimTpl(it){ const [rec,idx]=nextTplIdx(it); if(idx>=0&&it.usedTpl)it.usedTpl.add(idx); return [rec,idx]; }
 /* ---------- 原版 UI（第三輪：640x480 原圖+原座標，座標由原版截圖模板比對量測，
    圖組/子圖編號見報告07；繁中只換文字內容，圖內英文牌匾保留原圖） ---------- */
 const VIEW_W=640, OX=8, OY=8; // 遊戲區原點（金邊框內）
@@ -142,6 +150,7 @@ const UI={screen:'sierra',dialog:null,binScroll:0,pointer:[-99,-99],pressed:null
   volume:3,selectN:1,input:'',inputMode:null,hoverBtn:null,titleT:0,credits:false,
   creditsMusic:1014,lastPw:null,fileScroll:0,pendingSave:null,sierraStart:null};
 var TOUCH=null; // 第五輪手機觸控板追加狀態（初始化見檔案後段觸控區塊）
+try{const v=parseInt(localStorage.getItem('tim_volume'));if(v>=0&&v<=6){UI.volume=v;audioOn=musicOn=v>0;}}catch(e){} // P9 音量持久化（原版tim.cfg存音量）
 function updateHUD(){
   const b=$('btnRun'),s=$('btnStop');
   if(b)b.classList.toggle('hidden',!!G&&G.mode==='run');
@@ -263,9 +272,9 @@ function drawGameFrame(){
   UI.hotspots.push({id:'binDown',x:608,y:67,w:32,h:24});
   // 零件箱圖示直列（ICONS 原圖+數量；數量色0影/色14本體，formulas.partbin）
   const items=binItems(),slotH=52,top=100,visible=5;
-  if(UI.binScroll>=items.length)UI.binScroll=0;
-  for(let i=0;i<visible;i++){
-    const it=items[UI.binScroll+i];if(!it)break;
+  if(items.length)UI.binScroll=((UI.binScroll%items.length)+items.length)%items.length; // P5 上捲負值正規化
+  for(let i=0;i<Math.min(visible,items.length);i++){
+    const it=items[(UI.binScroll+i)%items.length];if(!it)break; // P6 尾頁wrap不留空格
     const y=top+i*slotH,im=img('ICONS',it.type);
     if(G.selBin===it.type)drawSelBox(576,y,56,52,12);
     if(im)ctx.drawImage(im,576+(56-im.naturalWidth)/2,y+(42-im.naturalHeight)/2);
@@ -315,7 +324,10 @@ function drawScore(){
    零件先以descriptor合成至離屏再逐tile裁切（合成方式為HTML實作，公式照原版）。 */
 const previewCache=new Map();
 function entityCanvas(e){
-  const key=[e.type,descState(e),spriteIndex(e),e.app,e.flags,e.w,e.h,e.on?1:0,e.state.broken?1:0].join('|');
+  const key=[e.type,descState(e),spriteIndex(e),e.app,e.flags,e.w,e.h,e.on?1:0,e.spin, // P30 快取鍵補狀態
+    e.state.broken?1:0,e.state.frame,e.state.catState,e.state.fleeFrame,e.state.trampState,
+    e.state.plungerState,e.state.bellowsState,e.state.wind,e.state.sprungT,e.state.fuse,
+    e.state.lit?1:0,e.state.cut?1:0,e.state.punched?1:0,e.state.ride?1:0,e.state.powered?1:0].join('|');
   if(previewCache.has(key))return previewCache.get(key);
   if(previewCache.size>400)previewCache.clear();
   const c=document.createElement('canvas');c.width=Math.max(1,e.w);c.height=Math.max(1,e.h);
@@ -335,10 +347,11 @@ function drawPreview(){
   const sorted=[...G.entities].filter(e=>!e.dead).sort(layerSort);
   const drawOne=e=>{
     if(e.type===8||e.type===10)return;
-    const c=entityCanvas(e), txN=Math.max(1,e.w>>4), tyN=Math.max(1,e.h>>4);
+    const c=entityCanvas(e), txN=Math.max(1,Math.ceil(e.w/16)), tyN=Math.max(1,Math.ceil(e.h/16)); // P29 部分tile不截斷
     for(let ty=0;ty<tyN;ty++)for(let tx=0;tx<txN;tx++){
+      const sw=Math.min(16,e.w-tx*16), sh=Math.min(16,e.h-ty*16);
       const dx=px(e.x+tx*16), dy=py(e.y+ty*16);
-      ctx.drawImage(c,tx*16,ty*16,16,16,dx,dy,8,8);
+      ctx.drawImage(c,tx*16,ty*16,sw,sh,dx,dy,sw/2,sh/2);
     }
   };
   for(const e of sorted)if((LAYER28[e.type]??4)>=2)drawOne(e);
@@ -390,7 +403,7 @@ function drawDialog(){
   const d=UI.dialog;if(!d)return;
   if(d.kind==='cp'){drawCP();return;}
   if(d.kind==='select'){
-    woodFrame(32,32,512,312);
+    woodFrame(32,32,512,312,false); // 原版選關 shadow=0（0xf4b5，ui_layout 證據）
     banner(168,39,192,'選擇關卡');
     ctx.fillStyle='#000';ctx.fillRect(48,72,400,216);
     const page=UI.selectPage||0;
@@ -466,7 +479,7 @@ function editCursorState(gx,gy){
   if(G.selBin===8)return 8; if(G.selBin===10)return 9;
   if(G.selBin!=null)return 0;
   let near=null;
-  for(const e of G.entities){
+  for(const e of [...G.entities].reverse()){ // P18 與entityAt選取順序一致（後畫在上）
     if(e.dead||e.type===8||e.type===10||e.locked)continue;
     if(gx>=e.x-11&&gx<=e.x+e.w+11&&gy>=e.y-11&&gy<=e.y+e.h+11){near=e;break;}
   }
@@ -492,7 +505,7 @@ function drawCursor(){
   else if(UI.hoverBtn&&UI.hoverBtn.startsWith('bin:'))idx=2;
   else if(G&&UI.screen==='game'&&G.mode==='edit'&&!UI.dialog)idx=editCursorState(x-OX,y-OY);
   const im=img('MOUSE',idx), hs=CURSOR_HOTSPOT[idx]||[0,0];
-  if(im)ctx.drawImage(im,x-hs[0],y-hs[1]);else{ctx.fillStyle='#fff';ctx.fillRect(x,y,3,3);}
+  if(im)ctx.drawImage(im,Math.round(x-hs[0]),Math.round(y-hs[1]));else{ctx.fillStyle='#fff';ctx.fillRect(x,y,3,3);}
 }
 
 /* ---------- 音訊 ---------- */
@@ -532,24 +545,55 @@ function sfx(name){
 }
 
 /* ---------- 繪圖 ---------- */
+/* 旋轉/移動幀（第六輪滾動線）：原版 slot1 每 tick 推進 state 一幀（證實，見報告/工作_第六輪滾動線.md），
+   不是 (tick>>2)%N 全域相位；停轉停在當前幀。animNext 為純函式供驗證腳本抽取測試。
+   球類原版證實只有 1 張子圖、slot1 為空 stub、無 descriptor、無角速度欄位（滾動不轉是原版行為）；
+   下方 rollDelta 旋轉單張球圖為使用者回報「球滾動不會變化」後之指定追加（推定呈現，非原版規則），
+   設 ROLL_ROTATE=false 可回復原版不轉。 */
+const ROLL_ROTATE = true;
+function rollDelta(dx,r){ return r>0 ? dx/r : 0; } // 右滾 dx>0 => +角度（canvas y 向下，正角=順時針）；左滾反向
+function animNext(type,anim,spin,app){
+  if(!spin) return anim;
+  switch(type){
+    case 5: { const base=app||0, off=((anim-base)%7+7)%7; return base+((off+spin+7)%7); } // 輸送帶 172c:2592 組內 ±1 mod7
+    case 6: return anim^1; // 鼠輪 172c:2f3e state xor1
+    case 14: return ((anim+spin)%4+4)%4; // 齒輪 helper 0x194e5 state+=drive wrap4
+    case 24: return (anim+1)%4; // 風扇 172c:1a82 inc wrap4（spin 參數傳 on?1:0）
+    case 26: { const base=(app>=4?4:0), off=((anim-base)%4+4)%4; return base+((off+spin+4)%4); } // 發電機 172c:1e5c 低2bit ±1
+    case 31: return (anim<1||anim>4)?1:(anim%4)+1; // 猴子 172c:2d40 騎乘 state1..4 inc（spin 傳 ride?1:0）
+    case 35: return Math.min(9,anim+1); // 拳擊手套 172c:057e state inc 至9（spin 傳 punched?1:0，推導）
+    case 40: return (anim+1)%4; // 風車 172c:49a1 inc wrap4（與 drive 符號無關）
+    case 50: return ((anim-1)%3+3)%3; // 馬達 172c:13c9 state dec wrap3（0->2->1->0，與 drive 符號無關）
+    default: return anim;
+  }
+}
+function animInit(e){ return (e.type===5||e.type===6||e.type===26)?(e.app||0):0; }
+function advanceAnim(e){
+  if(e.state.anim==null) e.state.anim=animInit(e);
+  const spin = e.type===24?(e.on?1:0) : e.type===31?(e.state.ride?1:0)
+             : e.type===35?(e.state.punched?1:0) : e.spin;
+  e.state.anim=animNext(e.type,e.state.anim,spin,e.app||0);
+}
 function spriteIndex(e){
   const set = sprites['PART'+e.type]; if(!set||!set.length) return -1;
   let idx = e.app||0;
-  if (e.type===5) idx = Math.min(set.length-1, (e.app||0) + (e.spin? (G.tick>>2)%7:0));
+  if (e.type===5) idx = e.state.anim!=null?e.state.anim:(e.app||0);
   else if (e.type===2) idx = clampNum(Math.round(e.w/16)-1,0,3);
-  else if (e.type===6) idx = e.spin?((G.tick>>2)%2):(e.app||0);
+  else if (e.type===6) idx = e.state.anim!=null?e.state.anim:(e.app||0);
   else if (e.type===21) idx = 0;
-  else if (e.type===26||e.type===38) idx = Math.min(set.length-1,(e.app||0)+(e.spin||e.state.powered?(G.tick>>2)%4:0));
+  else if (e.type===26) idx = e.state.anim!=null?e.state.anim:(e.app||0);
+  else if (e.type===38) idx = Math.min(set.length-1,(e.app||0)+(e.state.powered?1:0));
   else if (e.type===45) idx = 0;
   else if (e.type===15) idx = e.state.broken?22:0;
   else if (e.type===29) idx = (e.app||0)+(e.on?1:0);
   else if (e.type===13) idx = e.state.sprung?Math.min(set.length-1,10+Math.min(10,(e.state.sprungT||0)>>1)):((e.state.wind||0)%8);
-  else if (e.type===31) idx = e.state.ride?(G.tick>>2)%4:0;
-  else if (e.type===40) idx = e.spin?(G.tick>>2)%4:0;
-  else if (e.type===50) idx = e.spin?(G.tick>>2)%3:0;
+  else if (e.type===31) idx = e.state.anim!=null?e.state.anim:0;
+  else if (e.type===40) idx = e.state.anim!=null?e.state.anim:0;
+  else if (e.type===50) idx = e.state.anim!=null?e.state.anim:0;
   else if (e.type===12) idx = e.state.catState>=2?2+((G.tick>>2)%8):(e.state.catState===1?1:0);
   else if (e.type===42) idx = e.state.fleeT>0?(e.state.fleeFrame||0):0;
-  else if (e.type===14) idx = e.spin?(G.tick>>2)%4:0;
+  else if (e.type===14) idx = e.state.anim!=null?e.state.anim:0;
+  else if (e.type===35) idx = e.state.anim!=null?e.state.anim:0;
   else if (e.type===16) idx = clampNum(e.state.bellowsState||0,0,2);
   else if (e.type===25) idx = e.on?1:0;
   else if (e.state.frame!=null) idx = e.state.frame;
@@ -572,11 +616,11 @@ function descState(e){
     case 21: { let plugN=0; for(const o of G.entities)if(o.plug===e.id&&!o.dead)plugN++;
       return (polyState(e)>=4?4:0)+Math.min(3,plugN); }
     case 22: return clampNum(e.state.plungerState||0,0,2);
-    case 24: return e.on?((tick>>2)%4):0;
-    case 26: return (e.app>=4?4:0)+(e.spin?((tick>>2)%4):0);
+    case 24: return e.state.anim!=null?e.state.anim:0;
+    case 26: return e.state.anim!=null?e.state.anim:(e.app>=4?4:0);
     case 27: { if(!e.state.fired)return 0; return Math.min(6,1+Math.floor(Math.max(0,tick-(e.state.fireTick||0))/2)); }
     case 29: return (e.app>=2?2:0)+(e.on?1:0);
-    case 31: return e.state.ride?1+((tick>>2)%4):0;
+    case 31: return e.state.anim!=null?e.state.anim:0;
     case 36: return e.state.launched?Math.min(9,1+Math.floor(Math.max(0,tick-(e.state.launchTick||0))/3)):0;
     case 37: return e.state.cut?1:0;
     case 38: return Math.min(3,(e.app||0)+(e.state.powered?1:0));
@@ -620,7 +664,11 @@ function drawEntity(e,c){
         const off=(OFF[e.type]&&OFF[e.type][spriteIndex(e)])||[0,0];
         const dx=e.x+(flipX?e.w-off[0]-im.naturalWidth:off[0]);
         const dy=e.y+(flipY?e.h-off[1]-im.naturalHeight:off[1]);
-        drawSub(c,im,dx,dy,flipX,flipY);
+        if(ROLL_ROTATE&&BALLS.has(e.type)&&e.state.roll){
+          // 指定追加：單張球圖繞中心旋轉（原版不轉，見上方註解）；不套 flipX（球 slot3 為預設 stub 不可翻）
+          c.save();c.translate(dx+im.naturalWidth/2,dy+im.naturalHeight/2);
+          c.rotate(e.state.roll);c.drawImage(im,-im.naturalWidth/2,-im.naturalHeight/2);c.restore();
+        } else drawSub(c,im,dx,dy,flipX,flipY);
       }
     } else {
       c.fillStyle='#888'; c.fillRect(e.x,e.y,e.w,e.h);
@@ -937,7 +985,7 @@ function slot0(e,s,info){
       else if(edge===6){ if(st!==2)dir=1; }
       if(!dir)return false;
       if(!(Math.abs(e.vy)*massOf(e)>15||e.state.groundedPrev))return false;
-      s.state.teeterState=st+dir; s.state.frame=s.state.teeterState; sfx('teeter');
+      s.state.teeterState=st+dir; s.state.teeterDrive=dir; s.state.frame=s.state.teeterState; sfx('teeter');
       for(const o of G.entities){ // 板上另一側物件彈射（172c:41af；vx符號推定）
         if(o===e||o.dead||!o.dyn)continue;
         const orel=center(o)[0]-s.x;
@@ -950,8 +998,8 @@ function slot0(e,s,info){
     case 17: // 水桶 172c:0763：中心在 x+4..x+32 且桶 vy>0 才允許落入（第四輪稽核修正）
       return s.vy>0&&center(e)[0]>s.x+4&&center(e)[0]<s.x+32;
     case 21: { // 插座 172c:14d3：state ±4 切換、永遠 veto；方向依邊角，近似為切換
-      const cur=polyState(s); s.state.outletState=cur>=4?0:4;
-      s.on=s.state.outletState!==s.app; sfx('switch');
+      if(!s.state.outletCd){ const cur=polyState(s); s.state.outletState=cur>=4?0:4;
+        s.on=s.state.outletState!==s.app; sfx('switch'); s.state.outletCd=20; } // P3 冷卻防每tick重複切換
       if(e.type===20)e.vx-=1/512;
       return true; }
     case 39: { // 彈簧床 172c:3ebf：邊0且中心差<=14；state3額外-0x400
@@ -969,7 +1017,7 @@ function slot0(e,s,info){
       } return false; }
     case 16: { // 風箱 172c:0332：flip邊1/3、未flip邊0/4 觸發
       const trig=(s.flags&0x10)?(edge===1||edge===3):(edge===0||edge===4);
-      if(trig&&!s.state.puffed){s.state.puffed=true;s.state.bellowsState=2;s.state.puffT=20;sfx('teeter'); // 風箱原版TEETER非WHEW
+      if(trig&&!s.state.puffed){s.state.puffed=true;s.state.puffT=20;sfx('teeter'); // 風箱原版TEETER非WHEW；state 由 slot1 逐步 inc（見 case 16）
         for(const o of G.entities)if(!o.dead&&(o.type===4||BALLS.has(o.type))){
           const d=Math.hypot(center(o)[0]-center(s)[0],center(o)[1]-center(s)[1]);
           if(d<170){o.vx+=((s.flags&0x10)?-1:1)*3.5;o.vy-=1.5;}}}
@@ -979,7 +1027,7 @@ function slot0(e,s,info){
       if(edge<3&&!s.state.monkeyTimer){s.state.monkeyTimer=28;s.state.ride=true;s.state.spinT=10;}
       return false;
     case 35: // 拳擊手套 172c:0552：邊2觸發
-      if(edge===2&&!s.state.punched){s.state.punched=true;s.state.frame=3;sfx('bounce');
+      if(edge===2&&!s.state.punched){s.state.punched=true;sfx('bounce'); // state 由 advanceAnim 逐步 inc 至9（172c:057e）
         e.vx+=((s.flags&0x10)?-1:1)*6;e.vy-=4;
         if(s.state.target)s.state.target.state.punched=true;}
       return false;
@@ -996,6 +1044,7 @@ function slot0(e,s,info){
       return false;
     case 19: if(e.type===20&&s.state.fuse==null)s.state.fuse=20; return false;
     case 12: // 貓 172c:0c6c：被撞且state0 -> state1
+      s.state.hit=true; // P14 擊中設hit（推定明標，解L36 never_latched）
       if(!s.state.catState){s.state.catState=1;s.state.catTimer=0;sfx('cat');}
       return false;
     default: return false;
@@ -1084,15 +1133,18 @@ function explode(e){
   if(e.dead) return; e.dead=true; e.state.exploded=true; sfx('explo');
   const [cx,cy]=center(e);
   G.fx.push({x:cx,y:cy,r:16,t:0,color:'#f80'});
-  /* 爆炸矩形：爆源AABB外擴x±20、y±24（type41 state2證實偏移；AABB重疊判定為推導，
-     中心距判定會使相鄰62px炸藥鏈/L53火箭群無法連鎖，與關卡佈局不符）；牆劈裂helper未實作明標 */
+  /* 爆炸矩形（第六輪逐行證實）：type41 實體 w/h=0、生成於炸藥 x-15,y-19（helper 0x185e8），
+     state2 以 0x3566 查 ±20/±24：0x3566 條件為候選AABB與查詢AABB外擴重疊，
+     故相對炸藥為 x[-35,+5]、y[-43,+5] 非對稱矩形，連鎖向左/上（L42 段間缺口由此跨越）。
+     type22 壓桿爆炸生成偏移不同，未逐行核對，暫沿用對稱矩形明標。牆劈裂helper未實作明標 */
+  const rect=e.type===19?[e.x-35,e.x+5,e.y-43,e.y+5]:[e.x-20,e.x+e.w+20,e.y-24,e.y+e.h+24];
   for(const o of G.entities){
     if(o===e||o.dead) continue;
     const [ox,oy]=center(o);
-    if(o.x<e.x+e.w+20&&o.x+o.w>e.x-20&&o.y<e.y+e.h+24&&o.y+o.h>e.y-24){
+    if(o.x<=rect[1]&&o.x+o.w>=rect[0]&&o.y<=rect[3]&&o.y+o.h>=rect[2]){ // 0x3566 不等式含端點
       if(o.type===4) popBalloon(o);
       else if(o.type===15) breakFishbowl(o);
-      else if(o.type===19||o.type===22){ if(!o.state.fuse) o.state.fuse=20; }
+      else if(o.type===19||o.type===22){ if(o.state.fuse==null) o.state.fuse=20; } // P34 fuse判空
       else if(o.dyn){ const d=Math.hypot(ox-cx,oy-cy)||1; o.vx+=(ox-cx)/d*5; o.vy+=(oy-cy)/d*5-2; }
       if(o.type===18) fireCannon(o);
       if(o.type===36) launchRocket(o);
@@ -1103,7 +1155,7 @@ function fireCannon(e){
   if(e.state.fired) return; e.state.fired=true; e.state.fireTick=G.tick; sfx('cannon');
   const dir=(e.flags&0x10)?-1:1;
   const ball=makeEntity([43,e.x+e.w/2-12,e.y-10,24,23,0,0,-1,-1,-1,0,0,0,0,0,1],G.entities.length);
-  ball.dyn=true; ball.placed=true; ball.vx=dir*(0x3000/512); ball.vy=-8; // 原版初速常數，vx由maxvel clamp
+  ball.dyn=true; ball.placed=true; ball.spawned=true; ball.vx=dir*(0x3000/512); ball.vy=-8; // P7生成物不回收/不存檔；原版初速常數，vx由maxvel clamp
   G.entities.push(ball);
   G.fx.push({x:e.x+e.w/2,y:e.y,r:12,t:0,color:'#fc0'});
 }
@@ -1116,7 +1168,7 @@ function shootGun(e){
   /* 子彈entity化 type20（規格證實）：生成x=gun.x+36/-32、y+3、vx=±24、size40x7、入moving串列；
      碰撞排除發射槍本身（修自撞bug，L75/10/32/36關鍵）。失速state1/2未實作明標。 */
   const b=makeEntity([20,e.x+(dir>0?36:-32),e.y+3,40,7,dir<0?0x10:0,0,-1,-1,-1,0,0,0,0,0,1],G.entities.length);
-  b.dyn=true; b.placed=true; b.vx=dir*24; b.vy=0; b.state.shooter=e.id;
+  b.dyn=true; b.placed=true; b.spawned=true; b.vx=dir*24; b.vy=0; b.state.shooter=e.id; // P7生成物不回收/不存檔
   G.entities.push(b); G.bullets.push(b);
 }
 function collideBullet(b){
@@ -1140,6 +1192,7 @@ function collideBullet(b){
     else if(e.type===19||e.type===22){if(e.state.fuse==null)e.state.fuse=10;}
     else if(e.type===36)launchRocket(e);
     else if(e.type===21){b.dead=false;b.vx-=dir/512;} // 插座slot0：bullet vx減1 subpixel字面
+    else if(e.type===12){e.state.hit=true;if(!e.state.catState){e.state.catState=1;e.state.catTimer=0;}e.vx+=dir*3;} // P14 子彈擊中貓設hit（推定明標）
     else if(e.dyn)e.vx+=dir*3;
     if(b.dead)break;
   }
@@ -1148,9 +1201,9 @@ function collideBullet(b){
 function touchDevice(e,s,info){
   // e 撞到裝置 s；多數觸發已移至 slot0（邊 index 證實），此處保留未逐邊證實者
   if (s.type===27 && BALLS.has(e.type)) shootGun(s);
-  if (s.type===13 && BALLS.has(e.type) && !s.state.sprung){
+  if (s.type===13 && BALLS.has(e.type) && !s.state.sprung && !(s.state.windCd>0)){ // P4 wind累積冷卻（推定模型明標）
     // 原版172c:27e2：drive上發條滿6圈才彈出（規格證實），球碰只累積一圈
-    s.state.wind=(s.state.wind||0)+1;
+    s.state.wind=(s.state.wind||0)+1; s.state.windCd=15;
     if(s.state.wind>=6){s.state.sprung=true;s.state.sprungT=0;sfx('bounce');
       for(const o of G.entities) if(o.type===15&&Math.abs(center(o)[0]-center(s)[0])<64&&center(o)[1]<center(s)[1]) breakFishbowl(o);}
   }
@@ -1208,6 +1261,45 @@ function inBeam(src,e){
   return Math.sign(dx)===dir && Math.abs(dx)<200 && Math.abs(center(e)[1]-center(src)[1])<46;
 }
 
+
+/* 繩索 slot5 衝量（第六輪反編譯證實）：呼叫端 rope constraint 0x72c7 拉回後，
+   mover 本幀 y 有移動（y!=prevY）且 type!=49 時，以 0x6de9 方向旗標呼叫 partner slot5。
+   方向碼：1=朝 partner 垂直移動（鬆弛，struct+0xe inc）；2=mover 在 partner 上方上移；
+   4=mover 在 partner 下方下移；8=partner 錨點 x>mover 錨點 x；16=反之。
+   手槍27 slot5 172c:2451：mask 0x8018；非翻轉 dir8、翻轉 dir16 且無 0x8000（teeter 探測位）
+   且 drive==0 時 drive=1（slot1 172c:22ae state2 音效、state3 生成子彈）；反向或已 drive 回傳1（卡住）。
+   燈泡29 172c:2c19 / 壓桿22 172c:341d / 猴子31 172c:2e4b：mask 0x8006，dir4 觸發 drive=1，dir2 回傳1。
+   無衝量門檻：mass/momentum 參數手槍/燈泡/壓桿/猴子皆未讀（僅水桶/氣球/籠子動量比較）。 */
+function ropeDirFlags(mover,partner){
+  const [mx,my]=connPoint(mover,'rope',partner),[px,py]=connPoint(partner,'rope',mover);
+  const horiz=px>mx?8:16;
+  const down=mover.y>(mover.state.prev1y??mover.y);
+  if(down) return my<py?1:(4|horiz);
+  return my>py?1:(2|horiz);
+}
+function ropeSlot5(mover,partner){
+  if(!mover.dyn||mover.type===49||mover.dead||partner.dead)return 0;
+  if(mover.y===(mover.state.prev1y??mover.y))return 0; // 原版 y==prevY 不呼叫
+  return ropeSlot5From(mover,partner);
+}
+function ropeSlot5From(mover,partner,forcePull){
+  if(mover.dead||partner.dead)return 0;
+  // teeter helper 0x1b8da 的 mode 由 drive/conn byte 決定（非 y 移動），forcePull 時垂直碼取 4（推導明標）
+  const dir=forcePull?((connPoint(partner,'rope',mover)[0]>connPoint(mover,'rope',partner)[0]?8:16)|4):ropeDirFlags(mover,partner);
+  if(dir===1)return 0; // struct+0xe inc，HTML 無此計數（teeter 卡住檢查用，未實作明標）
+  switch(partner.type){
+    case 27:{ const flip=!!(partner.flags&0x10), want=flip?16:8;
+      if((dir&0x18)!==want||partner.state.fired)return 1;
+      shootGun(partner); return 0; }
+    case 29: if((dir&6)===2)return 1;
+      if((dir&6)===4&&!partner.state.ropeOn){partner.state.ropeOn=true;sfx('switch');} return 0;
+    case 22: if((dir&6)===2)return 1;
+      if((dir&6)===4&&partner.state.fuse==null)partner.state.fuse=20; return 0;
+    case 31: if((dir&6)===2)return 1;
+      if((dir&6)===4&&!partner.state.ride){partner.state.ride=true;partner.state.spinT=10;sfx('bike');} return 0;
+    default: return 0;
+  }
+}
 function stepPhysics(){
   G.tick++;
   for(const e of G.entities){e.state.prev2x=e.state.prev1x;e.state.prev2y=e.state.prev1y;
@@ -1227,8 +1319,9 @@ function stepPhysics(){
     if(e.dead) continue;
     e.state.frame = e.state.frame; // 保留
     switch(e.type){
+      case 21: if(e.state.outletCd>0)e.state.outletCd--; break; // P3
       case 24: e.on = powered(e); break; // FAN循環音由updateLoops啟停
-      case 29: e.on = powered(e); e.state.frame=e.on?1:0; break;
+      case 29: e.on = powered(e)||!!e.state.ropeOn; e.state.frame=e.on?1:0; break;
       case 25: e.on = e.on && (powered(e)||e.state.battery!==false); break;
       case 38: e.state.powered = lights.some(s=>inBeam(s,e)); break;
       case 50: e.state.spinT = powered(e)?10:(e.state.spinT||0); break;
@@ -1246,8 +1339,18 @@ function stepPhysics(){
         let go=e.state.ride;
         for(const o of G.entities) if(o.type===12&&!o.dead&&Math.hypot(center(o)[0]-center(e)[0],center(o)[1]-center(e)[1])<150) go=true;
         if(go){e.state.ride=true;e.state.spinT=10;} break; }
-      case 13: if(e.state.sprung)e.state.sprungT=(e.state.sprungT||0)+1; break;
-      case 3: e.angle=0; e.state.frame=teeterState(e); break; // 三態 polygon，狀態轉換見 slot0
+      case 13: if(e.state.windCd>0)e.state.windCd--; if(e.state.sprung)e.state.sprungT=(e.state.sprungT||0)+1; break;
+      case 3: { e.angle=0;
+        // 蹺蹺板 slot1 172c:420f：state+=drive 每 tick 一步（0->1->2），中間態停留一幀（滾動線）
+        if(e.state.teeterDrive&&teeterState(e)===1){
+          e.state.teeterState=1+e.state.teeterDrive; e.state.teeterDrive=0; }
+        const st=teeterState(e); e.state.frame=st;
+        // 蹺蹺板 helper 0x1b8da：傾斜時以 dirMask 探測後呼叫繩 partner slot5（mass1000，可解性線）
+        if(e.state.prevTeeterState!=null&&st!==e.state.prevTeeterState){
+          for(const r of G.entities){ if(r.type!==10||r.dead)continue;
+            const a=G.entities[r.conn[0]],b=G.entities[r.conn[1]];
+            if(a===e&&b)ropeSlot5From(e,b,true); else if(b===e&&a)ropeSlot5From(e,a,true); } }
+        e.state.prevTeeterState=st; break; }
       case 19: case 22:
         if(e.state.fuse!=null){ e.state.fuse--; if(e.state.fuse<=0) explode(e); }
         else if(lights.some(s=>focused(s,e)))
@@ -1266,7 +1369,11 @@ function stepPhysics(){
         else if(lights.some(s=>focused(s,e)))
           launchRocket(e);
         break;
-      case 16: if(e.state.puffT>0){e.state.puffT--; if(e.state.puffT===0){e.state.puffed=false;e.state.bellowsState=0;}} break;
+      case 16: { // 風箱 slot1 172c:0405：drive=1 state inc 至2、drive=-1 dec 至0，每 tick 一步
+        const tgt=e.state.puffed?2:0, cur=e.state.bellowsState||0;
+        e.state.bellowsState=cur<tgt?cur+1:(cur>tgt?cur-1:cur);
+        if(e.state.puffT>0){e.state.puffT--; if(e.state.puffT===0)e.state.puffed=false;}
+        break; }
       case 39: if(e.state.trampT>0){e.state.trampState=(e.state.trampState||0)+1; e.state.trampT--;
           if(e.state.trampState>=5){e.state.trampState=0;e.state.trampT=0;}} break; // slot1 state0..5
       case 37: if(e.state.cutPending&&!e.state.cutDone){ // slot1 只剪一次 state0->1
@@ -1275,7 +1382,7 @@ function stepPhysics(){
     }
   }
   // 旋轉傳播：皮帶 + 齒輪相鄰鏈
-  for(const e of G.entities){ if(e.state.spinT>0&&![6,31,40,50].includes(e.type))e.state.spinT--; }
+  for(const e of G.entities){ if(e.state.spinT>0&&![6,31].includes(e.type))e.state.spinT--; } // P2：風車/馬達斷電後遞減停轉（猴子31待拍板保留排除）
   for(const e of G.entities) e.spin = (e.state.spinT>0)?(e.state.spinDir||((e.flags&0x10)?-1:1)):0;
   for(let iter=0;iter<4;iter++){
     for(const r of G.entities){
@@ -1300,6 +1407,7 @@ function stepPhysics(){
     }
   }
   for(const e of G.entities) if(e.spin) e.state.everSpin=true;
+  for(const e of G.entities) if(!e.dead) advanceAnim(e); // 原版 slot1 每 tick 推進一幀（第六輪滾動線）
   // 風扇風力
   for(const f of G.entities){
     if(f.type!==24||!f.on||f.dead) continue;
@@ -1372,7 +1480,10 @@ function stepPhysics(){
     e.vx=Math.max(-maxv,Math.min(maxv,e.vx));
     e.vy=Math.max(-maxv,Math.min(maxv,e.vy));
     e.state.groundedPrev=!!e.state.grounded;
+    const x0=e.x;
     for(let sub=0;sub<3;sub++){ e.x+=e.vx/3; e.y+=e.vy/3; collide(e); }
+    if(ROLL_ROTATE&&BALLS.has(e.type)) // 指定追加：θ += Δx/r（右滾順時針、左滾逆時針；空中亦依水平位移轉，推定）
+      e.state.roll=(e.state.roll||0)+rollDelta(e.x-x0,Math.min(e.w,e.h)/2);
     if(e.y>H+60) e.state.below=true;
     if(e.y+e.h<0) e.state.above=true;
   }
@@ -1403,6 +1514,7 @@ function stepPhysics(){
         let total=0; for(let i=1;i<pts.length;i++)total+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
         if(!r.state.pathLen)r.state.pathLen=total;
         if(total>r.state.pathLen){
+          if(iter===0){ropeSlot5(a,b);ropeSlot5(b,a);} // 滑輪鏈端點 slot5（方向以端點錨近似，推導明標）
           const excess=total-r.state.pathLen;
           const u1=[pts[1][0]-pts[0][0],pts[1][1]-pts[0][1]],l1=Math.hypot(u1[0],u1[1])||1;u1[0]/=l1;u1[1]/=l1;
           const u2=[pts[pts.length-1][0]-pts[pts.length-2][0],pts[pts.length-1][1]-pts[pts.length-2][1]],l2=Math.hypot(u2[0],u2[1])||1;u2[0]/=l2;u2[1]/=l2;
@@ -1420,6 +1532,7 @@ function stepPhysics(){
       const dx=pb[0]-pa[0],dy=pb[1]-pa[1],d=Math.hypot(dx,dy);
       if(!r.state.len){const adx=Math.abs(dx),ady=Math.abs(dy);r.state.len=Math.max(adx,ady)+(Math.min(adx,ady)>>2)+(Math.min(adx,ady)>>3);} // 證實0x7e45:reset以八角距離重算，檔案segLen被覆寫
       if(d>r.state.len&&d>0){
+        if(iter===0){ropeSlot5(a,b);ropeSlot5(b,a);} // slot5 衝量（證實，見 ropeSlot5）
         const excess=d-r.state.len,ux=dx/d,uy=dy/d;
         const wa=a.dyn?1/massOf(a):0,wb=b.dyn?1/massOf(b):0,ws=wa+wb;
         if(ws>0){
@@ -1446,7 +1559,7 @@ function stepPhysics(){
   if(!G.freeform&&!G.won&&evalGoal()) winLevel(); // 原版無tick>30門檻（第四輪稽核）
   updateLoops();
 }
-function entsOf(type){ return G.entities.filter(e=>e.type===type&&e.sec!==2); }
+function entsOf(type){ return G.entities.filter(e=>e.type===type&&(e.sec!==2||e.placed)); } // P21 納入放置件
 /* goal 字面條件評估（64 支函式反組譯，資料/goal_rules.json）。
    state 值對映為推導；y_eq/x_eq 以 ±4px 容差（物理推定下字面精確值難命中，明標偏離）。 */
 function stateVal(e){
@@ -1461,7 +1574,7 @@ function stateVal(e){
     case 14: return e.spin?(G.tick>>2)%4:0;
     case 29: return e.on?1:0;
     case 22: return e.dead?2:0;
-    case 12: return e.state.hit?1:0;
+    case 12: return e.state.catState||0; // P14整合修正：hit為永久latch只供never_latched，stateVal回暫態catState（L78 state_eq0）
     case 4: return e.dead?1:0;
     default: return e.state.state||0;
   }
@@ -1551,12 +1664,12 @@ function evalGoal(){
       const it=G.bin.find(i=>i.type===c.part_type);
       ok=!it||it.count<=0;
     } else if(c.kind==='never_latched'){
-      if(scopeEnts(c).some(e=>stateVal(e)!==0))goalLatch.never=true;
+      if(scopeEnts(c).some(e=>stateVal(e)!==0||e.state.hit))goalLatch.never=true; // P14 hit latch
       ok=!goalLatch.never;
     } else if(c.kind==='all_latched_once'){
       const list=scopeEnts(c);
-      list.forEach((e,i)=>{if(e.spin)goalLatch['wheel'+i]=true;});
-      ok=list.length>0&&list.every((e,i)=>goalLatch['wheel'+i]);
+      list.forEach(e=>{if(e.spin)goalLatch['wheel'+e.id]=true;}); // P20 以entity id latch防串位
+      ok=list.length>0&&list.every(e=>goalLatch['wheel'+e.id]);
     } else if(c.kind==='geometry_last_of_each'){
       const balls=entsOf(c.ball_type),buckets=entsOf(c.bucket_type);
       const ball=balls[balls.length-1],bucket=buckets[buckets.length-1];
@@ -1628,13 +1741,14 @@ function hotspotAt(x,y){
 let drag=null,simPress=null;
 function placeFromBin(type,gx,gy){
   const it=G.bin.find(i=>i.type===type); if(!it||it.count<=0)return null;
-  const rec=[...nextTpl(it)]; const def=PART[type];
+  const [tplRec,tplIdx]=nextTplIdx(it); const rec=[...tplRec]; const def=PART[type];
   rec[1]=Math.round(gx-(rec[3]||def.w)/2); rec[2]=Math.round(gy-(rec[4]||def.h)/2);
   if(!rec[3])rec[3]=def.w; if(!rec[4])rec[4]=def.h;
   const ne=makeEntity(rec,G.entities.length);
   if(ne.x<-8||ne.y<-8||ne.x+ne.w>568||ne.y+ne.h>360)return null;
   if(G.entities.some(o=>!o.dead&&o.type!==8&&o.type!==10&&overlap(ne,o)))return null;
-  ne.placed=true; ne.locked=false; ne.dyn=DYNAMIC.has(ne.type);
+  ne.placed=true; ne.locked=false; ne.dyn=DYNAMIC.has(ne.type); ne.tplIdx=tplIdx;
+  if(tplIdx>=0&&it.usedTpl)it.usedTpl.add(tplIdx);
   G.entities.push(ne); it.count--; G.sel=ne;
   return ne;
 }
@@ -1647,7 +1761,7 @@ function connectParts(type,a,b){
   if(G.entities.some(e=>!e.dead&&e.type===type&&((e.conn[0]===a.id&&e.conn[1]===b.id)||(e.conn[0]===b.id&&e.conn[1]===a.id))))return false;
   const it=G.bin.find(i=>i.type===type); if(!it||it.count<=0)return false;
   const ne=makeEntity([type,-1,-1,0,0,0,0,a.id,b.id,-1,0,0,0,0,0,2],G.entities.length);
-  ne.placed=true; ne.locked=false; G.entities.push(ne); it.count--;
+  ne.placed=true; ne.locked=false; ne.tplIdx=claimTpl(it)[1]; G.entities.push(ne); it.count--;
   return true;
 }
 function openDialog(d){UI.dialog=d;draw();}
@@ -1694,8 +1808,10 @@ function handleHotspot(id,x,y){
     case 'cpClose': UI.dialog=null;break;
     case 'cpPlay': UI.dialog=null;break; // 證實：播放三角=離開CP回編輯，非開始模擬
     case 'cpVolUp': UI.volume=Math.min(6,UI.volume+1);audioOn=musicOn=UI.volume>0;
-      if(musicEl)musicEl.volume=.08*UI.volume;updateLoops();break;
+      try{localStorage.setItem('tim_volume',String(UI.volume));}catch(e){}
+      if(musicEl){musicEl.volume=.08*UI.volume;if(audioUnlocked&&musicEl.paused)musicEl.play().catch(()=>{});}updateLoops();break; // P9 音量0調高恢復音樂
     case 'cpVolDown': UI.volume=Math.max(0,UI.volume-1);audioOn=musicOn=UI.volume>0;
+      try{localStorage.setItem('tim_volume',String(UI.volume));}catch(e){}
       if(musicEl){musicEl.volume=.08*UI.volume;if(UI.volume===0)musicEl.pause();else if(audioUnlocked)musicEl.play().catch(()=>{});}updateLoops();break;
     case 'cpRestart': confirmDialog('重新開始這一關','確定要清除所有放置的零件並重開這一關嗎？','resetYes','確定重開');return;
     case 'cpQuit': confirmDialog('離開遊戲','確定要離開遊戲嗎？','quitYes','離開');return;
@@ -1729,7 +1845,7 @@ function handleHotspot(id,x,y){
     case 'selPageDown': UI.selectPage=Math.min(4,(UI.selectPage||0)+1);break;
     case 'selPrev': UI.selectN=UI.selectN<=1?87:UI.selectN-1;break;
     case 'selNext': UI.selectN=UI.selectN>=87?1:UI.selectN+1;break;
-    case 'selGo': loadLevel(UI.selectN);return;
+    case 'selGo': if(UI.selectN===1||solved.has(UI.selectN-1)||solved.has(UI.selectN))loadLevel(UI.selectN);return; // P27 解鎖檢查
     case 'pwField': UI.inputMode='password';break;
     case 'selPassword': {
       const raw=(UI.input||'').trim().toUpperCase();
@@ -1780,23 +1896,24 @@ canvas.addEventListener('pointerdown',ev=>{
   if(!G)return;
   const hs=hotspotAt(x,y);
   if(UI.dialog){
-    if(hs){UI.pressed=hs.id;handleHotspot(hs.id,x,y);}
+    if(hs&&ev.button===0){UI.pressed=hs.id;handleHotspot(hs.id,x,y);} // P11 右鍵不啟動熱區
     return;
   }
-  if(hs&&(hs.id.startsWith('bin:')||hs.id==='binUp'||hs.id==='binDown'||hs.id==='startMachine')){
+  if(hs&&ev.button===0&&(hs.id.startsWith('bin:')||hs.id==='binUp'||hs.id==='binDown'||hs.id==='startMachine')){
     UI.pressed=hs.id;handleHotspot(hs.id,x,y);return;
   }
   if(G.mode==='run'){simPress={button:ev.button,x,y};return;} // sim任意左鍵放開停止/右鍵放開停止開CP（證實）
-  if(G.mode!=='edit')return;
+  if(G.mode!=='edit'||ev.button!==0)return; // P11 右鍵不放置/連接（右鍵開CP走contextmenu）
   const gx=x-OX,gy=y-OY;
   if(gx<0||gy<0||gx>560||gy>344)return;
   if(G.selBin===8||G.selBin===10){
     const e=entityAt(gx,gy);if(!e)return;
     if(!G.connectFirst){G.connectFirst=e;draw();return;}
-    if(e!==G.connectFirst&&connectParts(G.selBin,G.connectFirst,e)){
+    if(e===G.connectFirst){G.connectFirst=null;} // P16 點同一顆清除
+    else if(connectParts(G.selBin,G.connectFirst,e)){
       const it=G.bin.find(i=>i.type===G.selBin);
       G.connectFirst=null;if(it.count<=0)G.selBin=null;
-    }
+    }else G.connectFirst=e; // P16 連接失敗改選新點為第一顆
     draw();return;
   }
   if(G.selBin!=null){
@@ -1810,7 +1927,7 @@ canvas.addEventListener('pointerdown',ev=>{
     if(ev.button===2)return;
     if(!e.locked){
       const edgeR=Math.abs(gx-(e.x+e.w))<8,edgeB=Math.abs(gy-(e.y+e.h))<8;
-      drag={e,dx:gx-e.x,dy:gy-e.y,moved:false,stretch:STRETCH.has(e.type)&&(edgeR||edgeB)?{edgeR,edgeB}:null};
+      drag={e,dx:gx-e.x,dy:gy-e.y,sx:e.x,sy:e.y,moved:false,stretch:STRETCH.has(e.type)&&(edgeR||edgeB)?{edgeR,edgeB}:null}; // P17 存原位
     }
   }else G.sel=null;
   draw();
@@ -1831,8 +1948,8 @@ canvas.addEventListener('pointermove',ev=>{
       if(drag.stretch.edgeB)stretch(0,Math.round(gy-drag.e.y)-drag.e.h);
       drag.moved=true;
     }else if(drag.e){
-      drag.e.x=Math.max(-20,Math.min(560,Math.round(gx-drag.dx)));
-      drag.e.y=Math.max(-20,Math.min(344,Math.round(gy-drag.dy)));
+      drag.e.x=Math.max(-8,Math.min(568-drag.e.w,Math.round(gx-drag.dx))); // P17 clamp含尺寸
+      drag.e.y=Math.max(-8,Math.min(360-drag.e.h,Math.round(gy-drag.dy)));
       drag.moved=true;
     }
   }
@@ -1853,6 +1970,9 @@ canvas.addEventListener('pointerup',ev=>{
     }
   }else if(drag&&drag.e){
     if(x>=576){G.sel=drag.e;deleteSel();}
+    else if(drag.moved&&!drag.stretch&&G.entities.some(o=>o!==drag.e&&!o.dead&&o.type!==8&&o.type!==10&&overlap(drag.e,o))){
+      drag.e.x=drag.sx;drag.e.y=drag.sy; // P17 重疊還原原位
+    }
     else if(!drag.moved&&drag.e.type===21){drag.e.on=!drag.e.on;sfx('switch');}
   }
   drag=null;draw();
@@ -1870,6 +1990,7 @@ canvas.addEventListener('wheel',ev=>{
 },{passive:false});
 document.addEventListener('keydown',ev=>{
   if(UI.inputMode&&UI.dialog&&(UI.dialog.kind==='select'||UI.dialog.kind==='save'||UI.dialog.kind==='load')){
+    if(ev.key==='Delete'||ev.key.startsWith('Arrow')){ev.preventDefault();return;} // P10 輸入框Delete不穿透刪零件
     if(ev.key==='Backspace'){UI.input=UI.input.slice(0,-1);ev.preventDefault();draw();return;}
     if(ev.key==='Enter'){
       if(UI.dialog.kind==='select')handleHotspot('selPassword',0,0);
@@ -1878,18 +1999,21 @@ document.addEventListener('keydown',ev=>{
     if(ev.key.length===1){UI.input=(UI.input+ev.key.toUpperCase()).slice(0,24);draw();return;}
   }
   if(!G)return;
-  if(ev.code==='Space'||ev.key==='Enter'){ev.preventDefault();
+  if((ev.code==='Space'||ev.key==='Enter')&&UI.screen==='game'){ev.preventDefault(); // P13
     if(G.mode==='run'&&!UI.dialog)stopSim(); // Space/Enter等效左鍵停止（證實）
     else if(G.mode==='edit'&&!UI.dialog)startSim(); // 編輯啟動為HTML快捷追加
     draw();return;}
   if(ev.key==='Escape'){
-    if(G.mode==='run'&&!UI.dialog){stopSim();UI.dialog={kind:'cp'};}
-    else UI.dialog=UI.dialog?null:{kind:'cp'};
+    if(UI.dialog)return; // P12 Escape不關勝利/選關/存讀框
+    if(G.mode==='run'){stopSim();UI.dialog={kind:'cp'};}
+    else UI.dialog={kind:'cp'};
     draw();return;}
+  if(G.mode!=='edit'||UI.dialog)return; // P10 模擬中不可編輯
   if(ev.key==='f'||ev.key==='F')flipSel();
   if((ev.key==='Delete'||ev.key==='Backspace')&&G.sel&&!G.sel.locked)deleteSel();
 });
-function flipSel(){ // slot3表證實：水平18型/23垂直/3,21,29 state切換/47四向，其餘不可翻
+function flipSel(){ if(!G||G.mode!=='edit'||UI.dialog)return; // P10
+  // slot3表證實：水平18型/23垂直/3,21,29 state切換/47四向，其餘不可翻
   const e=G.sel; if(!e||e.locked)return;
   if(FLIP_H.has(e.type))e.flags^=0x10;
   else if(e.type===23)e.flags^=0x20;
@@ -1900,14 +2024,20 @@ function flipSel(){ // slot3表證實：水平18型/23垂直/3,21,29 state切換
   draw();
 }
 function deleteSel(){
+  if(!G||G.mode!=='edit'||UI.dialog)return; // P10
   const e=G.sel; if(!e||e.locked)return;
   const it=G.bin.find(i=>i.type===e.type);
-  if(it)it.count++;
-  for(const r of G.entities) if((r.type===8||r.type===10)&&r.placed&&r.conn.includes(e.id)){
-    r.dead=true; const ri=G.bin.find(i=>i.type===r.type); if(ri)ri.count++; }
+  if(it&&!e.spawned){it.count++; if(e.tplIdx!=null&&e.tplIdx>=0&&it.usedTpl)it.usedTpl.delete(e.tplIdx);} // P7/P8
+  for(const r of G.entities) if((r.type===8||r.type===10)&&r.conn.includes(e.id)&&!r.dead){
+    r.dead=true; // P23 預置連接件一併失效（只dead不退bin）
+    if(r.placed){const ri=G.bin.find(i=>i.type===r.type);
+      if(ri){ri.count++; if(r.tplIdx!=null&&r.tplIdx>=0&&ri.usedTpl)ri.usedTpl.delete(r.tplIdx);}} }
+  for(const o of G.entities) if(o.plug===e.id)o.plug=-1; // P23 plug殘留清除
+  if(G.connectFirst===e)G.connectFirst=null;
   e.dead=true; G.sel=null; draw();
 }
 function stretch(dw,dh){
+  if(!G||G.mode!=='edit'||UI.dialog)return; // P10
   const e=G.sel; if(!e||e.locked)return;
   if(!STRETCH.has(e.type))return;
   const off=(PART[e.type]||{}).offsets||[240,240,16,16];
@@ -1965,11 +2095,12 @@ window.TIM={
     let exists=false;try{exists=localStorage.getItem('tim_machine_'+name)!=null;}catch(e){}
     if(exists&&!confirmed){UI.pendingSave=name;
       confirmDialog('覆寫檔案','檔案已存在，要覆寫它嗎？','overwriteYes','是','overwriteNo');return;}
-    const placed=G.entities.filter(e=>e.placed&&!e.dead);
+    const placed=G.entities.filter(e=>e.placed&&!e.dead&&!e.spawned); // P7
     const idx=new Map(G.entities.map((e,i)=>[e.id,i]));
-    const data={v:3,level:G.n,freeform:G.freeform,score,base:G.entities.length-placed.length,
+    const data={v:3,level:G.n,freeform:G.freeform,score,gravity:G.gravity,pressure:G.pressure,base:G.entities.length-placed.length, // P15
       placed:placed.map(e=>({old:idx.get(e.id),t:e.type,x:e.x,y:e.y,w:e.w,h:e.h,fl:e.flags,app:e.app,
         conn:e.conn.map(c=>idx.has(c)?idx.get(c):-1),
+        beltPt:e.beltPt,ropePt:e.ropePt,ropePt2:e.ropePt2,segLen:e.segLen, // P15 連接點位移
         plug:(e.plug!=null&&idx.has(e.plug))?idx.get(e.plug):-1,on:!!e.on}))};
     try{localStorage.setItem('tim_machine_'+name,JSON.stringify(data));}
     catch(e){msgDialog('檔案錯誤','無法開啟該檔案進行儲存。','fileErrBack');return;}
@@ -1984,6 +2115,9 @@ window.TIM={
     const list=Array.isArray(data)?data.map((a,i)=>({old:null,t:a[0],x:a[1],y:a[2],w:a[3],h:a[4],fl:a[5],app:a[6],conn:a[7]})):(data.placed||null);
     if(!Array.isArray(list)){msgDialog('格式錯誤','該檔案不是以《神奇機器》格式儲存的。','fileErrBack');return;}
     loadLevel(data.level!=null?data.level:G.n,!!data.freeform);UI.dialog=null;
+    if(typeof data.gravity==='number')G.gravity=data.gravity; // P15
+    if(typeof data.pressure==='number')G.pressure=data.pressure;
+    if(typeof data.score==='number'){score=data.score;try{localStorage.setItem('tim_score',String(score));}catch(e){}}
     const base=G.entities.length, oldBase=data.base!=null?data.base:base;
     const idMap=new Map(); for(let i=0;i<Math.min(base,oldBase);i++)idMap.set(i,i);
     const created=[];
@@ -1993,7 +2127,9 @@ window.TIM={
       if(!bin||bin.count<=0){idMap.set(oldIndex,-1);created.push(null);return;}
       bin.count--;
       const e=makeEntity([it.t,it.x,it.y,it.w,it.h,it.fl,it.app,-1,-1,-1,0,0,0,0,0,2],G.entities.length);
-      e.placed=true;e.locked=false;e.dyn=DYNAMIC.has(it.t);e.on=!!it.on;
+      e.placed=true;e.locked=false;e.dyn=DYNAMIC.has(it.t);e.on=!!it.on;e.tplIdx=claimTpl(bin)[1];
+      if(it.beltPt)e.beltPt=it.beltPt; if(it.ropePt)e.ropePt=it.ropePt; // P15
+      if(it.ropePt2)e.ropePt2=it.ropePt2; if(it.segLen!=null)e.segLen=it.segLen;
       G.entities.push(e);idMap.set(oldIndex,e.id);created.push(e);
     });
     list.forEach((it,i)=>{const e=created[i];if(!e)return;
@@ -2006,12 +2142,13 @@ window.TIM={
 /* 測試介面（自動化驗證用，非遊戲 UI） */
 window.TIM_TEST={get G(){return G;},get UI(){return UI;},get touch(){return TOUCH;},get ready(){return spritesReady;},loadLevel,startSim,stopSim,step(n){for(let i=0;i<n;i++)stepPhysics();draw();},
   place(type,x,y){const it=G.bin.find(i=>i.type===type);if(!it||it.count<=0)return false;
-    const rec=[...nextTpl(it)];rec[1]=x;rec[2]=y;if(!rec[3])rec[3]=PART[type].w;if(!rec[4])rec[4]=PART[type].h;
-    const e=makeEntity(rec,G.entities.length);e.placed=true;e.locked=false;e.dyn=DYNAMIC.has(type);
+    const [tplRec,tplIdx]=nextTplIdx(it);const rec=[...tplRec];rec[1]=x;rec[2]=y;if(!rec[3])rec[3]=PART[type].w;if(!rec[4])rec[4]=PART[type].h;
+    const e=makeEntity(rec,G.entities.length);e.placed=true;e.locked=false;e.dyn=DYNAMIC.has(type);e.tplIdx=tplIdx;
+    if(tplIdx>=0&&it.usedTpl)it.usedTpl.add(tplIdx);
     G.entities.push(e);it.count--;renderBin();draw();return e;},
   connect(type,a,b){const it=G.bin.find(i=>i.type===type);if(!it||it.count<=0)return false;
     const e=makeEntity([type,-1,-1,0,0,0,0,a.id,b.id,-1,0,0,0,0,0,2],G.entities.length);
-    e.placed=true;e.locked=false;G.entities.push(e);it.count--;renderBin();draw();return e;}};
+    e.placed=true;e.locked=false;e.tplIdx=claimTpl(it)[1];G.entities.push(e);it.count--;renderBin();draw();return e;}};
 
 /* ---------- 版面縮放與主迴圈 ---------- */
 function resize(){
@@ -2205,7 +2342,7 @@ function syncTouchUI(){ // draw() 每幀呼叫：虛擬鍵盤顯隱、觸控板�
     if(TOUCH.lock){releaseLock();return;}
     if(TOUCH.leftHeld)return;
     TOUCH.lock=true;updateTouchStatus();synthLeftDown();
-    if(!drag&&!simPress&&!UI.pressed)releaseLock();
+    if(!drag&&!simPress)releaseLock(); // P39 拖曳鎖定自動放開不看pressed（熱區卡鎖定）
     updateTouchStatus();
   });
   $('btnPrecision').addEventListener('pointerdown',ev=>{
@@ -2238,9 +2375,9 @@ function syncTouchUI(){ // draw() 每幀呼叫：虛擬鍵盤顯隱、觸控板�
   applyEnabled();
 })();
 /* 手機追加控制次要列（畫面外，既有按鈕保留） */
-$('btnRun').onclick=()=>{unlockAudio();UI.dialog=null;startSim();};
-$('btnStop').onclick=()=>{unlockAudio();stopSim();};
-$('btnPanel').onclick=()=>{unlockAudio();UI.dialog={kind:'cp'};draw();};
+$('btnRun').onclick=()=>{if(UI.screen!=='game')return;unlockAudio();UI.dialog=null;startSim();}; // P13 標題畫面追加鈕不啟動
+$('btnStop').onclick=()=>{if(UI.screen!=='game')return;unlockAudio();stopSim();};
+$('btnPanel').onclick=()=>{if(UI.screen!=='game')return;unlockAudio();if(G&&G.mode==='run')stopSim();UI.dialog={kind:'cp'};draw();}; // P25 模擬中開CP先停止
 $('btnFlip').onclick=()=>{unlockAudio();flipSel();};
 $('btnDelete').onclick=()=>{unlockAudio();deleteSel();};
 $('btnStretchW').onclick=()=>stretch(16,0);
