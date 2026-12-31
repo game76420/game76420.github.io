@@ -336,6 +336,65 @@
     outlineText("老爹披薩店歷險記", cx, cy - 13 * scale, 32 * scale, "#d62b1f", "#fff");
     outlineText("披薩來襲！", cx, cy + 22 * scale, 15 * scale, "#333", "#fff");
   }
+  /* 第十七輪標題黑塊根因：4682 depth49 "anim"（4679）是 Deluxe Edition
+     星芒徽章入場動畫 9 幀（scale 2.352→1、cxform 黑→正常色、中心
+     (-23,-33)→(83,75)，f9 stop；4678 腳本 stamp_shape/shadow 每幀
+     _rotation+=1）。舊版 clipPlay:false 把子精靈凍在第1幀，巨大黑色
+     星芒中心在舞台外、鋸齒邊侵入白橫幅左側＝使用者回報黑塊。
+     修法：隱藏原 4679（英文 Deluxe Edition!），依原幀表逐幀重繪
+     星芒（4675 幾何：32 齒、外徑28.15/內徑23.8、填 #fccb60；
+     shadow 偏移 (-2,+3.5) alpha .2812）＋繁中「豪華版！」，
+     旋轉 1°/幀照原腳本。幀表 [scale, 中心x, 中心y, cxform mult]
+     由 4679 PlaceObject matrix/cxform 靜態提取換算（evidence/round17）。 */
+  var STAMP_FRAMES = [
+    [2.352, -23.32, -32.57, 0], [2.1097, 4.97, -4.35, 0.168],
+    [1.8674, 29.18, 19.87, 0.332], [1.625, 49.49, 40.21, 0.5],
+    [1.3827, 65.81, 56.61, 0.668], [1.1403, 78.07, 69.15, 0.832],
+    [0.898, 86.4, 77.89, 1], [0.949, 84.96, 76.4, 1],
+    [1, 83.4, 74.7, 1]
+  ];
+  function drawStampZh(elapsed) {
+    if (elapsed < 0) return;
+    var f = STAMP_FRAMES[Math.min(8, Math.floor(elapsed))];
+    var scale = f[0], mult = f[3];
+    function mix(r, g, b) {
+      return "rgb(" + Math.round(r * mult) + "," + Math.round(g * mult) +
+        "," + Math.round(b * mult) + ")";
+    }
+    function burst(cx, cy, fill) {
+      ctx.save(); ctx.translate(cx, cy);
+      ctx.rotate(elapsed * Math.PI / 180); // stamp_shape._rotation += 1/幀
+      ctx.beginPath();
+      for (var i = 0; i < 64; i++) {
+        var a = i * Math.PI / 32 - Math.PI / 2;
+        var r = (i % 2 ? 23.8 : 28.15) * scale;
+        var px = Math.cos(a) * r, py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.restore();
+    }
+    burst(f[1] - 2 * scale, f[2] + 3.5 * scale, "rgba(0,0,0,0.2812)");
+    burst(f[1], f[2], mix(252, 203, 96)); // #fccb60 × cxform mult
+    ctx.save(); ctx.translate(f[1], f[2] + scale); ctx.rotate(-0.24);
+    ctx.font = "bold " + 11 * scale + "px 'Microsoft JhengHei','PingFang TC',sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+    ctx.strokeStyle = mix(255, 241, 185); ctx.lineWidth = 3 * scale;
+    ctx.strokeText("豪華版！", 0, 0);
+    ctx.fillStyle = mix(0, 0, 0); ctx.fillText("豪華版！", 0, 0);
+    ctx.restore();
+  }
+  /* 第十七輪開場溢出根因：原版 frame 精靈 1250（attachMovie depth
+     1000004，(275,200)）黑框＋logo 覆蓋在 introclip（depth1）之上，
+     只露 gamearea 窗口 (67,56) 416x288；舊版沒畫 frame，街景/海報段
+     素材超出窗口直接溢出舞台、兩側黑楔形。結算 frame_13、結局
+     frame 延續同理。修法：場景後疊原 frame 1250，英文 logo 以繁中
+     覆蓋（全面中文化追加）。遊玩畫面無黑框滿版追加不變。 */
+  function drawFrameZh() {
+    drawSpriteAt(1250, 1, 275, 200, { clipPlay: false });
+    patchRect(140, 0, 270, 54, "#000000"); // 蓋原英文 logo（bounds 約x155-395/y2-52）
+    outlineText("老爹披薩店歷險記", 275, 19, 23, "#d62b1f", "#fff");
+    drawText("披薩來襲！", 275, 42, 11, "#cccccc");
+  }
   var SIGN_ZH_TOUCH = {
     23: ["走路", "搖桿左右", "移動"], 34: ["爬梯子", "搖桿上下", "爬梯"],
     54: ["爬繩子", "搖桿上下", "爬繩"]
@@ -371,12 +430,12 @@
     var f = Math.min(51, 1 + screenT);
     // 隱藏原版英文按鈕子精靈，中文盒移到原按鈕錨點（C121a）；clipPlay:false 防閃爍（C123）
     drawSpriteAt(4815, 1, 275, 200, { clipPlay: false,
-      hide: function (n) { return n === "playgame_btn" || n === "howtoplay_btn" || n === "options_btn"; },
+      hide: function (n, id) { return id === 4679 || n === "playgame_btn" || n === "howtoplay_btn" || n === "options_btn"; },
       childFrame: function (n, id) { return id === 4682 ? f : null; } });
     { // 素材英文中文化覆蓋（第九輪，標題動畫全程）：logo/製作名單/版權/宣傳/續作徽章
       // 第十五輪 D15-003~010：覆蓋框逐項依原 bounds 縮小對位
       drawLogoZh(288, 95, 1, "#ffffff");
-      plaque(68, 320, 252, 20, "#180c04"); // 版權依 bounds（右緣加寬蓋英文尾字 ghost）
+      plaque(68, 320, 270, 20, "#180c04"); // 版權依 bounds（右緣加寬蓋英文尾字 S ghost，第十七輪）
       drawText("© 2006-2010 弗利普萊恩工作室", 194, 330, 11, "#fff");
       plaque(66, 345, 59, 26, "#180c04"); // 弗利普萊恩 x66-125/y345-371
       drawText("弗利普萊恩", 95, 358, 10, "#fff");
@@ -395,6 +454,7 @@
       plaque(420, 268, 66, 20, "#180c04"); // 製作名單 x420-486/y268-288
       drawText("製作名單", 453, 278, 12, "#ffe9b0");
     }
+    drawStampZh(screenT - 50); // anim 於標題51幀（screenT50）入場，9幀後停在(83,75)旋轉
     if (screenT >= 51) { // onmenu 51幀（A12-147）
       MENU.forEach(function (m, i) {
         drawBox(m.x - m.w / 2, m.y - m.h / 2, m.w, m.h, i === G.menuSel);
@@ -457,11 +517,15 @@
   function drawSlots() {
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     // titleMC 停在 gotoslots（第67幀，frame_67 splashMC.gotoAndStop(3)）
-    drawSpriteAt(4815, 3, 275, 200, { childFrame: function (n, id) { return id === 4682 ? 67 : null; }, clipPlay: false });
+    drawSpriteAt(4815, 3, 275, 200, { clipPlay: false,
+      hide: function (n, id) { return id === 4679; },
+      childFrame: function (n, id) { return id === 4682 ? 67 : null; } });
+    drawStampZh(16 + screenT); // 轉場51→67幀已播完入場，徽章續旋轉
     patchRect(119, 38, 312, 60, "#ffffff"); // logo 覆蓋依原 bounds 寬（D15-021）
+    patchRect(431, 52, 32, 48, "#ffffff"); // 蓋 TM 碎片（第十七輪）
     drawText("老爹披薩店歷險記", 275, 70, 21, "#d62b1f"); // 白牌補中文logo（D12-117）
     plaque(140, 120, 60, 22, "#ffffff"); drawText("披薩", 170, 131, 11, "#d62b1f");
-    plaque(68, 314, 234, 24, "#180c04");
+    plaque(68, 314, 254, 24, "#180c04"); // 右緣蓋英文尾字 S（第十七輪）
     drawText("© 2006-2010 弗利普萊恩工作室", 185, 326, 11, "#fff");
     patchRect(40, 340, 150, 30, "#000000"); // FLIPLINE STUDIOS 透出覆蓋
     patchRect(180, 340, 200, 40, "#000000"); // GET THIS GAME 透出覆蓋
@@ -502,7 +566,9 @@
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     // titleMC 停幀：howtoplay=94、gameabout=123、controls=137（各幀 DoAction stop）
     var tf = frame === 2 ? 94 : frame === 4 ? 123 : 137;
-    drawSpriteAt(4815, frame, 275, 200, { childFrame: function (n, id) { return id === 4682 ? tf : null; }, clipPlay: false });
+    drawSpriteAt(4815, frame, 275, 200, { clipPlay: false,
+      hide: function (n, id) { return id === 4679; }, // 原幀cx alpha0本不可見，防凍幀黑塊
+      childFrame: function (n, id) { return id === 4682 ? tf : null; } });
     patchRect(0, 0, W, 64, "#000");
     drawLogoZh(275, 30, 0.62, "#000000"); // logo 不裁切（D11-122）
     ctx.fillStyle = "#140a04"; ctx.fillRect(55, 64, 440, 288);
@@ -707,6 +773,9 @@
     }
     // 獎勵牌移到 BONUS 字行整行覆蓋（D12-008/121），金幣 dot 在牌上方
     // 不被遮；5樓無 bonus 不畫獎勵牌（D12-122）；Papa 在牌後繪不被切
+    if (G.aptWorld < 5) { // 蓋 BONUS 英文字（第十七輪，地板同色）
+      patchRect(148, 288, 30, 14, "#c9b18c"); patchRect(368, 288, 30, 14, "#c9b18c");
+    }
     if (G.aptWorld < 5) [185, 365].forEach(function (bx) {
       plaque(bx - 40, 314, 80, 18, "#180c04"); // D15-022 縮寬下移不蓋 dot
       drawText("獎勵", bx, 323, 11, "#ffe9b0");
@@ -3007,6 +3076,7 @@
   function drawControls() {
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     drawSpriteAt(4815, 5, 275, 200, { clipPlay: false,
+      hide: function (n, id) { return id === 4679; },
       childFrame: function (n, id) { return id === 4682 ? 137 : null; } });
     patchRect(0, 0, W, 52, "#000"); // D13-150 蓋 When Pizzas Attack! 副標
     drawLogoZh(275, 20, 0.55, "#000000");
@@ -3029,6 +3099,7 @@
   function drawScore() {
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
     drawSpriteAt(5135, Math.min(132, 1 + screenT), 67, 56, { clipPlay: true });
+    drawFrameZh(); // 第十七輪：原 frame_13 attach frame，遮結算素材溢出窗口
     var s = G.score || { secs: 0, timeBonus: 0, coinBonus: 0, coins: 0, score: 0, gameScore: 0 };
     var mm = Math.floor(s.secs / 60), ss = String(s.secs % 60).padStart(2, "0");
     // 結算素材英文標籤全覆蓋：不透明面板＋繁中列（原版黃/黑配色）
@@ -3160,6 +3231,9 @@
         break;
       case "intro":
         ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+        // 第十七輪：場景＋覆蓋 clip 在原 frame 窗口 (67,56) 416x288 內，
+        // 之後疊 frame 1250（原 depth1000004）遮溢出＋繁中 logo
+        ctx.save(); ctx.beginPath(); ctx.rect(67, 56, 416, 288); ctx.clip();
         drawSpriteAt(sym("FULL_INTRO_CLIP", 4530), Math.min(986, 1 + screenT), 275, 200, { clipPlay: true });
         if (screenT < 86) { // 開場街景招牌英文覆蓋（第 1-85 幀街景段，位置對位招牌）
           plaque(80, 216, 74, 52, "#a89a90", "#8a7a70"); // 放大覆蓋（D11-143）
@@ -3171,8 +3245,8 @@
           // 海報段（約第 86-210 幀）：遮棚 Papa's＋海報 Free Pizza for
           // Every Tenant! TODAY ONLY 全覆蓋繁中重繪（保留綠遮棚/白海報/
           // 黃星芒/紅綠黑字配色與傾斜版面）
-          patchRect(0, 0, W, 88, "#4a7a3a");
-          drawText("老爹披薩店", 275, 38, 42, "#a8d88a");
+          patchRect(67, 56, 416, 34, "#4a7a3a"); // 遮棚在 frame 窗口內（第十七輪）
+          drawText("老爹披薩店", 275, 74, 30, "#a8d88a");
           ctx.save(); ctx.translate(345, 235); ctx.rotate(0.14);
           ctx.fillStyle = "#fdfdf6"; ctx.strokeStyle = "#d8d0c0"; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.rect(-128, -112, 256, 224); ctx.fill(); ctx.stroke();
@@ -3190,8 +3264,8 @@
         } else if (screenT > 210 && screenT < 700) {
           // 211-329 缺口段＋330-699 盒字覆蓋（D12-131~134）
           if (screenT < 330) {
-            plaque(100, 8, 220, 62, "#20402a", "#d8a860"); // 菜單板補字
-            drawText("菜單　披薩　胡椒炸彈", 210, 39, 16, "#ffe9b0");
+            plaque(100, 60, 220, 44, "#20402a", "#d8a860"); // 菜單板補字（窗口內）
+            drawText("菜單　披薩　胡椒炸彈", 210, 82, 16, "#ffe9b0");
           }
           // D14-182 披薩盒特寫段（約340幀起）plaque 下移蓋盒面
           // PAPA'S PIZZA 紅字，櫃檯段維持上方對位
@@ -3201,20 +3275,22 @@
           drawText("老爹披薩", 0, 0, 34, "#c33");
           ctx.restore();
           if (screenT < 340) {
-            plaque(52, 138, 92, 32, "#fff8e6", "#c33"); // 左側盒字覆蓋
-            drawText("老爹披薩", 98, 154, 12, "#c33");
+            plaque(70, 138, 92, 32, "#fff8e6", "#c33"); // 左側盒字覆蓋（窗口內）
+            drawText("老爹披薩", 116, 154, 12, "#c33");
           }
         }
         if (screenT >= 700 && screenT < 800) { // D13-164 盒頂字覆蓋
           plaque(182, 130, 100, 28, "#fff8e6", "#c33");
           drawText("老爹披薩", 232, 144, 15, "#c33");
         } else if (screenT >= 800 && screenT < 920) { // D13-165 左緣盒側字覆蓋
-          plaque(-4, 252, 76, 96, "#fff8e6", "#c33");
-          drawText("披薩", 34, 282, 16, "#c33");
-          drawText("老爹", 34, 308, 16, "#c33");
+          plaque(67, 252, 76, 92, "#fff8e6", "#c33"); // 窗口左緣內（第十七輪）
+          drawText("披薩", 105, 282, 16, "#c33");
+          drawText("老爹", 105, 308, 16, "#c33");
         }
+        ctx.restore();
+        drawFrameZh();
         drawBox(322, 328, 156, 28, false);
-        drawText(hint("點畫面跳過開場", "按空白鍵跳過開場"), 400, 343, 12, "#fff"); // skipbuttonMC@(400,343)
+        drawText(hint("點畫面跳過開場", "按空白鍵跳過開場"), 400, 343, 12, "#fff"); // skipbuttonMC@(400,343) 原depth1000009在frame上
         break;
       case "trainingend":
         ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
@@ -3234,22 +3310,25 @@
       case "score": drawScore(); break;
       case "beatgame":
         ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
-        drawSpriteAt(5107, Math.min(736, 1 + screenT), 275, 200, { clipPlay: true });
-        if (screenT >= 240 && screenT < 400) { // D14-188 店內段招牌在右側
-          plaque(356, 246, 128, 42, "#1a8a4a", "#0f5a30"); // 招牌區對位
-          drawText("感謝光臨", 420, 260, 12, "#fff");
-          drawText("老爹披薩店", 420, 277, 13, "#ffe9b0");
-          plaque(270, 252, 68, 88, "#20402a", "#d8a860"); // 菜單板對位
-          drawText("菜單", 304, 272, 13, "#ffd640");
-          drawText("披薩", 304, 292, 11, "#fff");
-          drawText("胡椒炸彈", 304, 312, 10, "#fff");
-        } else if (screenT >= 400 && screenT < 520) { // 披薩特寫段
-          plaque(318, 290, 232, 70, "#180c04", "#d8a860");
-          outlineText("感謝遊玩！", 434, 325, 26, "#ffd640", "#7a2a00");
+        // 第十七輪：5107 原主時間軸放置 (67,56)，舊版畫在 (275,200)
+        // 整場景偏移右下、大片黑區；改回原座標＋frame 覆蓋
+        drawSpriteAt(5107, Math.min(736, 1 + screenT), 67, 56, { clipPlay: true });
+        drawFrameZh();
+        if (screenT >= 240 && screenT < 400) { // 店內段招牌（正確座標對位）
+          plaque(132, 118, 112, 48, "#1a8a4a", "#0f5a30"); // 蓋原招牌英文全寬
+          drawText("感謝光臨", 188, 134, 11, "#fff");
+          drawText("老爹披薩店", 188, 152, 12, "#ffe9b0");
+          plaque(67, 108, 42, 84, "#20402a", "#d8a860"); // 左側菜單板
+          drawText("菜單", 88, 126, 10, "#ffd640");
+          drawText("披薩", 88, 146, 10, "#fff");
+          drawText("胡椒", 88, 166, 10, "#fff");
+        } else if (screenT >= 400 && screenT < 520) { // 盒蓋特寫段
+          plaque(360, 185, 115, 60, "#fff8e6", "#c33");
+          drawText("老爹披薩", 417, 215, 17, "#c33");
         }
-        if (screenT >= 520) { // D13-169 plaque 加寬下移蓋 Thanks For Playing
-          plaque(95, 298, 440, 62, "#180c04", "#d8a860");
-          outlineText("感謝遊玩！", 275, 329, 28, "#ffd640", "#7a2a00");
+        if (screenT >= 520) { // Thanks For Playing 披薩特寫（窗口內）
+          plaque(110, 292, 330, 44, "#180c04", "#d8a860");
+          outlineText("感謝遊玩！", 275, 314, 26, "#ffd640", "#7a2a00");
         }
         if (screenT < 520) drawText("恭喜破關！顧客全部獲救！", 275, 352, 18, "#ffd640");
         plaque(175, 364, 200, 28, "#180c04", "#d8a860");
