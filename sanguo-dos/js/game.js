@@ -34,7 +34,7 @@
             year:189, yearAdd:0, prov:8, turnProv:0, acted:{}, order:[], orderIdx:0,
             humans:{}, numPlayers:1, demo:false, demoPaused:false, log:[], msgs:[],
             font:"kai", music:true, sound:true, voice:false, watchBattle:true, eraMode:0,
-            delay:0, voiceDelay:100, jadeFound:false, gameOver:false, G:null };
+            delay:10, voiceDelay:100, jadeFound:false, gameOver:false, G:null };
   var START_YEAR=[189,195,201,208,215,220];
   var ERA=[[184,"中平"],[190,"初平"],[194,"興平"],[196,"建安"],[220,"黃初"],[227,"太和"],
            [233,"青龍"],[237,"景初"],[240,"正始"],[249,"嘉平"],[254,"正元"],[256,"甘露"],
@@ -73,9 +73,23 @@
     p.troops100=Math.max(0,Math.trunc(fin(p.troops100,0)));
     return p;
   }
-  /*第十一輪延時節拍:原版延時0=等待按鍵、>0依值停留(單位未解,推導換算:
-    0=短停250ms可點按跳過;>0每單位100ms,夾200..5000ms)。demo不卡死。*/
-  function delayMs(){ var d=fin(S.delay,0); return d<=0?250:clamp(d*100,200,5000); }
+  /*第十三輪延時節拍(證據:0ed4:02b4初值10;0ed4:0dcc延時0=等待按鍵;
+    0ed4:0deb計數上限delay*10百分秒,每單位約0.1秒推導;0ed4:0db0防連按):
+    delay<=0回null=等鍵,>0回delay*100ms自動推進。示範delay=2。*/
+  function delayMs(){ var d=fin(S.delay,10); return d<=0?null:clamp(d*100,50,10000); }
+  /*統一等待推進:原版131個wait呼叫點同一機制。delay>0計時自動(可按鍵跳過),
+    delay=0等按鍵。防連按:忽略key repeat與啟動後150ms內重複啟動。*/
+  function waitAdvance(cb,btnLabel){
+    var done=false,timer=null,armedAt=Date.now();
+    function go(){ if(done)return; if(Date.now()-armedAt<150&&timer!==null)return;
+      done=true; if(timer)clearTimeout(timer); S._pendingNext=null; cb(); }
+    S._pendingNext=go;
+    dlgState={ok:go};
+    cmdArea('<button data-act="ok" data-key="Enter">'+(btnLabel||"請按任一鍵")+'</button>');
+    if(S._fastForward){ done=true; S._pendingNext=null; cb(); return; }
+    var ms=S.demo?Math.max(100,delayMs()||200):delayMs();
+    if(ms!==null) timer=setTimeout(function(){ if(!done){done=true;S._pendingNext=null;cb();} },ms);
+  }
   function remainingHumanProvs(){
     if(!S.G) return 0;
     return G().provinces.filter(function(x){ return isHuman(x.owner)&&!S.acted[x.id]; }).length;
@@ -149,8 +163,7 @@
   }
   function msgDlg(text,cb){ S.inDialog=true;
     dialog(esc(text).replace(/\n/g,"<br>"));
-    dlgState={ok:cb||function(){showMap();}};
-    cmdArea('<button data-act="ok" data-key="Enter">請按任一鍵</button>');
+    waitAdvance(cb||function(){showMap();});
   }
   function pickGeneral(title,list,cb,onCancel){ S.inDialog=true;
     /*第十一輪:分頁每頁9人鍵位1-9唯一,0恆取消,Enter翻頁*/
@@ -182,7 +195,12 @@
   function inputNum(title,max,cb,onCancel){ S.inDialog=true;
     dialog(esc(title)+'<br><input id="numin" type="number" inputmode="numeric" min="0" max="'+max+'" value="0"> (0-'+max+')');
     dlgState={ok:function(){
-        var v=clamp(parseInt(document.getElementById("numin").value||"0",10)||0,0,max); cb(v); },
+        var raw=document.getElementById("numin").value;
+        var v=parseInt(raw,10);
+        if(raw===""||isNaN(v)||v<0||v>max){ /*第十三輪:超範圍重輸不clamp(原版0xfffe重問)*/
+          dialog(esc(title)+'<br>請輸入 0-'+max+'<br><input id="numin" type="number" inputmode="numeric" min="0" max="'+max+'" value="0"> (0-'+max+')');
+          var i2=document.getElementById("numin"); if(i2){i2.focus();i2.select();} return; }
+        cb(v); },
       cancel:onCancel||function(){showMap();}};
     cmdArea('<button data-act="ok" data-key="Enter">確定</button><button data-act="cancel" data-key="0">0.取消</button>');
     document.body.classList.add("need-keys"); // 第六輪：數字鍵盤只在輸入數字時出現
@@ -191,8 +209,7 @@
   function done(msg){
     S.acted[S.turnProv||S.prov]=true; recalcAll(); showMap(); S.inDialog=true;
     dialog(esc(msg||"").replace(/\n/g,"<br>")+'<span class="cursor"></span>');
-    dlgState={ok:function(){ processNext(); }};
-    cmdArea('<button data-act="ok" data-key="Enter">請按任一鍵</button>');
+    waitAdvance(function(){ processNext(); });
   }
   function promptText(){
     var p=prov(S.prov), r=rulerBySlot(p.owner);
@@ -264,7 +281,7 @@
   }
   function pickPlayerCount(n){
     S.numPlayers=n; S.demo=(n===0); S.humans={}; S._numBuf=null;
-    if(S.demo){ S.watchBattle=false; S.delay=2; showDifficulty(); }
+    if(S.demo){ S.watchBattle=false; S.delay=2; S._delayFromDemo=true; showDifficulty(); }
     else { S.watchBattle=true; showRuler(0,0); }
   }
   function showPlayerCount(){
@@ -402,11 +419,11 @@
     var firstProv=G().provinces.filter(function(x){return isHuman(x.owner);})[0]||
       G().provinces.filter(function(x){return x.owner!==255;})[0];
     if(firstProv){ S.prov=firstProv.id; S.turnProv=firstProv.id; S.curSlot=firstProv.owner; }
+    /*第十三輪:原版開局無等鍵提示,直接逐郡分派(0ed4:1851);非示範延時重置10*/
+    if(!S.demo&&fin(S.delay,10)<=2&&S._delayFromDemo){ S.delay=10; }
     S._needMonthPrompt=false;
-    showMapPrompt(yearLabel()+monthName()+season()+
-      "\n本月依郡序（洗牌）逐郡行動。"+
-      (S.demo?"\n電腦自動示範即將開始。":"\n本月真人郡："+remainingHumanProvs()),
-      function(){ processNext(); }, S.demo?900:null);
+    showMap(yearLabel()+monthName()+season());
+    processNext();
   }
   /*大地圖提示:顯示地圖+訊息,按鍵/點按或計時後推進(第十一輪流程呈現)*/
   function showMapPrompt(msg,cb,autoMs){
@@ -420,31 +437,40 @@
     cmdArea('<button data-act="ok" data-key="Enter">請按任一鍵</button>'+
       (S.demo?'<button data-act="pause">暫停示範</button>':""));
     if(S._fastForward){ go(); return; }
-    var ms=autoMs!==null&&autoMs!==undefined?autoMs:(S.demo?delayMs():null);
+    var ms=autoMs!==null&&autoMs!==undefined?autoMs:(S.demo?(delayMs()||200):delayMs());
     if(ms!==null) timer=setTimeout(go,ms);
   }
-  /*AI/自治郡逐郡呈現:切換該郡面板+郡號君主郡名+行動摘要,依延時節拍*/
+  /*第十三輪AI/自治靜默分派(證據133b:1da6只列印-=%2d=-,AI分支1e36無面板重繪無wait;
+    0d34十八步零wait):不切面板、不逐郡停留;僅事件訊息以wait(delay)停留。
+    示範模式保留逐郡節拍(delay=2)供觀看,屬追加呈現。*/
   function presentAIProvince(p,r,isAuto,summary,important,cb){
-    S.prov=p.id; S.turnProv=p.id; S.curSlot=p.owner;
-    var head="-="+p.id+"=- "+(r?r.name:"")+" "+p.name+(isAuto?" 自治行動中":" 行動中");
-    var body=summary&&summary.length?summary.join("\n"):"（內政處理）";
-    if(important) body="重要：涉及我方勢力\n"+body;
-    showMap(head+"\n"+body); S.inDialog=true;
-    var done=false,timer=null;
-    function go(){ if(done)return; done=true; if(timer)clearTimeout(timer);
-      S._pendingNext=null; S.inDialog=false; cb(); }
-    S._pendingNext=go;
-    dlgState={ok:go,
-      pause:function(){ if(timer)clearTimeout(timer); S.demoPaused=true; showMap(); },
-      step:function(){ if(timer)clearTimeout(timer); demoStepMonth(); },
-      menu:function(){ if(timer)clearTimeout(timer); S._pendingNext=null; S.demo=false; showMenu(); }};
-    cmdArea('<button data-act="ok" data-key="Enter">繼續</button>'+
-      (S.demo?'<button data-act="pause">暫停示範</button>'+
-              '<button data-act="step">快進一月（追加）</button>'+
-              '<button data-act="menu">回主選單</button>':""));
-    if(S._fastForward){ go(); return; }
-    /*重要事件等玩家按鍵確認(demo除外不卡死);其餘依延時短停可點按跳過*/
-    if(!(important&&!S.demo)) timer=setTimeout(go,delayMs());
+    var head="-="+p.id+"=- "+(r?r.name:"")+" "+p.name;
+    var events=(summary||[]).filter(Boolean);
+    if(S.demo){
+      S.prov=p.id; S.turnProv=p.id; S.curSlot=p.owner;
+      showMap(head+(events.length?"\n"+events.join("\n"):"")); S.inDialog=true;
+      var done=false,timer=null;
+      function go(){ if(done)return; done=true; if(timer)clearTimeout(timer);
+        S._pendingNext=null; S.inDialog=false; cb(); }
+      S._pendingNext=go;
+      dlgState={ok:go,
+        pause:function(){ if(timer)clearTimeout(timer); S.demoPaused=true; showMap(); },
+        step:function(){ if(timer)clearTimeout(timer); demoStepMonth(); },
+        menu:function(){ if(timer)clearTimeout(timer); S._pendingNext=null; S.demo=false; showMenu(); }};
+      cmdArea('<button data-act="ok" data-key="Enter">繼續</button>'+
+        '<button data-act="pause">暫停示範</button>'+
+        '<button data-act="step">快進一月（追加）</button>'+
+        '<button data-act="menu">回主選單</button>');
+      if(S._fastForward){ go(); return; }
+      timer=setTimeout(go,Math.max(100,delayMs()||200));
+      return;
+    }
+    /*非示範:面板停留在目前真人郡,只在對話區顯示-=N=-;無事件立即續行*/
+    if(!document.getElementById("dialog")){ showMap(head); }
+    else dialog(esc(head+(events.length?"\n"+events.join("\n"):"")).replace(/\n/g,"<br>"));
+    S.inDialog=true;
+    if(!events.length){ S.inDialog=false; cb(); return; }
+    waitAdvance(function(){ S.inDialog=false; cb(); },"繼續");
   }
   function monthName(){ return ["元","二","三","四","五","六","七","八","九","十","十一","十二"][S.month-1]+"月"; }
   function season(){ return ["春","夏","秋","冬"][Math.floor((S.month-1)/3)%4]; }
@@ -985,8 +1011,7 @@
             // 原版撤職成功仍回-1，不結束本郡回合（已證實）
             if(p.owner===255){ /*第九輪B132:撤掉最後現役將防軟鎖,本郡行動結束*/
               S.acted[S.turnProv]=true; showMap(g.name+"已撤職，本郡無現役將。");
-              dlgState={ok:function(){processNext();}};
-              cmdArea('<button data-act="ok" data-key="Enter">請按任一鍵</button>'); return; }
+              waitAdvance(function(){processNext();}); return; }
             showMap(g.name+"已撤職。金"+p.gold+"。（撤職不結束本郡回合）");
           });
       });
@@ -1372,15 +1397,7 @@
         G().provinces.forEach(function(x){ if(isHuman(x.owner)) humanProvBefore[x.id]=x.loyal; });
         var res=aiProvince(p,isAI?r.aiMode:p.auto-1);
         var summary=S.log.slice(logBefore);
-        var important=false;
-        G().generals.forEach(function(g){
-          var before=humanBefore[g.id];
-          if(before!==undefined&&before!==g.owner+"/"+g.loyalty) important=true;
-        });
-        G().provinces.forEach(function(x){
-          if(humanProvBefore[x.id]!==undefined&&humanProvBefore[x.id]!==x.loyal) important=true;
-          if(isHuman(x.owner)&&summary.some(function(m){return m.indexOf(x.name)>=0;})) important=true;
-        });
+        var important=false; /*第十三輪:刪important猜測,事件訊息本身即停留點*/
         if(res&&res.battle){
           var bt=res.battle, outbound=res.outbound||null;
           summary=summary.concat([prov(bt[0]).name+" 攻打 "+prov(bt[2]).name]);
@@ -1394,15 +1411,7 @@
         }
         return;
       }
-      if(S._needMonthPrompt&&!S.demo){
-        S._needMonthPrompt=false;
-        var hp=pid;
-        showMapPrompt(yearLabel()+monthName()+season()+
-          "\n本月依郡序逐郡行動，本月剩餘真人郡："+remainingHumanProvs(),
-          function(){ S.prov=hp; S.turnProv=hp; S.curSlot=prov(hp).owner; showMap(); });
-        return;
-      }
-      showMap(); return; // 真人郡下令
+      showMap(); return; // 真人郡下令(第十三輪:刪月始等鍵提示,原版直接分派)
     }
     monthEnd();
   }
@@ -1430,11 +1439,10 @@
         }
         if(S.demoPaused){ showMap(msgs.length?msgs.slice(-6).join("\n"):yearLabel()+monthName()+season()); return; }
         if(msgs.length){
-          showMapPrompt(msgs.slice(-6).join("\n"),function(){ processNext(); },Math.max(600,delayMs()));
+          showMapPrompt(msgs.slice(-6).join("\n"),function(){ processNext(); },Math.max(600,delayMs()||600));
         } else processNext();
         return;
       }
-      S._needMonthPrompt=true;
       if(msgs.length&&Object.keys(S.humans).length){
         S.prov=S.turnProv&&prov(S.turnProv).owner!==255?S.turnProv:S.prov;
         showMap();
@@ -1442,8 +1450,7 @@
           if(i>=msgs.length){ S.inDialog=false; processNext(); return; }
           S.inDialog=true;
           dialog(esc(msgs[i]).replace(/\n/g,"<br>")+'<span class="cursor"></span>');
-          dlgState={ok:function(){ showMsgs(i+1); }};
-          cmdArea('<button data-act="ok" data-key="Enter">請按任一鍵</button>');
+          waitAdvance(function(){ showMsgs(i+1); });
         })(0);
       } else { S.inDialog=false; processNext(); }
     });
@@ -1466,7 +1473,9 @@
       return true;
     }
     if(!S.demo){
-      var aliveHuman=G().rulers.some(function(r){return r.type===1&&r.gid>=0;});
+      var aliveHuman=G().rulers.some(function(r){return r.type===1&&r.gid>=0&&
+        G().provinces.some(function(p){return p.owner===r.slot;});});
+      /*第十三輪:真人無郡君主在世不再逐月軟鎖(04ba細節未解,此為推導揭露)*/
       if(!aliveHuman){
         msgs.push("所有玩家皆無繼承人  遊戲結束"); playVoice([466],null); playSong(4);
         return true;
@@ -1649,7 +1658,7 @@
   function processDeaths(list,msgs,cb){
     /*第七輪F214/F233:戰場中君主死亡(火水/單挑)設rulerDown,勝負判定生效*/
     if(typeof B!=="undefined"&&B&&B.sides) list.forEach(function(g){
-      if(g.state===0) B.rulerDown[g.owner===B.sides[0].owner||g.owner===B.sides[1].owner?0:2]=g.id;
+      if(g.state===0) if(!Object.keys(B.rulerDown).length)B.rulerDown[g.owner===B.sides[0].owner||g.owner===B.sides[1].owner?0:2]=g.id;
     });
     (function next(i){
       if(i>=list.length) return cb();
@@ -1740,8 +1749,7 @@
         if(msgs.length&&!S.demo){
           showMap(); S.inDialog=true;
           dialog(esc(msgs.join("\n")).replace(/\n/g,"<br>")+'<span class="cursor"></span>');
-          dlgState={ok:function(){ next(i+1); }};
-          cmdArea('<button data-act="ok" data-key="Enter">請按任一鍵</button>');
+          waitAdvance(function(){ next(i+1); });
         } else next(i+1);
       });
     })(0);
@@ -2407,6 +2415,26 @@
        atkOwnerName:ownerName(prov(atkMain)),defOwnerName:ownerName(prov(defMain))};
     S._nextOutbound=null;
     battleLog(prov(atkMain).name+" 攻打 "+prov(defMain).name);
+    /*第十三輪戰役入口:SCG06+攻守太守對峙(battle§1/1.1),等待後才整編/結算*/
+    if(!S._fastForward&&!(S.demo&&!S.watchBattle)){
+      var _atkGov=prov(atkMain).gov,_defGov=prov(defMain).gov;
+      var _ag=_atkGov>=0&&_atkGov<350?gen(_atkGov):null,_dg=_defGov>=0&&_defGov<350?gen(_defGov):null;
+      S.scene="battle-prelude";
+      el('<div class="panel-screen"><h1>'+esc(prov(atkMain).name)+' 攻打 '+esc(prov(defMain).name)+'</h1>'+
+        '<img src="image/SCG06.IMG.png" alt="" style="max-width:90%;image-rendering:pixelated">'+
+        '<div style="display:flex;justify-content:space-around;font-size:20px;font-weight:700">'+
+        '<span>'+(_ag?faceOrNone(_ag,"setup-face"):"")+esc(_ag?_ag.name:"")+'（'+esc(B.atkOwnerName)+'）</span>'+
+        '<span>'+(_dg?faceOrNone(_dg,"setup-face"):"")+esc(_dg?_dg.name:"")+'（'+esc(B.defOwnerName)+'）</span></div>'+
+        '<div class="cmd-grid" id="cmds"></div></div>');
+      var _cont=function(){ startBattleBody(); };
+      dlgState={ok:_cont};
+      cmdArea('<button data-act="ok" data-key="Enter">繼續</button>');
+      var _pms=S.demo?Math.max(100,delayMs()||200):delayMs();
+      if(_pms!==null) setTimeout(function(){ if(S.scene==="battle-prelude")_cont(); },_pms);
+      return;
+    }
+    startBattleBody();
+    function startBattleBody(){
     var humanSides=sides.filter(function(sd){
       return sd.prov>=1&&isHuman(sd.owner);});
     if(!humanSides.length){
@@ -2424,6 +2452,7 @@
     }
     playSong(3); // 戰場播戰鼓
     nextSetupSide();
+    }
   }
   /*戰場停頓:依延時節拍,可點按跳過*/
   function waitBattle(cb){
@@ -2432,7 +2461,8 @@
     function go(){ if(done)return; done=true; if(timer)clearTimeout(timer); cb(); }
     dlgState={ok:go};
     cmdArea('<button data-act="ok" data-key="Enter">繼續</button>');
-    timer=setTimeout(go,delayMs());
+    var _ms=S.demo?Math.max(100,delayMs()||200):delayMs();
+    if(_ms!==null) timer=setTimeout(go,_ms); /*第十三輪:延時0等待按鍵*/
   }
   /*整編逐side 2→3→0→1:只顯示當前side,AI到其順序才整編,多人不互看*/
   function nextSetupSide(){
@@ -2519,7 +2549,7 @@
       waitBattle(nextPlaceSide);
       return;
     }
-    B.phase="fight"; B.sideIdx=0; B.armyOrderIdx=0; B.placeSide=-1;
+    B.phase="fight"; B.sideIdx=0; B.armyOrderIdx=0; B.placeSide=-1; B.weather=rand(3); /*第十三輪:主迴圈初始化重擲天氣*/
     battleLog("戰鬥開始 第1日");
     showBattle();
     nextArmy();
@@ -2563,7 +2593,7 @@
        esc(defP.name)+" "+ZHOU[defP.zhou]+" "+defP.id+"　天氣"+
        ["晴","雨","風"][B.weather]+"　第"+B.day+"日<br>"+sideInfo+"</div>"+
        '<div class="battle-main"><canvas id="battlecv" width="640" height="408"></canvas></div>'+
-       '<div class="battle-log" id="blog">'+esc((msg?msg+"\n":"")+B.log.slice(-12).join("\n")).replace(/\n/g,"<br>")+'</div>'+
+       '<div id="dialog" class="battle-dialog"></div>'+'<div class="battle-log" id="blog">'+esc((msg?msg+"\n":"")+B.log.slice(-12).join("\n")).replace(/\n/g,"<br>")+'</div>'+
        '<div class="cmd-grid" id="cmds"></div></div>');
     drawBattle();
     var blog=document.getElementById("blog"); if(blog) blog.scrollTop=blog.scrollHeight;
@@ -2730,16 +2760,7 @@
       }
       B.sideIdx++; B.armyOrderIdx=0;
     }
-    /*每日末:先勝負、30日城池判定,再糧耗/士氣/天氣*/
-    var winner=checkWin();
-    if(winner!==null) return finishBattle(winner);
-    if(B.day>=30){
-      var castle=null;
-      for(var y=0;y<10&&!castle;y++)for(var x=0;x<12;x++)
-        if((terrainAt(x,y)&15)===5){ castle={x:x,y:y}; break; }
-      var occ=castle?armyAt(castle.x,castle.y):null;
-      return finishBattle(occ?(occ.side>=2?2:0):0);
-    }
+    /*第十三輪每日末:糧耗先結算(14d6),再勝負/30日城池判定(156e)*/
     B.sides.forEach(function(sd){
       if(sd.prov<1) return;
       if(sd.rice<=0){
@@ -2751,10 +2772,20 @@
       }
       sd.armies.forEach(function(ar){ ar.morale--; });
     });
+    var winner=checkWin();
+    if(winner!==null) return finishBattle(winner);
+    if(B.day>=30){
+      var castle=null;
+      for(var y=0;y<10&&!castle;y++)for(var x=0;x<12;x++)
+        if((terrainAt(x,y)&15)===5){ castle={x:x,y:y}; break; }
+      var occ=castle?armyAt(castle.x,castle.y):null;
+      return finishBattle(occ?(occ.side>=2?2:0):0);
+    }
     if(rand(10)>5) B.weather=rand(3);
     B.day++; B.sideIdx=0; B.armyOrderIdx=0;
     battleLog("第"+B.day+"日");
-    nextArmy();
+    showBattle();
+    waitBattle(nextArmy); /*第十三輪:每日末停頓呈現*/
   }
   function endArmyTurn(){
     B.cur=null;
@@ -2770,10 +2801,10 @@
     });
     return out;
   }
-  function humanArmyMenu(){
+  function humanArmyMenu(_msg){
     var si=B.cur.side, ai=B.cur.army, ar=B.sides[si].armies[ai];
     var sd=B.sides[si], r=rulerBySlot(sd.owner);
-    showBattle((r?r.name:"")+"主公請下"+ARMY_NAMES[ai]+"("+ar.moveLeft+")的命令(0-8):");
+    showBattle((_msg?_msg+"\n":"")+(r?r.name:"")+"主公請下"+ARMY_NAMES[ai]+"("+ar.moveLeft+")的命令(0-8):");
     dlgState={
       move:function(){ B.phase="move"; moveMenu(); },
       sub:function(){ pickEnemy("對戰",adjacentEnemies(si,ar),function(e){
@@ -2844,7 +2875,7 @@
     if(chosen){ ar.x=chosen.x; ar.y=chosen.y; }
   }
   function pickEnemy(title,list,cb){
-    if(!list.length){ showBattle("相鄰無敵軍。"); humanArmyMenu(); return; }
+    if(!list.length){ humanArmyMenu("相鄰無敵軍。"); return; }
     dlgState={pick:function(d){ cb(list[+d.id]); },cancel:function(){humanArmyMenu();}};
     cmdArea(list.map(function(e,i){
       var ar=B.sides[e.side].armies[e.army];
@@ -2852,9 +2883,9 @@
         ARMY_NAMES[e.army]+" 兵"+sumTroops(ar.members)+"</button>";
     }).join("")+'<button data-act="cancel" data-key="0">0.取消</button>');
   }
-  function moveMenu(){
+  function moveMenu(_msg){
     var si=B.cur.side, ar=B.sides[si].armies[B.cur.army];
-    showBattle("移動方向\n 4 5 6\n 1 2 3\n餘步("+ar.moveLeft+")：點相鄰格或按方向鈕");
+    showBattle((_msg?_msg+"\n":"")+"移動方向\n 4 5 6\n 1 2 3\n餘步("+ar.moveLeft+")：點相鄰格或按方向鈕");
     dlgState={dir:function(d){ moveStep(+d.id); },
               done:function(){ B.phase="command"; humanArmyMenu(); }};
     cmdArea([4,5,6,1,2,3].map(function(k){
@@ -2864,15 +2895,15 @@
   function moveClick(cell){
     var ar=B.sides[B.cur.side].armies[B.cur.army];
     var nb=hexNeighbors(ar.x,ar.y).filter(function(c){return c.x===cell.x&&c.y===cell.y;})[0];
-    if(nb) moveStep(nb.dir); else showBattle("只能移動到相鄰格。"),moveMenu();
+    if(nb) moveStep(nb.dir); else moveMenu("只能移動到相鄰格。");
   }
   function moveStep(dir){
     var si=B.cur.side, ar=B.sides[si].armies[B.cur.army];
     var nx=ar.x+DX[ar.x&1][dir], ny=ar.y+DY[ar.x&1][dir];
-    if(nx<0||nx>=12||ny<0||ny>=10){ showBattle("不可出界。"); moveMenu(); return; }
+    if(nx<0||nx>=12||ny<0||ny>=10){ moveMenu("不可出界。"); return; }
     var cell=terrainAt(nx,ny), cost=MOVE_COST[cell&15];
     if(cell===0xff||armyAt(nx,ny)||cost>ar.moveLeft){
-      showBattle("此格不可進入或餘步不足。"); moveMenu(); return;
+      moveMenu("此格不可進入或餘步不足。"); return;
     }
     ar.x=nx; ar.y=ny; ar.moveLeft-=cost; sfx(24);
     if(ar.moveLeft<=0){ B.phase="command"; afterAction(); } /*第九輪C112:移動力0結束該軍*/
@@ -2989,7 +3020,7 @@
   function stratMenu(){
     var si=B.cur.side, ai=B.cur.army, ar=B.sides[si].armies[ai], sd=B.sides[si];
     var enemies=adjacentEnemies(si,ar);
-    if(!enemies.length){ showBattle("相鄰無敵軍。"); humanArmyMenu(); return; }
+    if(!enemies.length){ humanArmyMenu("相鄰無敵軍。"); return; }
     pickEnemy("策略目標",enemies,function(e){
       dlgState={pick:function(d){ execStrategy(si,ai,e.side,e.army,+d.id,function(){afterAction();}); },
                 cancel:function(){humanArmyMenu();}};
@@ -3221,7 +3252,7 @@
     }
     if(choice===1){
       battleLog(g.name+"被斬首");
-      if(g.state===0) B.rulerDown[idiv(winnerSide,2)===0?2:0]=g.id;
+      if(g.state===0) if(!Object.keys(B.rulerDown).length)B.rulerDown[idiv(winnerSide,2)===0?2:0]=g.id;
       killGeneral(g,1,msgs,function(){ msgs.forEach(battleLog); cb(); });
       return;
     }
@@ -3232,7 +3263,7 @@
           B.captured.unshift({gen:g,winnerSide:winnerSide});
           return processCaptured(cb); /*第九輪C258/271:回裁決選單重選*/
         }
-        if(g.state===0){ B.rulerDown[idiv(winnerSide,2)===0?2:0]=g.id;
+        if(g.state===0){ if(!Object.keys(B.rulerDown).length)B.rulerDown[idiv(winnerSide,2)===0?2:0]=g.id;
           killGeneral(g,2,msgs,function(){msgs.forEach(battleLog);cb();}); return; }
         choice=3;
       } else {
@@ -3242,7 +3273,7 @@
       }
     }
     // 釋放
-    if(g.state===0) B.rulerDown[idiv(winnerSide,2)===0?2:0]=g.id; /*第九輪C277:釋放君主判敗*/
+    if(g.state===0) if(!Object.keys(B.rulerDown).length)B.rulerDown[idiv(winnerSide,2)===0?2:0]=g.id; /*第九輪C277:釋放君主判敗*/
     if(defP.wild>=50&&g.state!==0&&isHuman(sd.owner)&&B.phase!=="auto"){
       battleLog(g.name+"無法釋放");
       B.captured.unshift({gen:g,winnerSide:winnerSide});
@@ -3432,8 +3463,7 @@
             }
             showBattle((v.side===0?"守":"攻")+" "+v.gen.name+" 兵"+v.gen.troops+
               " 體"+v.gen.stats[0]+" 謀"+v.gen.stats[1]+" 戰"+v.gen.stats[2]);
-            dlgState={ok:function(){subHumanMenu(u);}};
-            cmdArea('<button data-act="ok" data-key="Enter">請按任一鍵</button>');
+            waitAdvance(function(){subHumanMenu(u);});
           },cancel:function(){subHumanMenu(u);}};
         cmdArea(list.map(function(v,i){
           return '<button data-act="pick" data-id="'+i+'">'+(v.side===u.side?"本軍":"敵軍(10金)")+
@@ -3751,7 +3781,7 @@
         if(hadHuman||watch){
           showMap(); S.inDialog=true;
           dialog(esc(msgs.join("\n")).replace(/\n/g,"<br>")+'<span class="cursor"></span>');
-          dlgState={ok:function(){
+          waitAdvance(function(){
             if(rewardHuman){ /*真人新owner賞賜選單,可重複至取消*/
               (function rewardMenu(){
                 dialog(esc(defOwnerR.name+"主公,請選擇賞賜物品:\n兵書"+defOwnerR.items[1]+" 寶刀"+defOwnerR.items[2]+" 美女"+defOwnerR.items[3]+" 駿馬"+defOwnerR.items[4]));
@@ -3764,8 +3794,7 @@
                         '<button data-act="pick" data-id="4" data-key="4">4.駿馬</button>'+
                         '<button data-act="cancel" data-key="0">0.取消</button>');
               })();
-            } else { afterReward(); } }};
-          cmdArea('<button data-act="ok" data-key="Enter">請按任一鍵</button>');
+            } else { afterReward(); } });
         } else afterReward();
       });
     }
@@ -3803,7 +3832,8 @@
   // ---------- 鍵盤/觸控列 ----------
   document.addEventListener("pointerdown",function(){S._gestured=true;},true);
   document.addEventListener("keydown",function(ev){ S._gestured=true;
-    if(ev.target&&(ev.target.tagName==="INPUT"||ev.target.tagName==="SELECT")&&ev.key!=="Enter") return;
+    if(ev.repeat&&(ev.key==="Enter"||ev.key===" ")) return; /*第十三輪防連按*/
+    if(ev.target&&(ev.target.tagName==="INPUT"||ev.target.tagName==="SELECT")&&ev.key!=="Enter"&&ev.key!=="Escape") return;
     /*第十一輪兩位數輸入:逐鍵緩衝,Enter/確定送出,Backspace刪,Escape清除*/
     if(S._numBuf&&(S.scene==="players"||S.scene==="difficulty")){
       var nb=S._numBuf, disp=document.getElementById("numbuf");
