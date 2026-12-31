@@ -1188,7 +1188,7 @@
           src.gold-=gold; src.rice-=rice;
           dst.gold=clamp(dst.gold+dg,0,30000); dst.rice=clamp(dst.rice+dr,0,30000);
           done("運送完成："+dst.name+"收到金"+dg+"、米"+dr+"（損耗依太守魅力）。");
-        });
+        })();
       });
     });
   }
