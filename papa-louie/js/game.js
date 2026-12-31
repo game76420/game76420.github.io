@@ -154,20 +154,31 @@
     cheatMenu: { open: false, infiniteLife: false, invincible: false }
   };
 
-  // 第十三輪 C 線告示對齊：逐型與 SIGN_ZH 牌面主題一致。AS2 告示只有
+  // 第十三輪 C 線告示對齊：逐型與告示牌面主題一致。AS2 告示只有
   // 牌面精靈、無底部彈窗；彈窗機制保留並明標為中文化追加適配。
-  var TRAINING_SIGNS = {
-    23: "走路：用方向鍵左右移動。", 24: "跳躍！按跳躍鍵跳起來。",
-    25: "揮鏟：按揮鏟鍵打敵人。", 26: "胡椒炸彈：按炸彈鍵丟出。",
-    27: "小心！披薩怪鏟子打不動。", 28: "打碎磚塊：有些磚塊一打就碎。",
-    29: "滾石攻擊：打它滾動，小心反彈。", 30: "裝盒啦！把起司球打回怪物。",
-    31: "抱披薩：站在盒上往下撿起。", 32: "被起司困住！連按跳躍鍵掙脫出來。",
-    33: "滑翔：空中按住跳躍鍵。", 34: "爬梯子：在梯上按上或下。",
-    35: "蓄勢走路：按住揮鏟走，放開揮出。",
-    36: "升起閘門：收集全部披薩盒，站上平台救顧客。",
-    37: "滑輪系統：披薩的重量壓下平台。",
-    54: "爬繩子：在繩上按上或下。", 55: "門開關：披薩的重量壓下平台。"
-  };
+  // 第十九輪（使用者回報「文字解說要說鍵盤按鈕，不是只有手機按鈕」）：
+  // 告示彈窗/牌面/提示/玩法說明一律鍵盤＋手機按鈕並列，鍵名依自訂鍵
+  // 設定（CONTROLS）實際綁定顯示，改鍵後文字跟著變（kbShort 見下）。
+  function trainingSignText(type) {
+    var S = {
+      23: "走路：" + kbPair("left", "right", "方向鍵") + "（手機搖桿）左右移動。",
+      24: "跳躍！按" + kbShort("jump") + "（手機跳躍鈕）跳起來。",
+      25: "揮鏟：按" + kbShort("swing") + "（手機揮鏟鈕）打敵人。",
+      26: "胡椒炸彈：按" + kbShort("throw") + "（手機炸彈鈕）丟出。",
+      27: "小心！披薩怪鏟子打不動。", 28: "打碎磚塊：有些磚塊一打就碎。",
+      29: "滾石攻擊：打它滾動，小心反彈。", 30: "裝盒啦！把起司球打回怪物。",
+      31: "抱披薩：站在盒上按" + kbShort("down") + "（手機搖桿往下）撿起。",
+      32: "被起司困住！連按" + kbShort("jump") + "（手機跳躍鈕）掙脫。",
+      33: "滑翔：空中按住" + kbShort("jump") + "（手機跳躍鈕）。",
+      34: "爬梯子：在梯上按" + kbPair("up", "down", "↑／↓鍵") + "（手機搖桿上下）。",
+      35: "蓄勢走路：按住" + kbShort("swing") + "（手機揮鏟鈕）走，放開揮出。",
+      36: "升起閘門：收集全部披薩盒，站上平台救顧客。",
+      37: "滑輪系統：披薩的重量壓下平台。",
+      54: "爬繩子：在繩上按" + kbPair("up", "down", "↑／↓鍵") + "（手機搖桿上下）。",
+      55: "門開關：披薩的重量壓下平台。"
+    };
+    return S[type];
+  }
 
   function goto(s) { screen = s; screenT = 0; G.anyKeyBuf = []; PL_INPUT.clearEdges();
     if (s === "title") G.menuSel = 0; // 回標題選單重置（A12-096）
@@ -206,16 +217,40 @@
   }
 
   /* 第八輪手機按鈕適配（追加操作方式，與原版鍵盤規則分開揭露）：
-     觸控裝置（pointer:coarse 或已觸控）提示文字改說搖桿/按鈕名稱，
-     桌機保留原鍵盤說法；原版鍵位證據不變（方向37-40、jump Space32/C、
-     swing Z/W/Y、throw X、bonus B、pause Enter）。 */
+     原版鍵位證據不變（方向37-40、jump Space32/C、swing Z/W/Y、
+     throw X、bonus B、pause Enter）。
+     第十九輪：提示/解說文字不再依裝置二選一（觸控筆電桌機曾只看到
+     手機說法），一律鍵盤按鈕＋手機按鈕並列；鍵名取自訂鍵設定
+     CONTROLS 的實際綁定（操作設定改鍵後文字跟著變，預設方向鍵/
+     空白鍵/Z/X/B/Enter）。isTouchUI 只剩改鍵入口判定用途。 */
   function isTouchUI() {
     try {
       return window.matchMedia("(pointer: coarse)").matches ||
         document.body.classList.contains("has-touch");
     } catch (e) { return false; }
   }
-  function hint(touch, kb) { return isTouchUI() ? touch : kb; }
+  var KB_DEFAULT = { left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp",
+    down: "ArrowDown", jump: " ", swing: "z", throw: "x", bonus: "b",
+    pause: "Enter" };
+  function kbBound(action) {
+    return (typeof CONTROLS !== "undefined" && CONTROLS && CONTROLS[action]) ||
+      KB_DEFAULT[action];
+  }
+  function kbShort(action) { // 解說用短鍵名：空白鍵/Z鍵/↓鍵/Enter鍵…
+    var k = kbBound(action);
+    if (k === " ") return "空白鍵";
+    if (k === "Enter") return "Enter鍵";
+    if (k === "ArrowLeft") return "←鍵";
+    if (k === "ArrowRight") return "→鍵";
+    if (k === "ArrowUp") return "↑鍵";
+    if (k === "ArrowDown") return "↓鍵";
+    return keyLabel(k).replace(/\s+/g, "");
+  }
+  function kbPair(a, b, arrowText) { // 左右/上下：預設方向鍵合稱，改鍵後逐鍵列
+    var ka = kbBound(a), kb = kbBound(b);
+    if (/^Arrow/.test(ka) && /^Arrow/.test(kb)) return arrowText;
+    return kbShort(a) + "／" + kbShort(b);
+  }
   // canvas 點按送一次 jump edge（短按佇列不丟鍵）；已按住跳躍鈕時不打斷
   var tapJumpSeq = 0, tapJumpHeld = false;
   function tapJump() { // token 管理（D11-091）：不取消玩家按住的跳躍
@@ -241,18 +276,7 @@
     btn.textContent = cheesed ? "掙脫！" : "跳躍";
     btn.setAttribute("aria-label", cheesed ? "連按掙脫起司" : "跳躍／滑翔");
   }
-  // 訓練告示牌手機版說法（內容同原版告示，只換操作名稱）
-  var TRAINING_SIGNS_TOUCH = {
-    23: "走路：用搖桿左右移動。", 24: "跳躍！按跳躍鍵跳起來。",
-    31: "抱披薩：站在盒上搖桿往下撿起。",
-    32: "被起司困住！連按跳躍鍵掙脫出來。",
-    33: "滑翔：空中按住跳躍鍵。", 34: "爬梯子：在梯上搖桿上下。",
-    54: "爬繩子：在繩上搖桿上下。"
-  };
-  function signTextFor(type) {
-    if (isTouchUI() && TRAINING_SIGNS_TOUCH[type]) return TRAINING_SIGNS_TOUCH[type];
-    return TRAINING_SIGNS[type];
-  }
+  function signTextFor(type) { return trainingSignText(type); }
 
   /* ---------- 畫面：標題/選單 ---------- */
   // 原版主選單 3 項（4682 frame51）；關於遊戲靠 credits 點擊（追加保留中文入口於左下）
@@ -275,6 +299,18 @@
     ctx.fillStyle = color || "#fff"; ctx.textAlign = align || "center"; ctx.textBaseline = "middle";
     ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
     ctx.fillText(s, x, y); ctx.restore();
+  }
+  // 第十九輪：雙寫解說較長（改鍵後鍵名可能更長），依量測自動縮字不溢出牌面/彈窗
+  function drawTextFit(s, x, y, size, color, maxW, align) {
+    var fs = size;
+    ctx.save();
+    while (fs > 9) {
+      ctx.font = "bold " + fs + "px 'Microsoft JhengHei','PingFang TC',sans-serif";
+      if (ctx.measureText(s).width <= maxW) break;
+      fs -= 0.5;
+    }
+    ctx.restore();
+    drawText(s, x, y, fs, color, align);
   }
   function drawSpriteAt(id, frame, x, y, opts) {
     ctx.save(); ctx.translate(x, y);
@@ -302,19 +338,28 @@
     "TRAINING STAGE: LEARN THE BASICS": "訓練關：學習基本操作"
   };
   function levelNameZh(L) { return L ? (LEVEL_NAMES_ZH[L.name] || L.name) : ""; }
-  // 告示牌素材原文（enemy23-37/54/55 精靈圖面）→ 繁中重繪
-  var SIGN_ZH = {
-    23: ["走路", "用方向鍵", "左右移動"], 24: ["跳躍！", "按跳躍鍵", ""],
-    25: ["揮鏟", "按揮鏟鍵", "打敵人"], 26: ["胡椒炸彈", "按炸彈鍵", ""],
-    27: ["小心！", "披薩怪", "鏟子打不動"], 28: ["打碎磚塊", "有些磚塊", "一打就碎"],
-    29: ["滾石攻擊", "打它滾動", "小心反彈"], 30: ["裝盒啦！", "把起司球", "打回怪物"],
-    31: ["抱披薩", "站在盒上", "往下撿起"], 32: ["被起司困住！", "連按跳躍鍵", "掙脫出來"],
-    33: ["滑翔", "空中按住", "跳躍鍵"], 34: ["爬梯子", "在梯上按", "上或下"],
-    35: ["蓄勢走路", "按住揮鏟走", "放開揮出"],
-    36: ["升起閘門", "收集全部披薩盒", "站上平台救顧客"],
-    37: ["滑輪系統", "披薩的重量", "壓下平台"],
-    54: ["爬繩子", "在繩上按", "上或下"], 55: ["門開關", "披薩的重量", "壓下平台"]
-  };
+  // 告示牌素材原文（enemy23-37/54/55 精靈圖面）→ 繁中重繪。
+  // 第十九輪牌面並列鍵盤鍵名（依實際綁定）＋手機按鈕名，縮字防溢出。
+  function signPlaqueLines(type) {
+    var S = {
+      23: ["走路", kbPair("left", "right", "方向鍵") + "或搖桿", "左右移動"],
+      24: ["跳躍！", kbShort("jump") + "／跳躍鈕", ""],
+      25: ["揮鏟", kbShort("swing") + "／揮鏟鈕", "打敵人"],
+      26: ["胡椒炸彈", kbShort("throw") + "／炸彈鈕", "丟出"],
+      27: ["小心！", "披薩怪", "鏟子打不動"], 28: ["打碎磚塊", "有些磚塊", "一打就碎"],
+      29: ["滾石攻擊", "打它滾動", "小心反彈"], 30: ["裝盒啦！", "把起司球", "打回怪物"],
+      31: ["抱披薩", "站盒上按" + kbShort("down"), "或搖桿下撿起"],
+      32: ["被起司困住！", "連按" + kbShort("jump") + "／跳躍鈕", "掙脫出來"],
+      33: ["滑翔", "空中按住", kbShort("jump") + "／跳躍鈕"],
+      34: ["爬梯子", kbPair("up", "down", "↑／↓鍵") + "或搖桿", "上下爬"],
+      35: ["蓄勢走路", "按住" + kbShort("swing") + "／揮鏟鈕", "移動·放開揮出"],
+      36: ["升起閘門", "收集全部披薩盒", "站上平台救顧客"],
+      37: ["滑輪系統", "披薩的重量", "壓下平台"],
+      54: ["爬繩子", kbPair("up", "down", "↑／↓鍵") + "或搖桿", "上下爬"],
+      55: ["門開關", "披薩的重量", "壓下平台"]
+    };
+    return S[type];
+  }
   function patchRect(x, y, w, h, fill) {
     ctx.save(); ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); ctx.restore();
   }
@@ -398,20 +443,16 @@
     outlineText("老爹披薩店歷險記", 275, 19, 23, "#d62b1f", "#fff");
     drawText("披薩來襲！", 275, 42, 11, "#cccccc");
   }
-  var SIGN_ZH_TOUCH = {
-    23: ["走路", "搖桿左右", "移動"], 34: ["爬梯子", "搖桿上下", "爬梯"],
-    54: ["爬繩子", "搖桿上下", "爬繩"]
-  };
   function drawSignZh(e) {
-    var lines = (isTouchUI() && SIGN_ZH_TOUCH[e.type]) || SIGN_ZH[e.type];
+    var lines = signPlaqueLines(e.type);
     if (!lines) return;
     var x = e.x - 50, y = e.y - 80; // 告示牌精靈邊界 x-50..48, 板面 y-80..-24
     var g = ctx.createLinearGradient(x, y, x, y + 68);
     g.addColorStop(0, "#e3c184"); g.addColorStop(1, "#cfa75e");
     plaque(x, y, 98, 68, g, "#8a6428");
-    drawText(lines[0], e.x - 1, y + 13, lines[0].length > 5 ? 14 : 16, "#4a2f10");
-    if (lines[1]) drawText(lines[1], e.x - 1, y + 31, lines[1].length > 6 ? 11.5 : 13, "#4a2f10");
-    if (lines[2]) drawText(lines[2], e.x - 1, y + 46, lines[2].length > 6 ? 11.5 : 13, "#4a2f10");
+    drawTextFit(lines[0], e.x - 1, y + 13, lines[0].length > 5 ? 14 : 16, "#4a2f10", 92);
+    if (lines[1]) drawTextFit(lines[1], e.x - 1, y + 31, 13, "#4a2f10", 92);
+    if (lines[2]) drawTextFit(lines[2], e.x - 1, y + 46, 13, "#4a2f10", 92);
   }
 
   function stepTitle() {
@@ -465,8 +506,8 @@
       });
       drawBox(18, 374, 96, 24, false); // 關於入口不與弗利普萊恩框疊壓（D15-009）
       drawText("關於遊戲", 66, 386, 12, "#ffe9b0");
-      drawText(hint("搖桿上下選擇，跳躍確認（或直接點選單）", "方向鍵選擇，空白鍵確認"),
-        340, 389, 11, "#fff");
+      drawTextFit(kbPair("up", "down", "方向鍵") + "／搖桿選擇，" + kbShort("jump") +
+        "／跳躍鈕確認（或點選單）", 340, 389, 11, "#fff", 416);
     }
   }
 
@@ -552,16 +593,18 @@
     drawBox(18, 352, 84, 32, false);
     drawText("← 返回", 60, 368, 13, "#ffe9b0");
     drawBox(110, 352, 422, 32, false);
-    drawText(hint("點存檔開始　炸彈鍵刪除　揮鏟鍵返回", "空白鍵開始　炸彈鍵刪除存檔　揮鏟鍵返回"),
-      321, 368, 13, "#fff");
+    drawTextFit(kbShort("jump") + "／點存檔開始　" + kbShort("throw") + "／炸彈鈕刪除　" +
+      kbShort("swing") + "／揮鏟鈕返回", 321, 368, 13, "#fff", 410);
     if (G.eraseAsk >= 0) {
       ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(0, 0, W, H);
       drawBox(145, 138, 260, 132, false); // hint 收進確認框不壓槽3（D12-118）
       drawText("確定刪除這個存檔？", 275, 164, 18, "#ffe9b0");
       drawBox(175, 186, 90, 30, G.eraseAsk === 10); drawText("刪除", 220, 201, 15, G.eraseAsk === 10 ? "#5a3200" : "#ffe9b0");
       drawBox(285, 186, 90, 30, G.eraseAsk === 11); drawText("取消", 330, 201, 15, G.eraseAsk === 11 ? "#5a3200" : "#ffe9b0");
-      drawText(hint("搖桿左右選擇、跳躍確認，或直接點刪除／取消", "←→ 選擇　空白鍵確認　揮鏟鍵取消"),
-        275, 242, 12, "#fff");
+      drawTextFit(kbPair("left", "right", "←／→鍵") + "或搖桿選擇，" + kbShort("jump") +
+        "／跳躍鈕確認", 275, 238, 12, "#fff", 248);
+      drawTextFit(kbShort("swing") + "／揮鏟鈕取消，或直接點刪除／取消",
+        275, 256, 11, "#fff", 248);
     }
   }
 
@@ -577,8 +620,9 @@
     ctx.fillStyle = "#140a04"; ctx.fillRect(55, 64, 440, 288);
     ctx.strokeStyle = "#d8a860"; ctx.lineWidth = 2; ctx.strokeRect(55, 64, 440, 288);
     drawText(title, 275, 90, 24, "#ffd640");
-    lines.forEach(function (l, i) { drawText(l, 275, 126 + i * 27, 15, "#fff8e6"); });
-    drawText(hint("點畫面或按跳躍／揮鏟返回", "按揮鏟鍵或空白鍵返回"), 275, 372, 13, "#fff");
+    lines.forEach(function (l, i) { drawTextFit(l, 275, 126 + i * 27, 15, "#fff8e6", 428); });
+    drawTextFit("按" + kbShort("swing") + "／" + kbShort("jump") + "，或點畫面／跳躍鈕返回",
+      275, 372, 13, "#fff", 430);
   }
   function stepInfo() {
     if (PL_INPUT.pressed("swing") || PL_INPUT.pressed("jump") || PL_INPUT.pressed("pause") ||
@@ -798,8 +842,9 @@
       : G.aptWorld + "-" + G.aptLevel + (doorState(G.aptWorld, G.aptLevel) === 2 ? "（未解鎖）" : "");
     drawBox(165, 340, 220, 26, true);
     drawText(label, 275, 353, 16, "#5a3200");
-    drawText(hint("搖桿左右選門　跳躍進入（或點門）　金幣 ", "←→ 選門　空白鍵/↑↓ 進入　金幣 ") +
-      G.save.points + "　胡椒 " + G.save.pepperbombs, 275, 382, 12, "#5a3200");
+    drawTextFit(kbPair("left", "right", "←／→鍵") + "或搖桿選門　" + kbShort("jump") +
+      "／跳躍鈕進入　金幣 " + G.save.points + "　胡椒 " + G.save.pepperbombs,
+      275, 382, 12, "#5a3200", 536);
   }
 
   /* ---------- 房間 / 店面（frame_6 roomMC） ---------- */
@@ -919,18 +964,19 @@
         drawBox(120, 330, 56, 32, false); drawText("－", 148, 346, 18, "#ffe9b0");
         drawBox(186, 330, 56, 32, false); drawText("＋", 214, 346, 18, "#ffe9b0");
         drawBox(252, 330, 150, 32, true);
-        drawText(hint("結帳（跳躍）", "結帳（空白鍵）"), 327, 346, 15, "#5a3200");
+        drawTextFit("結帳：" + kbShort("jump") + "／跳躍鈕", 327, 346, 15, "#5a3200", 142);
       } else {
         drawText(G.buyPending > 0 ? "買了 " + G.buyPending + " 顆胡椒炸彈！" : "沒有買任何東西。", 275, 310, 16, "#fff8e6");
         drawBox(195, 330, 160, 32, true);
-        drawText(G.buyWaitKey ? hint("按任意按鈕繼續", "按任意鍵繼續")
-          : hint("返回公寓（跳躍）", "返回公寓（空白鍵）"), 275, 346, 15, "#5a3200");
+        drawTextFit(G.buyWaitKey ? "按任意鍵／按鈕繼續"
+          : "返回公寓：" + kbShort("jump") + "／跳躍鈕", 275, 346, 15, "#5a3200", 152);
       }
     } else {
       var L = (window.PL_LEVELS || [])[(G.roomWorld - 1) * 3 + (G.roomLevel - 1)];
       drawBox(105, 282, 340, 78, false);
       drawText(G.roomWorld + "-" + G.roomLevel + " " + levelNameZh(L), 275, 306, 17, "#ffd640");
-      drawText(hint("跳躍進入關卡　揮鏟返回公寓", "空白鍵進入關卡　揮鏟鍵返回公寓"), 275, 334, 14, "#fff");
+      drawTextFit(kbShort("jump") + "／跳躍鈕進入關卡　" + kbShort("swing") +
+        "／揮鏟鈕返回公寓", 275, 334, 14, "#fff", 328);
       drawBox(18, 352, 84, 32, false);
       drawText("← 返回", 60, 368, 13, "#ffe9b0");
     }
@@ -1743,7 +1789,7 @@
     });
     // 告示牌（訓練教學；sign 旗標修復後觸發 B012）
     G.enemies.forEach(function (e) {
-      if (e.sign && TRAINING_SIGNS[e.type] && Math.abs(e.x - c.x) < 40 && Math.abs(e.y - c.y) < 60) {
+      if (e.sign && trainingSignText(e.type) && Math.abs(e.x - c.x) < 40 && Math.abs(e.y - c.y) < 60) {
         G.signText = signTextFor(e.type); G.signT = 90;
       }
     });
@@ -2841,7 +2887,7 @@
       drawText(G.training ? "訓練關" : "第 " + L.world + "-" + L.level + " 關",
         GW / 2, 126, 26, "#ffd640");
       drawText(G.training ? "學習基本操作" : levelNameZh(L), GW / 2, 162, 18, "#fff8e6");
-      drawText(hint("點跳躍鍵跳過", "按空白鍵跳過"), GW / 2, 220, 12, "#c8a878");
+      drawTextFit("按" + kbShort("jump") + "／點跳躍鈕跳過", GW / 2, 220, 12, "#c8a878", 380);
       return;
     }
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, GW, GH);
@@ -3024,13 +3070,13 @@
     drawHUD();
     if (G.signT > 0 && G.signText && !c.cheesed && !G.popup) { // D13-096 popup 時不畫告示 box
       drawBox(18, 240, 380, 40, false);
-      drawText(G.signText, GW / 2, 260, 13.5, "#fff8e6");
+      drawTextFit(G.signText, GW / 2, 260, 13.5, "#fff8e6", 366);
     }
     if (G.popup > 0 && !c.cheesed) {
       drawBox(28, 228, 360, 52, false);
       drawText(G.popupPage === 0 ? "外送員：歡迎來到訓練關！" : // trainingMC(1449) f1 頭像實例名 dboy，非籠中推銷員
         "照告示牌練習，救出籠子裡的顧客吧。", GW / 2, 246, 14, "#fff8e6");
-      drawText(hint("按任意按鈕繼續", "按任意鍵繼續"), GW / 2, 266, 11, "#c8a878");
+      drawText("按任意鍵／按鈕繼續", GW / 2, 266, 11, "#c8a878");
     }
     if (G.goalPhase === 1 && G.goalT > 18) {
       // 過關字中文化（原 levelend 4246 英文→繁中重繪，放大進場）
@@ -3042,13 +3088,13 @@
       outlineText("暫停", GW / 2, 128, 44, "#fff", "#7a2a00"); // 原 pauseclip 英文→繁中
       // 原版無暫停選單/退出鍵（A189），不自創離開選項，只提示如何繼續
       drawBox(83, 240, 250, 34, false);
-      drawText(hint("已暫停 — 再按右上角暫停鍵繼續", "已暫停 — 再按暫停鍵繼續"),
-        GW / 2, 257, 14, "#fff");
+      drawTextFit("已暫停 — 再按" + kbShort("pause") + "／暫停鈕繼續",
+        GW / 2, 257, 14, "#fff", 238);
     }
     if (c.cheesed) { // 掙脫提示追加保留；D13-097 暫停時上移避開暫停提示
       var cheeseY = G.paused ? 204 : 248;
       drawBox(108, cheeseY, 200, 32, true);
-      drawText(hint("連按「跳躍」鍵掙脫！", "連按空白鍵掙脫！"), GW / 2, cheeseY + 16, 15, "#5a3200");
+      drawTextFit("連按" + kbShort("jump") + "／跳躍鈕掙脫！", GW / 2, cheeseY + 16, 15, "#5a3200", 188);
     }
   }
 
@@ -3120,8 +3166,9 @@
       drawText(a[1], 205, y, 15, i === G.ctrlSel ? "#5a3200" : "#fff8e6", "right");
       drawText(keyLabel(CONTROLS[a[0]]), 345, y, 15, i === G.ctrlSel ? "#5a3200" : "#ffe9b0", "left");
     });
-    drawText(G.ctrlMsg || hint("搖桿上下選擇　揮鏟鍵返回（改鍵需鍵盤）", "↑↓ 選擇　空白鍵改鍵　揮鏟鍵返回"),
-      290, 340, 13, "#fff");
+    drawTextFit(G.ctrlMsg || (kbPair("up", "down", "↑／↓鍵") + "或搖桿選擇　" +
+      kbShort("jump") + "改鍵　" + kbShort("swing") + "／揮鏟鈕返回"),
+      290, 340, 13, "#fff", 348);
     drawBox(18, 366, 96, 28, G.ctrlWait);
     drawText(G.ctrlWait ? "取消改鍵" : "← 返回", 66, 380, 13, G.ctrlWait ? "#5a3200" : "#ffe9b0");
   }
@@ -3143,7 +3190,7 @@
     drawText("總分 " + s.gameScore, 275, 252, 15, "#fff8e6");
     plaque(195, 296, 160, 40, "#d62b1f", "#fff");
     drawText("繼續", 275, 316, 17, "#fff");
-    drawText(hint("點畫面或按跳躍繼續", "按空白鍵繼續"), 275, 366, 14, "#fff");
+    drawTextFit("按" + kbShort("jump") + "／點畫面或跳躍鈕繼續", 275, 366, 14, "#fff", 430);
   }
   function stepScore() {
     if (screenT === 22) snd("scorebuzz", 0.3);
@@ -3230,24 +3277,19 @@
       case "title": drawTitle(); break;
       case "slots": drawSlots(); break;
       case "howto":
-        drawInfoPage(2, "玩法說明", isTouchUI() ? [
+        // 第十九輪：玩法說明鍵盤＋手機並列（鍵名依實際綁定），補獎勵/暫停對照
+        drawInfoPage(2, "玩法說明", [
           "披薩怪綁架了老爹的顧客，關在大樓每一戶的籠子裡！",
-          "搖桿移動/爬梯，跳躍鍵跳，空中按住跳躍滑翔。",
-          "按住揮鏟鍵蓄勢、放開揮鏟打食物怪（披薩怪打不動）。",
-          "把披薩怪吐的起司球打回去，或用炸彈鍵丟胡椒炸彈，",
-          "牠會變成披薩盒。搖桿往下撿盒，抱滿全部盒子後",
+          "移動：" + kbPair("left", "right", "方向鍵") + "或搖桿；跳躍：" +
+            kbShort("jump") + "或跳躍鈕，空中按住滑翔。",
+          "揮鏟：按住" + kbShort("swing") + "／揮鏟鈕蓄勢，放開打食物怪（披薩怪打不動）。",
+          "把披薩怪吐的起司球打回去，或按" + kbShort("throw") + "／炸彈鈕丟胡椒炸彈，",
+          "牠會變成披薩盒。按" + kbShort("down") + "或搖桿往下撿盒，抱滿全部盒子後",
           "跳上懸吊平台升起籠子救出顧客！",
-          "被起司困住連按跳躍鍵脫困；抱盒時不能攻擊/滑翔。",
-          "金幣可向店面買胡椒炸彈（10 金幣/顆）。每關藏 3 顆老爹金幣。"
-        ] : [
-          "披薩怪綁架了老爹的顧客，關在大樓每一戶的籠子裡！",
-          "方向鍵移動/爬梯，空白鍵跳躍，空中按住空白鍵滑翔。",
-          "按住揮鏟鍵蓄勢、放開揮鏟打食物怪（披薩怪打不動）。",
-          "把披薩怪吐的起司球打回去，或用炸彈鍵丟胡椒炸彈，",
-          "牠會變成披薩盒。按 ↓ 撿盒，抱滿全部盒子後",
-          "跳上懸吊平台升起籠子救出顧客！",
-          "被起司困住連按空白鍵脫困；抱盒時不能攻擊/滑翔。",
-          "金幣可向店面買胡椒炸彈（10 金幣/顆）。每關藏 3 顆老爹金幣。"
+          "被起司困住連按" + kbShort("jump") + "／跳躍鈕脫困；抱盒時不能攻擊／滑翔。",
+          "獎勵：" + kbShort("bonus") + "或獎勵鈕查看老爹金幣；暫停：" +
+            kbShort("pause") + "或暫停鈕。",
+          "金幣可向店面買胡椒炸彈（10金幣／顆）。每關藏3顆老爹金幣。"
         ]);
         break;
       case "controls": drawControls(); break;
@@ -3322,7 +3364,7 @@
         ctx.restore();
         drawFrameZh();
         drawBox(322, 328, 156, 28, false);
-        drawText(hint("點畫面跳過開場", "按空白鍵跳過開場"), 400, 343, 12, "#fff"); // skipbuttonMC@(400,343) 原depth1000009在frame上
+        drawTextFit("按" + kbShort("jump") + "／點畫面跳過開場", 400, 343, 12, "#fff", 164); // skipbuttonMC@(400,343) 原depth1000009在frame上
         break;
       case "trainingend":
         ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
@@ -3334,7 +3376,7 @@
           drawText("進大樓每一戶救出顧客，", 275, 172, 18, "#fff8e6");
           drawText("查出幕後主使！", 275, 206, 18, "#ffd640");
         }
-        drawText(hint("按任意按鈕繼續", "按任意鍵繼續"), 275, 244, 12, "#c8a878");
+        drawText("按任意鍵／按鈕繼續", 275, 244, 12, "#c8a878");
         break;
       case "apartment": drawApartment(); break;
       case "room": drawRoom(); break;
@@ -3364,9 +3406,116 @@
         }
         if (screenT < 520) drawText("恭喜破關！顧客全部獲救！", 275, 352, 18, "#ffd640");
         plaque(175, 364, 200, 28, "#180c04", "#d8a860");
-        drawText(hint("點畫面或按跳躍看結算", "按空白鍵看結算"), 275, 378, 13, "#fff");
+        drawTextFit("按" + kbShort("jump") + "／點畫面或跳躍鈕看結算", 275, 378, 13, "#fff", 430);
         break;
     }
+    drawSceneExtension();
+  }
+
+  /* 第十九輪指定追加（非原版）：舞台兩側黑邊改真實場景延伸。
+     作法：把當前畫面以舞台寬為一磚、左右鏡射 ping-pong 平鋪到兩側
+     延伸區（1:1 不拉伸變形、不裁遊戲內容，接縫像素連續，天空/地形/
+     背景依邊緣延續）；延伸降採樣柔化（遊玩0.15、非遊玩0.1）＋向外
+     漸暗，鏡射牌面/選單文字不可讀、區分可玩區。遊玩畫面 HUD 上緣條
+     改邊緣像素橫向延展（條色延續、不鏡射血量/文字圖示）。非遊玩畫面
+     （標題/存檔/開場/公寓/商店/結算/結局）柔化壓暗較多，讀作氛圍
+     延伸而非第二個舞台。只填舞台左右兩側、與舞台同高；
+     豎版舞台滿寬無兩側，上下控制區不動。 */
+  var extCanvas = null, extCtx = null, extGeo = "";
+  var extSmall = null, extSmallCtx = null;
+  function drawSceneExtension() {
+    if (!canvas) return;
+    if (!extCanvas) {
+      extCanvas = document.getElementById("scene-ext");
+      if (!extCanvas) return;
+      extCtx = extCanvas.getContext("2d");
+    }
+    var vw = window.innerWidth, vh = window.innerHeight;
+    // 延伸區壓暗氛圍用，backing 1x 足夠且省軟體渲染成本
+    if (extCanvas.width !== vw || extCanvas.height !== vh) {
+      extCanvas.width = vw; extCanvas.height = vh; extGeo = "";
+    }
+    var r = canvas.getBoundingClientRect();
+    var leftW = r.left, rightW = vw - r.right;
+    var geo = [Math.round(r.left), Math.round(r.top), Math.round(r.width),
+      Math.round(r.height), vw, vh].join(",");
+    extCtx.setTransform(1, 0, 0, 1, 0, 0);
+    if (geo !== extGeo) { extCtx.clearRect(0, 0, vw, vh); extGeo = geo; }
+    else { // 只清兩側條帶，不整頁重清
+      if (leftW >= 2) extCtx.clearRect(0, r.top, leftW, r.height);
+      if (rightW >= 2) extCtx.clearRect(r.right, r.top, rightW, r.height);
+    }
+    if ((leftW < 2 && rightW < 2) || r.width < 10 || r.height < 10) return;
+    var playing = screen === "game";
+    var hudH = playing ? r.height * 34 / GH : 0;
+    var srcScale = canvas.width / r.width; // CSS px -> canvas bitmap px
+    /* 非遊玩畫面來源內縮：開場/商店/結算/結局有原版 frame 黑框
+       (67,56)416x288，取邊緣只會延續黑框；改自內窗邊緣取景延伸。
+       標題/存檔/說明/操作邊緣多為黑底，內縮至內容邊緣取景。
+       遊玩/公寓全幅場景不內縮，接縫連續。 */
+    var insetLogical = playing ? 0 :
+      ({ intro: 67, room: 67, score: 67, beatgame: 67, slots: 60,
+         title: 30, howto: 55, about: 55, controls: 60 }[screen] || 0);
+    var inset = insetLogical * canvas.width / W;
+    function bar(x0, w, side) { // side -1 左、+1 右；只繪條帶寬的來源切片
+      if (w < 2) return;
+      /* 降採樣柔化：延伸先繪到小畫布再放大（遊玩 0.15、非遊玩 0.1），
+         地形/天空形狀延續但鏡射牌面/選單文字不可讀，不像複製 UI；
+         同時省軟體渲染成本。 */
+      var k = playing ? 0.15 : 0.1;
+      var sw = Math.max(1, Math.ceil(w * k)), sh = Math.max(1, Math.ceil(r.height * k));
+      if (!extSmall) { extSmall = document.createElement("canvas"); extSmallCtx = extSmall.getContext("2d"); }
+      if (extSmall.width < sw || extSmall.height < sh) {
+        extSmall.width = Math.max(extSmall.width, sw);
+        extSmall.height = Math.max(extSmall.height, sh);
+      }
+      var sc = extSmallCtx;
+      sc.setTransform(1, 0, 0, 1, 0, 0);
+      sc.clearRect(0, 0, sw, sh);
+      sc.setTransform(k, 0, 0, k, 0, 0); // 以下用條帶本地 CSS 座標
+      var tileW = r.width, covered = 0, i = 0;
+      while (covered < w && i < 6) {
+        var mirror = i % 2 === 0;
+        var tw = Math.min(tileW, w - covered), srcTw = tw * srcScale;
+        sc.save();
+        if (side < 0) { // 本地座標：舞台接縫在 x=w，向左延伸
+          var tx = w - covered; // 本磚右緣
+          if (mirror) {
+            sc.translate(tx, 0); sc.scale(-1, 1);
+            sc.drawImage(canvas, inset, 0, srcTw, canvas.height, 0, 0, tw, r.height);
+          } else sc.drawImage(canvas, canvas.width - inset - srcTw, 0, srcTw,
+            canvas.height, tx - tw, 0, tw, r.height);
+        } else { // 舞台接縫在 x=0，向右延伸
+          var tx2 = covered; // 本磚左緣
+          if (mirror) {
+            sc.translate(tx2 + tw, 0); sc.scale(-1, 1);
+            sc.drawImage(canvas, canvas.width - inset - srcTw, 0, srcTw,
+              canvas.height, 0, 0, tw, r.height);
+          } else sc.drawImage(canvas, inset, 0, srcTw, canvas.height,
+            tx2, 0, tw, r.height);
+        }
+        sc.restore();
+        covered += tileW; i++;
+      }
+      extCtx.save();
+      extCtx.beginPath(); extCtx.rect(x0, r.top, w, r.height); extCtx.clip();
+      extCtx.imageSmoothingEnabled = true;
+      extCtx.drawImage(extSmall, 0, 0, sw, sh, x0, r.top, w, r.height);
+      if (playing && hudH > 0) { // HUD 帶：邊緣欄延展，不鏡射圖示/文字
+        var srcX = canvas.width - 3; // 右緣欄為 HUD 底色，左緣有血量心形會拖紅影
+        extCtx.drawImage(canvas, srcX, 0, 1, canvas.height * 34 / GH,
+          x0, r.top, w, hudH);
+      }
+      var g = extCtx.createLinearGradient(side < 0 ? r.left : r.right, 0,
+        side < 0 ? 0 : vw, 0);
+      g.addColorStop(0, playing ? "rgba(0,0,0,0.10)" : "rgba(0,0,0,0.12)");
+      g.addColorStop(1, playing ? "rgba(0,0,0,0.30)" : "rgba(0,0,0,0.32)");
+      extCtx.fillStyle = g;
+      extCtx.fillRect(x0, r.top, w, r.height);
+      extCtx.restore();
+    }
+    bar(0, leftW, -1);
+    bar(r.right, rightW, 1);
   }
 
   window.PL_GAME = {

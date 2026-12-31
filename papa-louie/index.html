@@ -5,14 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#20130d">
 <title>老爹披薩店歷險記</title>
-<link rel="stylesheet" href="css/style.css?v=18">
+<link rel="stylesheet" href="css/style.css?v=19">
 </head>
 <body>
+<!-- 第十九輪指定追加：舞台兩側場景延伸畫布（game.js drawSceneExtension
+     鏡射平鋪當前畫面填兩側，非黑邊、非拉伸；豎版滿寬時不繪） -->
+<canvas id="scene-ext" aria-hidden="true"></canvas>
 <div id="app">
   <main id="stage-wrap">
     <button type="button" id="btn-sound" aria-pressed="true" aria-label="音效開關">音效：開</button>
-    <!-- 第十八輪使用者指定追加（非原版，後續不得改掉）：左上角漢堡選單
-         生命無限／無敵／跳關。預設全關、重開回復預設（不寫入存檔）。 -->
+    <!-- 第十八輪使用者指定追加（非原版，後續不得改掉）：漢堡選單
+         生命無限／無敵／跳關。預設全關、重開回復預設（不寫入存檔）。
+         第十九輪：按鈕移出遊戲視窗（橫版/桌機在左側延伸區、豎版在
+         舞台下方控制區，與音效鈕同層 fixed），選單開啟置中。 -->
     <button type="button" id="btn-menu" aria-label="功能選單" aria-haspopup="true" aria-expanded="false">☰</button>
     <div id="cheat-backdrop" hidden></div>
     <section id="cheat-menu" hidden aria-label="功能選單（指定追加）">
@@ -240,7 +245,7 @@
 </script>
 <!-- 第六輪壓縮版：二進位資料 gzip+base64 內嵌於 data-pack.js，
      unpack.js 解包後依序載入 audio/engine/game。 -->
-<script src="js/data-pack.js?v=18"></script>
-<script src="js/unpack.js?v=18"></script>
+<script src="js/data-pack.js?v=19"></script>
+<script src="js/unpack.js?v=19"></script>
 </body>
 </html>
