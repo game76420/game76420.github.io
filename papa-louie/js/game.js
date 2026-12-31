@@ -148,7 +148,10 @@
     anyKeyBuf: [], aptEnterGate: false, pendingMusic: null, irisType: 1,
     aptFacing: 4, aptWasOnDot: true, stageDur: 71, canPressBonus: true,
     buyT: 0, aptClickEnter: false, popupPage: 0, popupLatch: false, trainingEndPage: 0, effectSeq: 0,
-    buyWaitKey: false, pausePress: false, pauseUnlockTick: 0, trainingEndLatch: false
+    buyWaitKey: false, pausePress: false, pauseUnlockTick: 0, trainingEndLatch: false,
+    // 第十八輪使用者指定追加（非原版，後續不得改掉）：漢堡選單
+    // 生命無限/無敵預設全關、重開回復預設、不寫入存檔。
+    cheatMenu: { open: false, infiniteLife: false, invincible: false }
   };
 
   // 第十三輪 C 線告示對齊：逐型與 SIGN_ZH 牌面主題一致。AS2 告示只有
@@ -1197,8 +1200,10 @@
   }
   function hurtChar(noLose) {
     var c = G.char;
+    if (G.cheatMenu.invincible) return; // 指定追加無敵：不受傷不閃爍不擊退不掉盒
     if (c.hurtT > 0 || c.dead || G.goalPhase === 2) return; // goal期炸彈可傷（A12-075）
-    c.health--;
+    if (!G.cheatMenu.infiniteLife) c.health--; // 指定追加生命無限：血量不減、死亡不扣命（閃爍/掉盒照原版）
+    else if (c.health < 1) c.health = 1;
     // 第十四輪閃爍修復：原版 flickerHurt 為 30ms setInterval×30 牆鐘
     // （frame_5:6005/6028），致死分支不啟動 interval（B14-012）
     c.hurtT = c.health > 0 ? 22 : 0; c.hurtStart = performance.now();
@@ -2079,6 +2084,7 @@
   }
   function cheeseChar(bx, by, dirx) {
     var c = G.char;
+    if (G.cheatMenu.invincible) return; // 指定追加無敵：起司球亦不困住不掉盒
     // B13-091/100：cheesehit 在彈丸處、方向幀；D13-063 壽命6幀內層逐幀
     if (bx != null) addEffect(sym("cheesehit", 387), bx, by, 6, dirx < 0 ? 1 : 2,
       { stopFrame: dirx < 0 ? 1 : 2, clipPlay: true, depth: 650000 });
@@ -2214,8 +2220,14 @@
     var d = G.dboy, c = G.char;
     d.animT = (d.animT || 0) + 1;
     if (d.phase === 0) {
-      d.vy += 2; d.y += d.vy;
-      if (d.vy >= 0) { d.phase = 1; G.popup = 1; G.popupPage = 0;
+      // 第十八輪：原版 trainingScript（frame_5:6298-6335）dboy 跳入後
+      // jumpChar 至落地（jump=false）才 openTrainingPopup；舊版在最高點
+      // （vy>=0）就開彈窗，dboy 凍在空中 90px、主角還在下落。
+      if (d.groundY == null) d.groundY = d.y;
+      d.vy = Math.min(18, d.vy + 2); d.y += d.vy;
+      if (d.vy >= 0) d.front = true; // 最高點 swapDepths(1000007) 到地形前（frame_5:6304-6315）
+      if (d.vy > 0 && d.y >= d.groundY) { d.y = d.groundY; d.vy = 0;
+        d.phase = 1; G.popup = 1; G.popupPage = 0;
         G.popupLatch = ["left","right","up","down","jump","swing","throw","bonus","pause"]
           .some(function (k) { return PL_INPUT.isDown(k); });
         G.anyKeyBuf = []; PL_INPUT.clearEdges(); }
@@ -2231,7 +2243,12 @@
       }
     }
     else if (d.phase === 2) { d.vy = -20; d.phase = 3; }
-    if (d.phase === 3) { d.vy += 2; d.y += d.vy; if (d.y > c.y + 200) G.dboy = null; }
+    if (d.phase === 3) { // 關彈窗後原版再跳一次、落地換 frame3 消失（frame_5:6320-6332,6386-6405）
+      if (d.groundY == null) d.groundY = d.y;
+      d.vy = Math.min(18, d.vy + 2); d.y += d.vy;
+      if (d.vy >= 0) d.front = false; // 最高點 swap 回 -15 地形後
+      if (d.vy > 0 && d.y >= d.groundY) G.dboy = null;
+    }
   }
   function stepProjectiles() {
     var c = G.char;
@@ -2685,7 +2702,10 @@
       G.items.forEach(function (it) {
         if (it.type === 5 && !it.triggered && it.x < ctxT + 4 && it.x > ctxT - 4) {
           it.triggered = true; it.taken = true;
-          G.dboy = { x: it.x * TILE + 16, y: it.y * TILE - 14, vy: -20, jump: true, popup: 0, phase: 0 };
+          // trainingDboyJump frame_5:6342-6355：出生 y=ytile*32-14（562，地面草頂下），
+          // jumpChar 落地 snap y=(ytile+1)*32-height（frame_5:1377）=594，與主角同高。
+          G.dboy = { x: it.x * TILE + 16, y: it.y * TILE - 14, leavesY: it.y * TILE - 14,
+            groundY: (it.y + 1) * TILE - 14, vy: -20, jump: true, popup: 0, phase: 0 };
         }
       });
     }
@@ -2803,6 +2823,13 @@
       }
     }
   }
+  function drawDboyBody() {
+    // dboyclip(4248) 外層1=主角在左（水平翻轉）/2=主角在右（frame_5:6359-6366）；
+    // 內層 dboy(339) 跳躍中 frame6、落地站立 frame1（frame_5:6303,6320）。
+    drawSpriteAt(sym("dboyclip", 4248), G.char.x < G.dboy.x ? 1 : 2, G.dboy.x, G.dboy.y,
+      { clipPlay: false, childFrame: function (n, id) {
+          return id === 339 ? (G.dboy.phase === 1 ? 1 : 6) : null; } });
+  }
   function drawGame() {
     var L = G.level, c = G.char;
     ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0); // D15-020 backing 依顯示，邏輯 416x288
@@ -2853,8 +2880,11 @@
       }
     });
     if (G.dboy) {
-      drawSpriteAt(391, Math.min(11, (G.dboy.animT || 0) + 1), G.dboy.x, G.dboy.y - 20, { clipPlay: false }); // dboy_leaves depth-14（D12-056）
-      drawSpriteAt(sym("dboy", 339), G.char.x < G.dboy.x ? 1 : 2, G.dboy.x, G.dboy.y, { clipPlay: false }); // depth-15
+      // dboy_leaves(391) 固定在跳出點地面（frame_5:6356-6358），不隨 dboy 上升；
+      // 第11幀為空（extracted/sprites/391.json），播完自然消失。depth-14 地形後。
+      drawSpriteAt(391, Math.min(11, (G.dboy.animT || 0) + 1), G.dboy.x,
+        G.dboy.leavesY != null ? G.dboy.leavesY : G.dboy.y, { clipPlay: false });
+      if (!G.dboy.front) drawDboyBody();
     }
     drawEffectsRange(0, 510001);
     var tsSprite = TILESET_SPRITE[L.tileSet] || 4150;
@@ -2864,6 +2894,7 @@
       var a = tileAttr(id);
       drawSpriteAt(tsSprite, a && a.frame ? a.frame : id, tx * TILE, ty * TILE, { clipPlay: true });
     }
+    if (G.dboy && G.dboy.front) drawDboyBody(); // depth1000007 地形前（彈窗期間全身可見）
     if (G.goal) {
       G.trapped.forEach(function (t) {
         drawSpriteAt(sym("trappedchar", 349), t.frame, t.x, t.y, { clipPlay: false }); // 顧客不隨籠上升
@@ -2997,7 +3028,7 @@
     }
     if (G.popup > 0 && !c.cheesed) {
       drawBox(28, 228, 360, 52, false);
-      drawText(G.popupPage === 0 ? "推銷員：歡迎來到訓練關！" :
+      drawText(G.popupPage === 0 ? "外送員：歡迎來到訓練關！" : // trainingMC(1449) f1 頭像實例名 dboy，非籠中推銷員
         "照告示牌練習，救出籠子裡的顧客吧。", GW / 2, 246, 14, "#fff8e6");
       drawText(hint("按任意按鈕繼續", "按任意鍵繼續"), GW / 2, 266, 11, "#c8a878");
     }
@@ -3126,6 +3157,7 @@
 
   /* ---------- 主迴圈 ---------- */
   function step() {
+    if (G.cheatMenu.open) { PL_INPUT.clearEdges(); G.anyKeyBuf = []; return; } // 漢堡選單開啟凍結遊戲（追加）
     screenT++;
     updateTouchHints();
     switch (screen) {
@@ -3391,6 +3423,62 @@
     }
   };
 
+  /* 第十八輪指定追加：漢堡選單接線。跳關走正常 startLevel 名卡流程；
+     跳關前後還原 save.world/level，openworld/openlevel 等進度不清除、
+     不立即寫檔（startLevel 本身不 flush）。 */
+  function setupCheatMenu() {
+    var btn = document.getElementById("btn-menu");
+    var menu = document.getElementById("cheat-menu");
+    var backdrop = document.getElementById("cheat-backdrop");
+    if (!btn || !menu || !backdrop) return;
+    function setOpen(open) {
+      G.cheatMenu.open = open;
+      menu.hidden = !open; backdrop.hidden = !open;
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      PL_INPUT.clearEdges(); G.anyKeyBuf = [];
+    }
+    btn.addEventListener("click", function (e) {
+      e.preventDefault(); e.stopPropagation(); setOpen(!G.cheatMenu.open); btn.blur();
+    });
+    backdrop.addEventListener("click", function (e) {
+      e.preventDefault(); e.stopPropagation(); setOpen(false);
+    });
+    document.getElementById("cheat-close").addEventListener("click", function (e) {
+      e.preventDefault(); e.stopPropagation(); setOpen(false);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (G.cheatMenu.open && e.key === "Escape") { e.preventDefault(); setOpen(false); }
+    }, true);
+    Array.prototype.forEach.call(menu.querySelectorAll(".cheat-toggle"), function (t) {
+      t.addEventListener("click", function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var k = t.getAttribute("data-cheat");
+        G.cheatMenu[k] = !G.cheatMenu[k];
+        t.classList.toggle("is-on", G.cheatMenu[k]);
+        t.setAttribute("aria-pressed", G.cheatMenu[k] ? "true" : "false");
+        t.querySelector(".cheat-state").textContent = G.cheatMenu[k] ? "開" : "關";
+        t.blur();
+      });
+    });
+    var box = document.getElementById("cheat-levels");
+    var order = [13, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    order.forEach(function (idx) {
+      var L = (window.PL_LEVELS || [])[idx]; if (!L) return;
+      var b = document.createElement("button");
+      b.type = "button"; b.setAttribute("data-level", idx);
+      b.textContent = idx === 13 ? "訓練關" :
+        (idx === 12 ? "5-1 Boss" : L.world + "-" + L.level) + " " + levelNameZh(L);
+      b.addEventListener("click", function (e) {
+        e.preventDefault(); e.stopPropagation(); setOpen(false);
+        var prevWorld = G.save ? G.save.world : null;
+        var prevLevel = G.save ? G.save.level : null;
+        startLevel(idx);
+        if (G.save && prevWorld != null) { G.save.world = prevWorld; G.save.level = prevLevel; }
+        b.blur();
+      });
+      box.appendChild(b);
+    });
+  }
   function init() {
     if (window.CanvasRenderingContext2D &&
         !CanvasRenderingContext2D.prototype.roundRect) {
@@ -3403,6 +3491,7 @@
     }
     canvas = document.getElementById("game");
     ctx = canvas.getContext("2d");
+    setupCheatMenu();
     syncLayout();
     // D15-084 resize/orientation 重算 backing（rAF 節流）
     var resizeQueued = false;

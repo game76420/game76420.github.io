@@ -402,3 +402,94 @@ body.playing #stage { aspect-ratio: 416 / 288; }
     width: 44px; height: 44px;
   }
 }
+
+/* ---------- 第十八輪指定追加：左上角漢堡選單（生命無限/無敵/跳關） ----------
+   遊玩時定位在 HUD 血條下方左緣，不擋血量；位置依舞台寬比例推導
+   （舞台寬=min(100vw,100dvh*1.444444)，HUD 高=舞台寬*34/416）。 */
+#btn-menu {
+  position: fixed; z-index: 30;
+  left: calc(6px + env(safe-area-inset-left));
+  top: calc(6px + env(safe-area-inset-top));
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  font: inherit; font-size: 22px; font-weight: 700; line-height: 1;
+  color: #fff3d6; background: rgba(40, 24, 14, .72);
+  border: 1px solid rgba(255, 217, 138, .6); border-radius: 10px;
+  cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+body.playing #btn-menu {
+  left: calc((100vw - min(100vw, 100dvh * 1.444444)) / 2 + 6px + env(safe-area-inset-left));
+  top: calc((100dvh - min(100vw, 100dvh * 1.444444) * 0.692308) / 2
+            + min(100vw, 100dvh * 1.444444) * 0.081731 + 6px + env(safe-area-inset-top));
+}
+#cheat-backdrop {
+  position: fixed; inset: 0; z-index: 31; background: rgba(0, 0, 0, .35);
+}
+#cheat-menu {
+  position: fixed; z-index: 32;
+  left: calc(6px + env(safe-area-inset-left));
+  top: calc(56px + env(safe-area-inset-top));
+  width: min(330px, calc(100vw - 12px));
+  max-height: calc(100dvh - 70px); overflow-y: auto;
+  background: rgba(32, 19, 13, .97); color: #fff3d6;
+  border: 2px solid #d8a860; border-radius: 14px; padding: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .55);
+  font-size: 15px;
+}
+body.playing #cheat-menu {
+  left: calc((100vw - min(100vw, 100dvh * 1.444444)) / 2 + 6px + env(safe-area-inset-left));
+  top: calc((100dvh - min(100vw, 100dvh * 1.444444) * 0.692308) / 2
+            + min(100vw, 100dvh * 1.444444) * 0.081731 + 56px + env(safe-area-inset-top));
+}
+.cheat-head { display: flex; justify-content: space-between; align-items: center; font-size: 18px; }
+#cheat-close {
+  width: 44px; height: 44px; font: inherit; font-size: 24px; line-height: 1;
+  color: #fff3d6; background: rgba(255, 243, 214, .12);
+  border: 1px solid rgba(255, 217, 138, .5); border-radius: 10px; cursor: pointer;
+  touch-action: manipulation;
+}
+.cheat-note { margin: 6px 0 10px; font-size: 12.5px; line-height: 1.5; color: #e8cfa5; }
+.cheat-toggle {
+  display: flex; justify-content: space-between; align-items: center;
+  width: 100%; min-height: 48px; margin: 0 0 8px; padding: 8px 14px;
+  font: inherit; font-size: 16px; font-weight: 700; color: #fff3d6;
+  background: rgba(255, 243, 214, .10);
+  border: 1px solid rgba(255, 217, 138, .45); border-radius: 10px; cursor: pointer;
+  touch-action: manipulation;
+}
+.cheat-toggle .cheat-state {
+  min-width: 44px; padding: 3px 0; text-align: center; border-radius: 999px;
+  background: rgba(0, 0, 0, .4); color: #c8a878;
+}
+.cheat-toggle.is-on { background: rgba(214, 69, 44, .55); border-color: #ffd98a; }
+.cheat-toggle.is-on .cheat-state { background: #ffd640; color: #5a3200; }
+.cheat-subtitle { margin: 10px 0 8px; font-weight: 700; color: #ffd98a; }
+#cheat-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#cheat-levels button {
+  min-height: 48px; padding: 6px 4px; font: inherit; font-size: 13.5px; font-weight: 700;
+  line-height: 1.35; color: #fff3d6; background: rgba(255, 243, 214, .10);
+  border: 1px solid rgba(255, 217, 138, .45); border-radius: 10px; cursor: pointer;
+  touch-action: manipulation;
+}
+#cheat-levels button:active, .cheat-toggle:active { background: rgba(214, 69, 44, .8); }
+@media (orientation: portrait) {
+  /* 豎版舞台貼頂不置中：漢堡在 HUD 血條正下方左緣 */
+  body.playing #btn-menu {
+    left: calc(6px + env(safe-area-inset-left));
+    top: calc(100vw * 0.081731 + 6px + env(safe-area-inset-top));
+  }
+  body.playing #cheat-menu {
+    left: calc(6px + env(safe-area-inset-left));
+    top: calc(100vw * 0.081731 + 56px + env(safe-area-inset-top));
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* 矮橫版選單壓縮：跳關格 4 欄、按鈕矮一點，盡量一屏看完 */
+  #cheat-menu { width: min(430px, calc(100vw - 12px)); padding: 8px 10px; font-size: 13.5px; }
+  .cheat-note { margin: 2px 0 6px; font-size: 11.5px; }
+  .cheat-toggle { min-height: 40px; margin-bottom: 6px; font-size: 14.5px; }
+  .cheat-subtitle { margin: 6px 0 6px; }
+  #cheat-levels { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #cheat-levels button { min-height: 40px; font-size: 12px; }
+  #cheat-close { width: 40px; height: 40px; }
+}
