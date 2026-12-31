@@ -286,3 +286,62 @@ body{padding:0;background:#7fcbe9;display:flex;align-items:center;justify-conten
 #screen-win .panel{position:absolute;inset:0;max-width:none;pointer-events:none}
 #screen-win .panel h2{position:absolute;left:0;right:0;top:39%;margin:0;z-index:10;pointer-events:none}
 #btn-replay{z-index:1;pointer-events:auto}
+
+/* v47 手機版追加按鈕：Game Boy（豎版）/ GBA（橫版）配置位置，
+   只排位置不做機殼；按鈕全在舞台外的藍色區，不遮遊戲畫面 */
+#touch-controls{display:none}
+@media (pointer:coarse){
+  #touch-controls{display:block;position:fixed;inset:0;z-index:40;pointer-events:none}
+  #touch-controls.hidden{display:none!important}
+  #touch-controls button{pointer-events:auto;margin:0;touch-action:none;
+    -webkit-tap-highlight-color:transparent;text-shadow:none}
+  #tc-items{position:absolute;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tc-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    border-radius:16px;border:3px solid rgba(255,255,255,.9);color:#24384f;
+    font-size:13px;font-weight:800;padding:6px 2px;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+  .tc-item img{width:34px;height:34px;pointer-events:none}
+  .tc-item:nth-child(1){background:#19c8d8}.tc-item:nth-child(2){background:#ff7a1a}
+  .tc-item:nth-child(3){background:#d8d84a}.tc-item:nth-child(4){background:#57b96a}
+  .tc-item:disabled{opacity:.35;filter:grayscale(.7)}
+  .tc-item.used{opacity:.22;filter:grayscale(1)}
+  .tc-item.selected{border-color:#ffd94d;box-shadow:0 0 0 3px rgba(255,217,77,.85);opacity:1;filter:none}
+  #tc-charge{position:absolute;border-radius:50%;border:4px solid rgba(255,255,255,.95);
+    background:radial-gradient(circle at 35% 30%,#ff8a7a,#e23b2e 70%);color:#fff;
+    font-size:22px;font-weight:900;letter-spacing:2px;box-shadow:0 6px 0 rgba(0,0,0,.3)}
+  #tc-charge:disabled{opacity:.35;filter:grayscale(.7)}
+  #tc-charge.charging{transform:scale(.93);box-shadow:0 2px 0 rgba(0,0,0,.3);
+    background:radial-gradient(circle at 35% 30%,#ffd94d,#f28c28 70%)}
+  #tc-menu{position:absolute;border-radius:999px;border:3px solid rgba(255,255,255,.9);
+    background:rgba(20,40,60,.75);color:#fff;font-size:15px;font-weight:800;
+    padding:9px 18px;box-shadow:0 4px 0 rgba(0,0,0,.3);white-space:nowrap}
+  /* 豎版 Game Boy 配置：遊戲主畫面貼最上面，道具 2x2 在左下（十字鍵位置），
+     蓄力大圓鈕在右下（A/B 位置），回到主選單在底部中央（Start 位置） */
+  @media (orientation:portrait){
+    #wrap{align-items:flex-start}
+    body::after{display:none!important}
+    #tc-items{left:5vw;top:calc(100vw * 402 / 600 + 7dvh);width:42vw}
+    .tc-item{height:19vw;max-height:96px}
+    #tc-charge{right:6vw;top:calc(100vw * 402 / 600 + 7dvh);
+      width:30vw;height:30vw;max-width:132px;max-height:132px}
+    #tc-menu{left:50%;transform:translateX(-50%);
+      bottom:max(18px,env(safe-area-inset-bottom))}
+  }
+  /* 橫版 GBA 配置：遊戲置中，左右留按鈕欄，道具 2x2 在左欄（十字鍵位置），
+     蓄力大圓鈕在右欄（A/B 位置），回到主選單在右欄下方（Start 位置） */
+  @media (orientation:landscape){
+    #stage{width:min(calc(100vw - 272px),calc(100dvh * 600 / 402))}
+    #tc-items{left:8px;top:50%;transform:translateY(-50%);width:124px}
+    .tc-item{height:64px;font-size:11px;white-space:nowrap}
+    .tc-item img{width:28px;height:28px}
+    #tc-charge{right:14px;top:calc(50% - 92px);width:108px;height:108px}
+    #tc-menu{right:8px;top:calc(50% + 34px);width:120px;padding:9px 0;font-size:14px}
+  }
+}
+@media (pointer:coarse){
+  #touch-controls button:hover{transform:none}
+  #touch-controls button:active{transform:none}
+  #touch-controls #tc-charge.charging{transform:scale(.93)}
+}
+@media (pointer:coarse) and (orientation:portrait){
+  #touch-controls #tc-menu:hover,#touch-controls #tc-menu:active{transform:translateX(-50%)}
+}

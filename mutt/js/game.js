@@ -159,6 +159,34 @@
       });
     });
   }
+  // v47 手機版追加：舞台外道具按鈕（顯示目前回合真人玩家的道具）
+  function buildTouchItems() {
+    var box = $('tc-items');
+    box.innerHTML = '';
+    ITEMS.forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tc-item';
+      b.dataset.item = item.id;
+      b.innerHTML = '<img src="' + itemIcon(item) + '" alt=""><span>' + item.name + '</span>';
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); useItem(current, item); });
+      box.appendChild(b);
+    });
+  }
+  function refreshTouchControls() {
+    if (!players || !current) return;
+    document.querySelectorAll('.tc-item').forEach(function (b) {
+      var id = b.dataset.item;
+      var usable = (state === 'aim' || state === 'intro') && isHuman(current) &&
+                   players[current].items[id] && !players[current].gateUsed;
+      b.disabled = !usable;
+      b.classList.toggle('used', !players[current].items[id]);
+      b.classList.toggle('selected', players[current].flag === id);
+    });
+    var charge = $('tc-charge');
+    charge.disabled = !((state === 'aim' || state === 'charging') && isHuman(current));
+    charge.classList.toggle('charging', state === 'charging');
+  }
   function refreshHUD() {
     ['cat', 'dog'].forEach(function (side) {
       var hp = Math.max(0, HP_MAX - players[side].damage);
@@ -173,6 +201,7 @@
       // 原版道具用掉後圖示消失（sprite 第2幀空白）；1P 電腦方道具不可見（frame_102 跳空白幀）
       b.style.visibility = (players[side].items[id] && isHuman(side)) ? 'visible' : 'hidden';
     });
+    refreshTouchControls();
   }
   var msgTimer = null, msgInfo = null;
   function showMessage(text, ms, side, itemId) {
@@ -197,6 +226,8 @@
     $('hud').classList.remove('hidden');
     $('btn-quit').classList.remove('hidden');
     buildItems();
+    buildTouchItems();
+    $('touch-controls').classList.remove('hidden');
     $('hint').textContent = mode === 1
       ? '你是' + (humanSide === 'cat' ? '貓（左邊）' : '狗（右邊）') + '：按住角色蓄力，放開投擲'
       : '按住角色蓄力，放開投擲';
@@ -1048,6 +1079,12 @@
   $('btn-char-back').addEventListener('click', function () { menuMode(); });
   $('btn-replay').addEventListener('click', function () { quitToMenu(); }); // btn423 goto74 標題
   $('btn-quit').addEventListener('click', function () { quitToMenu(); });
+  // v47 手機版追加按鈕：蓄力按住/放開與原版按角色蓄力同一邏輯
+  $('tc-charge').addEventListener('pointerdown', function (e) { e.preventDefault(); beginCharge(); });
+  $('tc-charge').addEventListener('pointerup', function (e) { e.preventDefault(); releaseThrow(); });
+  $('tc-charge').addEventListener('pointercancel', function () { releaseThrow(); });
+  $('tc-charge').addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  $('tc-menu').addEventListener('click', function () { quitToMenu(); });
   $('btn-sound').addEventListener('click', function () {
     var on = GameAudio.toggle();
     $('btn-sound').textContent = '音效：' + (on ? '開' : '關');
@@ -1057,6 +1094,7 @@
     state = 'menu'; projectile = null; reaction = null; thinking = false; startSignAt = 0;
     $('hud').classList.add('hidden');
     $('btn-quit').classList.add('hidden');
+    $('touch-controls').classList.add('hidden');
     playMenuFrames(74, 82, menuTitle);
   }
 

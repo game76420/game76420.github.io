@@ -160,7 +160,7 @@
     var imgs = document.querySelectorAll("img[data-shape]");
     for (var i = 0; i < imgs.length; i++)
       imgs[i].src = shapeUrl(imgs[i].getAttribute("data-shape"));
-    return loadScript("js/audio.js?v=46")
-      .then(function () { return loadScript("js/game.js?v=46"); });
+    return loadScript("js/audio.js?v=47")
+      .then(function () { return loadScript("js/game.js?v=47"); });
   }).catch(function (e) { showError(e && e.message || e); });
 })();
