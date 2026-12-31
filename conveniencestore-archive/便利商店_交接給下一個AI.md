@@ -439,8 +439,8 @@ v143.2 配置窗置中不漏畫布、v143.1 進貨全選勾選與扣款、v143 �
 
 ## v195 更新（2027-01-01，豎版所有視窗合理化）
 
-- 最新版 v195，conveniencestore_v195.zip 9441910 B，
-  SHA-256 de5d29e1dda5e61dee6f538ee1bd182c6a2f738c6eb032290d4771f00f34c327（archive 單獨 zip 直連＋b64 分片 part00-03）。
+- 最新版 v195，conveniencestore_v195.zip 9442088 B，
+  SHA-256 cdf4f1ddd898ac9cd5b6ca3f7205f632f2ace11db763da11880b60d827c2eb57（archive 單獨 zip 直連＋b64 分片 part00-03）。
 - 張書維回報豎版倉庫窗按鈕圖片不見、巨大純文字鈕、列高過大、
   單價欄被切，指示所有視窗改到合理。根因：舊豎版層把倉庫六鈕
   放大 88x96 並隱藏 img、靠 background icon，背景沒掛上即純文字；
