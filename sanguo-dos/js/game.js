@@ -90,7 +90,13 @@
   // ---------- 通用對話 UI（按鈕為觸控追加，數字鍵盤同原版） ----------
   var dlgState=null;
   function dialog(html){ var d=document.getElementById("dialog"); if(d)d.innerHTML=html; }
-  function cmdArea(html){ var c=document.getElementById("cmds"); if(c)c.innerHTML=html; bindCmds(); }
+  function cmdArea(html){ var c=document.getElementById("cmds"); if(c){ c.innerHTML=html;
+    // 第五輪版面：按鈕列填滿分配空間（豎版列數依按鈕數均分高度，拇指好按、不留空帶）
+    var n=c.querySelectorAll("button").length;
+    c.style.setProperty("--cols",Math.max(1,Math.min(n,11)));
+    var colsP=n<=6?2:3;
+    c.style.setProperty("--colsP",colsP);
+    c.style.setProperty("--rowsP",Math.max(1,Math.ceil(n/colsP))); } bindCmds(); }
   function bindCmds(){
     screen.querySelectorAll("[data-act]").forEach(function(b){
       b.onclick=function(){ if(dlgState&&dlgState[b.dataset.act]) dlgState[b.dataset.act](b.dataset); };
@@ -356,7 +362,8 @@
     // 字級照原座標：16px/字（scale倍）換算640寬百分比 cqw；白字在淺面板難辨識改深綠（追加，揭露）。
     scale=scale||1;
     var c=(color==="#ffffff")?"#005500":(color||"#000000");
-    return '<span class="jtext" style="color:'+c+';font-size:'+(2.4*scale)+'cqw">'+esc(text)+'</span>';
+    // 第五輪：字級寬高取小（2.4cqw≈16/640寬、3.7cqh≈16/408高），拉伸後不重疊不糊
+    return '<span class="jtext" style="color:'+c+';font-size:min('+(2.4*scale)+'cqw,'+(3.7*scale)+'cqh)">'+esc(text)+'</span>';
   }
   function field(x,y,text,color,scale){
     scale=scale||1;
@@ -409,10 +416,10 @@
       var W=canvas.width=canvas.clientWidth*(window.devicePixelRatio||1);
       var H=canvas.height=canvas.clientHeight*(window.devicePixelRatio||1);
       var ctx=canvas.getContext("2d"); ctx.imageSmoothingEnabled=false;
-      ctx.clearRect(0,0,W,H); // 第四輪追加：不要兩邊黑，底下透出邊框紋理
-      var scale=Math.min(W/640,H/408), ox=(W-640*scale)/2, oy=(H-408*scale)/2;
-      ctx.drawImage(filledMap(),ox,oy,640*scale,408*scale);
-      canvas._geo={ox:ox,oy:oy,scale:scale};
+      // 第五輪（張書維指定追加）：主畫面自動適應拉大填滿可用區，不留大邊框/黑邊；
+      // 拉伸比例由版面設計上限控制（見 style.css 第五輪），canvas 內部解析度隨顯示尺寸提高不糊。
+      ctx.drawImage(filledMap(),0,0,W,H);
+      canvas._geo={sx:W/640,sy:H/408};
     });
   }
   function showMap(msg){
@@ -484,8 +491,8 @@
     canvas.onclick=function(ev){
       var g=canvas._geo; if(!g) return;
       var rect=canvas.getBoundingClientRect();
-      var mx=((ev.clientX-rect.left)*(window.devicePixelRatio||1)-g.ox)/g.scale-72;
-      var my=((ev.clientY-rect.top)*(window.devicePixelRatio||1)-g.oy)/g.scale-36;
+      var mx=((ev.clientX-rect.left)*(window.devicePixelRatio||1))/g.sx-72;
+      var my=((ev.clientY-rect.top)*(window.devicePixelRatio||1))/g.sy-36;
       var best=null,bd=1e18;
       G().provinces.forEach(function(pp){
         var dx=pp.x-mx,dy=pp.y-my,dd=dx*dx+dy*dy;
@@ -2089,7 +2096,7 @@
     canvas.onclick=function(ev){
       if(B.phase!=="place"&&B.phase!=="move") return;
       var rect=canvas.getBoundingClientRect();
-      var mx=(ev.clientX-rect.left)/rect.width*640, my=(ev.clientY-rect.top)/rect.height*408;
+      var mx=(ev.clientX-rect.left)/rect.width*592+48, my=(ev.clientY-rect.top)/rect.height*352+28;
       var best=null,bd=1e18;
       for(var y=0;y<10;y++)for(var x=0;x<12;x++){
         var px=x*48+56+24, py=y*32+36+(x&1?16:0)+16;
@@ -2108,7 +2115,14 @@
   var tileImgs={};
   function drawBattle(){
     var canvas=document.getElementById("battlecv"); if(!canvas) return;
+    // 第五輪：戰場 canvas 內部解析度隨顯示尺寸拉大（非等比填滿，比例上限由版面控制），文字不糊
+    var dpr=window.devicePixelRatio||1;
+    if(canvas.clientWidth){ canvas.width=Math.round(canvas.clientWidth*dpr);
+      canvas.height=Math.round(canvas.clientHeight*dpr); }
     var x=canvas.getContext("2d");
+    // 裁掉戰場圖塊外黑邊（圖塊區 x48..640,y28..380）再拉大填滿，不留黑邊
+    x.setTransform(canvas.width/592,0,0,canvas.height/352,
+      -48*canvas.width/592,-28*canvas.height/352);
     x.imageSmoothingEnabled=false;
     x.fillStyle="#000"; x.fillRect(0,0,640,408);
     for(var yy=0;yy<10;yy++)for(var xx=0;xx<12;xx++){

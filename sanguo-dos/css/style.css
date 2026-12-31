@@ -138,3 +138,91 @@ button,input,select,textarea{font-family:inherit;font-weight:700}
 .map-main,.battle-main{background:#8fbf7a url(../image/MAINMAP1.IMG.png) repeat;background-size:480px 27px}
 .map-screen{background:#d8d0a0}.battle-screen{background:#002200}
 .map-stage{background:#8fbf7a url(../image/MAINMAP1.IMG.png) repeat;background-size:480px 27px}
+
+/* ===== 第五輪（張書維指定追加，後續不得改回大邊框/黑邊）=====
+   設計邏輯：主畫面自動適應拉大填滿「按鈕列以外的可用區」，不留大邊框/黑邊/紋理邊；
+   拉伸設上限避免比例失真——原版 640x408(1.57)，各情境把多出空間分配給按鈕列/側欄，
+   使主畫面長寬比落在約 1.35~2.0（拉伸倍率約 0.86~1.27），文字為真文字不變形糊掉。
+   桌機：指令列底部緊湊一排（寬不夠自動兩排），主畫面吃滿其餘高度與全寬。
+   超寬/手機橫版：指令列改右側欄，主畫面不被橫向拉爆、按鈕右手拇指可按、不擋畫面。
+   手機豎版：主畫面滿寬並適度拉高（比 1.35），其餘高度全給指令列均分大按鈕＋觸控列。 */
+html,body{background:#005500}
+#screen{background:#005500}
+.map-main,.battle-main,.map-stage{background:none}
+.map-stage{width:100%;height:100%;max-height:none;aspect-ratio:auto}
+.map-main{flex:1;min-height:0}
+.cmd-grid{flex:none;max-height:none;grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+.cmd-grid button{min-height:46px}
+.battle-main canvas{width:100%;height:100%;max-height:none;aspect-ratio:auto}
+.battle-log{flex:none}
+/* 主選單/選年代：牌匾與按鈕區填滿，背景藍滿版無黑邊 */
+.menu{padding:2.5vh 2vw;justify-content:flex-start}
+.menu .plaque{width:min(96%,1150px);justify-content:center}
+.menu .plaque img{height:min(30dvh,290px);width:auto;max-width:50%}
+.menu .cols{flex:1;min-height:0;width:min(96%,1250px);margin-top:2.5vh}
+.menu .btns{grid-auto-rows:1fr}
+.menu button{padding:0}
+/* 片頭：圖拉大到接近滿版 */
+.intro .titfont{width:min(98vw,calc(94dvh*2.83))}
+.intro .poem{top:0;width:100%}
+.intro .poem img{width:100%;height:52dvh;max-height:none;object-fit:fill}
+.intro .sunset{height:48dvh}
+.intro .sunset img{width:50%;height:100%;max-height:none;object-fit:fill}
+/* 面板/列表：內容填滿寬度 */
+.panel-screen{padding:2.5vh 2.5vw}
+.panel-screen .opts{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.panel-screen .opts button{min-height:56px}
+.ruler-grid.paged{max-width:none;width:100%}
+.list-screen{padding:2.5vh 2.5vw}
+.list-screen table{width:100%}
+/* 超寬螢幕與手機橫版：指令列改右側欄，主畫面比例不拉爆 */
+@media (min-aspect-ratio:2/1){
+  .map-screen{flex-direction:row}
+  .map-screen .cmd-grid{width:clamp(176px,17vw,248px);flex:none;align-content:start;
+    grid-template-columns:1fr 1fr;grid-auto-rows:minmax(48px,1fr);overflow:auto}
+  .battle-screen{display:grid;grid-template-columns:1fr clamp(176px,17vw,248px);
+    grid-template-rows:auto 1fr auto}
+  .battle-head{grid-column:1;grid-row:1}
+  .battle-main{grid-column:1;grid-row:2;min-height:0}
+  .battle-log{grid-column:1;grid-row:3}
+  .battle-screen .cmd-grid{grid-column:2;grid-row:1/-1;align-content:start;
+    grid-template-columns:1fr 1fr;grid-auto-rows:minmax(48px,1fr);overflow:auto}
+}
+/* 手機豎版：主畫面滿寬適度拉高，其餘全給大按鈕列 */
+@media (orientation:portrait){
+  .map-main{flex:0 0 auto;height:calc(100vw/1.35)}
+  .map-screen .cmd-grid{flex:1;min-height:0;grid-template-columns:repeat(3,1fr);
+    grid-template-rows:repeat(var(--rows,4),1fr);align-content:stretch}
+  .cmd-grid button{min-height:52px;font-size:clamp(16px,4.6vw,20px)}
+  .battle-main{flex:0 0 auto;height:calc(100vw/1.35)}
+  .battle-screen .cmd-grid{flex:1;min-height:0;grid-template-columns:repeat(3,1fr);
+    grid-template-rows:repeat(var(--rows,2),1fr);align-content:stretch}
+  .menu .plaque img{height:auto;width:50%;max-height:26dvh}
+  .menu .cols{gap:3vw}
+  .menu .btns{grid-template-columns:1fr;grid-auto-rows:1fr}
+  .ruler-grid.paged{grid-template-columns:repeat(3,1fr)}
+}
+/* 第五輪修正：字級/肖像跟隨主畫面高寬取小，拉伸不重疊；按鈕列高度上限+間距均分 */
+.map-stage{container-type:size}
+.facefld img.face{height:19.6cqh;object-fit:fill}
+.date-strip{font-size:min(2.6cqw,4.2cqh)}
+.dialog{font-size:min(20px,2.1cqw,3.6cqh)}
+.cmd-grid{grid-template-columns:repeat(var(--cols,11),1fr)}
+.cmd-grid button{font-size:clamp(13px,1.45vw,18px);padding:8px 2px;min-height:48px}
+@media (min-aspect-ratio:2/1){
+  .map-screen .cmd-grid,.battle-screen .cmd-grid{grid-template-columns:1fr 1fr;
+    grid-auto-rows:minmax(48px,140px);align-content:space-evenly}
+}
+@media (orientation:portrait){
+  .map-main{height:calc(100vw/1.18)}
+  .battle-main{height:calc(100vw/1.18)}
+  .map-screen .cmd-grid,.battle-screen .cmd-grid{
+    grid-template-columns:repeat(var(--colsP,3),1fr);
+    grid-template-rows:repeat(var(--rowsP,4),minmax(56px,160px));
+    align-content:space-evenly}
+  .cmd-grid button{font-size:clamp(16px,4.6vw,20px)}
+}
+.facefld img.face{width:auto;max-width:100%;aspect-ratio:64/80;margin-left:auto}
+.date-strip{font-size:min(30px,2.6cqw,4.2cqh)}
+.dialog{font-size:min(24px,2.1cqw,3.8cqh)}
+.menu .seal{width:40px}
