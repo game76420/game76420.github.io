@@ -82,7 +82,12 @@
   }
   function face(faceId,cls){
     if(faceId>=256) return "";
-    return '<img class="'+(cls||"")+'" src="image/F'+("00"+faceId).slice(-3)+'.FAC.png" alt="">';
+    /*第十二輪（張書維回報：人物調色盤顏色不對）：FAC原圖64x80 EGA抖動圖
+      調色盤/平面順序正確，小尺寸最近鄰縮小只取樣單一抖動點使膚色變綠/粉/青。
+      小頭像改用面積平均32x40縮圖(image/thumb/)，大肖像仍用原圖。*/
+    var small=/^(gen-face|pick-face|setup-face|bside-face)$/.test(cls||"");
+    return '<img class="'+(cls||"")+'" src="image/'+(small?"thumb/":"")+
+      'F'+("00"+faceId).slice(-3)+'.FAC.png" alt="">';
   }
   // 第十輪（張書維真機回報：將軍列表要有頭像）：臉譜=g.face（GEN+27對應）
   function faceOrNone(g,cls){

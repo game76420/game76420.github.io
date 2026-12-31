@@ -400,3 +400,9 @@ html,body{background:#005500}
   .battle-main{flex:1;min-height:0;height:auto}
   .battle-screen .cmd-grid{flex:none;grid-template-rows:repeat(var(--rowsP,1),minmax(52px,68px))}
 }
+
+/* ===== 第十二輪（張書維回報：人物調色盤顏色不對）=====
+   根因非調色盤：FAC 64x80 EGA抖動圖小尺寸最近鄰縮小取樣單一抖動點，
+   膚色變綠/粉/青。小頭像改面積平均32x40縮圖(image/thumb/)且平滑縮放；
+   豎版君主頭像62x78近原尺寸亦改平滑，避免抖動取樣色偏。大肖像維持pixelated。 */
+.gen-face,.pick-face,.setup-face,.bside-face,.pi-face-img{image-rendering:auto}
