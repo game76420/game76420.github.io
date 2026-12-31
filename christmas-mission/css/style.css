@@ -249,3 +249,71 @@ button:focus-visible{outline:2px solid #ffd75e;outline-offset:1px}
   body.touch #btnA,body.touch #btnB{font-size:8px;line-height:1.05;padding:1px}
   body.touch #btnTiptoe{font-size:8px;min-height:22px}
 }
+
+/* ---- r30 C 修復：160x120/240x180/200x150/140x100 centerBar 兩列 wrap、
+   320x160 A 標籤裁切、150x200/160x160 B/躡腳裁切（完整標籤不縮短、
+   不刪鈕；120x160 需裁決方案未擅改，見 README 台帳） ---- */
+/* C30-05：極短橫版 A/B/躡腳改 pill 分段，標籤換行完整可見 */
+@media (orientation:landscape) and (max-height:180px){
+  body.touch #btnA{width:84%;height:34%;aspect-ratio:auto;top:0;right:0;
+    border-radius:999px;font-size:8px;line-height:1.05;padding:1px;overflow:hidden}
+  body.touch #btnB{width:64%;height:30%;aspect-ratio:auto;top:40%;left:0;
+    border-radius:999px;font-size:8px;line-height:1.05;padding:1px;overflow:hidden}
+  body.touch #btnTiptoe{width:64%;height:24%;min-height:0;bottom:0;right:0;
+    font-size:8px;line-height:1.05;padding:1px;overflow:hidden}
+}
+/* C30-02/C30-04：窄橫版 centerBar 兩列（列1 說明/暫停、列2 道具1-6），
+   stick/actions 靠下，A pill 一行完整標籤（7px 實測寬約70px） */
+@media (orientation:landscape) and (max-width:300px){
+  body.touch #centerBar{flex-wrap:wrap;max-width:98vw;gap:3px;
+    padding:3px 4px;border-radius:12px;top:2px}
+  body.touch #slots{flex-basis:100%;justify-content:center;gap:2px}
+  body.touch #centerBar .slotbtn{width:22px;height:20px;font-size:11px}
+  body.touch #centerBar .smallbtn{min-height:20px;padding:2px 6px;font-size:10px}
+}
+@media (orientation:landscape) and (max-width:300px) and (max-aspect-ratio:199/100){
+  body.touch #stick{width:min(48px,40dvh);left:4px;top:auto;bottom:4px;transform:none}
+  body.touch #actions{width:90px;height:48px;aspect-ratio:auto;
+    right:4px;top:auto;bottom:4px;transform:none}
+  body.touch #btnA{width:100%;height:18px;top:0;right:0;font-size:7px}
+  body.touch #btnB{width:56%;height:16px;top:20px;left:0;font-size:7px}
+  body.touch #btnTiptoe{width:42%;height:16px;bottom:0;right:0;font-size:7px}
+}
+@media (orientation:landscape) and (max-width:180px){
+  body.touch #centerBar .slotbtn{width:19px;height:18px;font-size:10px}
+  body.touch #centerBar .smallbtn{min-height:18px;font-size:9px}
+  body.touch #stick{width:min(40px,40dvh)}
+  body.touch #actions{height:44px;bottom:2px}
+  body.touch #btnA{height:16px}
+  body.touch #btnB{height:14px;top:18px}
+  body.touch #btnTiptoe{height:14px}
+}
+/* C30-06：150x200/160x160 豎版字級7px 標籤一行/兩行完整、slot18 不溢出
+   （min-width:141 排除 120x160 裁決尺寸，不擅自套用） */
+@media (orientation:portrait) and (min-width:141px) and (max-width:170px){
+  body.touch #btnA,body.touch #btnB,body.touch #btnTiptoe{font-size:6px;line-height:1.05}
+  body.touch #centerBar{gap:3px}
+  body.touch #slots{gap:2px}
+  body.touch #centerBar .slotbtn{width:18px;height:18px;font-size:10px}
+  body.touch #centerBar .smallbtn{min-height:18px;padding:2px 5px;font-size:9px}
+}
+
+@media (orientation:portrait) and (min-width:141px) and (max-width:170px) and (max-height:170px){
+  body.touch #stage{width:min(100%,80px)}
+  body.touch #touch{padding-top:6px;padding-bottom:6px;row-gap:4px}
+  body.touch #btnB{width:100%}
+  body.touch #btnTiptoe{width:100%}
+}
+@media (orientation:portrait) and (min-width:141px) and (max-width:170px) and (max-height:170px){
+  body.touch #touch{padding-top:4px;padding-bottom:4px}
+  body.touch #centerBar .slotbtn{width:16px;height:14px;font-size:9px}
+  body.touch #centerBar .smallbtn{min-height:14px;padding:1px 4px;font-size:8px}
+  body.touch #btnA{height:40%}
+  body.touch #btnB{height:34%;top:44%}
+  body.touch #btnTiptoe{height:20%}
+}
+@media (orientation:portrait) and (min-width:141px) and (max-width:170px) and (max-height:170px){
+  body.touch #btnA{height:38%}
+  body.touch #btnB{height:32%;top:40%}
+  body.touch #btnTiptoe{height:26%}
+}

@@ -1,5 +1,5 @@
 'use strict';
-/* 《聖誕任務》HTML 重製第二十九輪（r29 五路稽核 1306 項修正整合；基底第二十八輪）
+/* 《聖誕任務》HTML 重製第三十輪（r30 五路稽核 1224 項修正整合；基底第二十九輪）
    第八輪證據：方向鍵 Up/PageUp=GP dir1(NE)、Right/PageDown=dir3(SE)、
    Down/End=dir5(SW)、Left/Home=dir7(NW)（CountDirPos 0x10066d70、輸入
    0x42d960 優先序，r2 §1.3）；碰撞=altitude AP格（SetOccupy 0x10053d40，
@@ -150,7 +150,8 @@ function setKeySource(code, source, down) {
   }
 }
 const touchPtrSets = []; // r26 C-119 clearKeys 連動重置全部觸控 ptr 集合
-const lastPtrDownAt = {}; // r29 C-07 click 去重以 pointer 時間戳判定（不用 e.detail）
+const lastPtrDownAt = {}; // r30 C30-01 click 去重：pointer 序列結束（up/cancel）後短窗內的 click 為同一序列，長按放開亦擋
+const ptrUpAt = {}; function ptrSeqDone(id){ ptrUpAt[id] = performance.now(); }
 const keyDownT = {}; let stickDownT = 0; // 第十輪 C0491：長按放開不補步
 const DIR_CODES = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0],
   Home:[-1,-1], PageUp:[1,-1], End:[-1,1], PageDown:[1,1] };
@@ -311,7 +312,7 @@ function bindBtn(id, code) {
     try { b.setPointerCapture(e.pointerId); } catch (err) {}
     if (!ptrs.size) pressedQueue.push(code);
     ptrs.add(e.pointerId); setKeySource(code, 'touch', true); });
-  const off = e => { e.preventDefault(); ptrs.delete(e.pointerId);
+  const off = e => { e.preventDefault(); ptrs.delete(e.pointerId); ptrSeqDone(id);
     if (!ptrs.size) setKeySource(code, 'touch', false); }; // r26 B-084
   b.addEventListener('pointerup', off);
   b.addEventListener('pointercancel', off);
@@ -325,7 +326,7 @@ bindBtn('btnA', 'Space');
     try{b.setPointerCapture(e.pointerId);}catch(err){}
     if(!ptrs.size && !state.dialog) pressedQueue.push('KeyH');
     ptrs.add(e.pointerId); setKeySource('KeyH','touch',true); });
-  const off=e=>{ e.preventDefault(); ptrs.delete(e.pointerId);
+  const off=e=>{ e.preventDefault(); ptrs.delete(e.pointerId); ptrSeqDone('btnHelp');
     if(!ptrs.size) setKeySource('KeyH','touch',false); };
   b.addEventListener('pointerup',off); b.addEventListener('pointercancel',off); })();
 const btnBEl = document.getElementById('btnB');
@@ -341,7 +342,7 @@ btnBEl.addEventListener('pointerdown', e => {
   btnBPtrs.add(e.pointerId);
   setKeySource('Escape', 'touch', true); // r26 B-084
 });
-const btnBOff = e => { e.preventDefault(); btnBPtrs.delete(e.pointerId);
+const btnBOff = e => { e.preventDefault(); btnBPtrs.delete(e.pointerId); ptrSeqDone('btnB');
   if (!btnBPtrs.size) setKeySource('Escape', 'touch', false); };
 btnBEl.addEventListener('pointerup', btnBOff);
 btnBEl.addEventListener('pointercancel', btnBOff);
@@ -355,7 +356,7 @@ btnTiptoeEl.addEventListener('pointerdown', e => {
     btnTiptoeEl.setAttribute('aria-pressed', String(touchTiptoe)); } // r26 C-073
   tiptoePtrs.add(e.pointerId);
 });
-const tiptoeOff = e => { e.preventDefault(); tiptoePtrs.delete(e.pointerId); };
+const tiptoeOff = e => { e.preventDefault(); tiptoePtrs.delete(e.pointerId); ptrSeqDone('btnTiptoe'); };
 btnTiptoeEl.addEventListener('pointerup', tiptoeOff);
 btnTiptoeEl.addEventListener('pointercancel', tiptoeOff);
 function resetTouchTiptoe() { // r24 G-21 新遊戲/讀檔重置躡腳 toggle 與按鈕顯示
@@ -375,7 +376,7 @@ function resetTouchTiptoe() { // r24 G-21 新遊戲/讀檔重置躡腳 toggle �
         !(window.__loadProgress && !window.__loadProgress.finished))
       openGameMenu();
     ptrs.add(e.pointerId); });
-  const off=e=>{ e.preventDefault(); ptrs.delete(e.pointerId); };
+  const off=e=>{ e.preventDefault(); ptrs.delete(e.pointerId); ptrSeqDone('pauseBtn'); };
   b.addEventListener('pointerup',off); b.addEventListener('pointercancel',off); })();
 // r28 C28-053..059：pointerdown preventDefault 不阻止 click，tap 會雙路徑
 // 抵銷（躡腳/暫停/說明）或雙推 Digit。去重守衛：detail>0 的 click 來自
@@ -392,9 +393,9 @@ function resetTouchTiptoe() { // r24 G-21 新遊戲/讀檔重置躡腳 toggle �
  ['btnB',()=>{ if(state.screen==='game' && state.disguise && !state.dialog)
    pressedQueue.push('Tab'); else pressedQueue.push('Escape'); }]].forEach(([id,fn])=>{
   const b=document.getElementById(id);
-  // r29 C-07：pointerdown 後 700ms 內的 click 為同一 tap 的雙路徑忽略；
-  // 鍵盤/輔助科技/程式化 click 無近期 pointerdown，照常執行
-  if(b) b.addEventListener('click',()=>{ if(performance.now()-(lastPtrDownAt[id]||0)<700) return; fn(); }); });
+  // r30 C30-01：pointerup/cancel 後 700ms 內的 click 為同一 pointer 序列
+  // （含長按放開）忽略；鍵盤/輔助科技 click 無近期 pointer 結束，照常執行
+  if(b) b.addEventListener('click',()=>{ if(performance.now()-(ptrUpAt[id]||0)<700) return; fn(); }); });
 const slotsEl = document.getElementById('slots');
 for (let i = 1; i <= 6; i++) {
   const b = document.createElement('button');
@@ -407,7 +408,9 @@ for (let i = 1; i <= 6; i++) {
     // r24 G-24：商店中放行數字格選購，與鍵盤 Digit 一致（原全擋成死鈕）
     if (dlg && !(dlg.choice && dlg.idx >= dlg.lines.length - 1 && i <= 2)) return;
     pressedQueue.push('Digit' + i); });
-  b.addEventListener('click', e => { if (performance.now()-(lastPtrDownAt['slot'+i]||0)<700) return; // r29 C-07 時間戳去重+對話守衛同 pointer
+  b.addEventListener('pointerup', () => ptrSeqDone('slot'+i)); // r30 C30-01
+  b.addEventListener('pointercancel', () => ptrSeqDone('slot'+i));
+  b.addEventListener('click', e => { if (performance.now()-(ptrUpAt['slot'+i]||0)<700) return; // r30 C30-01 pointer 序列去重+對話守衛同 pointer
     const dlg = state.dialog;
     if (dlg && !(dlg.choice && dlg.idx >= dlg.lines.length - 1 && i <= 2)) return;
     pressedQueue.push('Digit' + i); });
@@ -742,7 +745,7 @@ function snapshotMapState(){
     push: state.dynPush.map(d=>({wp:[...d.wp],ap:[...d.ap],cells:d.cells.map(c=>[...c])})),
     pushObj: state.objects.filter(o=>{const df=state.map.defs[o[0]];
       return df&&df.f13===32;}).map(o=>[o[1],o[2]]), // 第十五輪：含 _mix 可推物
-    ents: state.ents.map(e=>({x:e.x,y:e.y,state:e.state,pathIdx:e.pathIdx,src:e.srcIdx,copy:e.copyIdx})), // r27 L-04
+    ents: state.ents.map(e=>({x:e.x,y:e.y,state:e.state,pathIdx:e.pathIdx,src:e.srcIdx,copy:e.copyIdx,dir:e.dir,dir8:e.dir8})), // r27 L-04；r30 B30-04 原版 NPC dir 寫0x43c7ad/讀0x43cf93
     drops: (state.drops||[]).map(d=>({id:d.id,x:d.x,y:d.y,flyT:d.flyT||0,tx:d.tx,ty:d.ty})), // 第二十一輪 C-06 飛行入存檔
     socksDone: state.socksDone };
 }
@@ -955,6 +958,8 @@ function loadMap(code, spawn) {
       const e=(sv&&sv.src!=null)?state.ents.find(x=>x.srcIdx===sv.src&&x.copyIdx===(sv.copy||0))
         :state.ents.find(x=>x.srcIdx===i&&x.copyIdx===0);
       if(e&&sv&&isFinite(sv.x)){ e.x=sv.x; e.y=sv.y; e.pathIdx=sv.pathIdx||0;
+        if([0,1,2,3].includes(sv.dir)) e.dir=sv.dir; // r30 B30-04
+        if(Number.isInteger(sv.dir8)&&sv.dir8>=0&&sv.dir8<=7) e.dir8=sv.dir8;
         if(['sleep','ritual','idle','patrol'].includes(sv.state)) e.state=sv.state; } }); }
     state.socksDone = state.socks.filter(x=>x.done).length;
     state.socks.forEach(x=>{ if(x.done) clearSockAlt(x); });
@@ -1595,11 +1600,12 @@ function drawDialog() {
   const last = d.idx >= d.lines.length - 1;
   // r29 A-02：answer 選項同屏呈現（showQuestion 選項列，Space 選之推進）
   if (line.answer && !(last && d.choice)) {
-    ctx.font = 'bold 16px "Microsoft JhengHei",sans-serif';
-    let ans = line.answer;
-    while (ans.length > 1 && ctx.measureText(ans + '…').width > W - 240)
-      ans = ans.slice(0, -1);
-    if (ans !== line.answer) ans += '…';
+    // r30 R30-A10：answer 完整呈現（0x439ad0），超寬縮字級不截字
+    let ansPx = 16;
+    ctx.font = 'bold ' + ansPx + 'px "Microsoft JhengHei",sans-serif';
+    while (ansPx > 9 && ctx.measureText(line.answer).width > W - 240) {
+      ansPx--; ctx.font = 'bold ' + ansPx + 'px "Microsoft JhengHei",sans-serif'; }
+    const ans = line.answer;
     const ay = VIEW_H - 82 + (lines - 1) * 22 + 28;
     ctx.fillStyle = 'rgba(255,215,106,0.45)';
     ctx.fillRect(112, ay - 19, W - 224, 24);
@@ -1680,11 +1686,7 @@ function refillSlot(i){
   const j=state.backpack.findIndex(id=>ITEM_INFO[id]&&slotIndexOf(ITEM_INFO[id])===i);
   if (j>=0) state.slots[i]=state.backpack.splice(j,1)[0];
 }
-function lureSpotOk(x, y) { // 落點可偵測且 A* 可達（見 useSlot 註解歷程）
-  if (blocked(x, y) || altAtWP(x, y) > 60) return false;
-  const [mu, mv] = wpToMP(x, y); const [mx, my] = mpToWP(mu, mv);
-  return altAtWP(mx, my) === 0;
-}
+// r30 R30-A08：lureSpotOk 落地重查已移除（ProcessThrow 無條件落地）
 function useSlot(i) {
   // r24 C-22/P-12/P-13：攻擊/跳/施放/開關門 situation 期間擋道具使用，
   // 不再攻擊中換武器/偽裝使 pendingAttack 舊參數配新武器圖結算
@@ -1739,9 +1741,10 @@ function useSlot(i) {
     if (lx === null) { showMessage('這裡丟不出' + info.name); return; }
     state.slots[i] = null; refillSlot(i);
     // r29 A-07：cast seq1022 throw 事件@0.375s（0x4459eb）才 CreateObj
-    // +Throw 飛行；cast 段 0.375s 誘餌尚未建立（不繪製/不入偵測候選），
-    // 其後飛行段依距離（係數 dist/512 推定明標，飛行公式未逐證）
-    const _flyT = Math.hypot(lx-state.player.x, ly-state.player.y)/512;
+    // +Throw 飛行；cast 段 0.375s 誘餌尚未建立（不繪製/不入偵測候選）。
+    // r30 R30-A02：Throw 384GP/s（GameUtl 0x1000d730/0x1000d9b0，
+    // T=dist/32/12），飛行時長=gpDist(玩家,落點)/384
+    const _flyT = gpDist(state.player, {x:lx, y:ly}) / 384;
     state.pendingLure = { t: 3/8 + _flyT, total: 3/8 + _flyT, castT: 3/8,
       flyT: _flyT, sx: state.player.x, sy: state.player.y, x: lx, y: ly, dur: info.v2, id };
     state.actionAnim = { seq:1022, t:0.75, dur:0.75 };
@@ -2039,18 +2042,31 @@ function spaceAssistObj() {
   return best;
 }
 // 原版無誘餌佔用標記（obj+0x18=z 飛行高度，r27 證實）
-function resolveAttack(ranged, info) {
+function resolveAttack(ranged, info, aim) {
   const p = state.player;
-  const range = (ranged ? 8 : 1) * CELL;
-  // r28 W-02/C-03 近戰 MP 格 Chebyshev<=1（CountAttackTo 0x446d30）；
-  // r28 W-03 遠程查視線 lineFree32（門檻比照中距，推定明標），不隔牆打暈
-  let targets = state.ents.filter(e=>e.isMonster && e.state!=='dead' &&
-      (ranged ? gpDist(e,p)<=range : mpCheb(e,p)<=1) &&
-      (!ranged || gpDist(e,p)>2*CELL) &&
-      (!ranged || lineFree(p, e, 32)) &&
-      angleCos(p.dir,p,e) >= Math.cos(80*Math.PI/180))
-    .sort((a,b)=>gpDist(a,p)-gpDist(b,p));
-  if (ranged) targets = targets.slice(0,1); // 近戰清單逐一全中（B-272），遠程單體
+  let targets;
+  if (ranged && aim) {
+    // r30 R30-A03：Fire 時定案瞄準點快照，ProcessFly 沿直線逐幀
+    // CheckHit（GameUtl 0x10026c8c）；結算不以當下角度/距離/玩家
+    // 位置重查，轉向不使已發射彈丸失效。命中半徑 32GP 為推定
+    // （CheckHit 判定形狀未解 W-35），沿線先命中者為準（W-30 推定）
+    const [ax, ay] = gpVec(aim.x - aim.fx, aim.y - aim.fy);
+    const len2 = ax * ax + ay * ay;
+    targets = state.ents.filter(e => e.isMonster && e.state !== 'dead')
+      .map(e => { const [ex, ey] = gpVec(e.x - aim.fx, e.y - aim.fy);
+        const t = len2 ? (ex * ax + ey * ay) / len2 : 0;
+        const px = ex - ax * t, py = ey - ay * t;
+        return { e, t, perp: Math.hypot(px, py) }; })
+      .filter(h => h.t >= 0 && h.t <= 1 + (len2 ? 32 / Math.sqrt(len2) : 0) &&
+                   h.perp <= 32 && lineFree({x:aim.fx, y:aim.fy}, h.e, 32))
+      .sort((a, b) => a.t - b.t).slice(0, 1).map(h => h.e);
+  } else {
+    // r28 W-02/C-03 近戰 MP 格 Chebyshev<=1（CountAttackTo 0x446d30）
+    targets = state.ents.filter(e=>e.isMonster && e.state!=='dead' &&
+        mpCheb(e,p)<=1 &&
+        angleCos(p.dir,p,e) >= Math.cos(80*Math.PI/180))
+      .sort((a,b)=>gpDist(a,p)-gpDist(b,p));
+  }
   targets.forEach(target => {
     // lured 怪被打釋放 lureRef，誘餌保留在 lures 可被重新偵測
     // （r27 證實無佔用標記機制，obj+0x18=z 飛行高度）
@@ -2058,7 +2074,7 @@ function resolveAttack(ranged, info) {
     target.callTarget = null; target.callFailT = 0; // r26 A-109 被打不清舊 callTarget 會復活
     if (['abob','babd','babs'].includes(target.base)) {
       target.state = 'chase'; target.stunT = 0;
-      // 第十六輪 A：BeAttacked 0x41e350 扣攻擊者金錢 10、下限0、浮字-10，無音效
+      // 第十六輪 A：BeAttacked 0x41e350 扣攻擊者金錢 10、下限0、浮字-10（哭聲 ID43 見下行）
       state.money = Math.max(0, state.money - 10);
       showMessage('-10'); sfxId(43); return; // 第十七輪 D：嬰兒哭 ID43（0x41dd55）補檔補呼叫
     }
@@ -2317,19 +2333,10 @@ function updateGame(dt) {
     if (state.actionAnim.t <= 0) state.actionAnim = null; }
   if (state.pendingLure) { state.pendingLure.t -= dt;
     if (state.pendingLure.t <= 0) { const pl = state.pendingLure; state.pendingLure = null;
-      // r25 A F-14：落地重查落點（0.375s 內門關/箱推入使落點不合格時
-      // 就近找合格格；全不合格退還道具，推定修法明標）
-      let lx = pl.x, ly = pl.y;
-      if (!lureSpotOk(lx, ly)) {
-        const cand = DIR_VEC.flatMap(([vx,vy]) =>
-          [[pl.x+vx*32, pl.y+vy*32], [pl.x+vx*64, pl.y+vy*64]])
-          .concat([[p.x, p.y]]).find(([x,y]) => lureSpotOk(x, y));
-        if (cand) [lx, ly] = cand;
-        else { if (canGive(pl.id)) giveItem(pl.id);
-          else state.drops.push({ id: pl.id, x: p.x, y: p.y, flyT: 0, tx: p.x, ty: p.y });
-          showMessage('誘餌落點被擋，已退還'); lx = null; }
-      }
-      if (lx !== null) { state.lures.push({ x: lx, y: ly, t: pl.dur, id: pl.id }); sfxId(17); } } }
+      // r30 R30-A08：ProcessThrow 到期無條件 MoveObj 至定案落點
+      // （GameUtl 0x1000dadb-0x1000db09），不重查/搬移/退還；
+      // alt byte 格覆寫照原版語意（落點格不另寫高，誘餌非阻擋物）
+      state.lures.push({ x: pl.x, y: pl.y, t: pl.dur, id: pl.id }); sfxId(17); } }
   if (state.pendingSock) { state.pendingSock.t -= dt;
     if (state.pendingSock.t <= 0) { const ps = state.pendingSock; state.pendingSock = null;
       const sk = ps.sock;
@@ -2349,7 +2356,7 @@ function updateGame(dt) {
     state.pendingAttack.t -= dt;
     if (state.pendingAttack.t <= 0) {
       const pa = state.pendingAttack; state.pendingAttack = null;
-      resolveAttack(pa.ranged, pa.info);
+      resolveAttack(pa.ranged, pa.info, pa.aim); // r30 R30-A03 快照
     }
   }
   // 第十八輪 B Space 分派大改（0x42d960/0x42dc60/0x42ddc6、latch +0x2660）：
@@ -2443,19 +2450,24 @@ function updateGame(dt) {
       const ranged = info.kind === 'ranged';
       if (ranged) sfxId(15);
       else { if (info.v1 === 3) sfxId(20); sfxId(6); }
-      // r29 A-08（推定明標）：原版遠程 sleepbul 特效 ProcessFly 逐幀
-      // CheckHit（GameUtl 0x10026c8c），命中時刻隨距離延遲、目標可
-      // 移動閃避；彈速未逐證，以誘餌 Throw 同係數 dist/512 推定延遲
-      // （結算仍以 resolveAttack 當下位置/視線/角度重查）
-      let _flyDelay = 0;
+      // r30 R30-A01/A03/A04：遠程彈速 192GP/s（SleepBul01/02/03.eft
+      // tail2=192→+0x46c，ProcessFly 0x10026a8b step=tick*192/1000）；
+      // Fire 時定案瞄準點快照（索敵半徑256GP 0x44643e、查視線，
+      // 隔牆最近怪不決定延遲）；無目標朝前方2格發射（0x4469e0
+      // CountDirPos dir,2,1），延遲 64/192，途中命中照查
+      let _flyDelay = 0, _aim = null;
       if (ranged) {
         const _tgt = state.ents.filter(e => e.isMonster && e.state !== 'dead' &&
             gpDist(e, p) > 2 * CELL && gpDist(e, p) <= 8 * CELL &&
-            angleCos(p.dir, p, e) >= Math.cos(80 * Math.PI / 180))
+            angleCos(p.dir, p, e) >= Math.cos(80 * Math.PI / 180) &&
+            lineFree(p, e, 32))
           .sort((a, b) => gpDist(a, p) - gpDist(b, p))[0];
-        if (_tgt) _flyDelay = gpDist(_tgt, p) / 512;
+        const [fvx, fvy] = DIR_VEC[p.dir];
+        _aim = _tgt ? { fx: p.x, fy: p.y, x: _tgt.x, y: _tgt.y }
+                    : { fx: p.x, fy: p.y, x: p.x + fvx * 64, y: p.y + fvy * 64 };
+        _flyDelay = gpDist(p, _aim) / 192;
       }
-      state.pendingAttack = { t: (wv.atkT || 3/8) + _flyDelay, ranged, info };
+      state.pendingAttack = { t: (wv.atkT || 3/8) + _flyDelay, ranged, info, aim: _aim };
     }
   }
   // 拾取 MCF 物品（容許約 1 格）
@@ -2627,19 +2639,26 @@ function babyCall(baby) {
   // &sleep 同伴，call150 對映見 loadMap）；先 setter 清 +0x150=0
   // （0x41e773，同一同伴不重複被呼叫），再 MoveTo(1,寶寶位置)
   // （0x41e7a5），不查玩家感知、無 chase 分支（推翻 r25 D-18）。
-  // dead/stun/lured 排除為推定明標（原版排除集合未逐證）
+  // r30 R30-A06/A07：原版只查半徑256/mask/+0x150==3，無狀態排除
+  // （0x41e6a0）；stun/lured 同伴亦清 +0x150 並 MoveTo。dead 物件
+  // 已離 live 清單（mask 查詢不回傳）保留排除。原版僅 MoveTo
+  // （0x41e7a5）不覆寫狀態：chase/stun/lured 不降級，callTarget
+  // 待其回非 chase 流程後執行（MoveTo 對狀態影響未逐證，推定明標）；
+  // sleep/ritual/idle/patrol 以 patrol+callTarget 近似 MoveTo
   state.ents.forEach(o => {
-    if (o === baby || !o.isMonster || o.state === 'dead' || o.stunT > 0 ||
-        o.state === 'lured' || o.call150 !== 3) return;
+    if (o === baby || !o.isMonster || o.state === 'dead' || o.call150 !== 3) return;
     if (gpDist(o, baby) <= 256) {
       o.call150 = 0; // setter +0x150=0
-      o.pauseT = 0; o.doubtT = 0; o.pendingHitT = 0; o.justAttacked = false;
-      o.atkAnimT = 0; o.atkAnimDur = 0;
-      o.astarPath = null; o.astarGoal = null; o.callFailT = 0;
-      o.wakeT = 0; o.longT = 0;
-      o.longDur = (o.longLo + Math.random()*(o.longHi-o.longLo))/1000;
-      o.state = 'patrol'; o.callTarget = { x: baby.x, y: baby.y };
-      setEntDir(o, baby.x-o.x, baby.y-o.y);
+      o.callTarget = { x: baby.x, y: baby.y }; o.callFailT = 0;
+      if (o.state !== 'chase' && o.state !== 'lured' && !(o.stunT > 0)) {
+        o.pauseT = 0; o.doubtT = 0; o.pendingHitT = 0; o.justAttacked = false;
+        o.atkAnimT = 0; o.atkAnimDur = 0;
+        o.astarPath = null; o.astarGoal = null;
+        o.wakeT = 0; o.longT = 0;
+        o.longDur = (o.longLo + Math.random()*(o.longHi-o.longLo))/1000;
+        o.state = 'patrol';
+        setEntDir(o, baby.x-o.x, baby.y-o.y);
+      }
     }
   });
 }
@@ -2653,8 +2672,12 @@ function lureFlightPos(pl) { // r28 L-07/L-08 飛行誘餌目前位置插值（�
   if (castRemain > 0)
     return { x: sx, y: sy, lift: 0, id: pl.id, casting: true };
   const k = flyT > 0 ? Math.max(0, Math.min(1, 1 - pl.t / flyT)) : 1;
+  // r30 R30-A09：原版 z=2560*t*(T-t)+startZ*(T-t)/T（GameUtl
+  // 0x1000da94，常數2560.0）；startZ 未解（L-32）以0計，弧高隨
+  // 飛行時長平方增長（T=0.5s 時峰值160GP），非固定24
+  const _t = k * flyT;
   return { x: sx + (pl.x - sx) * k, y: sy + (pl.y - sy) * k,
-           lift: Math.sin(Math.PI * k) * 24, id: pl.id, casting: false };
+           lift: 2560 * _t * (flyT - _t), id: pl.id, casting: false };
 }
 function updateEnts(dt) {
   const p = state.player;
@@ -3102,7 +3125,9 @@ function drawGame(showUi=true) {
   // RenderMask 真身（第十二輪證實）：遮罩面 SetOpacity(50,白,0) 在
   // Sys2D 0x10028630 把 (x+y) 奇格填白、SetColorKey(白) 使白格透明，
   // 疊到精靈暫存面後以黑為色鍵貼回——即棋盤網點穿孔，不是灰色 alpha。
-  // 第十一輪 globalAlpha 0.6 灰色半透明為誤近似，已移除；奇偶相位推定。
+  // 第十一輪 globalAlpha 0.6 灰色半透明為誤近似，已移除。
+  // r30 D A-14/A-15/A-16：相位基準=場景座標，可見 iff (sceneX+sceneY)
+  // 偶、穿孔 iff 奇（RenderMask 0x1001ec35 裁切矩形 left+top 奇偶分支）
   const coverCanvas = drawGame._coverCanvas ||
     (drawGame._coverCanvas = document.createElement('canvas')); // 第二十一輪 B-16 快取
   const coverCtx = coverCanvas.getContext('2d');
@@ -3167,7 +3192,9 @@ function drawGame(showUi=true) {
     coverCtx.globalCompositeOperation = 'destination-out';
     coverCtx.fillStyle = checkerPat;
     coverCtx.save();
-    coverCtx.translate(-(cx0 & 1), -(cy0 & 1));
+    // r30 D A-16：移除場景奇格=(screen+cam)奇格；cam 奇偶偶時圖案移1
+    coverCtx.translate(-(cx0 & 1) + (((state.cam.x + state.cam.y) & 1) ? 0 : 1),
+                       -(cy0 & 1));
     coverCtx.fillRect(0, 0, cw + 1, ch + 1);
     coverCtx.restore();
     coverCtx.globalCompositeOperation = 'source-over';
@@ -3706,16 +3733,21 @@ function loadGame(slot) {
     const _mm = D.maps[msCode] || {};
     const _objCount = pred => (_mm.objects || []).filter(o => {
       const df = (_mm.defs || {})[o[0]]; return df && pred(df); }).length;
+    // r30 B30-01/E G-23/G-24：items 上限移出註解；plainDoors/unnamedOps
+    // caps 改與 state 同口徑（全物件-具名），crafted 截斷不寬鬆
+    const _namedDoorN = (_mm.named || []).filter(n => { const df = (_mm.defs || {})[n.defi];
+      return df && df.name.startsWith('_door'); }).length;
+    const _leverN = (_mm.named || []).filter(n => { const df = (_mm.defs || {})[n.defi];
+      return df && df.name.startsWith('_OP'); }).length;
     const _caps = {
       socks: _objCount(df => df.name.startsWith('_sock')),
       boxes: _objCount(df => df.name.startsWith('_good') || df.name.startsWith('_bad')),
-      doors: (_mm.named || []).filter(n => { const df = (_mm.defs || {})[n.defi];
-        return df && df.name.startsWith('_door'); }).length,
-      plainDoors: _objCount(df => df.name.startsWith('_door')),
-      levers: (_mm.named || []).filter(n => { const df = (_mm.defs || {})[n.defi];
-        return df && df.name.startsWith('_OP'); }).length,
-      unnamedOps: _objCount(df => df.name.startsWith('_OP')),
-      ents: (_mm.ents || []).reduce((a,e)=>a+Math.max(1,e.f||1),0), // r27 F-01 items: (_mm.items || []).length,
+      doors: _namedDoorN,
+      plainDoors: Math.max(0, _objCount(df => df.name.startsWith('_door')) - _namedDoorN),
+      levers: _leverN,
+      unnamedOps: Math.max(0, _objCount(df => df.name.startsWith('_OP')) - _leverN),
+      ents: (_mm.ents || []).reduce((a,e)=>a+Math.max(1,e.f||1),0),
+      items: (_mm.items || []).length,
       push: (_mm.dyn_push || []).length,
       pushObj: _objCount(df => df.f13 === 32),
     };
@@ -3730,6 +3762,8 @@ function loadGame(slot) {
       (e&&isFinite(e.x)&&isFinite(e.y))?{x:+e.x,y:+e.y,
         src:isFinite(e.src)?Math.floor(e.src):null,copy:isFinite(e.copy)?Math.floor(e.copy):0,
         pathIdx:Math.max(0,Math.floor(+e.pathIdx||0)),
+        dir:[0,1,2,3].includes(e.dir)?e.dir:null, // r30 B30-04 白名單
+        dir8:(Number.isInteger(e.dir8)&&e.dir8>=0&&e.dir8<=7)?e.dir8:null,
         state:['sleep','ritual','idle','patrol'].includes(e.state)?e.state:'idle'}:null);
     if (Array.isArray(ms.push)) ms.push=ms.push.map((sv,pi2)=>{
       if (!sv||!Array.isArray(sv.wp)||!Array.isArray(sv.ap)||!Array.isArray(sv.cells))
@@ -4311,4 +4345,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 測試用掛鉤（不影響遊玩）
-window.__xmas = { state, loadMap, frontObj, giveItem, useSlot, talkTo, newGame, finishMap, blocked, wpToAP, inputVector, qs, progressCode, endDialog, reloadAfterDeath, saveCheckpoint, resolveAttack };
+window.__xmas = { state, loadMap, frontObj, giveItem, useSlot, talkTo, newGame, finishMap, blocked, wpToAP, inputVector, qs, progressCode, endDialog, reloadAfterDeath, saveCheckpoint, resolveAttack, babyCall, lureFlightPos }; // r30 測試掛鉤
