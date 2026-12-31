@@ -797,3 +797,24 @@ canvas[data-minimap],#cityViewportCanvas{image-rendering:auto}
 }
 #htmlImgDyn{transform:translateZ(0)}
 .mdi-min #htmlImgDyn,.mdi-min #htmlImgLayer{display:none}
+
+/* ===== v193 視窗右邊不明框線修正（張書維真機截圖回報）=====
+   根因1: .cs-win scrollbar-gutter:stable（style.css:410）在 classic 捲軸平台
+   預留 16px 捲軸槽，窗寬 fit-content 含槽寬、內容根靠左，右側留 16px
+   透明帶在邊框+陰影內（專家窗 314 vs 內容 297、倉庫 610 vs 593 實測；
+   overlay 功能窗 gutter:auto 無此帶）。改 auto：無捲軸不預留，
+   真需捲軸時捲軸照原版在窗內出現。
+   根因2: 外層 .cs-win/#overlayBox 與內層 .dfm94-wrap 雙重 box-shadow，
+   內層陰影在透明帶/窗底形成第二條框線。只留外層一層陰影。
+   根因3: MDI body inline height:calc(100% - 25px) 與標題列實際高
+   28px（桌機）/38px（粗指標）不符，body 底超出框底 2px 以上，
+   灰底在框外形成下框線。改 flex column，body 貼合剩餘高。 */
+.cs-win,#overlayBox,#overlay .box{scrollbar-gutter:auto}
+.cs-win>.dfm94-wrap,.cs-win>.dfm94-box,#overlayBox>.dfm94-wrap,#overlayBox>.dfm94-box,.modal-stack-clone>.dfm94-wrap,.modal-stack-clone>.dfm94-box{box-shadow:none}
+.mdi-float{display:flex;flex-direction:column}
+.mdi-float-title{flex:none}
+.mdi-float-body{flex:1 1 auto;min-height:0;height:auto!important}
+.mdi-float.mdi-min .mdi-float-body{display:none}
+/* v193 手機橫/豎 MDI letterbox 帶底色跟場景走:商店場景黑底,
+   灰帶改黑與場景融為一體(城市窗維持工作區灰) */
+.mdi-float-body:has(>svg[viewBox="47 49 705 477"]){background:#000!important}

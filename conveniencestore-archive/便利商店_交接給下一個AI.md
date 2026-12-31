@@ -404,3 +404,18 @@ v143.2 配置窗置中不漏畫布、v143.1 進貨全選勾選與扣款、v143 �
   ?v=1920/cs-assets-v1920 防快取，遊戲內容未改。
 - 本地基底 work_v192_claude（解壓自上傳 zip，亂碼檔名還原中文）；後續輪次以此為主。
   v157 作廢不作基底。真機 Redmi Note 14 5G／FB／Safari 待他實測。
+
+## v193 更新（2026-12-31，視窗右邊不明框線修正）
+
+- 最新版 v193，conveniencestore_v193.zip 9300200 B，
+  SHA-256 7b7e211bdc7d99f90ec5d2b503b605e5a0d37d4c4b4c5bedf2864afa3e2a5fbf（archive 單獨 zip 直連＋b64 分片 part00-03）。
+- 根因：.cs-win scrollbar-gutter:stable 在 classic 捲軸平台預留 16px 捲軸槽，
+  內容靠左、右側透明帶在邊框與陰影內（專家窗 314 vs 內容 297、倉庫 610 vs 593）；
+  外層與內層 .dfm94-wrap 雙重 box-shadow 形成第二條框線；MDI body 高
+  calc(100% - 25px) 與標題列實際高不符，body 底超出框底。
+- 修法：scrollbar-gutter 改 auto、只留外層一層陰影、MDI 改 flex 貼合；
+  桌機商店窗 713x511、城市窗 500x332 依內容比例，消除左右黑帶與下方灰帶；
+  切換作用窗後框類別跟著標題換。版號 ?v=1930/cs-assets-v1930。
+- 本地基底 work_v193（複製自 work_v192_claude，基底未改）。玩法/視窗分類/
+  按鈕/快速測試鈕/手機 Claude 導覽未改。真機 Redmi Note 14 5G／FB／Safari
+  未測，待他複測同一位置。

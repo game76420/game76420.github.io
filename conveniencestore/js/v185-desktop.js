@@ -60,8 +60,8 @@ var css=[
 ".mdi-float-body::-webkit-scrollbar-thumb{background:#d4d0c8;border:2px outset #f4f1ea}",
 /* 商店窗 713x460 方向（TInStore Outer）：由 JS 依作用中子窗調整，CSS 只保比例不壓扁 */
 ".mdi-float-body svg{max-width:100%}",
-".mdi-float.v185-store-frame:not(.mdi-min){width:713px!important;height:460px!important}",
-".mdi-float.v185-city-frame:not(.mdi-min){left:762px!important;width:500px!important}",
+".mdi-float.v185-store-frame:not(.mdi-min){width:713px!important;height:511px!important}/*v193 框高依內容705x477比例,消除左右letterbox黑帶(原460使內容縮至640寬)*/",
+".mdi-float.v185-city-frame:not(.mdi-min){left:762px!important;width:500px!important;height:332px!important}/*v193 框高依內容800x485比例(28標題+302內容+2邊框),消除下方灰帶*/",
 ".form-step button[title='不要了!']{display:none!important}",
 "body.v131-layout-mode #layout{height:auto!important;min-height:0!important}",
 "body.v131-layout-mode #stageWrap{height:598px!important;min-height:598px!important;max-height:598px!important;align-self:flex-start!important}",
@@ -156,12 +156,13 @@ function cleanTitles(){
 function sizeMdi(){
   if(!isDesktop())return;
   document.querySelectorAll(".mdi-float").forEach(function(el){
-    if(el.dataset.v185sized)return;
+    /*v193 切換作用窗後標題互換,類別須跟著換(舊版dataset標記一次,
+      切換後城市窗套商店框高/商店窗套城市框高,框線與灰帶復現)*/
     var t=el.querySelector(".mdi-float-title");
     var txt=t?t.textContent:"";
-    if(/城市鳥瞰/.test(txt)){el.classList.add("v185-city-frame");el.dataset.v185sized="1";}
+    if(/城市鳥瞰/.test(txt)){el.classList.add("v185-city-frame");el.classList.remove("v185-store-frame");}
     else if(/我的便利商店|商店內部|營業中/.test(txt)){
-      el.classList.add("v185-store-frame");el.dataset.v185sized="1";
+      el.classList.add("v185-store-frame");el.classList.remove("v185-city-frame");
     }
   });
 }
