@@ -16,6 +16,19 @@
 <div id="wrap">
   <div id="stage">
     <canvas id="game" width="640" height="480" role="img" aria-label="聖誕任務遊戲畫面"></canvas><!-- r25 C D-03 -->
+    <!-- r31 使用者追加（非原版，後續不得改掉）：左上角漢堡選單三項
+         生命無限（血不歸零）／跳關（11 地圖）／無敵（不受傷害不被擊暈） -->
+    <button type="button" id="cheatBtn" aria-label="追加功能選單" aria-expanded="false" aria-controls="cheatMenu">☰</button>
+    <div id="cheatMenu" hidden role="menu" aria-label="追加功能">
+      <div class="cheattitle">追加功能（非原版）</div>
+      <button type="button" id="cheatLife" class="cheatrow" aria-pressed="false">生命無限：關</button>
+      <div class="cheatnote">照常扣血與受傷反應，但生命不歸零</div>
+      <button type="button" id="cheatInvincible" class="cheatrow" aria-pressed="false">無敵：關</button>
+      <div class="cheatnote">不受傷害、不被擊暈</div>
+      <div class="cheattitle">跳關</div>
+      <div id="cheatJump"></div>
+      <button type="button" id="cheatClose" class="cheatrow">關閉選單</button>
+    </div>
     <!-- 載入提示：原版 loading 圖（loading-back + wait），下方進度條（第十六輪
          使用者追加）顯示真實圖片載入進度，全部載入完成後移除 -->
     <div id="loading">

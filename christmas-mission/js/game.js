@@ -1,5 +1,5 @@
 'use strict';
-/* 《聖誕任務》HTML 重製第三十輪（r30 五路稽核 1224 項修正整合；基底第二十九輪）
+/* 《聖誕任務》HTML 重製第三十一輪（r31 五路稽核 1204 項修正整合＋使用者追加漢堡選單；基底第三十輪）
    第八輪證據：方向鍵 Up/PageUp=GP dir1(NE)、Right/PageDown=dir3(SE)、
    Down/End=dir5(SW)、Left/Home=dir7(NW)（CountDirPos 0x10066d70、輸入
    0x42d960 優先序，r2 §1.3）；碰撞=altitude AP格（SetOccupy 0x10053d40，
@@ -159,8 +159,9 @@ addEventListener('keydown', e => {
   // r28 C28-061：聚焦觸控鈕（躡腳/說明/暫停/道具格）按 Enter/Space 只走
   // 按鈕 click 啟動，不入遊戲佇列（舊版 Enter 同時 toggle+選單確認雙動作）
   if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement &&
-      (['btnTiptoe','btnHelp','pauseBtn','btnA','btnB'].includes(document.activeElement.id) ||
-       document.activeElement.classList.contains('slotbtn'))) return;
+      (['btnTiptoe','btnHelp','pauseBtn','btnA','btnB','cheatBtn'].includes(document.activeElement.id) ||
+       document.activeElement.classList.contains('slotbtn') ||
+       (document.activeElement.closest && document.activeElement.closest('#cheatMenu')))) return; // r31 追加漢堡鈕聚焦同守衛
   if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab','Home','PageUp',
        'PageDown','End','AltLeft','AltRight'].includes(e.code)) e.preventDefault();
   // r24 Q-21：修飾/功能鍵不入佇列（Shift/Alt 躡腳只看 keys 狀態），
@@ -579,6 +580,7 @@ const state = {
   overwrite: null, mapState: {}, backpack: [], lures: [], levers: [],
   attackCdT: 0, pushSfxT: 0, pushing: false, pendingLure: null, pendingSock: null, renderTest: null, linkExit: null, exitSel: 0, alt: null, dynPush: [],
   drops: [], entrySave: null, presentKinds: {}, hurtT: 0, actionAnim: null, pendingAttack: null, hintFx: null,
+  cheat: { infiniteLife: false, invincible: false }, cheatOpen: false, // r31 使用者追加（非原版，見漢堡選單）
 };
 function newPlayer(x, y) {
   return { x, y, dir: 1, frame: 0, animT: 0, moving: false, moveAnimT: 0, tiptoe: false,
@@ -1096,6 +1098,34 @@ function lineFree(a, b, threshold = 60) {
     if (e2 < dx) { err += dx; y0 += sy; }
   }
   return true;
+}
+// r31 A06/A08：CheckHit 0x100536e0 沿線逐 AP 格判定。彈丸起點為
+// CountPos 前移 offset（玩家 SleepBul tail3=51、shar sharkfire=48、
+// deat gun-fire01=0），飛行上限 maxFlight（type0 params[1]=1000ms×速度、
+// sharkfire type2 行程上限 arg192），CheckHit 點=彈丸 pos+單位向量*4GP
+// （0x10026b6f）；live occupy AP 與彈丸 AP 相等即中（0x10053a29，先於
+// 牆查，layer6 live 同 pos 先查），牆 alt>32 且 !=65 中牆（0x10053a93），
+// z<=96（0x1005370b，本作彈丸 z 未模擬、恆<=96 明標）。mask 排除同陣營
+// （ProcessFly 0x10026c24）：玩家彈只查怪物、怪物彈只查玩家。
+// 回傳 travel=彈丸飛行距離（GP，自起點計）供延遲換算。
+function projectileHit(fx, fy, tx, ty, offset, maxFlight, candidates) {
+  const [ax, ay] = gpVec(tx - fx, ty - fy);
+  const len = Math.hypot(ax, ay);
+  if (len < 0.001) return { kind: 'none', travel: 0 };
+  const ux = ax / len, uy = ay / len; // GP 單位向量
+  const candAP = new Map();
+  candidates.forEach(e => { const [ex, ey] = wpToAP(e.x, e.y);
+    const k = ex + ',' + ey; if (!candAP.has(k)) candAP.set(k, e); });
+  for (let s = 0; s <= maxFlight; s += 1) {
+    const cs = offset + s + 4; // CheckHit 前探 4GP
+    const wx = fx + (ux + uy) * cs, wy = fy + (ux - uy) / 2 * cs; // GP->WP
+    const [apx, apy] = wpToAP(wx, wy);
+    const ent = candAP.get(apx + ',' + apy);
+    if (ent) return { kind: 'ent', ent, travel: s };
+    const alt = altAtWP(wx, wy);
+    if (alt > 32 && alt !== 65) return { kind: 'wall', travel: s };
+  }
+  return { kind: 'none', travel: maxFlight };
 }
 // 第九輪 A*（audit_b §1）：CStarSearch 0x10069c40，MP 格 8 鄰居、成本均一 1.0
 // （斜向不乘√2）、斜向防切角、展開上限 500、無平滑；被擋放棄整條等輪詢重算。
@@ -2042,24 +2072,19 @@ function spaceAssistObj() {
   return best;
 }
 // 原版無誘餌佔用標記（obj+0x18=z 飛行高度，r27 證實）
-function resolveAttack(ranged, info, aim) {
+function resolveAttack(ranged, info, aim, offset, maxFlight) {
   const p = state.player;
   let targets;
   if (ranged && aim) {
-    // r30 R30-A03：Fire 時定案瞄準點快照，ProcessFly 沿直線逐幀
-    // CheckHit（GameUtl 0x10026c8c）；結算不以當下角度/距離/玩家
-    // 位置重查，轉向不使已發射彈丸失效。命中半徑 32GP 為推定
-    // （CheckHit 判定形狀未解 W-35），沿線先命中者為準（W-30 推定）
-    const [ax, ay] = gpVec(aim.x - aim.fx, aim.y - aim.fy);
-    const len2 = ax * ax + ay * ay;
-    targets = state.ents.filter(e => e.isMonster && e.state !== 'dead')
-      .map(e => { const [ex, ey] = gpVec(e.x - aim.fx, e.y - aim.fy);
-        const t = len2 ? (ex * ax + ey * ay) / len2 : 0;
-        const px = ex - ax * t, py = ey - ay * t;
-        return { e, t, perp: Math.hypot(px, py) }; })
-      .filter(h => h.t >= 0 && h.t <= 1 + (len2 ? 32 / Math.sqrt(len2) : 0) &&
-                   h.perp <= 32 && lineFree({x:aim.fx, y:aim.fy}, h.e, 32))
-      .sort((a, b) => a.t - b.t).slice(0, 1).map(h => h.e);
+    // r30 R30-A03 快照瞄準；r31 A04/A05/A06：飛行上限 1000ms×192=192GP
+    // （step1 type0 params[1]=1000，+0x54=224 對 type0 段無效 W-36 已解），
+    // 最大行程 51+192+4=247GP；無目標 aim 只定方向、同上限飛完全程；
+    // 命中改 CheckHit AP 格判定（projectileHit），牆 alt>32 且!=65 擋彈，
+    // 沿線先命中者為準，不以當下角度/距離重查、轉向不失效
+    const hit = projectileHit(aim.fx, aim.fy, aim.x, aim.y,
+      offset == null ? 51 : offset, maxFlight == null ? 192 : maxFlight,
+      state.ents.filter(e => e.isMonster && e.state !== 'dead'));
+    targets = hit.kind === 'ent' ? [hit.ent] : [];
   } else {
     // r28 W-02/C-03 近戰 MP 格 Chebyshev<=1（CountAttackTo 0x446d30）
     targets = state.ents.filter(e=>e.isMonster && e.state!=='dead' &&
@@ -2356,7 +2381,7 @@ function updateGame(dt) {
     state.pendingAttack.t -= dt;
     if (state.pendingAttack.t <= 0) {
       const pa = state.pendingAttack; state.pendingAttack = null;
-      resolveAttack(pa.ranged, pa.info, pa.aim); // r30 R30-A03 快照
+      resolveAttack(pa.ranged, pa.info, pa.aim, pa.offset, pa.maxFlight); // r30 快照；r31 AP 格結算
     }
   }
   // 第十八輪 B Space 分派大改（0x42d960/0x42dc60/0x42ddc6、latch +0x2660）：
@@ -2450,24 +2475,26 @@ function updateGame(dt) {
       const ranged = info.kind === 'ranged';
       if (ranged) sfxId(15);
       else { if (info.v1 === 3) sfxId(20); sfxId(6); }
-      // r30 R30-A01/A03/A04：遠程彈速 192GP/s（SleepBul01/02/03.eft
-      // tail2=192→+0x46c，ProcessFly 0x10026a8b step=tick*192/1000）；
-      // Fire 時定案瞄準點快照（索敵半徑256GP 0x44643e、查視線，
-      // 隔牆最近怪不決定延遲）；無目標朝前方2格發射（0x4469e0
-      // CountDirPos dir,2,1），延遲 64/192，途中命中照查
+      // r30 遠程彈速 192GP/s（SleepBul tail2=192）；r31 A02/A03/A04/A05：
+      // 索敵 GetUnhurtLiveObj 0x10054bc0 只查半徑256GP/mask/lineFree/
+      // situation!=2（stun 排除），無角度80°、無>64GP下限（0x446380）；
+      // 起點前移51GP（Fire 0x10024dd0 CountPos tail3=51），延遲以
+      // CheckHit 探測 travel/192（約 max(0,dist-51)/192，AP 格進入略早）；
+      // 飛行上限192GP（1000ms），無目標朝前方64GP定方向飛完全程
       let _flyDelay = 0, _aim = null;
       if (ranged) {
         const _tgt = state.ents.filter(e => e.isMonster && e.state !== 'dead' &&
-            gpDist(e, p) > 2 * CELL && gpDist(e, p) <= 8 * CELL &&
-            angleCos(p.dir, p, e) >= Math.cos(80 * Math.PI / 180) &&
+            !(e.stunT > 0) && gpDist(e, p) <= 8 * CELL &&
             lineFree(p, e, 32))
           .sort((a, b) => gpDist(a, p) - gpDist(b, p))[0];
         const [fvx, fvy] = DIR_VEC[p.dir];
         _aim = _tgt ? { fx: p.x, fy: p.y, x: _tgt.x, y: _tgt.y }
                     : { fx: p.x, fy: p.y, x: p.x + fvx * 64, y: p.y + fvy * 64 };
-        _flyDelay = gpDist(p, _aim) / 192;
+        _flyDelay = projectileHit(_aim.fx, _aim.fy, _aim.x, _aim.y, 51, 192,
+          state.ents.filter(e => e.isMonster && e.state !== 'dead')).travel / 192;
       }
-      state.pendingAttack = { t: (wv.atkT || 3/8) + _flyDelay, ranged, info, aim: _aim };
+      state.pendingAttack = { t: (wv.atkT || 3/8) + _flyDelay, ranged, info,
+        aim: _aim, offset: 51, maxFlight: 192 };
     }
   }
   // 拾取 MCF 物品（容許約 1 格）
@@ -2560,6 +2587,7 @@ function updateGame(dt) {
   { let remain = dt; while (remain > 0) { const step = Math.min(remain, 0.05);
       updateEnts(step); remain -= step; } }
   updateStateMusic(dt);
+  if (state.cheat && state.cheat.infiniteLife && state.hp < 1) state.hp = 1; // r31 追加生命無限不歸零
   if (state.hp <= 0 && !p.dead) { state.hp = 0; p.dead = true; p.deadT = 5.0; sfxId(19); } // 5000ms 0x4257e0
 }
 function inActionRect(e, pt) {
@@ -2619,16 +2647,26 @@ function canDetect(e, dt = 0) {
 }
 function settleMonsterHit(e) {
   const p = state.player;
-  const d = gpDist(e, p);
-  // 第二十輪 A：type2 命中重查帶距/半角80/視線，逃遠不中
+  // r31 A01：abor type2 特效名 +0x204 空（ctor 0x420850 未設，deat
+  // 0x408a50=gun-fire01、shar 0x408e30=sharkfire），DoFire 0x10017090
+  // 空名 Use 失敗回0，無彈丸無傷害；atta 動畫/冷卻/站位保留
+  if (e.pendingBand && e.base === 'abor') return;
+  // r31 A08：type2 以 Fire 時快照 aim 沿線 CheckHit AP 格判定
+  // （0x41a460 定案玩家位置），不以當下帶距/角度/視線重查；
+  // 玩家逃離快照線/隔牆皆照彈道結果。近戰維持 MP 格+半角80
   const hit = e.pendingBand
-    ? (d > e.bandLo*CELL && d <= e.bandHi*CELL &&
-       angleCos8(e.dir8,e,p) >= Math.cos(80*Math.PI/180) && lineFree(e,p,32))
+    ? (e.pendingAim && projectileHit(e.pendingAim.fx, e.pendingAim.fy,
+        e.pendingAim.x, e.pendingAim.y, e.pendingOffset || 0,
+        e.pendingMaxFlight || 192, [p]).kind === 'ent')
     : (mpCheb(e,p) <= 1 && angleCos8(e.dir8,e,p) >= Math.cos(80*Math.PI/180)); // r28 M-20 MP格
   if (!hit) return;
-  // r28 M-01：type2 中距扣欄7 bandAtk（5/7/9），近戰扣欄6 atk
+  // r31 使用者追加無敵：不受傷害、不被擊暈（hurtT 不觸發），與生命無限分清
+  if (state.cheat && state.cheat.invincible) return;
+  // r28 M-01：type2 中距扣欄7 bandAtk（deat5/shar7；abor9 不發射），近戰扣欄6 atk
   const dmg = e.pendingBand ? (e.bandAtk != null ? e.bandAtk : e.atk) : e.atk;
-  state.hp = Math.max(0, state.hp - dmg);
+  // r31 使用者追加生命無限：照常扣血/受傷反應，但血不歸零（下限1）
+  state.hp = (state.cheat && state.cheat.infiniteLife)
+    ? Math.max(1, state.hp - dmg) : Math.max(0, state.hp - dmg);
   if (state.hurtT <= 0) { state.hurtT = 0.833; sfxId(23); }
   showMessage('被怪物攻擊！生命 -' + dmg);
   const ms = MON_SOUND[e.base]; if (ms) sfxId(ms[0], e);
@@ -2850,6 +2888,20 @@ function updateEnts(dt) {
         e.atkAnimDur = e.atkAnimT; // r25 B-15 atta one-shot 相位基準
         e.pendingHitT = {abor:2/10,ddog:4/15,deat:4/10,pigg:3/7,shar:3/8,swel:2/10}[e.base] || 3/8;
         e.pendingBand = inBand;
+        // r31 A07/A08：type2 快照 aim + 飛行延遲。deat gun-fire01
+        // tail=[0,3,320,0] 速度320 offset0 上限1000ms 行程320；
+        // shar sharkfire tail=[0,32,224,48] 速度224 offset48
+        // step1 type2 行程上限 arg bandHi<<5=192；abor 特效空不發射
+        // （A01，pendingHitT 只走 atta tick、不結算傷害）
+        if (inBand && e.base !== 'abor') {
+          const _fx = e.base === 'shar'
+            ? { speed: 224, offset: 48, maxFlight: (e.bandHi || 6) * CELL }
+            : { speed: 320, offset: 0, maxFlight: 320 };
+          e.pendingAim = { fx: e.x, fy: e.y, x: p.x, y: p.y };
+          e.pendingOffset = _fx.offset; e.pendingMaxFlight = _fx.maxFlight;
+          e.pendingHitT += projectileHit(e.x, e.y, p.x, p.y,
+            _fx.offset, _fx.maxFlight, [p]).travel / _fx.speed;
+        } else { e.pendingAim = null; e.pendingOffset = 0; e.pendingMaxFlight = 192; }
         // r25 A D-27：攻擊觸發強制以連續 delta 定向（同 MP 格 setEntDir
         // 不轉向時 settle 半角以舊朝向判定會自失）；同點維持原朝向
         const d8 = dir8FromDelta(p.x-e.x, p.y-e.y);
@@ -3469,9 +3521,21 @@ function drawGame(showUi=true) {
     ctx.textAlign='left';
   }
 }
+function moneyText(v) { // r31 B31-01/B31-03 原版 0x435dae：>=1000000 顯示 %dM（整除百萬），否則 %d
+  v = Math.floor(v || 0);
+  return v >= 1000000 ? Math.floor(v / 1000000) + 'M' : String(v);
+}
 function drawHud() {
   ctx.font = 'bold 18px "Microsoft JhengHei",sans-serif';
-  textStroke('禮物 ' + state.presents, 14, 26);
+  // r31 B31-03：原版金錢顯示 0x435ce0——money 精靈（+0x1090，載入名
+  // 'money' 0x42a577）繪於 (0,0)、數字 x=精靈寬+4、%d/%dM；本作左上角
+  // 有 r31 使用者追加漢堡鈕，圖示/數字右移 44px 避讓（追加優先明標），
+  // _money strip 320x47=10幀、取首幀 32x47
+  const _mi = img('image/object/_money.webp');
+  if (_mi.complete && _mi.naturalWidth)
+    ctx.drawImage(_mi, 0, 0, 32, 47, 44, 0, 32, 47);
+  textStroke(moneyText(state.money), 80, 30, '#ffd76a');
+  textStroke('禮物 ' + state.presents, 44, 68);
   const sockText = '襪子 ' + state.socksDone + '/' + state.socksTotal;
   textStroke(sockText, W - 14 - ctx.measureText(sockText).width, 26);
   // 第十八輪 D：移除 HUD 重複鑰匙圖×N（MainPanel 已有鑰匙圖，無數量字證據）
@@ -3664,7 +3728,7 @@ function loadGame(slot) {
   ['mapState','visited','entrySave','questState','inventory','introSeen',
    'presentKinds','slots','backpack','arrive'].forEach(k => backup[k] = _deep(state[k]));
   state.hp=Math.max(0,Math.min(100,num(d.hp,100)));
-  state.money=Math.min(999999,Math.floor(Math.max(0,num(d.money,0)))); // 第二十二輪 C 上限
+  state.money=Math.min(999999999,Math.floor(Math.max(0,num(d.money,0)))); // r31 B31-01 原版 %dM 顯示，上限放寬不截百萬
   state.presents=Math.min(900,Math.floor(Math.max(0,num(d.presents,0))));
   state.slots=Array.isArray(d.slots)
     ? [0,1,2,3,4,5].map(i=>{ const id=d.slots[i];
@@ -3908,7 +3972,7 @@ function slotInfo(i) {
     const preview = (typeof d.preview === 'string' &&
       d.preview.startsWith('data:image/jpeg;base64,') &&
       d.preview.length <= 200000) ? d.preview : null;
-    data = { money: Math.max(0, Math.min(999999, Math.floor(+d.money || 0))),
+    data = { money: Math.max(0, Math.min(999999999, Math.floor(+d.money || 0))), // r31 B31-01
              name: String(d.displayName || (code && MAP_NAMES[code]) || code || '').slice(0, 64),
              preview };
     const im = new Image();
@@ -3939,7 +4003,7 @@ function drawSlotRows() { // 第二十輪 C loading/overwrite 共用完整槽列
         _nm = _nm.slice(0, -1);
       if (_nm !== d.name) _nm += '…';
       ctx.fillText(_nm, r[0]+96, r[1]+47);
-      ctx.fillText('$' + d.money, r[0]+96, r[1]+66);
+      ctx.fillText('$' + moneyText(d.money), r[0]+96, r[1]+66); // r31 B31-01 槽列比照 %dM
     } else ctx.fillText('EMPTY', r[0]+96, r[1]+47);
   });
   if ((state.loadOff||0) > 0) drawImg(ui('loadup'), 528, 160);
@@ -4232,7 +4296,8 @@ function frame(now) {
       }
       break;
     case 'game':
-      updateGame(dt);
+      if (!state.cheatOpen) updateGame(dt); // r31 追加漢堡選單開啟時凍結遊戲
+      else { pressedQueue.length = 0; state.click = null; }
       if (state.screen === 'game' || state.screen === 'shop') drawGame(state.screen==='game');
       break;
     case 'shop':
@@ -4344,5 +4409,75 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+// ---- r31 使用者追加（非原版，後續不得改掉）：左上角漢堡選單 ----
+// 三項：生命無限開關（照常扣血/受傷反應、血不歸零）、跳關（11 地圖可選）、
+// 無敵開關（不受傷害/不被擊暈）。與原版規則分開揭露；開關不入存檔、
+// 本次遊玩期間有效。桌機/手機橫豎可用，文字無陰影（css 無 text-shadow）。
+const CHEAT_MAPS = ['0000','0001','0101','0102','0103','0201','0202','0203','0301','0302','0303'];
+function cheatJump(code) {
+  if (!D.maps[code]) return false;
+  state.cheatOpen = false;
+  const menu = document.getElementById('cheatMenu');
+  if (menu) menu.hidden = true;
+  const btn = document.getElementById('cheatBtn');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+  state.dialog = null; state.shop = null; state.linkExit = null;
+  if (!state.mapCode) { initQuestState(); state.hp = 100; } // 主選單直接跳關先初始化
+  if (state.hp <= 0) state.hp = 100; // 追加跳關順便復活，不卡死亡狀態
+  loadMap(code);
+  state.screen = 'game';
+  showMessage('跳關：' + (MAP_NAMES[code] || code));
+  return true;
+}
+(function initCheatMenu() {
+  const btn = document.getElementById('cheatBtn');
+  const menu = document.getElementById('cheatMenu');
+  if (!btn || !menu) return;
+  const lifeBtn = document.getElementById('cheatLife');
+  const invBtn = document.getElementById('cheatInvincible');
+  const jumpBox = document.getElementById('cheatJump');
+  function sync() {
+    if (lifeBtn) { lifeBtn.textContent = '生命無限：' + (state.cheat.infiniteLife ? '開' : '關');
+      lifeBtn.setAttribute('aria-pressed', String(state.cheat.infiniteLife));
+      lifeBtn.classList.toggle('on', state.cheat.infiniteLife); }
+    if (invBtn) { invBtn.textContent = '無敵：' + (state.cheat.invincible ? '開' : '關');
+      invBtn.setAttribute('aria-pressed', String(state.cheat.invincible));
+      invBtn.classList.toggle('on', state.cheat.invincible); }
+    if (jumpBox) jumpBox.querySelectorAll('button').forEach(b =>
+      b.classList.toggle('on', b.dataset.map === state.mapCode));
+  }
+  if (jumpBox && !jumpBox.children.length) {
+    CHEAT_MAPS.forEach(code => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'cheatmap'; b.dataset.map = code;
+      b.textContent = code + ' ' + (MAP_NAMES[code] || code);
+      b.addEventListener('click', () => { cheatJump(code); sync(); });
+      jumpBox.appendChild(b);
+    });
+  }
+  btn.addEventListener('click', () => {
+    state.cheatOpen = !state.cheatOpen;
+    menu.hidden = !state.cheatOpen;
+    btn.setAttribute('aria-expanded', String(state.cheatOpen));
+    if (state.cheatOpen) { clearKeys(); sync(); }
+    btn.blur();
+  });
+  if (lifeBtn) lifeBtn.addEventListener('click', () => {
+    state.cheat.infiniteLife = !state.cheat.infiniteLife;
+    if (state.cheat.infiniteLife && state.hp < 1) state.hp = 1;
+    sync(); lifeBtn.blur();
+  });
+  if (invBtn) invBtn.addEventListener('click', () => {
+    state.cheat.invincible = !state.cheat.invincible;
+    if (state.cheat.invincible) state.hurtT = 0;
+    sync(); invBtn.blur();
+  });
+  const closeBtn = document.getElementById('cheatClose');
+  if (closeBtn) closeBtn.addEventListener('click', () => {
+    state.cheatOpen = false; menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false'); closeBtn.blur();
+  });
+  sync();
+})();
 // 測試用掛鉤（不影響遊玩）
-window.__xmas = { state, loadMap, frontObj, giveItem, useSlot, talkTo, newGame, finishMap, blocked, wpToAP, inputVector, qs, progressCode, endDialog, reloadAfterDeath, saveCheckpoint, resolveAttack, babyCall, lureFlightPos }; // r30 測試掛鉤
+window.__xmas = { state, loadMap, frontObj, giveItem, useSlot, talkTo, newGame, finishMap, blocked, wpToAP, inputVector, qs, progressCode, endDialog, reloadAfterDeath, saveCheckpoint, resolveAttack, babyCall, lureFlightPos, projectileHit, settleMonsterHit, moneyText, cheatJump, ITEM_INFO }; // r31 測試掛鉤
