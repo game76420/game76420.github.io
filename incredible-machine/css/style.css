@@ -1,0 +1,25 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;background:#000;color:#f5e9c9;
+ font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;overscroll-behavior:none}
+#app{height:100dvh;box-sizing:border-box;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#main{height:100%;display:flex;min-height:0}
+#stageWrap{flex:1;display:flex;align-items:center;justify-content:center;background:#000;min-width:0;min-height:0}
+#stage{display:block;background:#00a2a2;touch-action:none;image-rendering:pixelated;cursor:none}
+/* 手機追加控制列：位於原版畫面之外（橫版在側邊剩餘空間、豎版在下方） */
+#touchBar{display:none}
+@media (pointer:coarse){
+ #touchBar{display:flex;flex-direction:column;gap:6px;padding:6px;background:#000;overflow-y:auto}
+ #touchBar button{background:#5a3d17;color:#ffe9a8;border:2px solid #c9a227;border-radius:8px;
+  padding:10px 6px;font-size:15px;font-family:inherit;min-height:44px;white-space:nowrap}
+ #touchBar button.big{background:#1d6b1d;color:#fff;font-weight:700}
+ #btnStop{background:#8c1d1d!important}
+ .hidden{display:none!important}
+}
+@media (pointer:coarse) and (orientation:portrait){
+ #main{flex-direction:column}
+ #stageWrap{flex:none;width:100%}
+ #touchBar{flex:1;flex-direction:row;flex-wrap:wrap;align-content:flex-start}
+ #touchBar button{flex:1 1 30%}
+}
+.hidden{display:none!important}

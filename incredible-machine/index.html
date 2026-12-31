@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>神奇機器 The Incredible Machine</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <main id="main">
+    <section id="stageWrap">
+      <canvas id="stage" width="640" height="480" role="img" aria-label="神奇機器遊戲畫面"></canvas>
+    </section>
+    <!-- 手機追加控制：只在原版 640x480 畫面之外，不改變原版 UI 版面 -->
+    <aside id="touchBar" aria-label="手機追加控制">
+      <button id="btnRun" class="big">啟動機器</button>
+      <button id="btnStop" class="big hidden">停止機器</button>
+      <button id="btnPanel">控制面板</button>
+      <button id="btnFlip">翻轉零件</button>
+      <button id="btnStretchW">零件加寬</button>
+      <button id="btnShrinkW">零件縮窄</button>
+      <button id="btnStretchH">零件加高</button>
+      <button id="btnShrinkH">零件縮矮</button>
+      <button id="btnDelete">收回零件箱</button>
+    </aside>
+  </main>
+</div>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
