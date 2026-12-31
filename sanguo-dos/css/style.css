@@ -226,3 +226,72 @@ html,body{background:#005500}
 .date-strip{font-size:min(30px,2.6cqw,4.2cqh)}
 .dialog{font-size:min(24px,2.1cqw,3.8cqh)}
 .menu .seal{width:40px}
+
+/* ===== 第六輪（張書維回報：文字跟線重疊；豎版要規劃方便手機操作的面板、地圖獨立一行）=====
+   桌機/橫版：日期條收進原版內框置中、面板行距拉開（game.js 座標）、字級微收，文字不壓框線。
+   豎版：地圖自己獨立一整行滿寬放大（裁掉右側面板區、資訊改地圖下方橫向資訊列），
+   對話列在地圖正下方，指令按鈕緊湊（主指令3欄、子選單2欄、高度上限72px不佔半屏），
+   數字鍵盤只在輸入數字時出現（body.need-keys）。 */
+.fld .jtext{line-height:1.15}
+.date-strip{left:1.7%;width:7.4%;top:10%;height:80%;letter-spacing:.16em;
+  font-size:min(26px,2.1cqw,3.5cqh);display:flex;align-items:center;justify-content:center}
+.dialog{line-height:1.5;padding:10px 12px}
+.portrait-info{display:none}
+@media (orientation:portrait){
+  #touchbar{display:none!important}
+  body.need-keys #touchbar{display:flex!important}
+  body.need-keys #touchbar button{min-height:48px;font-size:20px}
+  /* 地圖獨立一行：滿寬，只顯示日期條+地圖區(0..416/640)，等比放大 */
+  .map-screen{display:flex;flex-direction:column}
+  .map-main{flex:none;height:calc(100vw*408/416 + 58px);overflow:hidden}
+  .map-stage{width:100%;height:calc(100vw*408/416)}
+  #mapcv{width:153.85%;height:100%;left:0;top:0}
+  .map-stage .info{display:none}
+  .date-strip{left:3.2%;width:10.5%;top:10%;height:80%;font-size:21px;letter-spacing:.14em}
+  .map-stage .dialog{left:0;top:calc(100vw*408/416);width:100%;height:58px;
+    font-size:17px;padding:7px 12px;overflow:hidden}
+  .dialog input{font-size:20px;width:90px}
+  /* 資訊面板：地圖下方另一行 */
+  .portrait-info{display:block;flex:none;background:#e8dfae;color:#111;
+    padding:8px 10px 9px;border-top:3px solid #005500}
+  .pi-head{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;
+    font-size:17px;line-height:1.35}
+  .pi-date{color:#005500}
+  .pi-prov{font-size:22px;color:#005500}
+  .pi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px 10px;margin-top:7px}
+  .pi-grid div{display:flex;justify-content:space-between;gap:4px;font-size:15px;
+    line-height:1.3;border-bottom:1px dotted #9a925f;padding-bottom:2px}
+  .pi-grid span{color:#555}
+  .pi-grid b{color:#000}
+  /* 指令按鈕：緊湊、貼底拇指區、高度上限不佔半屏 */
+  .map-screen .cmd-grid,.battle-screen .cmd-grid{flex:none;margin-top:auto;
+    grid-template-columns:repeat(var(--colsP,3),1fr);
+    grid-template-rows:repeat(var(--rowsP,4),minmax(52px,72px));
+    align-content:end;gap:6px;padding:6px}
+  .cmd-grid button{min-height:52px;font-size:clamp(16px,4.6vw,20px);padding:6px 2px}
+  /* 戰場豎版：地圖滿寬、資訊列緊湊、按鈕貼底 */
+  .battle-main{flex:none;height:calc(100vw/1.35)}
+  .battle-head{font-size:16px;line-height:1.45;padding:8px 10px}
+  .battle-log{font-size:16px;line-height:1.45;min-height:48px;max-height:88px;padding:8px 10px}
+  .battle-screen{display:flex;flex-direction:column}
+  /* 其他畫面豎版字級/間距：不重疊 */
+  .panel-screen h1{font-size:26px;line-height:1.3}
+  .panel-screen .opts{grid-template-columns:1fr 1fr;gap:8px}
+  .panel-screen button{font-size:18px;padding:12px 6px;line-height:1.3}
+  .list-screen table{font-size:14px}
+  .list-screen th,.list-screen td{padding:5px 6px;line-height:1.35}
+  .menu .side{letter-spacing:.22em}
+}
+@media (orientation:portrait){
+  .portrait-info{padding:6px 10px 7px}
+  .pi-head{font-size:16px}
+  .pi-prov{font-size:21px}
+  .pi-grid{gap:4px 10px;margin-top:5px}
+  .pi-grid div{font-size:14px}
+  .map-screen .cmd-grid,.battle-screen .cmd-grid{flex:1;min-height:0;margin-top:0;
+    grid-template-rows:repeat(var(--rowsP,4),minmax(50px,68px));
+    align-content:space-evenly}
+}
+@media (orientation:portrait){
+  .cmd-grid button{font-size:clamp(15px,4.3vw,19px);line-height:1.25;white-space:nowrap}
+}

@@ -57,7 +57,7 @@
     if(faceId>=256) return "";
     return '<img class="'+(cls||"")+'" src="image/F'+("00"+faceId).slice(-3)+'.FAC.png" alt="">';
   }
-  function el(html){ screen.innerHTML=html; }
+  function el(html){ document.body.classList.remove("need-keys"); screen.innerHTML=html; }
   function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
   // 重算郡狀態（133b:3b18 已證實式）
   function recalc(p){
@@ -91,7 +91,8 @@
   var dlgState=null;
   function dialog(html){ var d=document.getElementById("dialog"); if(d)d.innerHTML=html; }
   function cmdArea(html){ var c=document.getElementById("cmds"); if(c){ c.innerHTML=html;
-    // 第五輪版面：按鈕列填滿分配空間（豎版列數依按鈕數均分高度，拇指好按、不留空帶）
+    document.body.classList.remove("need-keys");
+    // 第六輪豎版：主指令3欄、子選單(<=6)2欄，按鈕緊湊不佔半屏
     var n=c.querySelectorAll("button").length;
     c.style.setProperty("--cols",Math.max(1,Math.min(n,11)));
     var colsP=n<=6?2:3;
@@ -130,12 +131,13 @@
     }).join("")+'<button data-act="cancel" data-key="0">0.取消</button>');
   }
   function inputNum(title,max,cb,onCancel){
-    dialog(esc(title)+'<br><input id="numin" type="number" min="0" max="'+max+'" value="0"> (0-'+max+')');
+    dialog(esc(title)+'<br><input id="numin" type="number" inputmode="numeric" min="0" max="'+max+'" value="0"> (0-'+max+')');
     dlgState={ok:function(){
         var v=clamp(parseInt(document.getElementById("numin").value||"0",10)||0,0,max); cb(v); },
       cancel:onCancel||function(){showMap();}};
     cmdArea('<button data-act="ok" data-key="Enter">確定</button><button data-act="cancel" data-key="0">0.取消</button>');
-    var inp=document.getElementById("numin"); if(inp)inp.focus();
+    document.body.classList.add("need-keys"); // 第六輪：數字鍵盤只在輸入數字時出現
+    var inp=document.getElementById("numin"); if(inp){ inp.focus(); inp.select(); }
   }
   function done(msg){
     S.acted[S.turnProv||S.prov]=true; recalcAll(); showMap();
@@ -362,8 +364,8 @@
     // 字級照原座標：16px/字（scale倍）換算640寬百分比 cqw；白字在淺面板難辨識改深綠（追加，揭露）。
     scale=scale||1;
     var c=(color==="#ffffff")?"#005500":(color||"#000000");
-    // 第五輪：字級寬高取小（2.4cqw≈16/640寬、3.7cqh≈16/408高），拉伸後不重疊不糊
-    return '<span class="jtext" style="color:'+c+';font-size:min('+(2.4*scale)+'cqw,'+(3.7*scale)+'cqh)">'+esc(text)+'</span>';
+    // 第六輪：字級再收一點（2.15cqw/3.25cqh）並配合面板行距拉開，文字不壓線不重疊
+    return '<span class="jtext" style="color:'+c+';font-size:min('+(2.15*scale)+'cqw,'+(3.25*scale)+'cqh)">'+esc(text)+'</span>';
   }
   function field(x,y,text,color,scale){
     scale=scale||1;
@@ -427,34 +429,45 @@
     var p=prov(S.prov), r=rulerBySlot(p.owner);
     var gov=p.gov<350&&p.gov>=0?gen(p.gov):null;
     var adv=r?advisorOf(r):null;
+    // 第六輪：面板行距拉開（16->20單位）、州與郡號同行、太守大字與現役將分開，文字不壓線
     var F="";
-    F+=field(424,52,p.name,"#005500",2);
-    F+=field(488,52,ZHOU[p.zhou],"#00aaaa");
-    F+=field(488,68,String(p.id).padStart(2," "),"#ff55ff");
-    if(p.war<42) F+=field(424,84,"[作戰]","#ffffff");
-    F+=field(424,100,AUTO[p.auto]);
-    F+=field(424,116,"土地價值 "+p.land);
-    F+=field(424,132,"洪水率 "+p.flood);
-    F+=field(424,148,"物價 "+p.price);
-    F+=field(424,164,"民眾忠誠 "+p.loyal);
-    F+=field(424,180,"人口 "+(p.pop100*100));
-    F+=field(424,212,"金 "+p.gold,"#aa5500");
-    F+=field(424,228,"米 "+p.rice,"#aa5500");
-    F+=field(424,260,"在野武將 "+p.wild,"#ffffff");
+    F+=field(420,40,p.name,"#005500",2);
+    F+=field(488,44,ZHOU[p.zhou]+" "+p.id,"#007777");
+    if(p.war<42) F+=field(488,66,"[作戰]","#aa0000");
+    F+=field(420,92,AUTO[p.auto]);
+    F+=field(420,112,"土地價值 "+p.land);
+    F+=field(420,132,"洪水率 "+p.flood);
+    F+=field(420,152,"物價 "+p.price);
+    F+=field(420,172,"民眾忠誠 "+p.loyal);
+    F+=field(420,192,"人口 "+(p.pop100*100));
+    F+=field(420,220,"金 "+p.gold,"#aa5500");
+    F+=field(420,240,"米 "+p.rice,"#aa5500");
+    F+=field(420,266,"在野武將 "+p.wild,"#005500");
     if(r){
-      F+=field(536,52,"君主","#ffffff")+field(568,52,r.name);
-      F+=field(536,68,"人望:"+r.renwang,"#aa5500");
-      if(adv&&adv.prov===p.id) F+=field(536,84,"軍師"+adv.name,"#ff55ff");
-      if(gov) F+='<div class="fld facefld" style="left:'+(536/640*100)+'%;top:'+(116/408*100)+
+      F+=field(548,44,"君主 "+r.name);
+      F+=field(548,66,"人望:"+r.renwang,"#aa5500");
+      if(adv&&adv.prov===p.id) F+=field(548,88,"軍師"+adv.name,"#aa0077");
+      if(gov) F+='<div class="fld facefld" style="left:'+(548/640*100)+'%;top:'+(104/408*100)+
         '%;width:'+(64/640*100)+'%">'+face(gov.face,"face")+'</div>'+
-        field(520,212,gov.name,"#005500",2);
-      F+=field(536,244,"現役將 "+p.active);
-      F+=field(536,260,"兵士 "+(p.troops100*100));
+        field(528,190,gov.name,"#005500",2);
+      F+=field(548,232,"現役將 "+p.active);
+      F+=field(548,252,"兵士 "+(p.troops100*100));
     } else {
-      ["無","人","治","理"].forEach(function(ch,i){ F+=field(552,100+i*32,ch,"#005500",2); });
-      F+=field(536,244,"現役將 "+p.active);
-      F+=field(536,260,"兵士 "+(p.troops100*100));
+      ["無","人","治","理"].forEach(function(ch,i){ F+=field(556,104+i*34,ch,"#005500",2); });
+      F+=field(548,232,"現役將 "+p.active);
+      F+=field(548,252,"兵士 "+(p.troops100*100));
     }
+    // 第六輪豎版：郡資訊改地圖下方橫向資訊列（桌機/橫版隱藏）
+    var PI='<div class="portrait-info"><div class="pi-head"><span class="pi-date">'+
+      esc(yearLabel()+monthName()+season())+'</span><span class="pi-prov">'+esc(p.name)+
+      '（'+esc(ZHOU[p.zhou])+' '+p.id+'）</span><span>'+(r?esc("君主 "+r.name+" 人望:"+r.renwang):"無人治理")+
+      '</span>'+(gov?'<span>太守 '+esc(gov.name)+'</span>':"")+'</div><div class="pi-grid">'+
+      [["狀態",AUTO[p.auto]],["土地",p.land],["洪水",p.flood],["物價",p.price],
+       ["忠誠",p.loyal],["人口",p.pop100*100],["金",p.gold],["米",p.rice],
+       ["現役將",p.active],["兵士",p.troops100*100],["在野",p.wild],
+       ["軍師",(adv&&adv.prov===p.id)?adv.name:"—"]].map(function(kv){
+        return '<div><span>'+kv[0]+'</span><b>'+esc(String(kv[1]))+'</b></div>';}).join("")+
+      '</div></div>';
     el('<div class="map-screen"><div class="map-main"><div class="map-stage"><canvas id="mapcv"></canvas>'+
        '<div class="date-strip">'+esc(yearLabel()+monthName()+season())+'</div>'+
        '<div class="info" aria-label="'+esc(p.name+" "+ZHOU[p.zhou]+" "+p.id+" 君主 "+(r?r.name:"無人治理")+
@@ -462,7 +475,7 @@
          " 物價 "+p.price+" 民眾忠誠 "+p.loyal+" 人口 "+(p.pop100*100)+" 金 "+p.gold+" 米 "+p.rice+
          " 在野武將 "+p.wild+" 現役將 "+p.active+" 兵士 "+(p.troops100*100)+
          (gov?" 太守 "+gov.name:""))+'">'+F+'</div>'+
-       '<div class="dialog" id="dialog"></div></div></div>'+
+       '<div class="dialog" id="dialog"></div></div></div>'+PI+
        '<div class="cmd-grid" id="cmds"></div></div>');
     dialog(esc(msg||promptText()).replace(/\n/g,"<br>")+'<span class="cursor"></span>');
     if(S.demo){
@@ -2154,8 +2167,9 @@
         x.fillStyle=u.side===0?"#5555ff":"#ff5555";
         x.beginPath(); x.arc(px+24,py+13,11,0,7); x.fill();
         x.fillStyle="#fff"; x.font="700 11px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; x.textAlign="center";
-        x.fillText(u.gen.name.slice(0,2),px+24,py+17);
-        x.font="700 10px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; x.fillText(u.gen.troops,px+24,py+31);
+        x.fillText(u.gen.name.slice(0,2),px+24,py+16);
+        x.fillStyle="rgba(0,0,0,.55)"; x.fillRect(px+9,py+20,30,11);
+        x.fillStyle="#fff"; x.font="700 10px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; x.fillText(u.gen.troops,px+24,py+29);
         x.textAlign="left";
       });
       return;
@@ -2169,9 +2183,10 @@
         x.beginPath(); x.arc(px+24,py+12,isCur?13:11,0,7); x.fill();
         if(isCur){ x.strokeStyle="#ffff55"; x.lineWidth=3; x.stroke(); x.lineWidth=1; }
         x.fillStyle="#000"; x.font="700 11px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif"; x.textAlign="center";
-        x.fillText(ARMY_NAMES[ar.army][0],px+24,py+16);
+        x.fillText(ARMY_NAMES[ar.army][0],px+24,py+15);
+        x.fillStyle="rgba(0,0,0,.55)"; x.fillRect(px+9,py+20,30,11);
         x.fillStyle="#fff"; x.font="700 10px \"Microsoft JhengHei\",\"Noto Sans TC\",sans-serif";
-        x.fillText(sumTroops(ar.members),px+24,py+31);
+        x.fillText(sumTroops(ar.members),px+24,py+29);
         x.textAlign="left";
       });
     });
@@ -3126,6 +3141,13 @@
   });
   document.querySelectorAll("#touchbar button").forEach(function(b){
     b.onclick=function(){
+      var inp=document.getElementById("numin");
+      if(inp){ // 輸入數字時：數字鍵直接填入，確定/返回對應按鈕
+        if(b.dataset.key>="0"&&b.dataset.key<="9"){
+          inp.value=(inp.value==="0"?b.dataset.key:inp.value+b.dataset.key); return; }
+        var act=b.dataset.key==="Escape"?"cancel":"ok";
+        var btn=screen.querySelector('[data-act="'+act+'"]'); if(btn)btn.click(); return;
+      }
       document.dispatchEvent(new KeyboardEvent("keydown",{key:b.dataset.key}));
     };
   });
