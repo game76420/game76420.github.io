@@ -2847,9 +2847,14 @@ var KRLogic = (function () {
     }
     var boostEdge = !!_inBoost28 && !s.prevBoost;
     s.prevBoost = !!_inBoost28;
-    /* G21-21 AI 電平訊號：罐結束且仍按住視同新邊緣連開下一罐【行為推測】；
-       玩家按住不自動連開維持現行（設計/錯誤待裁決） */
-    var _aiLevelBoost = !!s.isAIState && !!_inBoost28 &&
+    /* G21-21/P40-01 電平訊號：罐結束且仍按住視同新邊緣連開下一罐。
+       P40 使用者回報「沒辦法用氮氣」根因之一：玩家只認邊緣，
+       集氣全程按住 Ctrl 罐滿也不開、兩罐按住只開一罐、被控中
+       按住逾佇列脫控續按也不開，皆須放開重按且無提示；AI 卻
+       電平連罐不對稱。原版按鍵判定在 Themida 內無證據，本修為
+       HTML 輸入適配（與原版規則分開揭露）：玩家比照 AI 電平，
+       按住期間有罐且未在燒罐即開罐，不改集氣/時長/速度數值。 */
+    var _aiLevelBoost = !!_inBoost28 &&
       (s.nitroTankT || 0) <= 0 && (s.nitroTanks || 0) > 0;
     /* P19-15 低速按住氮氣 latch：速度達門檻自動開罐（修前邊緣被吃掉；
        AI 電平訊號連罐同修） */
@@ -16763,14 +16768,22 @@ function* startRaceInnerGen() {
   pfPrewarmDecode._texs = null; /* PF23 P23-21 釋放貼圖參照 */
   yield 99; /* PF22 P22-04 階段：預熱完成 */
   raceDrawCallEstimate = trackGroup.children.length;
-  if (!window._krToastShown) { window._krToastShown = true; /* V20-07 只首次 */
+  /* P40-03 開賽提示改每模式首次（修前全遊戲只顯示第一場，
+     第一場若是道具賽，競速永遠沒教氮氣鍵）；鍵位依原版證據：
+     Shift+方向甩尾集氣（scene_L3@tw）、集滿按 Ctrl 使用加速器
+     （scene_Novice@tw:56、scene_L3@vn:56 明文），道具 Ctrl 使用
+     （Novice@tw:44）、Alt 換位。空白鍵氮氣為既有單機追加，
+     原版無證據，提示中與原版鍵位分開標示。 */
+  window._krToastShownMode = window._krToastShownMode || {};
+  if (!window._krToastShownMode[raceMode]) {
+    window._krToastShownMode[raceMode] = true;
   showToast(raceMode === 'itemTeam'
-    ? '團體道具賽：吃道具箱抽道具，Ctrl 使用、Alt 換位、空白鍵氮氣（天使/電磁波/定時水炸彈）'
+    ? '團體道具賽：Ctrl 使用道具、Alt 換位；Shift 甩尾集滿一罐後空白鍵氮氣（單機追加）'
     : raceMode === 'item'
-    ? '道具個人戰：吃道具箱抽道具，Ctrl 使用、Alt 換位、空白鍵氮氣'
+    ? '道具個人戰：Ctrl 使用道具、Alt 換位；Shift 甩尾集滿一罐後空白鍵氮氣（單機追加）'
     : raceMode === 'speedTeam'
-    ? '團體競速賽：紅隊對藍隊，最後一刻按上方向鍵加速'
-    : '倒數起跑：最後一刻按上方向鍵加速'); } /* V20-07 */
+    ? '團體競速賽：Shift 甩尾集氣，集滿一罐按 Ctrl 氮氣加速'
+    : '競速賽：Shift 甩尾集氣，集滿一罐按 Ctrl 氮氣加速'); }
   /* PF22 P22-04 建場完成才切畫面/解除 _building */
   race._building = false;
   currentScreen = 'raceScr';
@@ -18520,6 +18533,20 @@ function frame(ts) {
     var _kBoost24 = race._isItemMode ? krKeyEff('Space')
       : (krKeyEff('ControlLeft') || krKeyEff('ControlRight') ||
          krKeyEff('Space'));
+    /* P40-04 未滿一罐按氮氣鍵回饋【HTML 適配提示，非原版規則】：
+       修前槽 99% 按 Ctrl 毫無反應無提示，玩家以為氮氣壞掉。
+       邊緣觸發+2 秒節流，告知目前集氣%與正確鍵位。 */
+    if (_kBoost24 && !race._prevBoostKey40 && race.phase === 'race' &&
+        race.racers[0] && !race.racers[0].finished &&
+        !(race.racers[0].state.nitroTanks > 0) &&
+        race.time - (race._boostHintT40 || -9) > 2) {
+      race._boostHintT40 = race.time;
+      showToast('氮氣未集滿一罐（目前 ' +
+        Math.round(race.racers[0].state.nitro || 0) +
+        '%）：Shift 甩尾集氣，集滿後' +
+        (race._isItemMode ? '空白鍵' : 'Ctrl') + '使用');
+    }
+    race._prevBoostKey40 = _kBoost24;
     if (race.resetCooldownT > 0) race.resetCooldownT -= dt;
     /* D15-20 events 不在幀首清除：keydown(Ctrl) 在幀外 push 的 use
        事件原 100% 在處理前被清；改事件處理後才清（見下方） */
@@ -18849,7 +18876,10 @@ function frame(ts) {
         }
       } /* PF23 P23-39 */
     }
-    _krLatchClear25(); /* R23-01 本幀子步採樣完畢清 latch PF25 P25-36 */
+    /* P40-02 latch 只在本幀真的跑過子步才清：修前 0 子步 frame
+       （高更新率螢幕 accumulator<1/120）無條件清 latch，幀內
+       按下又放開的極短 tap（含氮氣鍵）被吃掉【HTML 適配】。 */
+    if (_simSteps22 > 0) _krLatchClear25();
     /* D15-02 保底結算移至每幀主迴圈（原寫在計圈事件內，無人跨圈
        不檢查，延遲 52-114s；設計 10s【推測】） */
     if (race.phase === 'race' && !race._allAiDoneT &&
@@ -19643,8 +19673,10 @@ function frame(ts) {
     (player.state.nitroTanks || 0) * 1000 + _nitroPct +
     (player.state.nitroMaxed ? 500000 : 0);
   if (race._hudKey !== _hudKey) { race._hudKey = _hudKey;
-    if (_hud.changerNum) pfSetText(_hud.changerNum, 'x' + _chg28 +
-      (player.state.nitroMaxed ? ' MAX' : '')); /* C16-06/B16-25 xN 格式 */
+    /* P40-05 changerNum 是換位卡計數（changerinfo fontStr=
+       "0123456789x" 證據），修前把氮氣 MAX 寫進換位卡數字、
+       字母不在原版字集；氮氣滿狀態只顯示在 N2O 小字。 */
+    if (_hud.changerNum) pfSetText(_hud.changerNum, 'x' + _chg28);
     pfSetText(_hud.nitroSmall,
       'N2O x' + (player.state.nitroTanks || 0) + ' ' +
       _nitroPct + '%' +
