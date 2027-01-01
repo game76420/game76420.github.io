@@ -2,10 +2,10 @@
    版本更新:改 CACHE 名稱版本號,activate 時刪除舊版快取,避免舊素材混載;
    js/css 引用另有 ?v= 版本參數,新版 URL 不同自動抓新檔。
    策略:素材/程式 cache-first(命中不發網路請求),頁面導覽 network-first(拿最新版)。 */
-var CACHE = "cs-assets-v1970"; /* v165 G12 與v140-loading CACHE_NAME同步 */
+var CACHE = "cs-assets-v1980"; /* v165 G12 與v140-loading CACHE_NAME同步 */
 self.addEventListener("install", function (e) { self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(function (c) {
-    return c.addAll(["js/v181-portrait.js?v=1970"]);
+    return c.addAll(["js/v181-portrait.js?v=1980"]);
   }).catch(function () {})); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(
