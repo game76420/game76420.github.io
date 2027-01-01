@@ -6549,6 +6549,31 @@ function krLoadMany29(names, label, opts) {
     settleUi30(false); krPackToast30(); throw e;
   });
 }
+/* P45-01 cards 共用載入【HTML適配,非原版規則】:web core stub card=''
+   真圖在 cards pack,修前只有選賽道 renderTrackThumbs 會載,大廳房卡/
+   準備賽道卡永遠空 src 破圖。仿原 renderTrackThumbs 載入+5s冷卻,
+   in-flight 去重;成功後安全重繪房卡(無條件,隱藏DOM無副作用)+
+   當前準備/選賽道畫面。重繪時 _packLoaded29.cards 已 true,
+   ensureCards29 早退,不迴圈。單檔版 KR_WEB=false 全程 no-op。 */
+var _cardsLoading45 = false, _cardsFailAt45 = 0;
+function ensureCards29() {
+  if (!KR_WEB || _packLoaded29.cards || _cardsLoading45) return;
+  if (Date.now() - _cardsFailAt45 <= 5000) return; /* 失敗5s冷卻 */
+  _cardsLoading45 = true;
+  krLoadMany29(['cards'], '載入賽道卡圖').then(function () {
+    _cardsLoading45 = false;
+    try { renderRooms(); } catch (e) {}
+    try {
+      if (typeof currentScreen !== 'undefined' &&
+          currentScreen === 'readyScr') refreshReady();
+      else if (typeof currentScreen !== 'undefined' &&
+          currentScreen === 'selectScr') renderTrackThumbs();
+    } catch (e) {}
+  }, function () {
+    _cardsLoading45 = false;
+    _cardsFailAt45 = Date.now();
+  });
+}
 function krRacePackNames29() {
   /* PF30 P30-21/22 比賽阻塞包只留 sounds：emotion 僅聊天情緒語音
      用（playEmotionChat 按需載+ready idle 預取，省 5,542,875 B）、
@@ -6575,7 +6600,7 @@ function krRacePackNames29() {
 }
 window.__krLazy29 = { load: krLoadPack29, many: krLoadMany29,
   loaded: _packLoaded29,
-  prefetch: krPrefetch30, /* PF30 P30-32 驗證面 */
+  prefetch: krPrefetch30, ensureCards: ensureCards29, /* PF30 P30-32 驗證面 P45 */
   stats: function () { return _packStats30; },
   bytes: function () { return _packBytes29; } };
 
@@ -8332,19 +8357,7 @@ var TRACK_THEMES = [['whole','全部'],['random','隨機'],['fairy','童話'],
    呼叫端只讀 slice） */
 var _trackListCache25 = {};
 function renderTrackThumbs() {
-  if (KR_WEB && !_packLoaded29.cards &&
-      !renderTrackThumbs._loading29 &&
-      Date.now() - (renderTrackThumbs._failAt30 || 0) > 5000) {
-    /* LAZY29 卡圖按需；PF30 P30-30 失敗後 5s 冷卻，
-       修前每次重繪都再 fetch 一次失敗請求 */
-    renderTrackThumbs._loading29 = true;
-    krLoadMany29(['cards'], '載入賽道卡圖').then(function () {
-      renderTrackThumbs._loading29 = false; renderTrackThumbs();
-    }, function () {
-      renderTrackThumbs._loading29 = false;
-      renderTrackThumbs._failAt30 = Date.now();
-    });
-  }
+  ensureCards29(); /* P45-01 共用 cards 載入(原 LAZY29/P30-30 邏輯併入) */
   var list = _trackListCache25[trackTheme];
   if (!list) {
     list = _trackListCache25[trackTheme] = [];
@@ -8373,7 +8386,9 @@ function renderTrackThumbs() {
     d.setAttribute('aria-label', t.nameZh); /* UI23-56 */
     d.innerHTML = '<img alt="" decoding="async"><div class="tn"></div><div class="tm"></div>'; /* PF23 P23-87 */
     /* PF25 P25-59 children 直取（結構固定 img/.tn/.tm） */
-    d.children[0].src = t.card;
+    /* P45-02 空 card 不設 src(載入中/失敗不破圖),有值才設 */
+    if (t.card) d.children[0].src = t.card;
+    else d.children[0].removeAttribute('src');
     d.children[1].textContent = t.nameZh;
     d.children[2].textContent = ''; /* UI20-20 格內圈數無證據移除 */
     d.title = t.nameZh + '・' + t.laps + ' 圈' +
@@ -8682,6 +8697,9 @@ function showScreen(id) {
     if (_subTabs28[_sti27].style.display !== 'none')
       _subTabs28[_sti27].style.display = 'none';
   currentScreen = id;
+  /* P45-01 進大廳觸發 cards 載入(房卡縮圖),完成後重繪房卡 */
+  if (id === 'lobbyScr' && typeof ensureCards29 === 'function')
+    ensureCards29();
   window._krUiChangedAt = Date.now(); /* R23-52 */
   var _ae2 = document.activeElement;
   if (_ae2 && _ae2 !== document.body && _ae2.blur) _ae2.blur();
@@ -9115,6 +9133,10 @@ var ROOM_MODES = ['競速個人戰', '道具個人戰', '團體競速賽', '團�
 var ROOM_MODE_KEYS = ['speed', 'item', 'speedTeam', 'itemTeam'];
 var lobbyPage = 0; /* B15-07 房間分頁（單機模擬 2 頁） */
 function renderRooms() {
+  /* P45-01 大廳可見時才觸發 cards 載入(啟動預建DOM/登入畫面不拉包,
+     維持按需載入首屏輕量);載入完成 ensureCards29 重繪房卡 */
+  if (typeof currentScreen !== 'undefined' &&
+      currentScreen === 'lobbyScr') ensureCards29();
   var box = $('roomSlots'); box.innerHTML = '';
   var _frag27 = document.createDocumentFragment();
   /* PF27 P27-58c fragment 一次掛載+children 直取免 querySelector */
@@ -9143,7 +9165,9 @@ function renderRooms() {
       d.setAttribute('aria-label', (lobbyPage * 7 + slot + 1) +
         ' 號房 ' + ROOM_MODES[modeIdx] + ' ' + t.nameZh +
         ' ' + _cnt + '/8'); /* UI23-32 */
-      d.children[2].src = t.card;
+      /* P45-02 空 card 不設 src,避免破圖圖示 */
+      if (t.card) d.children[2].src = t.card;
+      else d.children[2].removeAttribute('src');
       d.children[4].textContent = t.nameZh;
       /* UW22-03 加密房為單機模擬資料設計,非原版房間資料 */
       var _locked22 = (slot === 2 || slot === 5);
@@ -9662,6 +9686,7 @@ RIDER_POS.forEach(function (pos, i) {
 });
 var playerTeam = 0; /* B15-13 選擇組別標示（0 紅/1 藍） */
 function refreshReady() {
+  ensureCards29(); /* P45-01 準備賽道卡同需 cards,完成後重繪 */
   Array.prototype.forEach.call($('riderCards').children, function (d, i) {
     d.style.display = '';
     /* B15-12 空位顯示 closed 50x50 */
@@ -9685,7 +9710,9 @@ function refreshReady() {
   $('readyTitle').title = $('readyTitle').textContent; /* UI27-40 */
   document.querySelector('#ownPreview .nm').textContent =
     (A.characters && A.characters[selChar]) ? A.characters[selChar].nameZh : '睏寶';
-  $('readyTrackCard').src = t.card;
+  /* P45-02 空 card 不設 src(清舊圖),有值才設 */
+  if (t.card) $('readyTrackCard').src = t.card;
+  else $('readyTrackCard').removeAttribute('src');
   $('readyTrackName').textContent = t.nameZh + '・' + t.laps + ' 圈';
   $('ownKart').textContent = kartLabel(k); /* UI-06 去重 */
   /* B15-11 ready 面板 107x32 只放準備完成；隊伍色點移名字旁。
@@ -12134,8 +12161,14 @@ function openShop(from) {
         else shopPreviewChar = i;
         openShop(); };
       kbActivate(d); /* UI21-13 */
-      if (shopCat === 'char' && typeof queueSnapshot === 'function')
-        queueSnapshot(d.querySelector('.gcPrev'), selKart, i);
+      /* P45-03 商店寵物卡 gcPrev 修前從不 queueSnapshot 永遠空白;
+         比照人物卡用既有快照機制(車+人+該寵物),不自創圖示 */
+      if (typeof queueSnapshot === 'function') {
+        if (shopCat === 'char')
+          queueSnapshot(d.querySelector('.gcPrev'), selKart, i);
+        else if (shopCat === 'pet')
+          queueSnapshot(d.querySelector('.gcPrev'), selKart, selChar, i);
+      }
       var btn = document.createElement('button');
       btn.className = 'flowBtn'; btn.textContent = '購買';
       btn.disabled = true; btn.style.opacity = '.45';
@@ -14598,6 +14631,13 @@ var _snapToken = 0;
 function queueSnapshot(imgEl, kartIdx, charIdx, petIdx) { /* P19-19 token+pet; P44-D petIdx undefined=_pet44,-1=無寵物(AI卡/他人資訊,比賽AI無寵物一致) */
   var _pet44 = petIdx === undefined ? selPet : petIdx;
   if (!imgEl) return;
+  /* P45-04 換車/人/寵物時先清舊快照,修前新圖完成前顯示上一台/上一個,
+     載入失敗舊圖永久殘留;同實體重複呼叫不清(免閃爍) */
+  var _snapKey45 = kartIdx + '/' + charIdx + '/' + _pet44;
+  if (imgEl._krSnapKey45 !== _snapKey45) {
+    imgEl._krSnapKey45 = _snapKey45;
+    if (imgEl.getAttribute('src')) imgEl.removeAttribute('src');
+  }
   if (KR_WEB && ((A.karts[kartIdx] && !A.karts[kartIdx]._loaded29) ||
       (A.characters[charIdx] && !A.characters[charIdx]._loaded29) ||
       (_pet44 >= 0 && A.pets[_pet44] && !A.pets[_pet44]._loaded29))) {
@@ -14623,6 +14663,9 @@ function queueSnapshot(imgEl, kartIdx, charIdx, petIdx) { /* P19-19 token+pet; P
       queueSnapshot(imgEl, kartIdx, charIdx, _pet44);
     }, function () {
       if (imgEl._krSnapReq30 === _req30) imgEl._krSnapReq30 = null;
+      /* P45-04 快照 pack 載入失敗不再靜默空白:去重 toast 提示,
+         下次重繪可重試(請求標記已清) */
+      if (typeof krPackToast30 === 'function') krPackToast30();
     });
     return;
   }
@@ -17268,7 +17311,9 @@ function startRace() {
      （原版載入形式未解，版式為推測） */
   var t = A.tracks[selTrack];
   if (!t) { showToast('賽道資料異常'); return; } /* R25-33 */
-  $('loadingCard').src = t.card;
+  /* P45-02 空 card 不設 src;比賽 pack 到達後既有回填保留 */
+  if (t.card) $('loadingCard').src = t.card;
+  else $('loadingCard').removeAttribute('src');
   $('loadingSub').textContent = t.nameZh + '・' + t.laps + ' 圈';
   $('loadingBar').style.width = '0%';
   showScreen('loadingScr');
