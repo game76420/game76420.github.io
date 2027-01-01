@@ -185,12 +185,15 @@
   #speedVal{position:absolute;left:134px;top:105px;width:87px;font-size:29px;font-weight:900;
     color:#fff;text-shadow:0 2px 5px #000}
   #speedo small{display:none}
-  #nitroWrap{position:absolute;left:534px;top:452px;width:34px;text-align:center;
-    background:rgba(6,32,60,.45);border-radius:10px;padding:4px 0}
-  #nitroBarBg{height:100px;width:20px;margin:0 auto;background:rgba(6,32,60,.75);
+  /* P46-02 罐數放大易讀【HTML適配明標,非原版HUD證據】:34->56px寬、
+     字12->16px兩列(罐數/槽%),左移避速度表(left571) */
+  #nitroWrap{position:absolute;left:510px;top:452px;width:56px;text-align:center;
+    background:rgba(6,32,60,.55);border-radius:10px;padding:4px 0}
+  #nitroBarBg{height:100px;width:26px;margin:0 auto;background:rgba(6,32,60,.75);
     border:2px solid #57b6ff;border-radius:10px;overflow:hidden;display:flex;align-items:flex-end}
   #nitroBar{width:100%;height:0%;background:linear-gradient(0deg,#25c2ff,#7dffcb)}
-  #nitroWrap small{color:#fff;font-size:12px;font-weight:900;text-shadow:0 1px 3px #000}
+  #nitroWrap small{color:#fff;font-size:16px;line-height:1.25;font-weight:900;
+    white-space:pre-line;text-shadow:0 1px 3px #000}
   #minimap{position:absolute;left:576px;top:209px;width:192px;height:192px}
   #minimapCv{display:block}
   #count{position:absolute;left:272px;top:190px;width:256px;height:128px;display:none;
@@ -2785,14 +2788,14 @@ var KRLogic = (function () {
     /* P17 softTop 改逐車相對鉗制 topSpeedOf+2（修前 min(68,top+2)
        綁死89/98車，研究B）；斜率0.03->0.015 消除氮氣結束驟降 */
     softTopMargin: 2, softTopSlope: 0.010, /* R19-33 氮氣結束衰減放緩+0.3s寬限 */
-    nitroTankModel: true, nitroTankCap: 2, /* 罐上限【推測】ksv 雙罐段證實存在 */
+    nitroTankModel: true, nitroTankCap: 2, /* 罐上限>=2 ksv雙罐段證實,=2【推測/追加待裁決】(P46措辭更正) */
     nitroMinSpeed: 2, maxSteerDeg: 10, /* MaxSteerAngle Dynamics 證實欄位 */
     /* P17 瞬間加速：ksv 前置最大滑移p5=58.7度、低角度長甩尾觸發率0%
        （研究A）；門檻 driftTime>=0.4s 且 maxSlip>=45度，甩尾自然結束後
        寬限窗0.65s 內放開上鍵重按（公開強指法，研究C）；無冷卻 */
     instantDriftSec: 0.4, instantMinSlipDeg: 45, instantWindowSec: 0.65,
     driftYawMul: 1.45, /* 研究A建議1.45【推測】 */
-    gaugeBase: 22, gaugeTeamMul: 1.42, /* ksv 總量等效21.4/s、團隊比1.42（研究A）；23為滑移積分校準【推測】 */
+    gaugeBase: 22, gaugeTeamMul: 1.42, /* ksv 總量等效21.4/s、團隊比1.42（研究A）；22為滑移積分校準【推測】(P46 stale註解更正) */
     driftExtraDrag: 0.05, /* 研究A聯合擬合最佳+0.05（修前0.10）【推測】 */
     slipDissipation: 0.45, /* 側滑耗散係數：使甩尾dv/dt中位約-6（ksv -6.2）【推測校準】 */
     escapeAccel: 6, /* DriftEscapeForce 脫出前進力基準（公開語意，研究C；映射推測） */
@@ -2834,7 +2837,7 @@ var KRLogic = (function () {
            (Math.abs(_drag28 || -0.01) * DRAG_SCALE);
   }
   /* PF22 P22-09 逐車 derived 常數預算：channel 五倍率/topSp/A/氮氣漸近
-     三分支/escGauge/gaugeF/gripBase/driftGrip/escF2/revTopF 於同一場
+     三分支/gaugeF/gripBase/driftGrip/escF2/revTopF 於同一場
      同一車恆定（param+channelIdx 不變）。指紋含相關 param 欄位，
      param 被改即重算；公式與順序與現行相同，數值全等。 */
   function derivedOf(s, param) {
@@ -2856,8 +2859,6 @@ var KRLogic = (function () {
       clamp(_pf25(param.TransAccelFactor, 1.65), 1.4, 1.65); /* D25-23 */
     var teamF = (param.UseTransformBooster && param.TransAccelFactor)
       ? param.TransAccelFactor : Math.min(1.9, personalF + 0.35);
-    var escVal = _pf25(param.DriftEscapeForce,
-      PHYS_GUESS.driftEscapeRef); /* G23-04/G30-26 合法0保留、NaN退基準 */
     d = {
       param: param, ci: ci,
       f0: param.ForwardAccelForce, f1: param.DragFactor,
@@ -2874,7 +2875,9 @@ var KRLogic = (function () {
       personalF: personalF, teamF: teamF,
       asymTeam: 81.3 * chSpeed * _asymPow25, /* PF25 P25-10 */
       asymPers: 81 * chSpeed * _asymPow25,
-      escGauge: clamp(1.0 + 0.08 * (escVal - 700) / 300, 0.9, 1.16),
+      /* P46-05 escGauge 移除:DriftEscapeForce 作集氣係數與分布證據
+         衝突(與 DriftMaxGauge r=-0.92 支持非集氣速率;公開語意為
+         甩尾脫出力,phase46 sliceB/C)。脫出力本體 escF2 保留。 */
       gaugeF: clamp(6000 / (6000 + (param.DriftMaxGauge || 0)), 0.8, 1.45), /* P44-B DriftMaxGauge=容量Δ【絕對證據:商店effect文字10/10符號一致 plasma3 Δ-1800增加累積/plasma4 Δ+1350降低;方向證實,基底6000/clamp推導明標】 */
       escF2: clamp(_pf25(param.DriftEscapeForce, 700) / 700,
         0.75, 1.35), /* G23-04/G30-26 */
@@ -2949,7 +2952,11 @@ var KRLogic = (function () {
       : (_ssD28 > _ssLim28 ? _ssLim28 : _ssD28); /* PF28 P28-12a clamp 內聯 */
     var steer = s.steerSmooth;
     if (s.reverseT > 0) steer = -steer;
-    if (_inDrift28 && Math.abs(steer) > 0.2 && /* R20-24 DriftTriggerTime 0.2 */
+    /* P46-01b 手機類比搖桿觸發門檻 0.2->0.12【手機追加推導,非原版
+       欄位】:小推搖桿 steer<=0.2 修前永遠不觸發甩尾/集氣恰好0
+       (phase46 sliceA 量化);鍵盤/AI 二值轉向維持 0.2。 */
+    var _driftSteerTh46 = input.analogSteer ? 0.12 : 0.2;
+    if (_inDrift28 && Math.abs(steer) > _driftSteerTh46 && /* R20-24 DriftTriggerTime 0.2 */
         !_trap28 && !_spin28 && !_lift28 &&
         !(s.reverseT > 0) && /* G26-18/G28-03 被控/reverse不累積甩尾 */
         vF > (s.drifting ? 20 : 28))
@@ -3076,18 +3083,21 @@ var KRLogic = (function () {
     var _tankCap = s.nitroTankCap != null ? s.nitroTankCap
       : s.speedSlotCapacity != null ? s.speedSlotCapacity
       : PHYS_GUESS.nitroTankCap; /* G21-17/G26-34 合法0不吞 */
-    if ((wantDrift || (s.driftActive && sliding)) && vF > 20 &&
-        !_trap28 && !_spin28 && !_lift28) { /* G25-05 被控不集氣 */
+    /* P46-01 集氣懸崖修【推導明標:甩尾中累積加速值為教學證實
+       (scene_L3@tw:56)、ksv 滑移積分總量支持;積分公式形狀未解】:
+       滑移中(sliding)且按住 Shift 或 driftActive 即集氣,不再等
+       driftHold 滿 0.2s 才開始。修前 Shift 按<=0.2s/點放集氣恰好
+       0.0%(滑移角已衝 38 度仍 0,phase46 sliceA);不按 Shift 純
+       轉向滑移仍不集氣(維持甩尾前提證據),集氣總量級不變。 */
+    if ((wantDrift || (sliding && (_inDrift28 || s.driftActive))) &&
+        vF > 20 && !_trap28 && !_spin28 && !_lift28) { /* G25-05 被控不集氣 */
       var _slipFRaw28 = (slipAbs - 8) * 0.03125;
       var slipF = _slipFRaw28 < 0 ? 0
         : (_slipFRaw28 > 1.25 ? 1.25 : _slipFRaw28); /* PF28 P28-12d */ /* PF27 P27-31b 2 的冪精確 */ /* G21-20 PF24 P24-23 */
-      /* DriftEscape集氣窄幅：1.0+0.08*(值-700)/300，clamp0.9-1.16
-         （修前clamp(值/800,0.7,1.4)綁死22車於0.7，研究B）【推測】 */
-      var escGauge = _der.escGauge; /* PF22 P22-09 */
-      /* DriftMaxGauge增減量：Dynamics基底8000(level5)+param值，正規化
-         為集氣速率倍率（bike系-1200 -> x0.85）【推測，基底選級未解】 */
+      /* P46-05 escGauge 已移除(見 derivedOf 註);集氣只剩 slipF 積分
+         x gaugeF(DriftMaxGauge 容量Δ方向證實,基底6000推導) */
       var gaugeF = _der.gaugeF; /* PF22 P22-09 */
-      var _nitroRaw28 = s.nitro + PHYS_GUESS.gaugeBase * slipF * escGauge *
+      var _nitroRaw28 = s.nitro + PHYS_GUESS.gaugeBase * slipF *
                       _der.chGauge * /* R19-02 */
                       gaugeF * (s.teamMode ? PHYS_GUESS.gaugeTeamMul : 1) * dt;
       s.nitro = _nitroRaw28 < 0 ? 0
@@ -3095,6 +3105,7 @@ var KRLogic = (function () {
       if (PHYS_GUESS.nitroTankModel && s.nitro >= 100 &&
           (s.nitroTanks || 0) < _tankCap) {
         s.nitroTanks = (s.nitroTanks || 0) + 1; s.nitro -= 100;
+        s._tankGain46 = (s._tankGain46 || 0) + 1; /* P46-02 成罐事件計數,frame 端 toast+音效【HTML適配明標】 */
       }
       /* PF24 P24-23 nitroMaxed 只在下方統一重算，免分支內重複 */
     }
@@ -3218,7 +3229,8 @@ var KRLogic = (function () {
     }
     var accel = 0;
     if (_inUp28) accel += A;
-    if (s.boosting) accel += A * (boostFactor - 1);
+    var _boostAccel46 = s.boosting ? A * (boostFactor - 1) : 0;
+    accel += _boostAccel46;
     /* DriftEscape脫出前進力：甩尾中沿車頭加速，反打/放開時更強
        （出彎速度保留；高DriftEscape車脫出快、集氣窄幅取捨）【推測】 */
     if ((wantDrift || (s.driftActive && sliding)) && _inUp28) {
@@ -3283,6 +3295,20 @@ var KRLogic = (function () {
                                   : PHYS_GUESS.coastDragK * 0.8; /* R20-36 A/B 推測 */
     var dragK = s.boosting ? (A * boostFactor) / boostAsymptote
                 : (!_inUp28 ? _coastK : A / Math.max(topSp, 1));
+    /* P46-03 不按上開罐 drag 內部一致修【HTML內部一致,非原版規則】:
+       修前 boosting dragK=A*factor/asymptote 使不按上燒罐瞬時掉速
+       比滑行還快(v60 淨-19.7 vs 滑行-15.0,phase46 sliceA),罐照燒
+       車照掉速。未按上/未煞車時 dragK 上限=滑行值+boostAccel/速度,
+       保證淨掉速不快於滑行;按上開罐 dragK 不變,時長/速度不變。
+       限玩家(coastDragK 本有玩家/AI 拆分 R20-36):AI 套用會改
+       軌跡使 gold_I02 AI 陷入 speed0 卡死吸引子(Node 全測
+       46/47,還原 AI drag 後 47/47),AI 維持修前 drag。 */
+    if (s.isPlayerState && s.boosting && !_inUp28 && !_inDown28 &&
+        !_inBrake31 &&
+        !_inRev31 && speed > 1) {
+      var _dragCap46 = _coastK + _boostAccel46 / speed;
+      if (dragK > _dragCap46) dragK = _dragCap46;
+    }
     if (surface < 1) dragK += (1 - surface) * 1.6;
     var slowF = 1;
     if (_trap28) slowF = Math.min(slowF, EFFECT_GUESS.trapSlow);
@@ -15333,7 +15359,8 @@ function _krLatchClear25() {
   _l25.ArrowLeft = false; _l25.ArrowRight = false;
   _l25.Space = false; _l25.ShiftLeft = false;
   _l25.ShiftRight = false; _l25.ControlLeft = false;
-  _l25.ControlRight = false; _l25.AltLeft = false;
+  _l25.ControlRight = false; _l25.KeyX = false; /* P46-04 X備用鍵 latch 同步 */
+  _l25.AltLeft = false;
   _l25.KeyZ = false; _l25.KeyR = false;
   _l25.KrBrake31 = false; _l25.KrReverse31 = false; /* MOB31 */
 }
@@ -15431,9 +15458,12 @@ document.addEventListener('visibilitychange', function () { /* VA22-30 */
 });
 /* PF27 P27-22a 駕駛/方向鍵集合常數化，免逐 keydown（含 repeat）
    配置陣列+indexOf */
+/* P46-04 X=Ctrl 等效備用鍵【公開中證據明標:巴哈精華文備用鍵表
+   Z甩尾/X道具/C換位,phase46 sliceB §6;非 BML 證實,不得宣稱
+   v1241 原版鍵位】競速 X 開罐、道具賽 X 用道具,與 Ctrl 同路徑。 */
 var PF_DRIVE_KEYS27 = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1,
   ArrowRight: 1, Space: 1, ShiftLeft: 1, ShiftRight: 1,
-  ControlLeft: 1, ControlRight: 1 };
+  ControlLeft: 1, ControlRight: 1, KeyX: 1 };
 var PF_ARROW_KEYS27 = { ArrowUp: 1, ArrowDown: 1,
   ArrowLeft: 1, ArrowRight: 1 };
 /* R30-01 駕駛鍵按住時焦點進輸入欄：清 keys/latch
@@ -15443,7 +15473,7 @@ document.addEventListener('focusin', function (e) {
   if (_t30 !== 'INPUT' && _t30 !== 'SELECT' &&
       _t30 !== 'TEXTAREA') return;
   ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space',
-   'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight']
+   'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'KeyX']
     .forEach(function (c) {
       if (!(typeof window._krTouchHeld26 === 'function' &&
             window._krTouchHeld26(c))) {
@@ -15475,10 +15505,14 @@ window.addEventListener('keydown', function (e) {
     return; } /* E9-28 輸入框不誤觸 M/方向鍵 */
   if (e.code === 'AltLeft' || e.code === 'AltRight') e.preventDefault();
   if (!_overlay27 && race && race.phase === 'race' && KRTeam.isItemMode(race.mode) && !e.repeat) { /* R27-01 */
-    if ((e.code === 'ControlLeft' || e.code === 'ControlRight') &&
+    if ((e.code === 'ControlLeft' || e.code === 'ControlRight' ||
+         e.code === 'KeyX') && /* P46-04 X=Ctrl等效(道具賽用道具) */
         !e.metaKey && !e.altKey && /* R25-03 AltGraph 不誤觸 */
-        !keys[e.code === 'ControlLeft'
-          ? 'ControlRight' : 'ControlLeft']) { /* R24-04 另一側已按不重觸發 */
+        !(e.code === 'KeyX'
+          ? (keys.ControlLeft || keys.ControlRight)
+          : (keys[e.code === 'ControlLeft'
+              ? 'ControlRight' : 'ControlLeft'] || keys.KeyX))) {
+      /* R24-04 另一側/X 已按不重觸發 */
       /* P41 C-1 首道具飛彈/磁鐵: keydown 只進瞄準,keyup 才發射 */
       var _first41 = race.racers[0].state.items[0];
       if (_first41 === 7 || _first41 === 5) {
@@ -15488,7 +15522,7 @@ window.addEventListener('keydown', function (e) {
           if (_ret41) { _ret41.style.display = 'block';
             _ret41.classList.remove('locked41'); }
           showToast((_first41 === 7 ? '飛彈' : '磁鐵') +
-            '瞄準中，放開 Ctrl 發射');
+            '瞄準中，放開 Ctrl/X 發射'); /* P46-04 */
         }
       } else krFireItem41(); /* 其他道具按下即用不變 */
     }
@@ -15723,7 +15757,7 @@ window.addEventListener('keyup', function (e) {
   var _ku27 = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
     'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft',
     'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight',
-    'KeyZ', 'KeyR'].indexOf(e.code) >= 0;
+    'KeyZ', 'KeyR', 'KeyX'].indexOf(e.code) >= 0; /* P46-04 */
   if (_ku27 && e.isTrusted) window._krPhys26[e.code] = false;
   if (_ku27) /* R25-07/R26-12 觸控或實體任一按住不放 */
     keys[e.code] = !!(window._krPhys26[e.code] ||
@@ -17287,13 +17321,14 @@ function* startRaceInnerGen() {
   window._krToastShownMode = window._krToastShownMode || {};
   if (!window._krToastShownMode[raceMode]) {
     window._krToastShownMode[raceMode] = true;
+  /* P46-04 開賽 toast 補 X 備用鍵【公開中證據,非BML證實】 */
   showToast(raceMode === 'itemTeam'
-    ? '團體道具賽：Ctrl 使用道具、Alt 換位；Shift 甩尾集滿一罐後空白鍵氮氣（單機追加）'
+    ? '團體道具賽：Ctrl/X 使用道具、Alt 換位；Shift 甩尾集滿一罐後空白鍵氮氣（單機追加）'
     : raceMode === 'item'
-    ? '道具個人戰：Ctrl 使用道具、Alt 換位；Shift 甩尾集滿一罐後空白鍵氮氣（單機追加）'
+    ? '道具個人戰：Ctrl/X 使用道具、Alt 換位；Shift 甩尾集滿一罐後空白鍵氮氣（單機追加）'
     : raceMode === 'speedTeam'
-    ? '團體競速賽：Shift 甩尾集氣，集滿一罐按 Ctrl 氮氣加速'
-    : '競速賽：Shift 甩尾集氣，集滿一罐按 Ctrl 氮氣加速'); }
+    ? '團體競速賽：Shift 甩尾集氣，集滿一罐按 Ctrl 氮氣加速（X 備用）'
+    : '競速賽：Shift 甩尾集氣，集滿一罐按 Ctrl 氮氣加速（X 備用）'); }
   /* PF22 P22-04 建場完成才切畫面/解除 _building */
   race._building = false;
   currentScreen = 'raceScr';
@@ -19099,6 +19134,7 @@ function frame(ts) {
     var _kDrift24 = krKeyEff('ShiftLeft') || krKeyEff('ShiftRight');
     var _kBoost24 = race._isItemMode ? krKeyEff('Space')
       : (krKeyEff('ControlLeft') || krKeyEff('ControlRight') ||
+         krKeyEff('KeyX') || /* P46-04 競速 X 開罐=Ctrl等效 */
          krKeyEff('Space'));
     /* P40-04 未滿一罐按氮氣鍵回饋【HTML 適配提示，非原版規則】：
        修前槽 99% 按 Ctrl 毫無反應無提示，玩家以為氮氣壞掉。
@@ -19111,7 +19147,7 @@ function frame(ts) {
       showToast('氮氣未集滿一罐（目前 ' +
         Math.round(race.racers[0].state.nitro || 0) +
         '%）：Shift 甩尾集氣，集滿後' +
-        (race._isItemMode ? '空白鍵' : 'Ctrl') + '使用');
+        (race._isItemMode ? '空白鍵' : 'Ctrl/X') + '使用'); /* P46-04 */
     }
     race._prevBoostKey40 = _kBoost24;
     if (race.resetCooldownT > 0) race.resetCooldownT -= dt;
@@ -19171,6 +19207,8 @@ function frame(ts) {
           input.up = _kUp24; input.down = _kDown24;
           input.brake = _kBrake31; input.reverse = _kRev31; /* MOB31 */
           input.steer = _kSteer24;
+          input.analogSteer = typeof window._krStickSteer31 === 'number';
+          /* P46-01b 手機搖桿類比旗標(觸發門檻0.12) */
           input.drift = _kDrift24;
           input.boost = _kBoost24; /* PF23 P23-42 */
         } else {
@@ -20254,6 +20292,18 @@ function frame(ts) {
       'rotate(' + (-90 + (kmh > 360 ? 360 : kmh) * 0.75) + 'deg)';
     /* PF28 P28-10b /360*270 化簡 *0.75（約 1 ulp） */ }
   pfSetText(_hud.lucciNum, wallet.lucci);
+  /* P46-02 成罐回饋【HTML適配明標,非原版規則】:修前成罐槽100%->0%
+     無任何提示,玩家以為集氣被吃掉(phase46 sliceA 卡點2)。成罐當下
+     toast 寫明模式鍵位+音效;AI 成罐不提示(只看玩家計數器)。 */
+  if ((player.state._tankGain46 || 0) !== (race._tankGainSeen46 || 0)) {
+    race._tankGainSeen46 = player.state._tankGain46 || 0;
+    if (race.phase === 'race' && !player.finished) {
+      showToast(race._isItemMode
+        ? '氮氣罐+1：空白鍵使用氮氣（單機追加），Ctrl/X 是道具'
+        : '氮氣罐+1：Ctrl/X 使用氮氣');
+      playFx('itemCube', 0.6);
+    }
+  }
   var _nitroPct = Math.round(player.state.nitro);
   var _chg28 = (typeof wallet.changer === 'number' &&
       isFinite(wallet.changer))
@@ -20267,9 +20317,9 @@ function frame(ts) {
        字母不在原版字集；氮氣滿狀態只顯示在 N2O 小字。 */
     if (_hud.changerNum) pfSetText(_hud.changerNum, 'x' + _chg28);
     pfSetText(_hud.nitroSmall,
-      'N2O x' + (player.state.nitroTanks || 0) + ' ' +
+      'N2O x' + (player.state.nitroTanks || 0) + '\n' +
       _nitroPct + '%' +
-      (player.state.nitroMaxed ? ' MAX' : '')); /* P17 罐數+槽% */
+      (player.state.nitroMaxed ? ' MAX' : '')); /* P17 罐數+槽%;P46-02 兩列放大 */
   }
   if (race._hudNitro !== _nitroPct) { race._hudNitro = _nitroPct;
     _hud.nitroBar.style.height = _nitroPct + '%'; }
