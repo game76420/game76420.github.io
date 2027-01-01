@@ -1649,11 +1649,15 @@ var KRCollision = (function () {
       /* COL26-05 刪段條件改以車身帶 [kapY+0.3,kapY+4.2] 重疊為準：
          kapY<ymax-0.3 且 kapY>ymin-4.2 才刪；橋下牆（ymax 低於
          橋面 kap）保留、跳台唇口（ymax 高於 kap+0.3）仍刪 */
-      /* AIRWALL29+P41 B-S2 kap騰空容忍 ymax+4.0【推測明標】:
-         kapAbove橫擋段 kapY-ymax 多在1.7-3.8;全47圖A/B閘門
-         segs-37 near165 latOn0 latOff921 pen18/3950 全不劣於
-         S1單獨版才採用(ab41_gate_summary.json) */
-      var _yLo25 = ymin - 4.2, _yHi25 = ymax + 4.0;
+      /* AIRWALL29+P41 B-S2 kap騰空容忍 ymax+4.0【推測明標】;
+         P42 A 窗口放寬 yHi=ymax+7/yLo=ymin-12【推導明標,非原版
+         證據】: ice_I02 kapAbove 差4.1(23.8 vs ymax19.7)、
+         tomb_I03 kapBelow 差9.9(kapY57.2 vs ymin67.1),combo
+         全47圖 crossBT 6->0、segs66381、near165/latOn0/
+         latOff921/pen18 全不劣(probe42_ab_summary.json)。
+         tomb/fairy 根因另有 ground 池缺 kap 層面,yLo-12 為
+         掩蓋式挖洞,車y錯層本身未修(sliceA §2/§6 未解)。 */
+      var _yLo25 = ymin - 12.0, _yHi25 = ymax + 7.0;
       var minCx = Math.floor(seg.minX * 0.0625); /* PF22 P22-06 預算 bbox */
       var maxCx = Math.floor(seg.maxX * 0.0625);
       var minCz = Math.floor(seg.minZ * 0.0625);
@@ -1686,6 +1690,32 @@ var KRCollision = (function () {
       /* PF26 P26-01 COL25 已移除 kap 走廊<2.6 刪牆（if(false) 死迴圈
          仍逐 seg 掃擴張格網+bbox）；整段刪除，行為全等（僅寫入
          entry[7] 戳記，無其他讀取端），建場 crossesPath 只剩相交段 */
+      return false;
+    }
+    /* P42 A lipDir16: 段中點距 kap<=R 且與 kap 夾角>60 度
+       (橫向)回 true。village x285 fence 實為跳台平台唇面
+       (mesh99 前臉 y30.38-32.83@z-565),判別特徵是方向性:
+       高側可越、低側不可攀,不是高度門檻(sliceA §1)。 */
+    function _lipTrans42(px, pz, sdx, sdz, R) {
+      if (!paths) return false;
+      var sl = Math.sqrt(sdx * sdx + sdz * sdz) || 1;
+      var cx = Math.floor(px * 0.0625), cz = Math.floor(pz * 0.0625);
+      for (var gx = cx - 2; gx <= cx + 2; gx++)
+      for (var gz = cz - 2; gz <= cz + 2; gz++) {
+        var list = pathGrid[gridKey(gx, gz)];
+        if (!list) continue;
+        for (var n = 0; n < list.length; n++) {
+          var a = list[n][0], ex = list[n][8], ez = list[n][9];
+          var l2 = ex * ex + ez * ez || 1e-9;
+          var t = ((px - a.x) * ex + (pz - a.z) * ez) / l2;
+          t = t < 0 ? 0 : (t > 1 ? 1 : t);
+          var dx = px - (a.x + ex * t), dz = pz - (a.z + ez * t);
+          if (dx * dx + dz * dz > R * R) continue;
+          var cross = Math.abs(sdx * ez - sdz * ex) /
+            (sl * Math.sqrt(l2));
+          if (cross > 0.866) return true;
+        }
+      }
       return false;
     }
     var segSeen = {};
@@ -1754,7 +1784,9 @@ var KRCollision = (function () {
               invLen2: 1 / _slen227,
               absDx: Math.abs(_sdx27), absDz: Math.abs(_sdz27),
               _pfSw26: 0, _pfSeen: 0, _swSeen26: 0,
-              _hole0: 0, _hole1: 0 };
+              _hole0: 0, _hole1: 0,
+              _lipNx42: seg._lipNx42 || 0,
+              _lipNz42: seg._lipNz42 || 0 }; /* P42 A 形狀保全 */
             _subs28.push(_sub);
           }
           /* COL28-01 kap 相交刪段留下的洞口寬<=2，但保留段端點
@@ -1884,14 +1916,15 @@ var KRCollision = (function () {
             dx: _sdx, dz: _sdz, len2: _slen2, invLen2: 1 / _slen2,
             absDx: Math.abs(_sdx), absDz: Math.abs(_sdz),
             _pfSw26: 0, _pfSeen: 0, _swSeen26: 0, /* PF27 P27-36a */
-            _hole0: 0, _hole1: 0 /* COL28-01 */
+            _hole0: 0, _hole1: 0, /* COL28-01 */
+            _lipNx42: 0, _lipNz42: 0 /* P42 A 單向唇面高側法線 */
           };
           /* COL26-06 part 中點路面（refY=ymin 牆基同層，橋面不刪
              橋下牆）突出<1.2 為唇口/埋入面，該 part 不算牆 */
           if (groundSample) {
             /* AIRWALL29 懸崖唇口面：road段兩側地面一側貼牆頂、
                一側落差>5，為跳台/落差邊非護欄，整段不算牆 */
-            if (seg.road && seg.ymax - seg.ymin > 5) {
+            if (seg.road) { /* P42 A 唇面標記不限段高(fence高2.45) */
               var _sl29 = Math.sqrt(seg.len2) || 1;
               var _nx29 = -seg.dz / _sl29, _nz29 = seg.dx / _sl29;
               var _mx29 = (seg.x0 + seg.x1) / 2;
@@ -1903,8 +1936,20 @@ var KRCollision = (function () {
               if (_ga29 !== null && _gb29 !== null) {
                 var _hi29 = Math.max(_ga29, _gb29);
                 var _lo29 = Math.min(_ga29, _gb29);
-                if (_hi29 > seg.ymax - 4.5 &&
+                if (seg.ymax - seg.ymin > 5 &&
+                    _hi29 > seg.ymax - 4.5 &&
                     _lo29 < seg.ymax - 5) continue;
+                /* P42 A lipDir16 單向唇面【推導明標】: 橫向+
+                   兩側落差>4+高側貼近牆頂(hi>ymax-1.5)+距kap
+                   <=16 的 road 段標記高側法線,不刪段;pushOut/
+                   swept/segmentBlocked 自高側來跳過、低側照擋。
+                   全47圖閘門與現行逐項相同、標記849段(sliceA)。
+                   segmentBlocked 自高側投射物穿唇面同語意。 */
+                if (_hi29 > seg.ymax - 1.5 && _hi29 - _lo29 > 4 &&
+                    _lipTrans42(_mx29, _mz29, seg.dx, seg.dz, 16)) {
+                  seg._lipNx42 = _ga29 > _gb29 ? _nx29 : -_nx29;
+                  seg._lipNz42 = _ga29 > _gb29 ? _nz29 : -_nz29;
+                }
               }
             }
             var _gmx28 = (seg.x0 + seg.x1) / 2;
@@ -1966,7 +2011,8 @@ var KRCollision = (function () {
           dx: _csdx39, dz: _csdz39, len2: _cslen239,
           invLen2: 1 / _cslen239,
           absDx: Math.abs(_csdx39), absDz: Math.abs(_csdz39),
-          _pfSw26: 0, _pfSeen: 0, _swSeen26: 0, _hole0: 0, _hole1: 0 });
+          _pfSw26: 0, _pfSeen: 0, _swSeen26: 0, _hole0: 0, _hole1: 0,
+          _lipNx42: 0, _lipNz42: 0 }); /* P42 A */
       }
     }
     /* P41 B-S1 建場後跨 part hole 端點標記(CELL=32 格網查中心) */
@@ -2175,6 +2221,9 @@ var KRCollision = (function () {
       for (var n = 0; n < list.length; n++) {
         var s = _segs26p[list[n]]; /* PF26 P26-05c */
         if (s.ymax <= _yLo25p || s.ymin >= _yHi25p) continue;
+        if ((s._lipNx42 || s._lipNz42) && ((fromX - (s.x0 + s.x1) / 2) * s._lipNx42 +
+            (fromZ - (s.z0 + s.z1) / 2) * s._lipNz42) > 0)
+          continue; /* P42 A 自高側越唇不擋,低側照擋 */
         /* PF25 P25-32 */
         /* PF24 P24-19 bbox+radius 早篩（seg 已預算 min/max）：
            格內多數 seg 距離外，免投影除法；邊界含等號與修前
@@ -2282,6 +2331,9 @@ var KRCollision = (function () {
         if (sg._swSeen26 === _stamp26) continue;
         sg._swSeen26 = _stamp26; /* COL26-01 */
         if (sg.ymax <= _yLo26 || sg.ymin >= _yHi26) continue;
+        if ((sg._lipNx42 || sg._lipNz42) && ((x0 - (sg.x0 + sg.x1) / 2) * sg._lipNx42 +
+            (z0 - (sg.z0 + sg.z1) / 2) * sg._lipNz42) > 0)
+          continue; /* P42 A */
         var ex = sg.dx, ez = sg.dz;
         /* bbox 早篩：u ±0.001 容差使交點可超出 seg 端點
            0.001*|d|，pad 後不改變 COL26-01 語意 */
@@ -2551,6 +2603,9 @@ var KRCollision = (function () {
         if (sg._pfSeen === _stamp) continue; sg._pfSeen = _stamp;
         if (_hasY26 && (sg.ymax <= _yLo26b || sg.ymin >= _yHi26b))
           continue;
+        if ((sg._lipNx42 || sg._lipNz42) && ((x0 - (sg.x0 + sg.x1) / 2) * sg._lipNx42 +
+            (z0 - (sg.z0 + sg.z1) / 2) * sg._lipNz42) > 0)
+          continue; /* P42 A 自高側投射物穿唇面同語意 */
         /* PF27 P27-38 bbox 不交早退；COL28-05 pad 容差範圍，
            否則端點擦過先被 bbox 擋掉、u 容差永不生效 */
         if (sg.minX !== undefined &&
@@ -2574,8 +2629,108 @@ var KRCollision = (function () {
     }
     return false;
   }
+  /* P42 A spawn 幾何佈局【單機追加推導,無原版格位證據】:
+     現行自創佈局 lat+-7.5/back0,16,32,48 與幾何衝突
+     (desert_I05 路寬18<半跨10.5、ice_I02 V形牆)非牆定義錯。
+     現行佈局 drive minAlong>=90 且 minWall>=1 者不動(43圖);
+     不合格者搜尋 lat x shift 最小改動(cost=shift/8+(7.5-lat)
+     升序,首個 minAlong>=95 且 minWall>=2.5),無合格退現行。
+     結果只改4圖: desert_I05 lat3.5/ice_I02 lat5.5+shift8/
+     ice_I04 lat5.5/tomb_I03 lat6.5+shift8(sliceA §4/§5)。
+     以 collision 物件快取(同圖重賽不重搜尋)。 */
+  var _spawnCache42 = (typeof WeakMap !== 'undefined')
+    ? new WeakMap() : null;
+  function spawnLayout42(col, groundSample, start, fx, fz) {
+    var hit = _spawnCache42 && _spawnCache42.get(col);
+    if (hit) return hit;
+    /* fast=候選評估早退(接受判定不變): drive 沿程上界<95 即棄,
+       minWall 只查格網內段(<2.5 者必在點所在格,判定等價);
+       接受後以 exact 重評一次供報告值。mine_I01 無合格候選
+       全搜尋 exact 5.3s(VM Node)不可接受,fast 後量測見 P42 */
+    function evalLayout(latAbs, shift, fast) {
+      var minAlong = 1e9, minWall = 1e9;
+      for (var i = 0; i < 8; i++) {
+        var lat = (i % 2 === 0 ? -latAbs : latAbs);
+        var back = Math.floor(i / 2) * 16 - shift;
+        var sx = start.x + fz * lat - fx * back;
+        var sz = start.z - fx * lat - fz * back;
+        var gy0 = groundSample ? groundSample(sx, sz, start.y)
+                               : null;
+        var y0 = (gy0 !== null && isFinite(gy0)) ? gy0 : start.y;
+        var st = { x: sx, z: sz, vx: fx * 40, vz: fz * 40,
+                   heading: Math.atan2(fx, fz), speedF: 40 };
+        for (var k = 0; k < 360; k++) {
+          var px = st.x, pz = st.z;
+          st.x += st.vx / 120; st.z += st.vz / 120;
+          var gy = groundSample
+            ? groundSample(st.x, st.z, start.y) : null;
+          var cy = (gy !== null && isFinite(gy) &&
+                    Math.abs(gy - start.y) < 14) ? gy : start.y;
+          resolveCollision(col, st, px, pz, cy, false);
+          st.vx += (fx * 40 - st.vx) * 0.03;
+          st.vz += (fz * 40 - st.vz) * 0.03;
+          if (fast && (k & 31) === 31) {
+            var _al42 = (st.x - sx) * fx + (st.z - sz) * fz;
+            if (_al42 + (360 - k) / 120 * 55 < 95)
+              return { minAlong: _al42, minWall: 0 };
+          }
+        }
+        var along = (st.x - sx) * fx + (st.z - sz) * fz;
+        if (along < minAlong) minAlong = along;
+        var _segList42 = col.segs;
+        if (fast && col.grid) {
+          var _gcx42 = Math.floor(sx * 0.03125);
+          var _gcz42 = Math.floor(sz * 0.03125);
+          var _gl42 = col.grid[(_gcx42 > -512 && _gcx42 < 512 &&
+            _gcz42 > -512 && _gcz42 < 512)
+            ? (_gcx42 + 512) * 1024 + (_gcz42 + 512)
+            : _gcx42 + ',' + _gcz42] || [];
+          _segList42 = _gl42.map(function (ix) {
+            return col.segs[ix]; });
+        }
+        for (var n = 0; n < _segList42.length; n++) {
+          var s = _segList42[n];
+          if (s.ymax <= y0 + 0.3 || s.ymin >= y0 + 4.2) continue;
+          var t = ((sx - s.x0) * s.dx + (sz - s.z0) * s.dz) *
+            (s.invLen2 || 0);
+          t = t < 0 ? 0 : (t > 1 ? 1 : t);
+          var ddx = sx - (s.x0 + s.dx * t);
+          var ddz = sz - (s.z0 + s.dz * t);
+          var dd = Math.sqrt(ddx * ddx + ddz * ddz);
+          if (dd < minWall) minWall = dd;
+        }
+      }
+      return { minAlong: minAlong, minWall: minWall };
+    }
+    var cur = evalLayout(7.5, 0);
+    var out = { lat: 7.5, shift: 0, minAlong: cur.minAlong,
+                minWall: cur.minWall, kept: true };
+    if (!(cur.minAlong >= 90 && cur.minWall >= 1)) {
+      var cands = [];
+      for (var shift = 0; shift <= 64; shift += 8)
+        for (var li = 0; li < 5; li++) {
+          var lat2 = [7.5, 6.5, 5.5, 4.5, 3.5][li];
+          cands.push({ lat: lat2, shift: shift,
+                       cost: shift / 8 + (7.5 - lat2) });
+        }
+      cands.sort(function (a, b) { return a.cost - b.cost; });
+      for (var ci = 0; ci < cands.length; ci++) {
+        var ev = evalLayout(cands[ci].lat, cands[ci].shift, true);
+        if (ev.minAlong >= 95 && ev.minWall >= 2.5) {
+          ev = evalLayout(cands[ci].lat, cands[ci].shift);
+          out = { lat: cands[ci].lat, shift: cands[ci].shift,
+                  minAlong: ev.minAlong, minWall: ev.minWall,
+                  kept: false };
+          break;
+        }
+      }
+    }
+    if (_spawnCache42) _spawnCache42.set(col, out);
+    return out;
+  }
   return { buildCollision: buildCollision, resolveCollision: resolveCollision,
-           segmentBlocked: segmentBlocked, RADIUS: RADIUS };
+           segmentBlocked: segmentBlocked, RADIUS: RADIUS,
+           spawnLayout42: spawnLayout42 };
 })();
 if (typeof module !== 'undefined' && module.exports)
   module.exports = KRCollision;
@@ -2825,7 +2980,8 @@ var KRLogic = (function () {
     /* --- 甩尾段追蹤 / 瞬間加速（原版指法） --- */
     if (s.driftTime === undefined) {
       s.driftTime = 0; s.driftMaxSlip = 0; s.instantWindow = 0;
-      s.instantUpReleased = false; s.prevUp = !!_inUp28;
+      s.instantUpReleased = false; s.instantPending = 0; /* P42C-1 */
+      s.prevUp = !!_inUp28;
       s.prevBoost = false; s.driftActive = false; /* P17 首步開罐邊緣不吞 */
     }
     if (wantDrift && !s.driftActive) {
@@ -2866,8 +3022,17 @@ var KRLogic = (function () {
                !_trap28 && !_spin28 &&
                !_lift28) { /* G25-06 被控不觸發瞬間 */
         var _prevBoost23 = s.boostTime || 0; /* G23-09 既有加速種類不被覆寫 */
-        s.boostTime = _prevBoost23 > 0.5 ? _prevBoost23 : 0.5; /* PF28 P28-13a */
-        if (_prevBoost23 <= 0.5) s._boostKind = 'instant'; /* R19-31 */
+        /* P42C-1 瞬間佇列【HTML 內部一致修正,非原版規則】:
+           既有 boostTime>0.5 時修前瞬間0.5s被吞(只消耗窗口+
+           計數);改佇列一筆(上限0.5,不疊加),boostTime 倒數
+           至0且未被控時自動接上。不改門檻/窗口/倍率/指法;
+           被控窗過期、早開窗覆寫兩路徑不在本修(無證據)。 */
+        if (_prevBoost23 > 0.5)
+          s.instantPending = Math.max(s.instantPending || 0, 0.5);
+        else {
+          s.boostTime = 0.5; /* PF28 P28-13a */
+          s._boostKind = 'instant'; /* R19-31 */
+        }
         s.instantWindow = 0; s.instantUpReleased = false;
         s.instantCount = (s.instantCount || 0) + 1;
       }
@@ -2910,6 +3075,13 @@ var KRLogic = (function () {
       s.nitroTankT = s.nitroTankT > dt ? s.nitroTankT - dt : 0; s.boosting = true; /* PF28 P28-13b */
     } else if (s.boostTime > 0) {
       s.boostTime = s.boostTime > dt ? s.boostTime - dt : 0; s.boosting = true; /* PF28 P28-13c */
+    }
+    /* P42C-1 佇列接上: boostTime 歸零且未被控(trap/spin/lift)
+       時啟動瞬間0.5s;罐燒中 boostTime 不倒數,佇列自然等候 */
+    if ((s.boostTime || 0) <= 0 && (s.instantPending || 0) > 0 &&
+        !_trap28 && !_spin28 && !_lift28) {
+      s.boostTime = s.instantPending; s.instantPending = 0;
+      s._boostKind = 'instant'; s.boosting = true;
     }
     var boostEdge = !!_inBoost28 && !s.prevBoost;
     s.prevBoost = !!_inBoost28;
@@ -3819,6 +3991,12 @@ var KRLogic = (function () {
     cloudRadius: 6, cloudObscure: 3, /* P41 C-3 cloudSlow 死常數刪除(與 obscureSlow=1.0 雙義) */
     boosterExtendCap: 6, magnetPull: 55, /* P41 C-3 magnetRange 死常數刪除 */
     targetRange: 180, targetCosMin: -0.35,
+    /* P42C-4 瞄準門檻集中標示【零行為變化】: 原版僅 Aim 四態
+       (aiming/inrange/ontarget/misfire)+綠->紅+放開證實
+       (item.xml/教學 scene_Novice/Rookie),下列數值全推測,
+       item.xml 無 range/angle/time 欄位(sliceC §二)。 */
+    aim: { range: 180, cosMin: -0.35, yTol: 14,
+           onTarget: 60, inRange: 130, errClamp: 0.7 },
     projectile: { 7: { speed: 95, range: 320, turn: 2.8 },
                   4: { speed: 80, range: 260, turn: 3.4 } },
     ownerImmunePlaced: false /* G22-19 owner 免疫僅 fresh 期（stepPlaced fresh 保護），之後可踩自己放置物【語意推測】 */
@@ -4035,9 +4213,9 @@ var KRLogic = (function () {
     var fx = Math.sin(ms.heading), fz = Math.cos(ms.heading);
     var best = -1, bd = Infinity;
     var _myY = yOf(me); /* PF23 P23-49 yOf 只取一次 */
-    var _range2 = ITEM_GUESS.targetRange * ITEM_GUESS.targetRange;
+    var _range2 = ITEM_GUESS.aim.range * ITEM_GUESS.aim.range; /* P42C-4 */
     /* PF25 P25-17 cosMin/平方提升（修前逐候選重查+重平方） */
-    var _cm25 = ITEM_GUESS.targetCosMin, _cmSq25 = _cm25 * _cm25;
+    var _cm25 = ITEM_GUESS.aim.cosMin, _cmSq25 = _cm25 * _cm25; /* P42C-4 */
     var _wr25t = world.racers;
     for (var j = 0; j < _wr25t.length; j++) {
       var r = _wr25t[j];
@@ -4071,7 +4249,7 @@ var KRLogic = (function () {
                 (_ry !== undefined && !isFinite(_ry)) ? 99
         : (_myY === undefined || _ry === undefined)
           ? 0 : Math.abs(_myY - _ry); /* G30-09 */
-      if (_yd >= 14) continue;
+      if (_yd >= ITEM_GUESS.aim.yTol) continue; /* P42C-4 */
       bd = dd; best = j;
     }
     return best;
@@ -4235,8 +4413,9 @@ var KRLogic = (function () {
     var s = world.racers[i].state;
     var cfg = ITEM_GUESS.projectile[itemIdx];
     var tgt = world.racers[target].state;
+    var _ec42 = ITEM_GUESS.aim.errClamp; /* P42C-4 */
     var aimErr = clamp(angWrap(Math.atan2(tgt.x - s.x, tgt.z - s.z) -
-                               s.heading), -0.7, 0.7); /* Aim 狀態證實、角度推測 */
+                               s.heading), -_ec42, _ec42); /* Aim 狀態證實、角度推測 */
     world.projectiles.push({ item: itemIdx, owner: i, target: target,
       x: s.x, z: s.z, y: yOf(world.racers[i]),
       heading: s.heading + aimErr, t: cfg.range / cfg.speed,
@@ -5884,7 +6063,13 @@ function krMergePack29(name, data) {
     if (data.id !== id) return false;
     for (var i = 0; i < A[coll].length; i++)
       if (A[coll][i].id === id) {
+        /* P42 D-B1: 61/124 車 pack nameZh=null,整包覆寫把 GD
+           中文名蓋成 id(cotton6 舒適 SR->cotton6);保存還原
+           被 null 覆寫的 nameZh。僅網頁版,單檔無 merge 路徑 */
+        var _prevNameZh42 = A[coll][i].nameZh;
         Object.assign(A[coll][i], data);
+        if (!A[coll][i].nameZh && _prevNameZh42)
+          A[coll][i].nameZh = _prevNameZh42;
         A[coll][i]._loaded29 = true;
         if ((coll === 'characters' || coll === 'pets') &&
             window.__krExpandFrames) {
@@ -6269,7 +6454,18 @@ function krPrefetch30(names) {
    UI refcount+gen（重疊載入不提前隱藏/不被舊 timer 關掉）、
    loadingBar 整數變化才寫、失敗 toast 只跳一次。 */
 function krLoadMany29(names, label, opts) {
-  var seen30 = {}, need = []; /* D30-31 去重（PF30 MANY 等效）；缺包 many 仍濾除、單載 reject，整合降部分修 */
+  /* P42 D-B2: 不在 manifest 的 pack 名明確 reject(與單載
+     D30-23 一致),修前靜默濾除後 resolve,stub/manifest 一
+     漂移比賽會以空 stub 開跑而非報錯。現況雙射成立無活症狀 */
+  if (KR_WEB && names) for (var _un42 = 0; _un42 < names.length;
+      _un42++) {
+    var _nm42 = names[_un42];
+    if (_nm42 && !_packLoaded29[_nm42] &&
+        !(window.KR_WEB_PACKS && window.KR_WEB_PACKS[_nm42]))
+      return Promise.reject(new Error(
+        'pack 不在 manifest: ' + _nm42));
+  }
+  var seen30 = {}, need = []; /* D30-31 去重（PF30 MANY 等效） */
   (names || []).forEach(function (n) {
     if (n && !seen30[n] && KR_WEB && !_packLoaded29[n] &&
         window.KR_WEB_PACKS[n]) {
@@ -7505,7 +7701,11 @@ function trackMaterial(tex, state, tint, cls, ref, additive) {
   return new THREE.MeshBasicMaterial(
     { map: tex, side: THREE.DoubleSide, color: tint || 0xffffff,
       /* V24-11 ref 有定義（含 0）用 max(ref,1)/255；undefined
-         （小模型/無 rs 路徑）才退 0.45 */
+         （小模型/無 rs 路徑）才退 0.45。
+         P42 B 守衛: alphaTest 不得調高至 >=0.62(上限0.60)——
+         ethi 眉黑 alpha157/255=0.616、marid 165/255=0.647,
+         調高眉毛整片消失(sliceB §3/§5 B4);test_game.js 錨點
+         斷言此值 <=0.60。鬍鬚/圓點/enclosure 保護不做。 */
       alphaTest: state === 1
         ? (ref !== undefined ? Math.max(ref, 1) / 255 : 0.45) : 0 });
 }
@@ -14145,7 +14345,16 @@ function showPreview(containerId, kartIdx, charIdx, petIdx) { /* UI21-26 */
         { priority: 1 }).then(function () { /* PF30 P30-28 */
         if (showPreview._tok30 !== _pvTok30) return; /* V30-04 已有更新請求 */
         showPreview(containerId, kartIdx, charIdx, petIdx);
-      }, function () {});
+      }, function () {
+        /* P42 D-B3 預覽載包失敗不再靜默空白: 一次性 toast
+           (2秒去重比照 krPackToast30),不自動重試避免迴圈 */
+        if (showPreview._tok30 !== _pvTok30) return;
+        var _now42 = Date.now();
+        if (_now42 - (showPreview._toast42 || 0) < 2000) return;
+        showPreview._toast42 = _now42;
+        if (typeof showToast === 'function')
+          showToast('車輛/角色載入失敗，請重試');
+      });
       return;
     }
   }
@@ -16579,6 +16788,10 @@ function* startRaceInnerGen() {
   var start = paths[0][0], ahead = paths[0][24];
   var heading0 = Math.atan2(ahead.x - start.x, ahead.z - start.z);
   var fx = Math.sin(heading0), fz = Math.cos(heading0);
+  /* P42 A spawn 幾何佈局(單機追加推導,只改4圖,其餘43圖不變) */
+  var _spawn42 = KRCollision.spawnLayout42(collision,
+    ground.sample, start, fx, fz);
+  var _spawnLat42 = _spawn42.lat, _spawnShift42 = _spawn42.shift;
   var racers = [];
   for (var i = 0; i < racerCount; i++) { /* UI-29 同場人數 */
     var isPlayer = i === 0;
@@ -16586,7 +16799,8 @@ function* startRaceInnerGen() {
        對應未解，揭露）；角色依 AiRider character 值輪替【推導】 */
     var kartAsset = A.karts[isPlayer ? selKart
       : (i * 13 + 7) % A.karts.length];
-    var lat = (i % 2 === 0 ? -7.5 : 7.5), back = Math.floor(i / 2) * 16;
+    var lat = (i % 2 === 0 ? -_spawnLat42 : _spawnLat42),
+        back = Math.floor(i / 2) * 16 - _spawnShift42; /* P42 A */
     var sx = start.x + fz * lat - fx * back;
     var sz = start.z - fx * lat - fz * back;
     var _aiChar = [0, 1, 0, 4, 1, 1, 1][i - 1] || 0; /* AiRider character-1 */
@@ -16628,7 +16842,7 @@ function* startRaceInnerGen() {
            /* G22-28 結算快照（頻道/經典/選車/選角/模式） */
            snapChannel: channelIdx, snapClassic: !!raceClassic,
            snapSelKart: selKart, snapSelChar: selChar, snapMode: raceMode,
-           collision: collision,
+           collision: collision, _spawn42: _spawn42, /* P42 A */
            sceneAnim: sceneAnimObjs, sceneAnimRot: sceneAnimRotObjs,
            uvAnimObjs: uvAnimObjs, uvSkipped: uvSkipped,
            sceneChain: sceneChainObjs, chainNodes: t.animChain ? t.animChain.nodes : null,
@@ -17045,6 +17259,7 @@ function resetToPath(r, autoReset) { /* P19-16 清瞬態；G23-76 autoReset 不�
   /* G21-31 瞬態清乾淨（修前不清 nitroTankT 復位後續噴、instantT 為不存在欄位；
      盾/天使是否清【推測】待裁決，維持不清） */
   _s.nitroTankT = 0; _s.instantWindow = 0; _s.instantUpReleased = false;
+  _s.instantPending = 0; /* P42C-1 復位清佇列 */
   _s.driftActive = false; _s.driftTime = 0; _s.driftMaxSlip = 0;
   /* G22-30 復位保留道具效應（escape/defend/shieldGrace 不清）
      【復位是否解控語意未解，保守防主動解控】 */
@@ -19139,8 +19354,13 @@ function frame(ts) {
           var _tdx24 = race.racers[_tgt].state.x - player.state.x;
           var _tdz24 = race.racers[_tgt].state.z - player.state.z;
           var _td224 = _tdx24 * _tdx24 + _tdz24 * _tdz24;
-          _st = _td224 < 3600 ? 'ontarget'
-            : _td224 < 16900 ? 'inrange' : 'aiming'; /* PF24 P24-30 平方門檻 */
+          /* P42C-4 reticle locked 與 ontarget 音效共用同一
+             門檻常數(ITEM_GUESS.aim),防日後分歧;值不變 */
+          var _aim42 = L.ITEM_GUESS.aim;
+          _st = _td224 < _aim42.onTarget * _aim42.onTarget
+            ? 'ontarget'
+            : _td224 < _aim42.inRange * _aim42.inRange
+              ? 'inrange' : 'aiming'; /* PF24 P24-30 平方門檻 */
         }
         /* P41 C-1 瞄準點綠->紅(ontarget 距離<60 門檻推測明標) */
         var _retU41 = $('aimReticle41');
@@ -20651,10 +20871,10 @@ if (/[?&]krdebug=1(?:&|$)/.test(location.search)) window.__krDebug = {
     return { sizeY: size.y, rad: rad };
   },
   /* P41 測試鉤子(僅krdebug): 唇口傳送/瞄準狀態 */
-  lip41: function () {
+  lip41: function (x42) {
     if (!race) return null;
     var pl = race.racers[0];
-    pl.state.x = 273; pl.state.z = -590;
+    pl.state.x = x42 || 273; pl.state.z = -590; /* P42 x285驗證 */
     pl.state.heading = 0; pl.state.vx = 0; pl.state.vz = 30;
     pl.state.speedF = 30;
     return { x: pl.state.x, z: pl.state.z,
@@ -20662,6 +20882,13 @@ if (/[?&]krdebug=1(?:&|$)/.test(location.search)) window.__krDebug = {
                holeCenters41: race.collision.holeCenters41,
                holeMarked41: race.collision.holeMarked41 } : null };
   },
+  /* P42 測試鉤子(僅krdebug): 車名/pack載入狀態(B1驗證) */
+  kart42: function (id) {
+    var k = A.karts.find(function (x) { return x.id === id; });
+    return k ? { id: k.id, nameZh: k.nameZh, label: kartLabel(k),
+                 loaded: !!k._loaded29 } : null;
+  },
+  spawn42: function () { return race ? race._spawn42 : null; },
   aimSetup41: function () {
     if (!race) return null;
     race.mode = 'item'; race.world.mode = 'item';
