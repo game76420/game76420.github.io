@@ -100,7 +100,7 @@ P+"[data-dfm88='setcargo'] .dfm88-list{left:10px!important;top:220px!important;w
 P+"[data-dfm88='setcargo'] .dfm88-listrow{display:flex!important;align-items:center!important;width:100%!important;box-sizing:border-box!important}",
 P+"[data-dfm88='setcargo'] .dfm88-list .dfm88-listrowbtn,"+P+"[data-dfm88='warehouse'] .dfm88-list .dfm88-listrowbtn{height:36px!important;min-height:36px!important;max-height:36px!important;line-height:36px!important;padding-top:0!important;padding-bottom:0!important;overflow:hidden!important;font-size:14px!important}",
 P+"[data-dfm88='setcargo'] .dfm88-listrowbtn *,"+P+"[data-dfm88='warehouse'] .dfm88-listrowbtn *{line-height:36px!important;font-size:14px!important;height:36px!important;max-height:36px!important}",
-P+"[data-dfm88='setcargo'] .v158-cargocols{flex:1!important;display:grid!important;grid-template-columns:1fr 78px 52px 72px 44px!important;gap:3px!important;width:100%!important}",
+P+"[data-dfm88='setcargo'] .v158-cargocols{flex:1!important;display:grid!important;grid-template-columns:1fr 76px 46px 68px 56px!important;gap:3px!important;width:100%!important}",
 P+"[data-dfm88='setcargo'] .v158-cargocols .v158-col{text-align:right!important;white-space:nowrap!important;overflow:hidden!important}",
 P+"[data-dfm88='setcargo'] .v158-cargocols .v158-col:first-child{text-align:left!important;padding-left:6px!important}",
 P+"[data-dfm88='setcargo'] .dfm88-imgbtn{display:flex!important;align-items:center!important;justify-content:center!important;gap:4px!important;width:82px!important;min-width:82px!important;height:52px!important;min-height:52px!important;transform:none!important;background:#fff6dd!important;border:1px solid #b8a888!important;border-radius:12px!important;box-shadow:inset 0 1px 0 #fff,0 2px 0 #b59f6c!important;padding:4px!important;font-size:15px!important;font-weight:600!important}",
@@ -193,7 +193,7 @@ function fitBig(){
       var inner=title.querySelector(".v158-cols");
       if(inner){inner.style.setProperty("display","grid","important");
         inner.style.setProperty("flex","none","important");inner.style.setProperty("width","324px","important");
-        inner.style.setProperty("grid-template-columns",k==="warehouse"?"1fr 58px 58px 50px":"1fr 78px 52px 72px 44px","important");
+        inner.style.setProperty("grid-template-columns",k==="warehouse"?"1fr 58px 58px 50px":"1fr 76px 46px 68px 56px","important");
         inner.style.setProperty("margin","0","important");inner.style.setProperty("padding","0","important");
         inner.querySelectorAll(".v158-col").forEach(function(col,i){col.style.setProperty("width","auto","important");col.style.setProperty("text-align",i===0?"left":"right","important");});}}
     if(k==="warehouse"){
