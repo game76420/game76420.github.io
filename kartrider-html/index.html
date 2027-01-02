@@ -7521,11 +7521,24 @@ function decodeMeshes(asset) {
        混合：desert_I06 kap 多在 rp=0 沙面，純 rp 地面覆蓋不足）；
        舊資產無 rp 欄退名稱判定、全池相容 */
     var _hasRp39 = mm.rp !== undefined;
+    /* P50-1 擴大牆池【使用者2027-01-02裁決接受AI完賽代價;
+       推導啟發式非原版定義,rp原版語意未證實】: rp/mo 之外,
+       非blend(rs[2]!=2)且非隱形(rs[5]!=0)的可見mesh入池,
+       colPool/colSrc同設(span門檻0.3同sliceA閘門口徑);
+       blend(水幕/光效)與rs[5]=0隱形面排除防空氣牆;
+       rs[2]僅41.9%為4B05證實值,58.1%貼圖alpha直方圖
+       fallback【推測邊界】。47圖segs66439->562343,
+       visPen1147->122/1929,near166->332,lapPlain41->34,
+       slopePen411/928與pen4未解,不宣稱完全修復。
+       ground池不變;未載入地圖同謂詞自動適用。 */
+    var _pool50 = _hasRp39 ? !!(mm.rp || mm.mo ||
+      (!(mm.rs && mm.rs[5] === 0) &&
+       (!mm.rs || mm.rs[2] !== 2))) : undefined;
     _result[_mi24] = { mat: mm.m,
       road: _hasRp39 ? !!mm.rp : !!mm.r,
       ground: _hasRp39 ? !!(mm.rp || mm.r) : !!mm.r,
-      colPool: _hasRp39 ? !!(mm.rp || mm.mo) : undefined,
-      colSrc: _hasRp39 ? !!(mm.rp || mm.mo) : false,
+      colPool: _pool50,
+      colSrc: _hasRp39 ? _pool50 : false,
       name: mm.n || '',
       pos: pos, uv: uv, col: col, colAlphaMin: colAlphaMin,
       rs: mm.rs || null }; /* c1頂點色 第十二輪A */
@@ -17608,7 +17621,11 @@ function resetToPath(r, autoReset, stuckReset48) {
     if (_ptr48 === r._resetPtr48)
       r._resetRepeat48 = (r._resetRepeat48 || 0) + 1;
     else { r._resetPtr48 = _ptr48; r._resetRepeat48 = 0; }
-    var _skip48 = [0, 16, 32, 64, 128][
+    /* P50-2 級距前移【單機AI模擬追加,擴池補償】: 擴池後
+       每圖多個不同pinch,換ptr級距歸零使首次skip0白等;
+       前移一級封頂128(opaque探針44->45/47,resets77->44,
+       sliceB)。玩家手動R/離路不套,dist不前跳維持。 */
+    var _skip48 = [16, 32, 64, 128, 128][
       Math.min(r._resetRepeat48, 4)];
     if (_skip48)
       r.pathIdx = (near.index + _skip48) % r.path.length;
