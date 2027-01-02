@@ -2574,7 +2574,34 @@ var KRCollision = (function () {
       for (var _ci30 = 0; _ci30 < 2; _ci30++) {
         var _cl30 = _clampCorridor31(col, cx, cz, y);
         if (!_cl30.clamped) break;
-        cx = _cl30.x; cz = _cl30.z;
+        /* P49-G clampFix2【軟邊界為單機追加,非原版規則;
+           sliceG pen18 全為鉗制瞬移穿牆】:鉗制位移>4 且忽略 y
+           最近走廊點<=24 時不接受遠處 y 層點遠鉗(近點不遠鉗);
+           遠離走廊時單步位移上限4(逐步拉回,containment 不破);
+           鉗制路徑 sweptBlockT 截斷至牆前(同既有掃掠語意)。
+           探針 pen18->4,near/lap/latOn 不退步;pen 未歸零、
+           visPen 池定義(rp 語意)未證實,不宣稱牆穿透完全修復。 */
+        var _cd49 = Math.hypot(_cl30.x - cx, _cl30.z - cz);
+        if (_cd49 > 4) {
+          var _nd49 = Infinity, _pts49 = col.corridor.pts;
+          for (var _pi49 = 0; _pi49 < _pts49.length; _pi49++) {
+            var _pp49 = _pts49[_pi49];
+            var _dd49 = (cx - _pp49.x) * (cx - _pp49.x) +
+                        (cz - _pp49.z) * (cz - _pp49.z);
+            if (_dd49 < _nd49) _nd49 = _dd49;
+            if (_nd49 <= 576) break; /* 24^2,結果與全掃等價 */
+          }
+          if (_nd49 <= 576) break;
+          var _cf49 = 4 / _cd49;
+          _cl30.x = cx + (_cl30.x - cx) * _cf49;
+          _cl30.z = cz + (_cl30.z - cz) * _cf49;
+        }
+        var _ct49 = sweptBlockT(col, cx, cz, _cl30.x, _cl30.z, y);
+        if (_ct49 >= 0) {
+          var _cb49 = _ct49 > 0.02 ? _ct49 - 0.02 : 0;
+          cx = cx + (_cl30.x - cx) * _cb49;
+          cz = cz + (_cl30.z - cz) * _cb49;
+        } else { cx = _cl30.x; cz = _cl30.z; }
         var _vn30 = s.vx * _cl30.nx + s.vz * _cl30.nz;
         if (_vn30 > 0) {
           s.vx -= _vn30 * _cl30.nx; s.vz -= _vn30 * _cl30.nz;
@@ -6430,6 +6457,8 @@ function krPackRun30(entry) {
       if (attempt < 2 && e && e.retryable30) {
         attempt++; _packStats30.retries++;
         entry.frac = 0;
+        krPackNotify30(entry); /* P49 D49-0007 retry 進度回退通知,
+          修前 krLoadMany last 不重置、進度條停在高估值 */
         return new Promise(function (res) {
           setTimeout(res, attempt === 1 ? 400 : 1200);
         }).then(go);
@@ -6566,7 +6595,9 @@ function krLoadMany29(names, label, opts) {
     var last = 0, full = window.KR_WEB_PACKS[n].bytes || 1;
     return krLoadPack29(n, function (f) {
       var cur = Math.min(1, f) * full; /* D30-30 進度夾限（PF30 等效） */
-      if (cur > last) { doneBytes += cur - last; last = cur; }
+      if (cur < last) { /* P49 D49-0007 retry 回退:扣回已計高估 */
+        doneBytes -= last - cur; last = cur;
+      } else if (cur > last) { doneBytes += cur - last; last = cur; }
       var done = Math.min(doneBytes, total);
       krPackUI29(Math.min(99, done / total * 100),
                  (label || '載入資源') + '（' +
@@ -7006,7 +7037,7 @@ function applyVol(el) {
     (_kind28 === 'bgm' ? audioVol.muteBgm : audioVol.muteFx);
   var _k = _kind28 === 'bgm' ? audioVol.bgm
     : _kind28 === 'engine'
-      ? audioVol.fx * (audioVol.eng !== undefined ? audioVol.eng : 1)
+      ? audioVol.fx * (audioVol.eng !== undefined ? audioVol.eng : 0.9) /* P49 E-T1 與工廠預設0.9一致 */
       : audioVol.fx;
   var _b27 = (typeof el._base === 'number' && isFinite(el._base))
     ? el._base : 0; /* A27-04 NaN _base 不寫入 volume 拋錯 */
@@ -7021,7 +7052,7 @@ function applyVol(el) {
 function engineVolFactor() { /* VA21-27 WebAudio 引擎同規則 */
   if (audioVol.muted || audioVol.muteFx) return 0;
   var _ef28 = audioVol.fx *
-    (audioVol.eng !== undefined ? audioVol.eng : 1);
+    (audioVol.eng !== undefined ? audioVol.eng : 0.9); /* P49 E-T1 */
   return (typeof _ef28 === 'number' && isFinite(_ef28))
     ? Math.max(0, Math.min(1, _ef28)) : 0; /* D28-07/A28-10 */
 }
@@ -10036,19 +10067,8 @@ function kartCard(k, i, shop, local) {
   kbActivate(d); /* UI21-13 */
   return d;
 }
-function refreshCardPreviews(boxId) {
-  if (typeof queueSnapshot !== 'function') return;
-  var _ch24 = $(boxId).children; /* PF24 P24-55 */
-  /* D25-21 修前以頁內 i 當 kartIdx（第 2 頁全拍錯車），且
-     pet 卡 children[1] 是名稱 div 非 img；只處理有 dataset
-     與 img 預覽節點的卡。 */
-  for (var i = 0; i < _ch24.length; i++) {
-    var _ki25 = _ch24[i].dataset && _ch24[i].dataset.kartIdx;
-    var _img25 = _ch24[i].children && _ch24[i].children[1];
-    if (_ki25 !== undefined && _img25 && _img25.tagName === 'IMG')
-      queueSnapshot(_img25, Number(_ki25), selChar);
-  }
-}
+/* P49 E-T2 refreshCardPreviews 死碼已刪(定義後全檔引用0,
+   卡片快照走 gcPrev/queueSnapshot);dataset.kartIdx 保留供除錯。 */
 var garagePage = 0, shopPage = 0;
 var garageCat = 'kart'; /* P16D 車庫分類 kart|pet（cat.pet/garagePet 分類證實） */
 function petCard(p, i, local) {
@@ -14475,10 +14495,17 @@ function showPreview(containerId, kartIdx, charIdx, petIdx) { /* UI21-26 */
       pi !== previewPet || !previewVisual) /* P16D 換寵物重建預覽 */
     buildPreviewVisual(ki, ci, pi);
   stopPreviewAnim();
-  var tick = function () {
+  var _pvLast49 = null;
+  var tick = function (ts) {
     previewAnim = requestAnimationFrame(tick);
-    if (document.hidden) return; /* PF22 P22-27 頁面不可見停 render */
-    if (!previewDrag) previewYaw += 0.008;
+    if (document.hidden) { _pvLast49 = null; return; }
+    /* PF22 P22-27 頁面不可見停 render。
+       P49 D49-0006 旋轉 dt 化:0.008/幀@60Hz=0.48 rad/s,
+       修前 120Hz 兩倍速/30fps 半速;首幀/隱藏恢復 dt 夾限。 */
+    var _dt49 = (_pvLast49 === null || ts === undefined) ? 1 / 60
+      : Math.min(0.1, Math.max(0, (ts - _pvLast49) / 1000));
+    _pvLast49 = ts;
+    if (!previewDrag) previewYaw += _dt49 * 0.48;
     renderPreview();
   };
   tick();
@@ -14539,9 +14566,16 @@ function snapshotReady(kartIdx, charIdx, petIdx) { /* VA21-38 含寵物/shadow *
   var k = A.karts[kartIdx];
   var c = (A.characters && A.characters[charIdx]) || A.character || A.characters[0];
   var p = A.pets && A.pets[petIdx === undefined ? selPet : petIdx];
+  /* P49 C49-1【HTML適配】makeRacerVisual 用 char faceTexture/
+     faceTextureCutout、pet faceTexture,修前 snapshotReady 未等
+     三者,錯臉/缺眉快照可入 LRU 快取重複使用。 */
   return textureReady(texURI(k.texture)) &&
     textureReady(texURI(c.texture)) &&
+    textureReady(texURI(c.faceTexture)) &&
+    (!c.faceTextureCutout ||
+     textureReady(texURI(c.faceTextureCutout))) &&
     (!p || textureReady(texURI(p.texture))) &&
+    (!p || !p.faceTexture || textureReady(texURI(p.faceTexture))) &&
     (!k.shadow || textureReady(texURI(k.shadow)));
 }
 /* PF24 P24-52 快照重構（P23-82 啟用）：render 一次（修前兩次，
@@ -14707,6 +14741,9 @@ function queueSnapshot(imgEl, kartIdx, charIdx, petIdx) { /* P19-19 token+pet; P
     });
     return;
   }
+  /* P49 D49-0005 非載入路徑(cache-hit/入列)清舊 pack 請求,
+     修前舊 A 載完回呼覆寫已顯示的 B。 */
+  imgEl._krSnapReq30 = null;
   var key = kartIdx + '/' + charIdx + '/' + _pet44 + '/' +
     (audioVol.shadow !== false ? 1 : 0); /* VA22-17 */
   if (previewSnapCache[key]) { imgEl.src = previewSnapCache[key]; return; }
@@ -14715,7 +14752,8 @@ function queueSnapshot(imgEl, kartIdx, charIdx, petIdx) { /* P19-19 token+pet; P
   if (snapQueued[qk]) return;
   snapQueued[qk] = true;
   snapQueue.push({ el: imgEl, kart: kartIdx, char: charIdx, pet: _pet44,
-                   qk: qk, tries: 0 }); /* VA21-38 job 存 pet */
+                   qk: qk, tries: 0,
+                   snapKey45: _snapKey45 }); /* VA21-38/P49 D5 job 存 key */
   runSnapQueue();
 }
 queueSnapshot._uid = 0;
@@ -14743,11 +14781,24 @@ function runSnapQueue() {
       snapQueued[job.qk] = true; snapQueue.push(job);
       setTimeout(step, 120); return;
     }
-    if (!snapshotReady(job.kart, job.char, job.pet) && job.tries < 40) { /* VA21-38 */
-      job.tries++;
-      snapQueued[job.qk] = true; /* UI21-30 retry 重新登記防重複入列 */
-      snapQueue.push(job); /* 貼圖未就緒，延後不阻塞 */
-      setTimeout(step, 60);
+    /* P49 D49-0005 el 已換實體的舊 job 直接丟棄不拍。 */
+    if (job.snapKey45 !== undefined &&
+        job.el._krSnapKey45 !== job.snapKey45) {
+      requestAnimationFrame(function () { setTimeout(step, 0); });
+      return;
+    }
+    if (!snapshotReady(job.kart, job.char, job.pet)) { /* VA21-38 */
+      if (job.tries < 40) {
+        job.tries++;
+        snapQueued[job.qk] = true; /* UI21-30 retry 重新登記防重複入列 */
+        snapQueue.push(job); /* 貼圖未就緒，延後不阻塞 */
+        setTimeout(step, 60);
+        return;
+      }
+      /* P49 C49-1 逾重試上限仍未就緒:不拍、不入快取(修前照拍
+         錯臉入 LRU),放棄 job;下次 render queueSnapshot 重排,
+         不無限重排(只由既有呼叫觸發)。 */
+      requestAnimationFrame(function () { setTimeout(step, 0); });
       return;
     }
     /* PF24 P24-52 async toBlob：編碼期間不阻塞；gen 守衛防取消後
@@ -14759,7 +14810,10 @@ function runSnapQueue() {
         job.tries++; snapQueued[job.qk] = true; snapQueue.push(job);
         setTimeout(step, 120); return;
       }
-      if (url && job.el.isConnected !== false) job.el.src = url;
+      /* P49 D49-0005 完成時 el 已換實體不覆寫(快取本身依 key 正確) */
+      if (url && job.el.isConnected !== false &&
+          (job.snapKey45 === undefined ||
+           job.el._krSnapKey45 === job.snapKey45)) job.el.src = url;
       requestAnimationFrame(function () { setTimeout(step, 0); });
     });
   };
@@ -15750,7 +15804,16 @@ window.addEventListener('keydown', function (e) {
 window.addEventListener('keyup', function (e) {
   /* P41 C-1 放開 Ctrl 發射瞄準道具(手機道具鈕 release 合成
      keyup 同路徑);overlay/完賽/首道具已變則取消不消耗 */
-  if (_krAim41 && e.code === _krAim41.code) {
+  if (_krAim41 && e.code === _krAim41.code &&
+      /* P49 D49-0002 混源瞄準:同 code 另一來源(實體 trusted/
+         觸控合成)仍按住時不發射、保留瞄準,全釋放才發射。
+         release() 先扣計數再合成 keyup,故觸控釋放時
+         _krTouchHeld26 已 false;實體 keyup 時 _krPhys26 尚未清,
+         故 trusted 分支只查觸控、合成分支只查實體。 */
+      !(e.isTrusted
+        ? (typeof window._krTouchHeld26 === 'function' &&
+           window._krTouchHeld26(e.code))
+        : !!(window._krPhys26 && window._krPhys26[e.code]))) {
     var _aim41 = _krAim41;
     krAimCancel41();
     var _ov41 = ($('krModal') &&
@@ -16239,7 +16302,9 @@ window.addEventListener('pageshow', function (e) {
       return _isStickTarget31(el);
     };
     pad.addEventListener('pointerdown', function (e) {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      /* P49 D49-0001 pen barrel/eraser(button 2/5)同 mouse 非左鍵擋 */
+      if ((e.pointerType === 'mouse' || e.pointerType === 'pen') &&
+          e.button !== 0) return;
       e.preventDefault();
       try { pad.setPointerCapture(e.pointerId); } catch (err) {}
       if (window._krExitPause28) return;
@@ -16281,7 +16346,8 @@ window.addEventListener('pageshow', function (e) {
         }
         return;
       }
-      var held = e.pointerType !== 'mouse' || (e.buttons & 1);
+      /* P49 D49-0001 pen 懸停 buttons=0 不算按住(修前誤觸重採納) */
+      var held = e.pointerType === 'touch' || (e.buttons & 1);
       if (!held) return;
       var old = _ptrCode31[id];
       if (!old) {
@@ -17367,12 +17433,22 @@ function startRace() {
   accumulator = 0; /* R25-55 跨場子步殘留重置 */
   cancelSnapQueue(); /* PF21 P03 快照不侵入建場/比賽 */
   var gen = ++startRaceGen; /* E9-23 防 Esc 競態/重入 */
-  race = null; /* UI21-08 再跑一場不殘留舊 finished race */
-  $('result').style.display = 'none'; hideRaceOverlays();
   /* UI-30 載入畫面：賽道卡圖+進度條，文案僅中文名/圈數
      （原版載入形式未解，版式為推測） */
   var t = A.tracks[selTrack];
-  if (!t) { showToast('賽道資料異常'); return; } /* R25-33 */
+  if (!t) { /* P49 D49-0003 先驗賽道再清 race/result;缺失走
+       enterReady 回復(修前停 raceScr+race=null,手機無退出入口,
+       toast 在隱藏 hud 內看不到)。其他失敗路徑同型。 */
+    race = null;
+    $('result').style.display = 'none'; hideRaceOverlays();
+    $('hud').style.display = 'none';
+    try { enterReady(); } catch (e49) { showScreen('lobbyScr'); }
+    if (typeof touchPadSync === 'function') touchPadSync();
+    showToast('賽道資料異常，已返回準備畫面');
+    return;
+  }
+  race = null; /* UI21-08 再跑一場不殘留舊 finished race */
+  $('result').style.display = 'none'; hideRaceOverlays();
   /* P45-02 空 card 不設 src;比賽 pack 到達後既有回填保留 */
   if (t.card) $('loadingCard').src = t.card;
   else $('loadingCard').removeAttribute('src');
@@ -17691,6 +17767,16 @@ function endToSelect() {
   if (typeof touchPadSync === 'function') touchPadSync(); /* UI21-06 */
   enterReady(); /* showScreen 切回大廳 BGM */
 }
+/* P43 name->itemTable 角色 id(證據值,sliceB);P49 B49-4
+   kart 配對角色判定共用同一表,不複製第二份。 */
+var _CHAR_ID43 = { bazzi: 1, dao: 2, dizni: 3, ethi: 4, kephi: 5,
+  marid: 6, mos: 7, uni: 8, lodumani: 9, taki: 10, santa: 11,
+  drmad: 12, revaski: 13, erini: 14, mobi: 15, brodi: 16,
+  devilKim: 17, tutu: 18, tiera: 19, neo: 20, kwanwoo: 21,
+  ward: 22, sonogong: 23, kaphae: 24, wonwon: 25,
+  summerSanta: 26, devilKimSanta: 27, heroDao: 28,
+  CSO_guerrilla: 29, CSO_SAS: 30, luxuryMarid: 31, nymph: 32,
+  luxuryWonwon: 37 };
 function charBonus(snap) {
   /* R20-20 修 id 對應：itemBonusById key 為數字 id，角色字串 id 查
      itemBonus[cid] 首列（修前恆 null）；mul 後備欄與 winTeam 套用。
@@ -17704,14 +17790,6 @@ function charBonus(snap) {
      角色 id,bonusType 是獎勵家族名非角色名;修前以角色名查首列,
      16隻可玩角色倍率恆x1。改查 build 已內嵌 itemBonusById。
      name->id 為 itemTable 證據值(sliceB §B43-1)。 */
-  var _CHAR_ID43 = { bazzi: 1, dao: 2, dizni: 3, ethi: 4, kephi: 5,
-    marid: 6, mos: 7, uni: 8, lodumani: 9, taki: 10, santa: 11,
-    drmad: 12, revaski: 13, erini: 14, mobi: 15, brodi: 16,
-    devilKim: 17, tutu: 18, tiera: 19, neo: 20, kwanwoo: 21,
-    ward: 22, sonogong: 23, kaphae: 24, wonwon: 25,
-    summerSanta: 26, devilKimSanta: 27, heroDao: 28,
-    CSO_guerrilla: 29, CSO_SAS: 30, luxuryMarid: 31, nymph: 32,
-    luxuryWonwon: 37 };
   var _cidNum43 = cid ? _CHAR_ID43[cid] : undefined;
   var b = (_cidNum43 !== undefined && A.rules &&
            A.rules.itemBonusById)
@@ -17735,16 +17813,57 @@ function charBonus(snap) {
   if (b.needBonusCard)
     return { rp: 1, lucci: 1, winTeamLucciMul: b.winTeamLucciMul || 1,
              _needCard: true, _cond43: _cond43 };
-  /* G21-16 後備欄 mul*1/mul*2（原版欄位；1=team/2=indi 由 bazzi 列推導） */
+  /* G21-16 後備欄 mul*1/mul*2（原版欄位；1=team/2=indi 由 bazzi 列推導）。
+     P49 B49-1【絕對證據】mul1-only 角色(lodumani id9/dao 系)
+     itemEffect 不分個人/團體同值,mul1 為 tw 簡寫(th/vn 同寫
+     mul1=mul2);indi fallback 補 mul1,修前 lodumani 個人 x1 應 x4。
+     team 不加 mul2 fallback(sonogong 只有 mulLucci2,團體應 x1)。 */
   return { rp: (team ? (b.mulRpTeam || b.mulRp1)
-                       : (b.mulRpIndi || b.mulRp2)) || 1,
+                       : (b.mulRpIndi || b.mulRp2 || b.mulRp1)) || 1,
            lucci: (team ? (b.mulLucciTeam || b.mulLucci1)
-                          : (b.mulLucciIndi || b.mulLucci2)) || 1,
+                          : (b.mulLucciIndi || b.mulLucci2 ||
+                             b.mulLucci1)) || 1,
            winTeamLucciMul: b.winTeamLucciMul || 1,
            _cond43: _cond43 }; /* P43 逐id對應+條件 */
 }
+/* P49 D49-0004 LUCCI 入帳恰一次 helper(正常列與例外回復共用) */
+function _creditLucci49(_race49, _gain49) {
+  if (!_race49 || _race49._lucciCredited) return;
+  _race49._lucciCredited = true;
+  wallet.lucci = Math.min(999999999,
+    _krNum30(wallet.lucci) + _gain49); /* D24-28/D30-47 */
+  syncWallet(); /* D26-17 */
+}
 function finishRace() {
   if (!race || race.phase === 'finished') return; /* P19-09 */
+  /* P49 D49-0004 結算例外回復:修前 phase 先設 finished、建列
+     throw 後 result 永不顯示/觸控墊隱藏/重呼叫 early-return,
+     手機卡死。改整段 try/catch,例外回復 enterReady;玩家 gain
+     建列前預算存 ctx,例外且未入帳時補入恰一次。 */
+  var _race49 = race, _ctx49 = { gain: null };
+  try { finishRaceInner49(_ctx49); }
+  catch (e49) {
+    try {
+      if (_ctx49.gain !== null) _creditLucci49(_race49, _ctx49.gain);
+    } catch (e49b) {}
+    race = null;
+    try { $('result').style.display = 'none'; } catch (e49c) {}
+    try { $('hud').style.display = 'none'; } catch (e49d) {}
+    try { hideRaceOverlays(); } catch (e49e) {}
+    try { enterReady(); } catch (e49f) { showScreen('lobbyScr'); }
+    if (typeof touchPadSync === 'function') touchPadSync();
+    showToast('結算異常，已返回準備畫面');
+  }
+}
+function finishRaceInner49(_ctx49) {
+  /* P49 D49-0004 先驗關鍵資料再設 finished(缺車/缺賽道/缺
+     progress 在此 throw,由 wrapper 回復,不入帳不卡死) */
+  var _snapKart49 = A.karts[race.snapSelKart !== undefined
+    ? race.snapSelKart : selKart];
+  if (!_snapKart49 || !_snapKart49.id || !race.track ||
+      !race.racers || !race.racers.length ||
+      race.racers.some(function (r) { return !r.progress; }))
+    throw new Error('finishRace 資料異常');
   race.phase = 'finished';
   var teamRes = null;
   if (KRTeam.isTeamMode(race.mode)) {
@@ -17789,15 +17908,40 @@ function finishRace() {
     ? A.rules.itemBonusKartByName[
         A.karts[race.snapSelKart !== undefined
           ? race.snapSelKart : selKart].id] : null; /* G22-28 快照選車 */
-  /* G21-16 kart restriction 倍率解析 bonusType（如 'rp*1.2, lucci*1.2'）；
-     restriction（如 itemOn(1,11)）語意未解，套用並於 note 揭露 */
-  var _kartLucciMul = 1, _kartRpMul = 1;
-  /* G22-26 restriction 語意未證實前不套 kart 倍率（修前未解照套） */
-  if (_kres && _kres.bonusType && !_kres.restriction) {
-    var _mL = /lucci\*([\d.]+)/.exec(_kres.bonusType);
-    var _mR = /rp\*([\d.]+)/.exec(_kres.bonusType);
-    if (_mL) _kartLucciMul = parseFloat(_mL[1]) || 1;
-    if (_mR) _kartRpMul = parseFloat(_mR[1]) || 1;
+  /* G21-16 kart restriction 倍率解析 bonusType（如 'rp*1.2, lucci*1.2'）。
+     P49 B49-4【絕對證據】restriction=itemOn(1,角色id)=配對角色
+     條件(itemEffect:囡囡專車PRO itemOn(1,8=uni)/馴鹿雪橇
+     itemOn(1,11=santa)/校車PRO itemOn(1,1=bazzi));修前全擋
+     永不套。玩家 base 角色(costumeOf 還原)相符才套,不符 note
+     明示需搭配角色;非 itemOn(1,*) 限制仍不套並揭露。
+     RP 基礎量未解,只影響 LUCCI 入帳與 note(同 B43-2 口徑)。 */
+  var _kartLucciMul = 1, _kartRpMul = 1, _kartNeed49 = null;
+  if (_kres && _kres.bonusType) {
+    var _itemOn49 = _kres.restriction
+      ? /^itemOn\(1,(\d+)\)$/.exec(_kres.restriction) : null;
+    var _pairOk49 = !_kres.restriction;
+    if (_itemOn49) {
+      var _needId49 = parseInt(_itemOn49[1], 10);
+      var _pch49 = A.characters[race.snapSelChar !== undefined
+        ? race.snapSelChar : selChar];
+      var _pBase49 = _pch49 ? (_pch49.costumeOf || _pch49.id) : null;
+      _pairOk49 = _CHAR_ID43[_pBase49] === _needId49;
+      if (!_pairOk49) {
+        var _needName49 = null;
+        for (var _nm49 in _CHAR_ID43)
+          if (_CHAR_ID43[_nm49] === _needId49) _needName49 = _nm49;
+        var _needCh49 = (A.characters || []).find(function (c) {
+          return (c.costumeOf || c.id) === _needName49; });
+        _kartNeed49 = (_needCh49 && _needCh49.nameZh) ||
+          _needName49 || String(_needId49);
+      }
+    }
+    if (_pairOk49) {
+      var _mL = /lucci\*([\d.]+)/.exec(_kres.bonusType);
+      var _mR = /rp\*([\d.]+)/.exec(_kres.bonusType);
+      if (_mL) _kartLucciMul = parseFloat(_mL[1]) || 1;
+      if (_mR) _kartRpMul = parseFloat(_mR[1]) || 1;
+    }
   }
   /* P43 B43-2 倍率條件判定(itemEffect證據;修前 frac>=2/3 無條件
      套,bazzi非第一也x2/lodumani非全DNF也x4)。完勝以團隊勝利
@@ -17827,6 +17971,33 @@ function finishRace() {
         return r.isPlayer || !r.finished; });
     else _bonusOk43 = true; /* any */
   }
+  /* P49 B49-2【絕對證據】erini winTeam 加法:團體倍率1.25+
+     全員+10%=1.35(itemEffect 團體勝利+35%),修前乘法1.375。
+     sonogong 1+0.2=1.2 與乘法同值不受影響。條件未達成時
+     bonus.lucci 以1計、winTeam 仍加(殘留 partial 明標)。
+     gain 抽 helper 供建列前預算玩家 gain(D49-0004 例外補入)。 */
+  function _gainFor49(r) {
+    var _base49 = parseInt(KRTeam.isTeamMode(mode)
+      ? (race.track.lucciVt || race.track.lucci) : race.track.lucci, 10);
+    var _frac49 = r.finished ? 1
+      : r.progress.dist / (race.track.laps * r.progress.total);
+    var _g49 = ((race.snapChannel !== undefined
+        ? race.snapChannel : channelIdx) === 0 &&
+        !(race.snapClassic !== undefined
+          ? race.snapClassic : raceClassic)) ? 0
+      : (!isNaN(_base49) && _frac49 >= 2 / 3)
+      ? Math.floor(_base49 * (r.isPlayer
+          ? ((bonus && _bonusOk43 ? bonus.lucci : 1) +
+             (teamRes && !teamRes.isDraw &&
+              r.team === teamRes.winnerTeam && bonus
+              ? bonus.winTeamLucciMul - 1 : 0)) * _kartLucciMul
+          : 1)) : 0;
+    /* D27-14 gain 有限非負（NaN 入帳會重置預設餘額） */
+    return (typeof _g49 === 'number' && isFinite(_g49))
+      ? Math.max(0, Math.floor(_g49)) : 0;
+  }
+  var _player49 = race.racers.find(function (r) { return r.isPlayer; });
+  if (_player49 && _ctx49) _ctx49.gain = _gainFor49(_player49);
   sorted.forEach(function (r, i) {
     var y = 161 + 46 * i; /* line1~8 y=161+46i 高33 */
     var row = document.createElement('div'); row.className = 'resRow';
@@ -17867,33 +18038,11 @@ function finishRace() {
     }
     /* C16-17 未完賽不顯示推估總時（舊 frac>0.5 推估易誤讀） */
     var timeTxt = r.finished ? L.fmtTime(r.finishTime) : '--:--.--';
-    /* C16-11 Lucci 入帳=基礎值 x 角色倍率（取整 floor 揭露；
-       名次係數無證據維持同額）；frac>=2/3 門檻沿用公開弱 */
-    var _base = parseInt(KRTeam.isTeamMode(mode)
-      ? (race.track.lucciVt || race.track.lucci) : race.track.lucci, 10);
-    var _frac = r.finished ? 1
-      : r.progress.dist / (race.track.laps * r.progress.total);
-    /* G21-16 套 winTeam（團隊勝）與 kart 倍率；G21-02 經典不作新手0 */
-    var _gain = ((race.snapChannel !== undefined
-        ? race.snapChannel : channelIdx) === 0 &&
-        !(race.snapClassic !== undefined
-          ? race.snapClassic : raceClassic)) ? 0 /* R19-05 新手0/G22-28 快照 */
-      : (!isNaN(_base) && _frac >= 2 / 3)
-      ? Math.floor(_base * (r.isPlayer
-          ? (bonus && _bonusOk43 ? bonus.lucci : 1) * _kartLucciMul *
-            (teamRes && !teamRes.isDraw && r.team === teamRes.winnerTeam &&
-             bonus ? bonus.winTeamLucciMul : 1)
-          : 1)) : 0;
-    /* D27-14 gain 有限非負（NaN 入帳會重置預設餘額） */
-    _gain = (typeof _gain === 'number' && isFinite(_gain))
-      ? Math.max(0, Math.floor(_gain)) : 0;
-    if (r.isPlayer && !race._lucciCredited) {
-      race._lucciCredited = true;
-      /* D24-28 入帳鉗制與存檔上限一致，防溢位後重載被截斷。 */
-      wallet.lucci = Math.min(999999999,
-        _krNum30(wallet.lucci) + _gain); /* D30-47 承D29-16 */
-      syncWallet(); /* D26-17 */
-    }
+    /* C16-11 Lucci 入帳=基礎值 x 倍率(floor 揭露;名次係數無
+       證據同額;frac>=2/3 門檻推測);P49 B49-2 winTeam 加法
+       見 _gainFor49。入帳恰一次走 _creditLucci49(D49-0004)。 */
+    var _gain = _gainFor49(r);
+    if (r.isPlayer) _creditLucci49(race, _gain);
     if (mode === 'speedTeam') {
       /* UI22-30 名字118起不與win/lose46-115黏連（欄位混用揭露） */
       cell(118, 53, r.name); /* UI28-85 不壓mark174 */ cell(211, 129, timeTxt);
@@ -17927,9 +18076,12 @@ function finishRace() {
   if (_kartLucciMul !== 1 || _kartRpMul !== 1)
     note += (note ? '\n' : '') + '車輛倍率 RPx' + _kartRpMul +
             ' LUCCIx' + _kartLucciMul; /* G21-16 */
+  else if (_kartNeed49)
+    note += (note ? '\n' : '') + '車輛倍率未套用（需搭配' +
+            _kartNeed49 + '角色）'; /* P49 B49-4 配對條件明示 */
   else if (_kres && _kres.restriction && _kres.bonusType)
     note += (note ? '\n' : '') + '車輛倍率未套用（限制 ' +
-            _kres.restriction + ' 語意未解）'; /* G22-26 揭露 */
+            _kres.restriction + ' 未解）'; /* 非 itemOn(1,*) 仍揭露 */
   if (teamRes && teamRes.isDraw) note += (note ? '\n' : '') + '平手';
   $('resultNote').textContent = note;
   $('resultNote').style.whiteSpace = 'pre-line';
@@ -21156,6 +21308,27 @@ if (/[?&]krdebug=1(?:&|$)/.test(location.search)) window.__krDebug = {
   autopilot: function (on) { window.__krAutopilot = !!on; },
   skipCountdown: function () { if (race) race.countT = 0.01; },
   finish: function () { if (race) finishRace(); },
+  /* P49 測試鉤子(僅 krdebug):選角/選車+結算前置(closure 變數
+     外部 eval 不可達,同 setTrack39/wall39 先例) */
+  setSel49: function (charId, kartId) {
+    var ci = A.characters.findIndex(function (c) {
+      return c.id === charId; });
+    if (ci >= 0) selChar = ci;
+    var ki = A.karts.findIndex(function (k) { return k.id === kartId; });
+    if (ki >= 0) { selKart = ki; ownedKarts[ki] = true; }
+    if (currentScreen === 'readyScr') refreshReady();
+    return { char: selChar, kart: selKart };
+  },
+  finishSetup49: function () {
+    if (!race) return null;
+    race.racers.forEach(function (r, i) {
+      r.finished = true; r.finishTime = 120 + i * 3.7;
+      r.progress.dist = race.track.laps * r.progress.total - i * 10;
+    });
+    return { mode: race.mode, n: race.racers.length,
+             track: race.track.id, lucci: race.track.lucci,
+             lucciVt: race.track.lucciVt };
+  },
   /* P39 測試鉤子（僅 krdebug）：選圖/碰撞池資訊/橫向撞牆傳送 */
   setTrack39: function (id) {
     var i = A.tracks.findIndex(function (t) { return t.id === id; });
