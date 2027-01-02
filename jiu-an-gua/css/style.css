@@ -1,0 +1,261 @@
+/* 《九安卦》現代版（第四輪，使用者指定完全不要 DOS 元素）。
+   算法 core.js 逐行對照原版 KWA.BAS 不變；畫面為柔和算命網站風格：
+   米紙底、暖棕字、柔金邊、硃砂紅點綴。卦盤位置沿用原版座標換算。 */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #f3ead8; color: #4a3b2c;
+  font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#app { max-width: 680px; margin: 0 auto; min-height: 100dvh; display: flex;
+  flex-direction: column; padding: 0 14px calc(18px + env(safe-area-inset-bottom)); }
+#hero { text-align: center; padding: 30px 0 18px; }
+.hero-seal { width: 54px; height: 54px; margin: 0 auto 10px; border-radius: 12px;
+  background: #a03d2a; color: #fff7ea; font-size: 32px; line-height: 54px;
+  font-family: "Noto Serif TC", "PMingLiU", serif; box-shadow: 0 4px 14px rgba(160,61,42,.35); }
+#hero h1 { margin: 0; font-size: 44px; letter-spacing: 14px; text-indent: 14px;
+  font-family: "Noto Serif TC", "PMingLiU", serif; color: #5a3d2b; }
+#hero p { margin: 8px 0 0; color: #9a8266; letter-spacing: 4px; font-size: 15px; }
+footer { text-align: center; color: #b09a7a; font-size: 13px; padding: 22px 0 4px; }
+.panel-note { color: #8a755a; font-size: 14px; margin: 12px 2px 0; line-height: 1.6; }
+.screen-title { font-family: "Noto Serif TC", "PMingLiU", serif; font-size: 28px;
+  color: #5a3d2b; margin: 6px 2px 14px; letter-spacing: 3px; }
+
+/* 主選單 */
+.menu-btns { display: grid; gap: 14px; }
+.menu-btn { min-height: 92px; display: flex; align-items: center; gap: 18px;
+  padding: 16px 20px; border: 2px solid #d8c49a; border-radius: 18px;
+  background: #fffaf0; color: #5a4632; cursor: pointer; text-align: left;
+  box-shadow: 0 4px 14px rgba(120,90,40,.12); }
+.menu-btn:active { background: #f0dfc0; }
+.menu-icon { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%;
+  border: 2px solid #c9a86a; color: #a03d2a; background: #fdf6e7;
+  font-family: "Noto Serif TC", "PMingLiU", serif; font-size: 26px;
+  display: flex; align-items: center; justify-content: center; }
+.menu-btn-t { display: block; font-size: 28px; font-weight: bold;
+  font-family: "Noto Serif TC", "PMingLiU", serif; letter-spacing: 2px; }
+.menu-btn-s { display: block; font-size: 15px; color: #9a8266; margin-top: 3px; }
+
+/* 輸入 */
+.num-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.num-field { min-height: 100px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2px; padding: 8px 4px; border: 2px solid #d8c49a;
+  border-radius: 16px; background: #fffaf0; color: #5a4632; cursor: pointer; }
+.num-field.active { border-color: #b5543f; background: #fdf1e3; }
+.num-field-label { font-size: 18px; color: #8a755a; }
+.num-field-value { font-size: 38px; font-weight: bold; color: #a03d2a; min-height: 46px;
+  font-variant-numeric: tabular-nums; }
+.num-field-hint { font-size: 13px; color: #b09a7a; }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.key-btn { min-height: 66px; font-size: 30px; border: 2px solid #d8c49a; border-radius: 16px;
+  background: #fffaf0; color: #5a4632; cursor: pointer;
+  box-shadow: 0 2px 6px rgba(120,90,40,.10); font-variant-numeric: tabular-nums; }
+.key-btn:active { background: #f0dfc0; }
+.key-btn[data-key="清除"], .key-btn[data-key="刪除"] { font-size: 20px; color: #b5543f; }
+.field-row, .action-row { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 14px; }
+.action-row { grid-template-columns: 1fr 1fr; }
+.big-btn { min-height: 64px; font-size: 20px; border: 2px solid #d8c49a; border-radius: 16px;
+  background: #fffaf0; color: #5a4632; cursor: pointer; padding: 10px; }
+.big-btn:active { background: #f0dfc0; }
+.big-btn.primary { background: #a03d2a; border-color: #8c3423; color: #fff7ea; }
+.big-btn.primary:active { background: #8c3423; }
+
+/* 卦盤 */
+.plate-card { background: #fffdf6; border: 2px solid #d8c49a; border-radius: 20px;
+  padding: 14px 10px 8px; box-shadow: 0 6px 24px rgba(120,90,40,.18); }
+.plate { width: 100%; height: auto; display: block; }
+.plate text { font-family: "Noto Serif TC", "PMingLiU", serif; }
+.bottom-nums { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+  padding: 10px 4px 8px; }
+.bottom-nums span { min-width: 38px; text-align: center; padding: 4px 0;
+  border: 1px solid #d8c49a; border-radius: 999px; background: #faf3e3;
+  color: #8a5a3b; font-size: 16px; font-variant-numeric: tabular-nums; }
+
+/* 籤文 */
+.fortune { background: #fffdf6; border: 2px solid #d8c49a; border-radius: 20px;
+  padding: 20px 18px; margin-top: 14px; font-size: 20px; line-height: 1.7;
+  box-shadow: 0 6px 24px rgba(120,90,40,.18); }
+.fortune .name-row { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.fortune label { color: #8a755a; }
+.fortune input { font-size: 18px; border: 0; border-bottom: 1px solid #c9a86a;
+  background: transparent; min-height: 44px; width: 170px; max-width: 50vw; color: #4a3b2c; }
+.fortune .meta { color: #8a755a; margin-top: 8px; }
+.fortune .sound-row { display: flex; flex-wrap: wrap; gap: 4px 32px; }
+.fortune .t1 { font-size: 46px; letter-spacing: 12px; font-weight: bold; color: #a03d2a;
+  margin: 10px 0 4px; font-variant-numeric: tabular-nums; }
+.fortune .sep { border: 0; border-top: 2px dashed #d8c49a; margin: 14px 0; }
+.fortune .verse { background: #faf3e3; border-left: 6px solid #b5543f; border-radius: 10px;
+  padding: 13px 15px; margin: 12px 0; }
+.fortune .verse-no { display: inline-block; background: #a03d2a; color: #fff7ea;
+  border-radius: 999px; padding: 2px 12px; font-size: 15px; margin-right: 10px; }
+
+/* 取六字數結果 */
+.six-card { background: #fffdf6; border: 2px solid #d8c49a; border-radius: 20px;
+  padding: 24px 20px; text-align: center; box-shadow: 0 6px 24px rgba(120,90,40,.18); }
+.six-digits { display: flex; justify-content: center; gap: 10px; margin: 6px 0 16px; }
+.six-digits span { width: 52px; height: 64px; line-height: 64px; font-size: 36px;
+  font-weight: bold; color: #a03d2a; background: #faf3e3; border: 2px solid #d8c49a;
+  border-radius: 12px; font-variant-numeric: tabular-nums; }
+.six-lines { font-size: 34px; letter-spacing: 6px; color: #5a3d2b; font-weight: bold;
+  white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+
+/* 放大卦盤 */
+.zoom-overlay { position: fixed; inset: 0; z-index: 50; background: #f3ead8;
+  display: flex; flex-direction: column;
+  padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
+.zoom-box { flex: 1 1 auto; overflow: auto; display: flex; align-items: center; }
+.zoom-box .plate-card { width: 100%; flex: 0 0 auto; }
+.zoom-box.big { align-items: flex-start; }
+.zoom-box.big .plate-card { width: 200%; }
+.zoom-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  #hero { padding: 14px 0 8px; }
+  #hero h1 { font-size: 32px; }
+  .hero-seal { width: 40px; height: 40px; line-height: 40px; font-size: 24px; }
+  .menu-btn { min-height: 72px; }
+  .key-btn { min-height: 52px; font-size: 24px; }
+  .num-field { min-height: 84px; }
+}
+
+/* ---- 第六輪：一屏顯示、不要垂直捲軸（使用者指定） ---- */
+html, body { height: 100%; overflow: hidden; }
+#app { height: 100dvh; min-height: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+#panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+footer { padding: 8px 0 0; }
+body[data-screen="input"] #hero, body[data-screen="gua"] #hero, body[data-screen="six"] #hero {
+  padding: 12px 0 8px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+body[data-screen="input"] .hero-seal, body[data-screen="gua"] .hero-seal,
+body[data-screen="six"] .hero-seal { width: 38px; height: 38px; line-height: 38px;
+  font-size: 22px; margin: 0; border-radius: 9px; }
+body[data-screen="input"] #hero h1, body[data-screen="gua"] #hero h1,
+body[data-screen="six"] #hero h1 { font-size: 30px; letter-spacing: 8px; text-indent: 0; }
+body[data-screen="input"] #hero p, body[data-screen="gua"] #hero p,
+body[data-screen="six"] #hero p { display: none; }
+body[data-screen="gua"] footer, body[data-screen="input"] footer { display: none; }
+/* 輸入：鍵盤撐滿剩餘高度 */
+.keypad { flex: 1 1 auto; grid-template-rows: repeat(4, 1fr); }
+.key-btn { min-height: 0; }
+.num-field { min-height: 84px; }
+/* 結果：卦盤限高、籤文 2x2、按鈕一列 */
+.plate-card { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column;
+  align-items: center; padding: 8px 8px 4px; }
+.plate { width: auto; max-width: 100%; height: min(34dvh, 340px); }
+.bottom-nums { padding: 6px 2px 4px; gap: 4px; flex-wrap: nowrap; }
+.bottom-nums span { min-width: 0; flex: 1 1 0; font-size: 13px; padding: 2px 0; }
+.fortune { flex: 1 1 auto; min-height: 0; margin-top: 10px; padding: 12px 14px;
+  display: flex; flex-direction: column; font-size: 17px; line-height: 1.5; }
+.fortune .meta { margin-top: 0; font-size: 15px; }
+.fortune .t1 { font-size: 34px; letter-spacing: 8px; margin: 2px 0 0; }
+.fortune .sep { margin: 8px 0; }
+.verses { flex: 1 1 auto; min-height: 0; display: grid;
+  grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; }
+.fortune .verse { margin: 0; padding: 9px 11px; font-size: clamp(13px, 1.9dvh, 17px);
+  overflow: hidden; }
+.fortune .verse-no { font-size: 13px; padding: 1px 9px; margin-right: 6px; }
+body[data-screen="gua"] .action-row { grid-template-columns: repeat(4, 1fr); margin-top: 10px; }
+body[data-screen="gua"] .action-row .big-btn { min-height: 52px; font-size: 16px; padding: 6px 2px; }
+body[data-screen="six"] .action-row { grid-template-columns: repeat(3, 1fr); }
+.six-card { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
+/* 橫版結果：卦盤左、籤文右 */
+@media (orientation: landscape) and (max-height: 560px) {
+  body[data-screen="gua"] #panel { display: grid; grid-template-columns: 1fr 1.15fr;
+    grid-template-rows: 1fr auto; gap: 0 12px; }
+  body[data-screen="gua"] .plate-card { grid-row: 1 / 3; justify-content: center; }
+  body[data-screen="gua"] .plate { height: min(72dvh, 340px); }
+  body[data-screen="gua"] .fortune { margin-top: 0; }
+  body[data-screen="gua"] .action-row { grid-column: 2; }
+  .menu-btns { grid-template-columns: repeat(3, 1fr); flex: 1 1 auto; align-items: stretch; }
+  .menu-btn { flex-direction: column; justify-content: center; text-align: center; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .fortune .verse { font-size: 13px; line-height: 1.45; padding: 7px 9px; }
+  .fortune .t1 { font-size: 28px; }
+  .fortune { padding: 10px 12px; }
+}
+
+/* ---- 第七輪：籤文分行顯示（使用者指定字分成四行） ---- */
+.fortune .verse { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.fortune .verse-lines { line-height: 1.55; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .fortune .verse { font-size: 12.5px; }
+  .fortune .verse-lines { line-height: 1.4; }
+}
+.plate { height: min(32dvh, 330px); }
+.fortune .verse { font-size: clamp(12.5px, 1.75dvh, 15.5px); gap: 3px; padding: 8px 10px; }
+.fortune .verse-lines { line-height: 1.45; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .plate { height: min(68dvh, 330px); }
+  .fortune .verse { font-size: 11.5px; padding: 6px 8px; }
+  .fortune .verse-lines { line-height: 1.35; }
+  .fortune .t1 { font-size: 24px; }
+  .fortune .meta { font-size: 13px; }
+  .fortune .sep { margin: 5px 0; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .fortune .verse { font-size: 10.5px; padding: 5px 8px; gap: 2px; }
+  .fortune .verse-lines { line-height: 1.3; }
+  .fortune .verse-no { font-size: 11px; padding: 0 7px; }
+}
+
+/* ---- 第八輪：底部數字不要圓圈（使用者指定） ---- */
+.bottom-nums span { border: 0; background: transparent; border-radius: 0;
+  font-size: 16px; color: #8a5a3b; font-weight: bold; }
+
+/* ---- 第九輪：底部數字一排＋籤文四行不切（真機截圖修正） ---- */
+.bottom-nums { flex-wrap: nowrap; width: 100%; }
+.bottom-nums span { white-space: nowrap; font-size: min(16px, 4vw); }
+.plate { height: min(29dvh, 320px); }
+.fortune .verse { font-size: min(15px, 3.5vw, 1.9dvh); }
+.fortune .verse-no { font-size: min(13px, 3.2vw); }
+@media (orientation: landscape) and (max-height: 560px) {
+  .plate { height: min(64dvh, 320px); }
+  .fortune .verse { font-size: 10.5px; }
+}
+.plate { height: min(26dvh, 300px); }
+.fortune .t1 { font-size: 28px; }
+.fortune .verse { font-size: min(13.5px, 3.2vw, 1.65dvh); padding: 7px 9px; }
+.fortune .verse-lines { line-height: 1.4; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .plate { height: min(62dvh, 300px); }
+  .fortune .verse { font-size: 10px; }
+  .fortune .t1 { font-size: 22px; }
+}
+.fortune .verse { font-size: min(13.5px, 3vw, 1.6dvh); }
+@media (orientation: landscape) and (max-height: 560px) { .fortune .verse { font-size: 10px; } }
+.fortune .verse { gap: 2px; }
+.fortune .verse-no { padding: 0 8px; line-height: 1.5; }
+
+/* ---- 第十輪：底下四籤四行橫排（使用者指定） ---- */
+.verses { grid-template-columns: 1fr; grid-template-rows: repeat(4, 1fr); }
+.fortune .verse { flex-direction: row; align-items: center; gap: 10px;
+  font-size: min(15px, 3.6vw, 2dvh); }
+.fortune .verse-no { flex: 0 0 auto; }
+.fortune .verse-lines { line-height: 1.45; }
+.plate { height: min(28dvh, 310px); }
+@media (orientation: landscape) and (max-height: 560px) {
+  .plate { height: min(62dvh, 300px); }
+  .fortune .verse { font-size: 11.5px; }
+}
+.fortune .verse { font-size: min(15px, 3.4vw, 1.8dvh); }
+@media (orientation: landscape) and (max-height: 560px) { .fortune .verse { font-size: 11px; } }
+
+/* ---- 第十一輪：結果頁不要標題、卦盤放大（使用者指定字太小太細） ---- */
+body[data-screen="gua"] #hero, body[data-screen="six"] #hero { display: none; }
+body[data-screen="gua"] #app, body[data-screen="six"] #app { padding-top: calc(10px + env(safe-area-inset-top)); }
+.plate { height: min(38dvh, 380px); }
+.bottom-nums span { font-size: min(18px, 4.4vw); }
+@media (orientation: landscape) and (max-height: 560px) {
+  .plate { height: min(76dvh, 380px); }
+}
+.plate { height: min(41dvh, 400px); }
+body[data-screen="gua"] .action-row .big-btn { min-height: 48px; }
+@media (orientation: landscape) and (max-height: 560px) { .plate { height: min(78dvh, 400px); } }
+
+/* ---- 第十三輪：報三字算筆畫（使用者指定加進去） ---- */
+.word-box { margin-bottom: 12px; }
+.word-box input { width: 100%; min-height: 58px; font-size: 24px; text-align: center;
+  letter-spacing: 8px; border: 2px solid #c9a86a; border-radius: 16px;
+  background: #fffdf6; color: #5a3d2b; font-family: "Noto Serif TC", "PMingLiU", serif; }
+.word-info { text-align: center; color: #8a755a; font-size: 15px; margin-top: 6px; min-height: 22px; }
+body[data-screen="six"] .action-row { grid-template-columns: repeat(4, 1fr); }
+body[data-screen="six"] .action-row .big-btn { min-height: 52px; font-size: 16px; padding: 6px 2px; }
